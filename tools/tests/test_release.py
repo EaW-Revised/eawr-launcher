@@ -35,8 +35,8 @@ class ReleaseTest(unittest.TestCase):
             target = copy / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / "project" / rel, target)
-        subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
-        subprocess.run(["git", "add", "-A"], cwd=copy, check=True)
+        subprocess.run(["git", "init", "-q"], cwd=copy, check=True, capture_output=True)
+        subprocess.run(["git", "-c", "core.autocrlf=false", "add", "-A"], cwd=copy, check=True, capture_output=True)
         return copy
 
     def test_same_tree_gives_same_sha256(self) -> None:
@@ -84,7 +84,7 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             self.build("a", copy)
         self.assertIn("data/stray.meg", str(raised.exception))
-        subprocess.run(["git", "add", "-A"], cwd=copy, check=True)
+        subprocess.run(["git", "-c", "core.autocrlf=false", "add", "-A"], cwd=copy, check=True, capture_output=True)
         names = [entry["path"] for entry in self.build("b", copy)["files"]]
         self.assertIn("data/stray.meg", names)  # once committed it is a reviewed file like any other
 
