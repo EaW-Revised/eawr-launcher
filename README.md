@@ -55,6 +55,9 @@ creates a new profile id, and Rename and Delete affect profiles only. Refresh re
 table shows the service's leaf-first rows, provenance and state, followed by fixed FoC and EaW rows.
 Save launch settings writes the selected profile through the service; Play saves the current settings before
 handing off. Front end is the supported launch mode for this milestone. Render thread and FPS are profile overrides.
+FPS applies from the next game version through the profile overlay; the current direct fallback leaves the
+game's existing frame pacing in control. New/Create send only id, name and resolved layers; the service returns
+the complete profile with its format and launch defaults.
 
 Manager transcripts prefixed `manager_` are synthetic drafts until the service fixes these planned method
 shapes. A service without the capabilities shows a clear banner. Lists are not virtualised in this milestone.

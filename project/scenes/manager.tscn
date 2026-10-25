@@ -162,14 +162,21 @@ popup/item_1/id = 1
 
 [node name="FPSLabel" type="Label" parent="ProfilesAndPlay/Details/Settings"]
 layout_mode = 2
-text = "FPS (0 = unlimited)"
+text = "FPS"
+tooltip_text = "Applies from the next game version through the saved profile."
 
 [node name="FPS" type="SpinBox" parent="ProfilesAndPlay/Details/Settings"]
 unique_name_in_owner = true
 layout_mode = 2
+min_value = -1.0
 max_value = 1000.0
 allow_greater = true
 value = 120.0
+
+[node name="FPSNote" type="Label" parent="ProfilesAndPlay/Details"]
+layout_mode = 2
+text = "FPS applies from the next game version (0 = unlimited, -1 = display refresh)."
+autowrap_mode = 3
 
 [node name="SaveLaunch" type="Button" parent="ProfilesAndPlay/Details"]
 unique_name_in_owner = true

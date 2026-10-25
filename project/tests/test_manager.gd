@@ -141,7 +141,7 @@ func test_direct_argument_vector_preserves_leaf_order_and_spaces() -> void:
 	var profile: Dictionary = {"layers": [{"root": "leaf folder"}, {"root": "parent folder"}],
 		"launch": {"mode": "front-end", "render_thread": "separate", "frame_rate_limit": 72}}
 	check_equal(launcher.arguments_for(profile, "game folder"), PackedStringArray([
-		"--path", "synthetic game project", "--render-thread", "separate", "--max-fps", "72", "--",
+		"--path", "synthetic game project", "--render-thread", "separate", "--",
 		"--eawr-front-end", "--eawr-game-root", "game folder", "--eawr-mod-root", "leaf folder;parent folder"]),
 		"argument vector, without starting a process")
 	# Godot OS.create_process owns platform quoting; this test asserts the vector only.
