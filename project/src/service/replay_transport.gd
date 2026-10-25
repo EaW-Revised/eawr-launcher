@@ -10,12 +10,6 @@ extends ServiceTransport
 ## Launcher tests may also give an s2c entry "raw": "<text>" to send a line verbatim.
 ## A mismatch closes the transport and last_error() says which entry differed.
 
-## Keys left out of the comparison, as paths of nested keys.
-const IGNORED_PATHS: Array[PackedStringArray] = [
-	["id"],
-	["params", "client_version"],
-]
-
 var is_draft: bool = false
 var _entries: Array[Dictionary] = []
 var _cursor: int = 0
@@ -147,15 +141,11 @@ func _fail(message: String) -> bool:
 
 static func _normalised(message: Dictionary) -> String:
 	var copy: Dictionary = message.duplicate(true)
-	for path: PackedStringArray in IGNORED_PATHS:
-		var holder: Dictionary = copy
-		for depth: int in path.size() - 1:
-			var inner: Variant = holder.get(path[depth])
-			if not inner is Dictionary:
-				holder = {}
-				break
-			holder = inner
-		holder.erase(path[path.size() - 1])
+	copy.erase("id")
+	var params_value: Variant = copy.get("params")
+	if params_value is Dictionary:
+		var params: Dictionary = params_value
+		params.erase("client_version")
 	return JSON.stringify(copy, "", true)
 
 

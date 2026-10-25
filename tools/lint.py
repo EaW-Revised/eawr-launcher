@@ -11,7 +11,7 @@ Checks that Godot itself does not do:
 - OS.execute* and process creation only in the service-client transport file;
 - network classes only under project/src/workshop/;
 - every .gd declares `extends` and types every function parameter and return.
-Then the Godot pass: the console Godot runs headless over the project (import, then a check of every
+Then the Godot pass: the console Godot runs headless over the project (import, then --check-only on every
 script with the project's warnings-as-errors settings), so parse and type errors fail the lint.
 
 Prints one line per finding ("path:line: message") and exits 1 when there is any.
@@ -193,28 +193,28 @@ def check_gdscript(rel: str, text: str, findings: list[str]) -> None:
             findings.append(f"{rel}:{index + 1}: {match.group(2)} has no return type")
 
 
-def godot_check(godot: str, findings: list[str]) -> None:
-    """Import the project (builds the class cache) and compile every script headless."""
+def godot_check(godot: str, scripts: list[str], findings: list[str]) -> None:
+    """Import the project (builds the class cache), then let Godot compile each script (--check-only)."""
     base = [godot, "--headless", "--path", str(PROJECT)]
     environment = dict(os.environ, NO_COLOR="1")
-    steps = (
-        ("import", base + ["--import"]),
-        ("script check", base + ["--script", "res://tests/godot_check.gd"]),
-    )
-    for label, command in steps:
+    steps = [("import", "project/project.godot", base + ["--import"])]
+    for rel in scripts:
+        resource = "res://" + rel.removeprefix("project/")
+        steps.append(("check", rel, base + ["--check-only", "--script", resource]))
+    for label, rel, command in steps:
         try:
             completed = subprocess.run(command, capture_output=True, text=True, encoding="utf-8",
                                        errors="replace", timeout=300, env=environment)
         except (OSError, subprocess.TimeoutExpired) as error:
-            findings.append(f"project/project.godot:1: Godot {label} did not run: {error}")
+            findings.append(f"{rel}:1: Godot {label} did not run: {error}")
             return
         output = completed.stdout + completed.stderr
         errors = [line.strip() for line in output.splitlines()
-                  if line.startswith(("SCRIPT ERROR", "ERROR", "CHECK-FAIL")) or "Parse Error" in line]
+                  if line.startswith(("SCRIPT ERROR", "ERROR")) or "Parse Error" in line]
         for error in errors:
-            findings.append(f"project/project.godot:1: Godot {label}: {error}")
+            findings.append(f"{rel}:1: Godot {label}: {error}")
         if completed.returncode != 0 and not errors:
-            findings.append(f"project/project.godot:1: Godot {label} exited with {completed.returncode}")
+            findings.append(f"{rel}:1: Godot {label} exited with {completed.returncode}")
 
 
 def main() -> int:
@@ -225,8 +225,11 @@ def main() -> int:
     arguments = parser.parse_args()
 
     findings: list[str] = []
+    scripts: list[str] = []
     for path in tracked_files():
         rel = relative(path)
+        if rel.startswith("project/") and rel.endswith(".gd"):
+            scripts.append(rel)
         text = read_text(path)
         if text is None:
             continue
@@ -237,7 +240,7 @@ def main() -> int:
         if not arguments.godot:
             findings.append("tools/lint.py:1: no Godot executable: pass --godot, set EAWR_GODOT or use --no-godot")
         else:
-            godot_check(arguments.godot, findings)
+            godot_check(arguments.godot, scripts, findings)
     for finding in findings:
         print(finding)
     return 1 if findings else 0

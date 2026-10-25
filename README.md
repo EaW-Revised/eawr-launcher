@@ -27,7 +27,7 @@ the profile file format, the load check, file and record indexes and identity co
 | `project/src/service/` | `ModsServiceClient`, the `ServiceTransport` interface, `PipeTransport` (real service), `ReplayTransport` (fake service from a transcript), protocol constants. |
 | `project/theme/` | The UI theme. |
 | `project/data/known-chains.json` | Reviewed Workshop chains (ids and names only); format in `known-chains.schema.md`. |
-| `project/tests/` | GDScript tests (`test_*.gd`), the runner scene, the script check and `transcripts/`. Not shipped. |
+| `project/tests/` | GDScript tests (`test_*.gd`), the runner scene and `transcripts/`. Not shipped. |
 | `tools/` | `lint.py`, `run_tests.py`, `release.py` and their own tests (Python 3, standard library only). |
 | `docs/gdscript-style.md` | The GDScript rules. |
 
