@@ -18,7 +18,6 @@ const ERR_PROTOCOL_MISMATCH: String = "EAWR-MODS-CLI-0003"
 const ERR_TRANSPORT_CLOSED: String = "EAWR-MODS-CLI-0004"
 const ERR_SERVICE_NOT_FOUND: String = "EAWR-MODS-CLI-0005"
 const ERR_REQUEST_TOO_LARGE: String = "EAWR-MODS-CLI-0006"
-const ERR_NOT_READY: String = "EAWR-MODS-CLI-0007"
 
 ## Service error codes the client acts on (the full list is in the protocol document).
 const SVC_PROTOCOL_NOT_SUPPORTED: String = "EAWR-MODS-SVC-0006"

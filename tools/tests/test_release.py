@@ -26,11 +26,17 @@ class ReleaseTest(unittest.TestCase):
         self.version = release.project_version(ROOT / "project")
 
     def build(self, name: str, project: Path | None = None) -> dict:
-        return release.build(self.version, project or ROOT / "project", self.work / name)
+        return release.build(self.version, project or self.copy_project(), self.work / name)
 
     def copy_project(self) -> Path:
-        copy = self.work / "copy"
-        shutil.copytree(ROOT / "project", copy, ignore=shutil.ignore_patterns(".godot", "__pycache__"))
+        """A copy of the tracked project files in its own git repository (release.py ships tracked files)."""
+        copy = self.work / f"copy{len(list(self.work.glob('copy*')))}"
+        for rel in release.git_paths(ROOT / "project", "--cached"):
+            target = copy / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / "project" / rel, target)
+        subprocess.run(["git", "init", "-q"], cwd=copy, check=True)
+        subprocess.run(["git", "add", "-A"], cwd=copy, check=True)
         return copy
 
     def test_same_tree_gives_same_sha256(self) -> None:
@@ -71,6 +77,16 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(written["protocol"], {"major": 1, "min_minor": 0})
         self.assertEqual(written["game"], release.GAME_RANGE)
         self.assertEqual([entry["path"] for entry in written["files"]], names)
+
+    def test_untracked_file_stops_the_release(self) -> None:
+        copy = self.copy_project()
+        (copy / "data" / "stray.meg").write_bytes(bytes([0]) + b"mod archive")
+        with self.assertRaises(SystemExit) as raised:
+            self.build("a", copy)
+        self.assertIn("data/stray.meg", str(raised.exception))
+        subprocess.run(["git", "add", "-A"], cwd=copy, check=True)
+        names = [entry["path"] for entry in self.build("b", copy)["files"]]
+        self.assertIn("data/stray.meg", names)  # once committed it is a reviewed file like any other
 
     def test_version_must_match_project(self) -> None:
         with self.assertRaises(SystemExit):

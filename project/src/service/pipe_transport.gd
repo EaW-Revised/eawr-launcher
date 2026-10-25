@@ -4,7 +4,10 @@ extends ServiceTransport
 ##
 ## This is the only file allowed to start processes (tools/lint.py enforces it). The service is a
 ## GUI-subsystem program and Godot starts piped children without a console, so no window appears.
-## stderr is free-form log text; the last lines are kept for diagnostics.
+## stderr is free-form log text. It is drained on every read_lines() call, because a service whose stderr
+## pipe fills up blocks; the last lines are kept for diagnostics().
+## close() never waits: the service exits when its stdin closes, and reap_exited() (called every frame by
+## the main scene) ends a service that is still running EXIT_GRACE_MSEC later.
 
 const READ_CHUNK_BYTES: int = 65536
 const STDERR_TAIL_LINES: int = 50
@@ -19,6 +22,9 @@ var _pending: PackedByteArray = PackedByteArray()
 var _stderr_pending: PackedByteArray = PackedByteArray()
 var _stderr_tail: PackedStringArray = PackedStringArray()
 var _error: String = ""
+
+## Closed services that had not exited yet: {"pid": int, "deadline": int}.
+static var _closing: Array[Dictionary] = []
 
 
 func _init(path: String, arguments: PackedStringArray = PackedStringArray()) -> void:
@@ -82,18 +88,38 @@ func close() -> void:
 		_stderr.close()
 		_stderr = null
 	if _pid > 0:
-		# Closing stdin asks the service to exit; give it a moment before ending it.
-		var waited: int = 0
-		while OS.is_process_running(_pid) and waited < EXIT_GRACE_MSEC:
-			OS.delay_msec(20)
-			waited += 20
 		if OS.is_process_running(_pid):
-			OS.kill(_pid)
+			_closing.append({"pid": _pid, "deadline": Time.get_ticks_msec() + EXIT_GRACE_MSEC})
 		_pid = -1
+
+
+## Forgets closed services that have exited and ends those still running after their grace period.
+## Returns how many closed services are still running.
+static func reap_exited(now: int = -1) -> int:
+	if now < 0:
+		now = Time.get_ticks_msec()
+	var still_running: Array[Dictionary] = []
+	for entry: Dictionary in _closing:
+		var pid: int = entry["pid"]
+		var deadline: int = entry["deadline"]
+		if not OS.is_process_running(pid):
+			continue
+		if now >= deadline:
+			OS.kill(pid)
+			continue
+		still_running.append(entry)
+	_closing = still_running
+	return _closing.size()
 
 
 func last_error() -> String:
 	return _error
+
+
+func diagnostics() -> String:
+	if _stderr_tail.is_empty():
+		return ""
+	return "service log: " + _stderr_tail[_stderr_tail.size() - 1]
 
 
 func stderr_tail() -> PackedStringArray:

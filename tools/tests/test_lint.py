@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -73,6 +74,18 @@ class LintTest(unittest.TestCase):
         self.assertEqual(len(text_findings("project/src/x.gd", line)), 1)
         self.assertEqual(len(text_findings("project/main.tscn", '[node name="R" type="' + 'HTTPRequest"]\n')), 1)
         self.assertEqual(text_findings("project/src/workshop/lookup.gd", line), [])
+
+    def test_unknown_text_suffixes_are_scanned(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "settings.yml"
+            config.write_bytes(b"path: here\n")
+            self.assertEqual(lint.read_text(config), "path: here\n")
+            image = Path(folder) / "icon.png"
+            image.write_bytes(b"not really a png")
+            self.assertIsNone(lint.read_text(image))
+            blob = Path(folder) / "data.dat"
+            blob.write_bytes(bytes([0, 1, 2]))
+            self.assertIsNone(lint.read_text(blob))
 
     def test_missing_extends(self) -> None:
         findings = gd_findings("class_name X\n\nfunc f() -> void:\n\tpass\n")

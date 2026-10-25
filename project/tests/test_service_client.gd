@@ -30,7 +30,8 @@ func test_protocol_major_mismatch_newer_service() -> void:
 	var service_hello: Dictionary = _hello_result(2, 0)
 	var client: ModsServiceClient = _started([
 		_hello_c2s(1),
-		_s2c({"id": 1, "error": {"code": "EAWR-MODS-SVC-0006", "message": "protocol 1 not supported", "data": service_hello}}),
+		_s2c({"id": 1, "error": {"code": "EAWR-MODS-SVC-0006", "message": "protocol 1 not supported",
+			"data": service_hello}}),
 	])
 	client.poll()
 	check_equal(client.state, ModsServiceClient.State.INCOMPATIBLE, "state")
@@ -88,7 +89,8 @@ func test_progress_events_then_response() -> void:
 		seen.append("%d %s %d" % [id, method, result.get("warnings")]))
 	client.request("loadcheck.start", {"profile": "p1"})
 	client.poll()
-	check_equal(seen, ["2 loadcheck.progress 1", "2 loadcheck.progress 2", "2 loadcheck.start 3"] as Array[String], "order")
+	var expected: Array[String] = ["2 loadcheck.progress 1", "2 loadcheck.progress 2", "2 loadcheck.start 3"]
+	check_equal(seen, expected, "order")
 	check_equal(client.pending_count(), 0, "nothing left open")
 
 

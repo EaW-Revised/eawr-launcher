@@ -31,3 +31,8 @@ func close() -> void:
 
 func last_error() -> String:
 	return ""
+
+
+## A short hint from the other side for an error message (for example the service's last log line).
+func diagnostics() -> String:
+	return ""

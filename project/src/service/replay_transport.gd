@@ -68,7 +68,9 @@ func send_line(line: String) -> bool:
 	var recorded: Dictionary = _entries[_cursor]
 	if recorded.has("raw") or recorded.has("oversize_bytes"):
 		var size_value: Variant = recorded.get("oversize_bytes", -1)
-		var same: bool = line == str(recorded.get("raw")) if recorded.has("raw") else line.to_utf8_buffer().size() == _as_id(size_value)
+		var same: bool = line.to_utf8_buffer().size() == _as_id(size_value)
+		if recorded.has("raw"):
+			same = line == str(recorded.get("raw"))
 		if not same:
 			return _fail("transcript entry %d differs: sent %s" % [_cursor + 1, line.left(200)])
 		_cursor += 1
@@ -150,11 +152,13 @@ static func _normalised(message: Dictionary) -> String:
 	return JSON.stringify(copy, "", true)
 
 
+## Ids are integers; JSON numbers arrive as float. Anything else gives -1.
 static func _as_id(value: Variant) -> int:
 	if value is int:
 		var whole: int = value
 		return whole
 	if value is float:
 		var number: float = value
-		return int(number)
+		if number == floorf(number) and number >= 0.0:
+			return int(number)
 	return -1

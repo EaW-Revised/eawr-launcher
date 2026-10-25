@@ -69,9 +69,11 @@ FORBIDDEN_DIGESTS = {
     "ef4d03317880c7b2e13f5b8a48b59b7d2f9f8620d1ae6d62f38696e1ab0335a3",
 }
 
-TEXT_SUFFIXES = {
-    ".gd", ".tscn", ".tres", ".godot", ".cfg", ".json", ".jsonl", ".md", ".py", ".txt", ".svg",
-    ".gitignore", ".gitattributes", ".uid", "",
+# Every file is scanned as text unless its suffix is a known binary type or it does not decode as UTF-8,
+# so a new kind of text file (.yml, .ps1, .xml, ...) is covered the day it is added.
+BINARY_SUFFIXES = {
+    ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tga", ".dds", ".ico", ".ttf", ".otf", ".woff", ".woff2",
+    ".ogg", ".wav", ".mp3", ".zip", ".7z", ".exe", ".dll", ".so", ".pck", ".bin", ".res", ".scn",
 }
 SKIP_DIRS = {".git", ".godot", "out", "__pycache__"}
 
@@ -100,12 +102,13 @@ def relative(path: Path) -> str:
 
 
 def read_text(path: Path) -> str | None:
-    if path.suffix.lower() not in TEXT_SUFFIXES and path.name not in TEXT_SUFFIXES:
+    if path.suffix.lower() in BINARY_SUFFIXES:
         return None
     try:
-        return path.read_text(encoding="utf-8")
+        text = path.read_bytes().decode("utf-8")
     except (UnicodeDecodeError, OSError):
         return None
+    return None if chr(0) in text else text
 
 
 def word_digest(word: str) -> str:

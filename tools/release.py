@@ -3,7 +3,8 @@
 
     python tools/release.py --version 0.1.0
 
-Zips project/ without tests/ (and without Godot's .godot/ cache), adds the global script class cache
+Zips the files git tracks under project/, without tests/; refuses to run while project/ holds untracked
+files. Adds the global script class cache
 Godot needs to resolve class_name types when it runs the folder with --path, and writes into out/release/:
 
 - eawr-launcher-<version>.zip            the project folder; the game release unpacks it as launcher/
@@ -21,6 +22,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -52,15 +54,33 @@ def protocol_range(project: Path) -> dict[str, int]:
     return values
 
 
+def git_paths(project: Path, *options: str) -> list[str]:
+    """Paths under project (relative to it) that `git ls-files <options>` lists."""
+    try:
+        listed = subprocess.run(["git", "ls-files", "-z", *options, "--", "."], cwd=project,
+                                capture_output=True, check=True).stdout.decode("utf-8")
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise SystemExit(f"release: {project} is not in a git checkout ({error})") from error
+    return [name for name in listed.split("\0") if name]
+
+
 def release_files(project: Path) -> list[tuple[str, bytes]]:
-    """(zip path, content) of every shipped file, sorted by path."""
+    """(zip path, content) of every shipped file, sorted by path.
+
+    Only files git tracks are shipped, so a stray file (a mod archive, a local log) can never reach a release;
+    an untracked, not ignored file under project/ (outside tests/) stops the release instead of being skipped silently.
+    """
+    untracked = [rel for rel in git_paths(project, "--others", "--exclude-standard")
+                 if rel.split("/", 1)[0] not in EXCLUDED_TOP]
+    if untracked:
+        raise SystemExit("release: untracked files under project/ (commit or remove them): " + ", ".join(untracked))
     files = []
-    for path in project.rglob("*"):
+    for rel in git_paths(project, "--cached"):
+        if rel.split("/", 1)[0] in EXCLUDED_TOP:
+            continue
+        path = project / rel
         if not path.is_file():
-            continue
-        rel = path.relative_to(project).as_posix()
-        if rel.split("/", 1)[0] in EXCLUDED_TOP or "__pycache__" in rel:
-            continue
+            raise SystemExit(f"release: {rel} is tracked but missing from the working tree")
         files.append((rel, path.read_bytes()))
     return sorted(files)
 

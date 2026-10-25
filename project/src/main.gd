@@ -11,6 +11,7 @@ const WINDOW_TITLE: String = "EAWR Mods"
 var _client: ModsServiceClient = ModsServiceClient.new()
 var _quit_after_frames: int = -1
 var _frames: int = 0
+var _replaying: bool = false
 
 @onready var _status_label: Label = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
@@ -24,6 +25,7 @@ func _ready() -> void:
 	var replay_path: String = str(arguments.get("--eawr-mods-replay", ""))
 	var service_path: String = str(arguments.get("--eawr-mods-service", ""))
 	if not replay_path.is_empty():
+		_replaying = true
 		_client.start(ReplayTransport.from_file(replay_path))
 	elif not service_path.is_empty():
 		_client.start(PipeTransport.new(service_path))
@@ -34,6 +36,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_client.poll()
+	PipeTransport.reap_exited()
 	_frames += 1
 	if _quit_after_frames >= 0 and _frames >= _quit_after_frames:
 		_client.shutdown()
@@ -55,7 +58,7 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 		ModsServiceClient.State.FAILED:
 			var title: String = "The EAWR mods service could not be used"
 			if _client.error_code == ServiceProtocol.ERR_SERVICE_NOT_FOUND:
-				title = "Service not found"
+				title = "Transcript not found" if _replaying else "Service not found"
 			_show("error", title, "%s: %s" % [_client.error_code, _client.error_message])
 
 

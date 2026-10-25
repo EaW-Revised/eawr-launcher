@@ -68,8 +68,16 @@ func poll() -> void:
 		if state != State.CONNECTING and state != State.READY:
 			return
 	if not _transport.is_open():
+		# Lines the service wrote just before it exited (its last answer, its last log line) still count.
+		for line: String in _transport.read_lines():
+			_handle_line(line)
+			if state != State.CONNECTING and state != State.READY:
+				return
 		var reason: String = _transport.last_error()
-		_fail(ServiceProtocol.ERR_TRANSPORT_CLOSED, reason if not reason.is_empty() else "the service stopped")
+		if reason.is_empty():
+			reason = "the service stopped"
+		var hint: String = _transport.diagnostics()
+		_fail(ServiceProtocol.ERR_TRANSPORT_CLOSED, reason if hint.is_empty() else "%s (%s)" % [reason, hint])
 		return
 	_expire(_now())
 
@@ -206,33 +214,6 @@ func _become_incompatible(message: String) -> void:
 	_set_state(State.INCOMPATIBLE)
 
 
-## Returns the service's protocol version as (major, minor), or (-1, -1) when it is missing.
-static func _protocol_of(service_hello: Dictionary) -> Vector2i:
-	var protocol_value: Variant = service_hello.get("protocol")
-	if not protocol_value is Dictionary:
-		return Vector2i(-1, -1)
-	var protocol: Dictionary = protocol_value
-	var major: int = _as_id(protocol.get("major"))
-	var minor: int = _as_id(protocol.get("minor"))
-	if major < 0 or minor < 0:
-		return Vector2i(-1, -1)
-	return Vector2i(major, minor)
-
-
-## Returns "" when the service's version suits this launcher (or is unknown), else the player's message.
-static func _mismatch_message(version: Vector2i) -> String:
-	if version.x < 0:
-		return ""
-	if version.x == ServiceProtocol.PROTOCOL_MAJOR and version.y >= ServiceProtocol.PROTOCOL_MIN_MINOR:
-		return ""
-	var needs: String = "This launcher needs a newer EAWR."
-	if version.x > ServiceProtocol.PROTOCOL_MAJOR:
-		needs = "This EAWR needs a newer launcher."
-	return "%s The EAWR mods service speaks eawr-mods-protocol %d.%d; this launcher needs %d.%d or a later %d.x." % [
-		needs, version.x, version.y, ServiceProtocol.PROTOCOL_MAJOR, ServiceProtocol.PROTOCOL_MIN_MINOR,
-		ServiceProtocol.PROTOCOL_MAJOR]
-
-
 func _expire(now: int) -> void:
 	var overdue: Array[int] = []
 	for id: int in _pending:
@@ -286,11 +267,42 @@ func _now() -> int:
 	return Time.get_ticks_msec()
 
 
+## Returns the service's protocol version as (major, minor), or (-1, -1) when it is missing.
+static func _protocol_of(service_hello: Dictionary) -> Vector2i:
+	var protocol_value: Variant = service_hello.get("protocol")
+	if not protocol_value is Dictionary:
+		return Vector2i(-1, -1)
+	var protocol: Dictionary = protocol_value
+	var major: int = _as_id(protocol.get("major"))
+	var minor: int = _as_id(protocol.get("minor"))
+	if major < 0 or minor < 0:
+		return Vector2i(-1, -1)
+	return Vector2i(major, minor)
+
+
+## Returns "" when the service's version suits this launcher (or is unknown), else the player's message.
+static func _mismatch_message(version: Vector2i) -> String:
+	if version.x < 0:
+		return ""
+	if version.x == ServiceProtocol.PROTOCOL_MAJOR and version.y >= ServiceProtocol.PROTOCOL_MIN_MINOR:
+		return ""
+	var needs: String = "This launcher needs a newer EAWR."
+	if version.x > ServiceProtocol.PROTOCOL_MAJOR:
+		needs = "This EAWR needs a newer launcher."
+	var template: String = "%s The EAWR mods service speaks eawr-mods-protocol %d.%d; "
+	template += "this launcher needs %d.%d or a later %d.x."
+	return template % [
+		needs, version.x, version.y, ServiceProtocol.PROTOCOL_MAJOR, ServiceProtocol.PROTOCOL_MIN_MINOR,
+		ServiceProtocol.PROTOCOL_MAJOR]
+
+
+## Ids and version numbers are integers; JSON numbers arrive as float. Anything else gives -1.
 static func _as_id(value: Variant) -> int:
 	if value is int:
 		var whole: int = value
 		return whole
 	if value is float:
 		var number: float = value
-		return int(number)
+		if number == floorf(number) and number >= 0.0:
+			return int(number)
 	return -1

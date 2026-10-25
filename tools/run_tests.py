@@ -6,7 +6,8 @@
 1. the tool tests in tools/tests (Python unittest);
 2. a Godot import of project/ (builds the class cache);
 3. the GDScript tests: project/tests/runner.tscn runs every test_* method of project/tests/test_*.gd;
-4. smoke runs of the main scene, headless with --quit-after-frames: without a service ("service not
+4. the typing gate: one probe script per typed-GDScript rule must fail to compile;
+5. smoke runs of the main scene, headless with --quit-after-frames: without a service ("service not
    found"), against the hello transcript, and from an unpacked release zip.
 
 Prints one line per test ("PASS name" / "FAIL name: reason"), then a JSON summary line, and exits 1 when
@@ -65,13 +66,11 @@ def script_errors(output: str) -> list[str]:
 
 def python_tests(results: Results) -> None:
     suite = unittest.defaultTestLoader.discover(str(ROOT / "tools" / "tests"), top_level_dir=str(ROOT / "tools"))
-    outcome = unittest.TestResult()
-    tests = list(_flatten(suite))
-    for test in tests:
-        before = len(outcome.failures) + len(outcome.errors)
+    for test in _flatten(suite):
+        outcome = unittest.TestResult()  # one per test, so a reason always belongs to its own test
         test.run(outcome)
-        broken = (outcome.failures + outcome.errors)[before:]
-        skipped = [reason for case, reason in outcome.skipped if case is test]
+        broken = outcome.failures + outcome.errors
+        skipped = [reason for _case, reason in outcome.skipped]
         name = "python::" + test.id().removeprefix("tests.")
         if skipped:
             print(f"SKIP {name}: {skipped[0]}", flush=True)
@@ -106,6 +105,43 @@ def gdscript_tests(godot: str, results: Results, test_filter: str) -> None:
     results.add("gdscript::runner", clean, errors[0] if errors else f"exit {code}, summary {summary_seen}")
 
 
+# One script per typed-GDScript rule in project.godot; each must fail to compile. "control" must compile.
+TYPING_PROBES = {
+    "untyped_declaration": ["func probe() -> void:", "\tvar value = 1", "\tprint(value)"],
+    "untyped_parameter": ["func probe(value) -> void:", "\tprint(value)"],
+    "inference_on_variant": ["func probe() -> void:", "\tvar data: Dictionary = {}",
+                             "\tvar value := data.get(\"a\")", "\tprint(value)"],
+    "unsafe_property_access": ["func probe() -> void:", "\tvar thing: Object = null",
+                               "\tprint(thing.missing_property)"],
+    "unsafe_method_access": ["func probe() -> void:", "\tvar thing: Object = null", "\tthing.missing_method()"],
+    "unsafe_cast": ["func probe() -> void:", "\tvar value: Variant = 1", "\tvar number: int = value as int",
+                    "\tprint(number)"],
+    "unsafe_call_argument": ["func probe() -> void:", "\tvar value: Variant = 1", "\ttake(value)", "", "",
+                             "func take(number: int) -> void:", "\tprint(number)"],
+    "control": ["func probe() -> void:", "\tvar value: int = 1", "\tprint(value)"],
+}
+
+
+def typing_gate(godot: str, results: Results) -> None:
+    """Prove the project's warnings-as-errors settings reject each untyped or unsafe pattern."""
+    work = Path(tempfile.mkdtemp(prefix="eawr-typing-"))
+    try:
+        copy = work / "project"
+        shutil.copytree(PROJECT, copy, ignore=shutil.ignore_patterns(".godot", "tests"))
+        for rule, body in TYPING_PROBES.items():
+            source = "\n".join(["extends RefCounted", "", "", *body]) + "\n"
+            (copy / f"probe_{rule}.gd").write_text(source, encoding="utf-8", newline="\n")
+        for rule in TYPING_PROBES:
+            code, output = run_godot(godot, copy, ["--check-only", "--script", f"res://probe_{rule}.gd"])
+            if rule == "control":
+                passed = code == 0 and not script_errors(output)
+            else:
+                passed = code != 0 and "(Warning treated as error.)" in output
+            results.add(f"typing::{rule}", passed, f"exit {code}: {' / '.join(script_errors(output)[:1])}")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def smoke(godot: str, results: Results, name: str, project: Path, user_arguments: list[str], expect: str) -> None:
     code, output = run_godot(godot, project, ["--", "--quit-after-frames", "10", *user_arguments])
     errors = script_errors(output)
@@ -124,7 +160,8 @@ def smoke_tests(godot: str, results: Results) -> None:
         manifest = release.build(release.project_version(PROJECT), PROJECT, work / "release")
         with zipfile.ZipFile(work / "release" / manifest["artifact"]["file"]) as archive:
             archive.extractall(work / "launcher")
-        smoke(godot, results, "release_zip_hello_replay", work / "launcher", ["--eawr-mods-replay", transcript], "ready")
+        smoke(godot, results, "release_zip_hello_replay", work / "launcher",
+              ["--eawr-mods-replay", transcript], "ready")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -139,11 +176,13 @@ def main() -> int:
         print("run_tests: pass --godot or set EAWR_GODOT", file=sys.stderr)
         return 2
     os.environ["EAWR_GODOT"] = arguments.godot
+    os.environ["EAWR_TEST_PYTHON"] = sys.executable  # tests/test_pipe_process.gd runs tests/stub_service.py
     results = Results()
     if not arguments.filter:
         python_tests(results)
     gdscript_tests(arguments.godot, results, arguments.filter)
     if not arguments.filter:
+        typing_gate(arguments.godot, results)
         smoke_tests(arguments.godot, results)
     summary = results.summary()
     print("SUMMARY " + json.dumps(summary, sort_keys=True))
