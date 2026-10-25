@@ -23,7 +23,8 @@ the profile file format, the load check, file and record indexes and identity co
 | Path | What |
 |---|---|
 | `project/` | The Godot project. This folder is what the release zips. |
-| `project/main.tscn`, `project/src/main.gd` | The main scene: starts the service client and shows the result. |
+| `project/main.tscn`, `project/src/main.gd` | Starts the service and connects the manager screens and game launcher. |
+| `project/scenes/manager.tscn`, `project/src/manager/` | First run, profiles, layer rows, launch settings and Play. |
 | `project/src/service/` | `ModsServiceClient`, the `ServiceTransport` interface, `PipeTransport` (real service), `ReplayTransport` (fake service from a transcript), protocol constants. |
 | `project/theme/` | The UI theme. |
 | `project/data/known-chains.json` | Reviewed Workshop chains (ids and names only); format in `known-chains.schema.md`. |
@@ -37,11 +38,28 @@ The main scene takes these arguments (after `--`):
 
 - `--eawr-mods-service <exe>`: the service to start. Without it the launcher shows "Service not found".
 - `--eawr-mods-replay <transcript.jsonl>`: replay a transcript instead of running a service (tests, demos).
+- `--eawr-game-root <dir>`: optional installation hint passed to `game.find`.
+- `--eawr-launch-loop <next-action path>`: atomically write the launch-profile action to the supplied launcher
+  user-data path and quit successfully. EAWR's launcher then starts the game.
+- `--eawr-godot <exe> --eawr-game-project <dir>`: without a launch loop, start the game directly without a
+  console window and keep the manager open. Layer roots stay leaf first in one `--eawr-mod-root` argument.
 - `--quit-after-frames <n>`: quit with exit code 0 after `n` frames (headless smoke test).
 
 ```sh
 <godot> --path project -- --eawr-mods-service <path to eawr_mods_service>
 ```
+
+With no profiles, first run offers one profile per playable item and Unmodded FoC. Create selected saves
+through the service; Skip opens the empty profile list. New chooses a playable item (or unmodded), Copy
+creates a new profile id, and Rename and Delete affect profiles only. Refresh re-runs discovery. The layer
+table shows the service's leaf-first rows, provenance and state, followed by fixed FoC and EaW rows.
+Save launch settings writes the selected profile through the service; Play saves the current settings before
+handing off. Front end is the supported launch mode for this milestone. Render thread and FPS are profile overrides.
+
+Manager transcripts prefixed `manager_` are synthetic drafts until the service fixes these planned method
+shapes. A service without the capabilities shows a clear banner. Lists are not virtualised in this milestone.
+Statuses use text, and keyboard and controller focus follow the visible controls in layout order. Load checks,
+reordering, separators and Workshop links are later work.
 
 ## Lint, test, release
 

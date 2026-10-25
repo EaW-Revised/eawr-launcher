@@ -8,7 +8,7 @@ Checks that Godot itself does not do:
 - file length caps (.gd 400 lines, tools .py 600 lines);
 - tracked text holds no absolute paths, drive letters, home folders, or words from the forbidden list
   (owner and host names; stored as SHA-256 digests so this file does not publish them);
-- OS.execute* and process creation only in the service-client transport file;
+- OS.execute* and process creation only in the named service and game launch adapters;
 - network classes only under project/src/workshop/;
 - every .gd declares `extends` and types every function parameter and return.
 Then the Godot pass: the console Godot runs headless over the project (import, then --check-only on every
@@ -32,8 +32,8 @@ PROJECT = ROOT / "project"
 GD_MAX_LINES = 400
 PY_MAX_LINES = 600
 
-# The one file that may start processes (PipeTransport runs eawr_mods_service).
-PROCESS_ALLOWED = {"project/src/service/pipe_transport.gd"}
+# Process boundaries: service pipes and the game's direct-launch fallback.
+PROCESS_ALLOWED = {"project/src/service/pipe_transport.gd", "project/src/manager/game_launcher.gd"}
 PROCESS_PATTERN = re.compile(r"\bOS\s*\.\s*(execute\w*|create_process|create_instance|kill)\b")
 
 # Network access is reserved for the future Workshop (W2) code.
@@ -131,7 +131,7 @@ def check_text(rel: str, text: str, findings: list[str]) -> None:
                     findings.append(f"{rel}:{number}: forbidden word (owner or host name)")
         code = line.split("#", 1)[0] if rel.endswith(".gd") else line
         if rel.endswith(".gd") and rel not in PROCESS_ALLOWED and PROCESS_PATTERN.search(code):
-            findings.append(f"{rel}:{number}: processes may only be started in {sorted(PROCESS_ALLOWED)[0]}")
+            findings.append(f"{rel}:{number}: processes may only be started in {', '.join(sorted(PROCESS_ALLOWED))}")
         if rel.endswith((".gd", ".tscn")) and not rel.startswith(NETWORK_ALLOWED_PREFIX):
             match = NETWORK_PATTERN.search(code)
             if match:

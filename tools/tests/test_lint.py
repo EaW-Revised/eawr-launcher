@@ -61,10 +61,11 @@ class LintTest(unittest.TestCase):
         self.assertEqual(len(text_findings("README.md", f"host-{word}-x\n")), 1)
         self.assertEqual(text_findings("README.md", "built on a build host\n"), [])
 
-    def test_process_start_only_in_pipe_transport(self) -> None:
+    def test_process_start_only_in_named_adapters(self) -> None:
         line = "var pid: int = OS." + "create_process(path, [])\n"
         self.assertEqual(len(text_findings("project/src/main.gd", line)), 1)
         self.assertEqual(text_findings("project/src/service/pipe_transport.gd", line), [])
+        self.assertEqual(text_findings("project/src/manager/game_launcher.gd", line), [])
         call = "OS." + "execute_with_pipe(path, [])\n"
         self.assertEqual(len(text_findings("project/src/x.gd", call)), 1)
         self.assertEqual(text_findings("project/src/x.gd", "# OS." + "execute is only in a comment\n"), [])
