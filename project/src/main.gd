@@ -1,5 +1,5 @@
 extends Control
-## Main scene stub: starts the service client and shows the hello result or a clear error.
+## Starts the service, manager screens and game launch handoff.
 ##
 ## Command-line arguments (before or after "--"):
 ##   --eawr-mods-service <exe>   path of eawr_mods_service; absent means the "service not found" state
@@ -12,14 +12,21 @@ var _client: ModsServiceClient = ModsServiceClient.new()
 var _quit_after_frames: int = -1
 var _frames: int = 0
 var _replaying: bool = false
+var _model: ManagerModel = null
+var _launcher: GameLauncher = null
 
 @onready var _status_label: Label = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
+@onready var _manager: ManagerScreen = %Manager
 
 
 func _ready() -> void:
 	get_window().title = WINDOW_TITLE
 	var arguments: Dictionary = _parse_arguments()
+	_launcher = GameLauncher.new(arguments)
+	_model = ManagerModel.new(_client)
+	_manager.bind(_model)
+	_model.play_requested.connect(_play)
 	_quit_after_frames = int(str(arguments.get("--quit-after-frames", "-1")))
 	_client.state_changed.connect(_on_state_changed)
 	var replay_path: String = str(arguments.get("--eawr-mods-replay", ""))
@@ -60,6 +67,7 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 			if _client.error_code == ServiceProtocol.ERR_SERVICE_NOT_FOUND:
 				title = "Transcript not found" if _replaying else "Service not found"
 			_show("error", title, "%s: %s" % [_client.error_code, _client.error_message])
+			_model.show_error("%s: %s" % [_client.error_code, _client.error_message])
 
 
 func _show_hello(result: Dictionary) -> void:
@@ -69,6 +77,18 @@ func _show_hello(result: Dictionary) -> void:
 		str(result.get("service_version", "?")), str(result.get("engine_build", "?")),
 		str(result.get("game_release", "?")), str(protocol.get("major", "?")), str(protocol.get("minor", "?"))]
 	_show("ready", "Connected to the EAWR mods service", details)
+	if _client.has_capability("game.find"):
+		_model.begin(str(_launcher.options.get("--eawr-game-root", "")))
+	else:
+		_model.show_error("This EAWR service does not support manager screens yet.")
+
+
+func _play(profile: Dictionary, game_root: String) -> void:
+	if not _launcher.play(profile, game_root):
+		_model.show_error(_launcher.error_message)
+	elif _launcher.should_quit:
+		_client.shutdown()
+		get_tree().quit(0)
 
 
 func _show(state_word: String, title: String, details: String) -> void:
@@ -83,6 +103,6 @@ static func _parse_arguments() -> Dictionary:
 	var parsed: Dictionary = {}
 	for index: int in all_arguments.size() - 1:
 		var key: String = all_arguments[index]
-		if key.begins_with("--eawr-mods-") or key == "--quit-after-frames":
+		if key.begins_with("--eawr-") or key == "--quit-after-frames":
 			parsed[key] = all_arguments[index + 1]
 	return parsed

@@ -55,11 +55,13 @@ In practice:
 
 ## Processes, files and network
 
-- Only `project/src/service/pipe_transport.gd` starts processes (lint). It starts the service without a console
-  window.
+- Process creation is limited to `project/src/service/pipe_transport.gd` (the service) and
+  `project/src/manager/game_launcher.gd` (the game). Both start without a console window (lint).
 - Network classes are allowed only under `project/src/workshop/`, which will hold the opt-in Workshop lookups
   (lint). Nothing in the launcher opens a connection by default.
 - The launcher writes only under Godot's user-data folder, and never a profile file: it asks the service to save.
+- The launch-loop handoff writes only the next-action path supplied by the launcher (in launcher user data),
+  using a temporary file and rename. It never writes under a game or mod root.
 - No absolute paths, user names or machine names in tracked files (lint).
 
 ## Tests

@@ -48,6 +48,13 @@ class LintTest(unittest.TestCase):
         self.assertEqual(len(findings), 1)
         self.assertIn("cap", findings[0])
 
+    def test_mojibake_and_bom(self) -> None:
+        for rel in ("project/src/x.gd", "project/main.tscn", "README.md"):
+            for sequence in ("\u00e2\u20ac\u201d", "\u00c2\u00b7", "\u00c3\u00a9"):
+                self.assertIn("mojibake", text_findings(rel, sequence)[0])
+            self.assertIn("BOM", text_findings(rel, "\ufefftext")[0])
+            self.assertEqual(text_findings(rel, "Plain text - safe | done..."), [])
+
     def test_absolute_paths(self) -> None:
         drive = "D" + ":" + "\\" + "games"
         home = "/" + "home" + "/" + "someone"
@@ -61,10 +68,11 @@ class LintTest(unittest.TestCase):
         self.assertEqual(len(text_findings("README.md", f"host-{word}-x\n")), 1)
         self.assertEqual(text_findings("README.md", "built on a build host\n"), [])
 
-    def test_process_start_only_in_pipe_transport(self) -> None:
+    def test_process_start_only_in_named_adapters(self) -> None:
         line = "var pid: int = OS." + "create_process(path, [])\n"
         self.assertEqual(len(text_findings("project/src/main.gd", line)), 1)
         self.assertEqual(text_findings("project/src/service/pipe_transport.gd", line), [])
+        self.assertEqual(text_findings("project/src/manager/game_launcher.gd", line), [])
         call = "OS." + "execute_with_pipe(path, [])\n"
         self.assertEqual(len(text_findings("project/src/x.gd", call)), 1)
         self.assertEqual(text_findings("project/src/x.gd", "# OS." + "execute is only in a comment\n"), [])

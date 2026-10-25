@@ -1,0 +1,320 @@
+class_name ManagerModel
+extends RefCounted
+## Presentation state over finished service rows. No discovery or dependency resolution here.
+
+signal changed()
+signal play_requested(profile: Dictionary, game_root: String)
+
+var client: ModsServiceClient
+var game: Dictionary = {}
+var records: Array[Dictionary] = []
+var discovery_warnings: Array[Dictionary] = []
+var profiles: Array[Dictionary] = []
+var selected: Dictionary = {}
+var selected_status: String = "unknown"
+var layer_rows: Array[Dictionary] = []
+var banner: String = ""
+var first_run: bool = false
+var busy: bool = false
+var loaded: bool = false
+var game_checked: bool = false
+var discovery_complete: bool = false
+## Deterministic ids for transcript tests; production uses random ids independent of names.
+var profile_id_factory: Callable = Callable()
+var _requests: Dictionary = {}
+var _creation_queue: Array[Dictionary] = []
+var _play_after_save: bool = false
+var _preferred_id: String = ""
+var _skipped: bool = false
+var _batch_saved: int = 0
+var _pending_error: String = ""
+
+
+func _init(service: ModsServiceClient) -> void:
+	client = service
+	client.response_received.connect(_response)
+	client.request_failed.connect(_failed)
+	client.service_reported.connect(_reported)
+	client.state_changed.connect(_state_changed)
+
+
+func begin(hint: String = "") -> void:
+	banner = ""
+	busy = true
+	loaded = false
+	game_checked = false
+	discovery_complete = false
+	_send("game.find", {} if hint.is_empty() else {"hint": hint})
+
+
+func refresh() -> void:
+	if busy:
+		return
+	banner = ""
+	busy = true
+	discovery_complete = false
+	records.clear()
+	discovery_warnings.clear()
+	_send("mods.discover")
+	changed.emit()
+
+
+func suggestions() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	for record: Dictionary in records:
+		if str(record.get("role")) == "playable":
+			items.append({"name": str(record.get("alias", "")) if record.get("alias") is String and not str(record.get("alias")).is_empty()
+				else str(record.get("name", "")), "leaf": str(record.get("key", ""))})
+	items.append({"name": "Unmodded FoC", "leaf": ""})
+	return items
+
+
+func skip() -> void:
+	_skipped = true
+	first_run = false
+	changed.emit()
+
+
+func create(items: Array[Dictionary]) -> void:
+	if busy or items.is_empty():
+		return
+	banner = ""
+	busy = true
+	_batch_saved = 0
+	_creation_queue = items.duplicate(true)
+	_create_next()
+	changed.emit()
+
+
+func select_profile(id: String) -> void:
+	if busy:
+		return
+	banner = ""
+	_preferred_id = id
+	busy = true
+	selected = {}
+	selected_status = "unknown"
+	layer_rows.clear()
+	_send("profile.load", {"id": id})
+	changed.emit()
+
+
+func copy_profile(name: String) -> void:
+	if busy or selected.is_empty():
+		return
+	var copy: Dictionary = selected.duplicate(true)
+	copy["id"] = _new_id()
+	copy["name"] = name
+	_save(copy)
+
+
+func rename_profile(name: String) -> void:
+	if busy or selected.is_empty() or name.strip_edges().is_empty():
+		return
+	var copy: Dictionary = selected.duplicate(true)
+	copy["name"] = name.strip_edges()
+	_save(copy)
+
+
+func delete_profile() -> void:
+	if busy or selected.is_empty():
+		return
+	banner = ""
+	busy = true
+	_send("profile.delete", {"id": str(selected.get("id", ""))})
+	changed.emit()
+
+
+func save_launch(mode: String, render_thread: String, fps: int, play: bool = false) -> void:
+	if busy or selected.is_empty():
+		return
+	if play and not can_play():
+		show_error("This profile cannot play until the game and all its layers are available.")
+		return
+	var copy: Dictionary = selected.duplicate(true)
+	copy["launch"] = {"mode": mode, "render_thread": render_thread, "frame_rate_limit": fps}
+	_play_after_save = play
+	_save(copy)
+
+
+func can_play() -> bool:
+	return client.state == ModsServiceClient.State.READY and loaded and not busy \
+		and not selected.is_empty() and not game_root().is_empty() \
+		and selected_status == "ok"
+
+
+func game_root() -> String:
+	var root: Variant = game.get("root")
+	return root if root is String else ""
+
+
+func _state_changed(_state: ModsServiceClient.State) -> void:
+	changed.emit()
+
+
+func _reported(code: String, message: String) -> void:
+	show_error("%s: %s" % [code, message])
+
+
+func show_error(message: String) -> void:
+	banner = message
+	changed.emit()
+
+
+func _save(profile: Dictionary) -> void:
+	banner = ""
+	busy = true
+	_send("profile.save", {"profile": profile})
+	changed.emit()
+
+
+func _send(method: String, params: Dictionary = {}) -> void:
+	if client.state != ModsServiceClient.State.READY:
+		_failed(-1, method, "Not connected", "The EAWR service is not connected.")
+		return
+	if not client.has_capability(method):
+		_failed(-1, method, "Unavailable", "This EAWR service does not support %s yet." % method)
+		return
+	var id: int = client.request(method, params)
+	if id > 0:
+		_requests[id] = params
+	else:
+		_failed(id, method, client.error_code, client.error_message)
+
+
+func _response(id: int, method: String, result: Dictionary) -> void:
+	var params: Dictionary = object(_requests.get(id))
+	_requests.erase(id)
+	match method:
+		"game.find":
+			game = result
+			game_checked = true
+			records.clear()
+			discovery_warnings.clear()
+			_send("mods.discover")
+		"mods.discover":
+			records.append_array(rows(result.get("records")))
+			discovery_warnings.append_array(rows(result.get("warnings")))
+			if result.get("next_cursor") != null:
+				_send(method, {"cursor": str(result["next_cursor"])})
+			else:
+				discovery_complete = true
+				profiles.clear()
+				_send("profile.list")
+		"profile.list":
+			profiles.append_array(rows(result.get("profiles")))
+			if result.get("next_cursor") != null:
+				_send(method, {"cursor": str(result["next_cursor"])})
+			else:
+				loaded = true
+				busy = false
+				first_run = profiles.is_empty() and not _skipped
+				if not profiles.is_empty():
+					var pick: String = str(profiles[0].get("id", ""))
+					for profile: Dictionary in profiles:
+						if str(profile.get("id", "")) == _preferred_id:
+							pick = _preferred_id
+					select_profile(pick)
+		"profile.load":
+			selected = object(result.get("profile"))
+			selected_status = str(result.get("status", "unknown"))
+			layer_rows = rows(result.get("rows"))
+			busy = false
+		"chain.resolve":
+			var item: Dictionary = _creation_queue[0]
+			var profile: Dictionary = _new_profile(str(item.get("name", "")))
+			# The service returns the complete leaf-first chain. Preserve it exactly.
+			profile["layers"] = rows(result.get("layers"))
+			_send("profile.save", {"profile": profile})
+		"profile.save":
+			selected = object(result.get("profile"))
+			_preferred_id = str(selected.get("id", ""))
+			if _play_after_save:
+				_play_after_save = false
+				busy = false
+				play_requested.emit(selected, game_root())
+			elif not _creation_queue.is_empty():
+				_batch_saved += 1
+				_creation_queue.pop_front()
+				_create_next()
+			else:
+				profiles.clear()
+				_send("profile.list")
+		"profile.delete":
+			selected = {}
+			layer_rows.clear()
+			_preferred_id = ""
+			profiles.clear()
+			_send("profile.list")
+	if method == "profile.load" and str(selected.get("id", "")) != str(params.get("id", "")):
+		show_error("The service returned a different profile than requested.")
+		selected = {}
+	if not busy and not _pending_error.is_empty():
+		banner = _pending_error
+		_pending_error = ""
+	changed.emit()
+
+
+func _create_next() -> void:
+	if _creation_queue.is_empty():
+		_skipped = true
+		profiles.clear()
+		_send("profile.list")
+		return
+	var item: Dictionary = _creation_queue[0]
+	var leaf: String = str(item.get("leaf", ""))
+	if leaf.is_empty():
+		_send("profile.save", {"profile": _new_profile(str(item.get("name", "Unmodded FoC")))})
+	else:
+		var hints: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/known-chains.json"))
+		if not hints is Dictionary:
+			_failed(-1, "chain.resolve", "Invalid hints", "The shipped known-chain hints could not be read.")
+			return
+		_send("chain.resolve", {"leaf": leaf, "known_chains": object(hints), "edges": []})
+
+
+func _failed(id: int, method: String, code: String, message: String) -> void:
+	_requests.erase(id)
+	var error: String = "%s - %s: %s" % [method, code, message]
+	var recover_batch: bool = not _creation_queue.is_empty() and _batch_saved > 0 \
+		and client.state == ModsServiceClient.State.READY and client.has_capability("profile.list")
+	_creation_queue.clear()
+	_batch_saved = 0
+	_play_after_save = false
+	if recover_batch:
+		_pending_error = error
+		profiles.clear()
+		busy = true
+		_send("profile.list")
+		return
+	busy = false
+	if not _pending_error.is_empty():
+		error = _pending_error + " | " + error
+		_pending_error = ""
+	show_error(error)
+
+
+func _new_id() -> String:
+	if profile_id_factory.is_valid():
+		var id: String = profile_id_factory.call()
+		return id
+	return "profile-" + Crypto.new().generate_random_bytes(16).hex_encode()
+
+
+func _new_profile(name: String) -> Dictionary:
+	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
+	return {"id": _new_id(), "name": name, "layers": []}
+
+
+static func object(value: Variant) -> Dictionary:
+	return value if value is Dictionary else {}
+
+
+static func rows(value: Variant) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if value is Array:
+		var array: Array = value
+		for item: Variant in array:
+			if item is Dictionary:
+				result.append(item)
+	return result

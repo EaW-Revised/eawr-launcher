@@ -1,0 +1,210 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/manager/manager_screen.gd" id="1"]
+
+[node name="Manager" type="VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("1")
+theme_override_constants/separation = 12
+
+[node name="Game" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+text = "Forces of Corruption: finding installation…"
+
+[node name="Installed" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Counts" type="Label" parent="Installed"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "All installed: discovering…"
+
+[node name="Refresh" type="Button" parent="Installed"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Refresh"
+
+[node name="Banner" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Warnings" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="FirstRun" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Title" type="Label" parent="FirstRun"]
+layout_mode = 2
+text = "Suggested profiles — select the ones you want to create"
+
+[node name="Suggested" type="Tree" parent="FirstRun"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+columns = 2
+column_titles_visible = true
+hide_root = true
+
+[node name="Actions" type="HBoxContainer" parent="FirstRun"]
+layout_mode = 2
+
+[node name="Create" type="Button" parent="FirstRun/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Create selected profiles"
+
+[node name="Skip" type="Button" parent="FirstRun/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Skip, I'll build my own"
+
+[node name="ProfilesAndPlay" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="Sidebar" type="VBoxContainer" parent="ProfilesAndPlay"]
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+
+[node name="Title" type="Label" parent="ProfilesAndPlay/Sidebar"]
+layout_mode = 2
+text = "PROFILES"
+
+[node name="Profiles" type="ItemList" parent="ProfilesAndPlay/Sidebar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="CreateActions" type="HBoxContainer" parent="ProfilesAndPlay/Sidebar"]
+layout_mode = 2
+
+[node name="New" type="Button" parent="ProfilesAndPlay/Sidebar/CreateActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "New"
+
+[node name="Copy" type="Button" parent="ProfilesAndPlay/Sidebar/CreateActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Copy"
+
+[node name="EditActions" type="HBoxContainer" parent="ProfilesAndPlay/Sidebar"]
+layout_mode = 2
+
+[node name="Rename" type="Button" parent="ProfilesAndPlay/Sidebar/EditActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Rename"
+
+[node name="Delete" type="Button" parent="ProfilesAndPlay/Sidebar/EditActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Delete profile"
+
+[node name="Details" type="VBoxContainer" parent="ProfilesAndPlay"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ProfileName" type="Label" parent="ProfilesAndPlay/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Select a profile"
+
+[node name="Layers" type="Tree" parent="ProfilesAndPlay/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+columns = 3
+column_titles_visible = true
+hide_root = true
+
+[node name="Settings" type="HBoxContainer" parent="ProfilesAndPlay/Details"]
+layout_mode = 2
+
+[node name="ModeLabel" type="Label" parent="ProfilesAndPlay/Details/Settings"]
+layout_mode = 2
+text = "Mode"
+
+[node name="Mode" type="OptionButton" parent="ProfilesAndPlay/Details/Settings"]
+unique_name_in_owner = true
+layout_mode = 2
+item_count = 1
+selected = 0
+popup/item_0/text = "Front end"
+popup/item_0/id = 0
+
+[node name="RenderLabel" type="Label" parent="ProfilesAndPlay/Details/Settings"]
+layout_mode = 2
+text = "Render thread"
+
+[node name="RenderThread" type="OptionButton" parent="ProfilesAndPlay/Details/Settings"]
+unique_name_in_owner = true
+layout_mode = 2
+item_count = 2
+selected = 0
+popup/item_0/text = "Safe"
+popup/item_0/id = 0
+popup/item_1/text = "Separate"
+popup/item_1/id = 1
+
+[node name="FPSLabel" type="Label" parent="ProfilesAndPlay/Details/Settings"]
+layout_mode = 2
+text = "FPS"
+tooltip_text = "Applies from the next game version through the saved profile."
+
+[node name="FPS" type="SpinBox" parent="ProfilesAndPlay/Details/Settings"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = -1.0
+max_value = 1000.0
+allow_greater = true
+value = 120.0
+
+[node name="FPSNote" type="Label" parent="ProfilesAndPlay/Details"]
+layout_mode = 2
+text = "FPS applies from the next game version (0 = unlimited, -1 = display refresh)."
+autowrap_mode = 3
+
+[node name="SaveLaunch" type="Button" parent="ProfilesAndPlay/Details"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save launch settings"
+
+[node name="Play" type="Button" parent="ProfilesAndPlay/Details"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "PLAY"
+
+[node name="ProfileDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+size = Vector2i(420, 180)
+
+[node name="Form" type="VBoxContainer" parent="ProfileDialog"]
+
+[node name="NameLabel" type="Label" parent="ProfileDialog/Form"]
+text = "Profile name"
+
+[node name="NameInput" type="LineEdit" parent="ProfileDialog/Form"]
+unique_name_in_owner = true
+placeholder_text = "Profile name"
+
+[node name="Leaf" type="OptionButton" parent="ProfileDialog/Form"]
+unique_name_in_owner = true
+
+[node name="DeleteDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Delete profile"
