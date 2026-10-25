@@ -1,2 +1,80 @@
 # eawr-launcher
-Mod manager and launcher for Empire at War Revised (profiles, load order, conflicts, Workshop). Design spec lives in the game repo for now.
+
+The mod manager and launcher for Empire at War Revised (EAWR): profiles, load order, file conflicts, the
+record view and Workshop hand-off. It is a Godot 4.7.2 project with typed GDScript screens, and it runs on the
+same Godot runtime the game ships.
+
+## Relation to the game repository
+
+The game repository owns everything whose answer must equal the engine's: mod discovery, chain resolution,
+the profile file format, the load check, file and record indexes and identity codes. It exposes them through
+`eawr_mods_service`, a local process the launcher starts and talks to over stdin and stdout (JSON lines).
+
+- **The protocol is the only contract.** The launcher holds no C++, parses no game data and never writes a
+  profile file itself; it shows the finished rows the service returns. The wire format is
+  `docs/mods-service-protocol.md` in the game repository (`eawr-mods-protocol` 1.x).
+- **Releases are pinned in pairs.** This repository releases a project zip with a manifest and SHA-256. The game
+  release pins one launcher artifact by version and digest, bundles it as `launcher/`, and starts it with
+  `--path launcher`. Players always get a launcher and a service that were tested together.
+- The design is `docs/design/mod-manager.md` in the game repository.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `project/` | The Godot project. This folder is what the release zips. |
+| `project/main.tscn`, `project/src/main.gd` | The main scene: starts the service client and shows the result. |
+| `project/src/service/` | `ModsServiceClient`, the `ServiceTransport` interface, `PipeTransport` (real service), `ReplayTransport` (fake service from a transcript), protocol constants. |
+| `project/theme/` | The UI theme. |
+| `project/data/known-chains.json` | Reviewed Workshop chains (ids and names only); format in `known-chains.schema.md`. |
+| `project/tests/` | GDScript tests (`test_*.gd`), the runner scene and `transcripts/`. Not shipped. |
+| `tools/` | `lint.py`, `run_tests.py`, `release.py` and their own tests (Python 3, standard library only). |
+| `docs/gdscript-style.md` | The GDScript rules. |
+
+## Running
+
+The main scene takes these arguments (after `--`):
+
+- `--eawr-mods-service <exe>`: the service to start. Without it the launcher shows "Service not found".
+- `--eawr-mods-replay <transcript.jsonl>`: replay a transcript instead of running a service (tests, demos).
+- `--quit-after-frames <n>`: quit with exit code 0 after `n` frames (headless smoke test).
+
+```sh
+<godot> --path project -- --eawr-mods-service <path to eawr_mods_service>
+```
+
+## Lint, test, release
+
+All three need only Python 3 and, for the Godot steps, the Godot 4.7.2 console binary (`--godot <exe>` or the
+environment variable `EAWR_GODOT`). Godot always runs headless.
+
+```sh
+python tools/lint.py --godot <godot>         # text rules + Godot compile of every script
+python tools/run_tests.py --godot <godot>    # tool tests, GDScript tests, smoke runs of the main scene
+python tools/release.py --version 0.1.0      # out/release/: zip, zip.sha256, manifest.json
+```
+
+- `lint.py` prints one line per finding and exits 1 if there is any. `--no-godot` runs the text rules only.
+- `run_tests.py` prints `PASS`/`FAIL` per test and a `SUMMARY {json}` line, and exits 1 on any failure.
+- `release.py` requires `--version` to equal `config/version` in `project.godot`. The zip is deterministic:
+  the same tree gives the same SHA-256.
+
+There are no hosted CI workflows; the scripts run on our own machines.
+
+## Transcripts
+
+A transcript (`*.jsonl`) is a recorded session between a client and the service, one `{"dir", "msg"}` object
+per line. The game repository records them from the real service; this repository copies them into
+`project/tests/transcripts/` unchanged. Hand-written ones are drafts and say so in their first line:
+`{"dir": "meta", "msg": {"draft": true, "protocol": "1.0"}}`. `hello.jsonl` is such a draft until the recorded
+one replaces it.
+
+## Clean room
+
+This is our own code and text. It borrows ideas about what a mod manager should show, never code, text, data
+formats or screens from other mod tools. Do not paste text from other tools, their documentation or Workshop
+pages into this repository.
+
+## Licence
+
+Not chosen yet; see `LICENSE`.

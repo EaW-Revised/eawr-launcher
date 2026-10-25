@@ -1,0 +1,88 @@
+extends Control
+## Main scene stub: starts the service client and shows the hello result or a clear error.
+##
+## Command-line arguments (before or after "--"):
+##   --eawr-mods-service <exe>   path of eawr_mods_service; absent means the "service not found" state
+##   --eawr-mods-replay <jsonl>  replay a transcript instead of starting the service (tests, demos)
+##   --quit-after-frames <n>     quit with exit code 0 after n frames (headless smoke test)
+
+const WINDOW_TITLE: String = "EAWR Mods"
+
+var _client: ModsServiceClient = ModsServiceClient.new()
+var _quit_after_frames: int = -1
+var _frames: int = 0
+var _replaying: bool = false
+
+@onready var _status_label: Label = %StatusLabel
+@onready var _details_label: Label = %DetailsLabel
+
+
+func _ready() -> void:
+	get_window().title = WINDOW_TITLE
+	var arguments: Dictionary = _parse_arguments()
+	_quit_after_frames = int(str(arguments.get("--quit-after-frames", "-1")))
+	_client.state_changed.connect(_on_state_changed)
+	var replay_path: String = str(arguments.get("--eawr-mods-replay", ""))
+	var service_path: String = str(arguments.get("--eawr-mods-service", ""))
+	if not replay_path.is_empty():
+		_replaying = true
+		_client.start(ReplayTransport.from_file(replay_path))
+	elif not service_path.is_empty():
+		_client.start(PipeTransport.new(service_path))
+	else:
+		_show("service not found", "Service not found",
+			"No EAWR mods service was given. Start EAWR Mods from EAWR so it can find the service.")
+
+
+func _process(_delta: float) -> void:
+	_client.poll()
+	PipeTransport.reap_exited()
+	_frames += 1
+	if _quit_after_frames >= 0 and _frames >= _quit_after_frames:
+		_client.shutdown()
+		get_tree().quit(0)
+
+
+func _exit_tree() -> void:
+	_client.shutdown()
+
+
+func _on_state_changed(new_state: ModsServiceClient.State) -> void:
+	match new_state:
+		ModsServiceClient.State.CONNECTING:
+			_show("connecting", "Connecting to the EAWR mods service...", "")
+		ModsServiceClient.State.READY:
+			_show_hello(_client.hello_result)
+		ModsServiceClient.State.INCOMPATIBLE:
+			_show("incompatible", "This launcher and EAWR do not match", _client.error_message)
+		ModsServiceClient.State.FAILED:
+			var title: String = "The EAWR mods service could not be used"
+			if _client.error_code == ServiceProtocol.ERR_SERVICE_NOT_FOUND:
+				title = "Transcript not found" if _replaying else "Service not found"
+			_show("error", title, "%s: %s" % [_client.error_code, _client.error_message])
+
+
+func _show_hello(result: Dictionary) -> void:
+	var protocol_value: Variant = result.get("protocol", {})
+	var protocol: Dictionary = protocol_value if protocol_value is Dictionary else {}
+	var details: String = "Service %s, engine build %s, game release %s, protocol %s.%s" % [
+		str(result.get("service_version", "?")), str(result.get("engine_build", "?")),
+		str(result.get("game_release", "?")), str(protocol.get("major", "?")), str(protocol.get("minor", "?"))]
+	_show("ready", "Connected to the EAWR mods service", details)
+
+
+func _show(state_word: String, title: String, details: String) -> void:
+	_status_label.text = title
+	_details_label.text = details
+	print("eawr-mods: state=%s %s" % [state_word, details])
+
+
+static func _parse_arguments() -> Dictionary:
+	var all_arguments: PackedStringArray = OS.get_cmdline_args()
+	all_arguments.append_array(OS.get_cmdline_user_args())
+	var parsed: Dictionary = {}
+	for index: int in all_arguments.size() - 1:
+		var key: String = all_arguments[index]
+		if key.begins_with("--eawr-mods-") or key == "--quit-after-frames":
+			parsed[key] = all_arguments[index + 1]
+	return parsed
