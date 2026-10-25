@@ -5,10 +5,13 @@ extends VBoxContainer
 var model: ManagerModel
 var _dialog_action: String = ""
 var _suggestions: Array[Dictionary] = []
+var _dialog_suggestions: Array[Dictionary] = []
+var _launch_profile_id: String = ""
 
 @onready var _game: Label = %Game
 @onready var _counts: Label = %Counts
 @onready var _banner: Label = %Banner
+@onready var _warnings: Label = %Warnings
 @onready var _first: VBoxContainer = %FirstRun
 @onready var _main: HBoxContainer = %ProfilesAndPlay
 @onready var _suggested: Tree = %Suggested
@@ -42,6 +45,9 @@ func bind(state: ManagerModel) -> void:
 	_dialog.confirmed.connect(_confirm_edit)
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
 	_button("Play").pressed.connect(func() -> void: _save_launch(true))
+	_suggested.set_column_title(0, "Suggested profile")
+	_suggested.set_column_title(1, "Leaf key")
+	_suggested.item_edited.connect(_update_create)
 	_layers.set_column_title(0, "Layers (leaf first)")
 	_layers.set_column_title(1, "Why")
 	_layers.set_column_title(2, "State")
@@ -53,18 +59,29 @@ func render() -> void:
 		return
 	_game.text = "Forces of Corruption: " + ("found (%s)" % str(model.game.get("kind", "other"))
 		if not model.game_root().is_empty() else "not found")
+	if not model.game_checked:
+		var state: ModsServiceClient.State = model.client.state
+		var status: String = "checking..."
+		if state == ModsServiceClient.State.CONNECTING:
+			status = "connecting to service..."
+		elif state != ModsServiceClient.State.READY:
+			status = "unknown (service not connected)"
+		_game.text = "Forces of Corruption: " + status
 	var diagnostics: Array[Dictionary] = ManagerModel.rows(model.game.get("diagnostics"))
 	for diagnostic: Dictionary in diagnostics:
-		_game.text += " â€” %s: %s" % [str(diagnostic.get("code", "")), str(diagnostic.get("message", ""))]
+		_game.text += " - %s: %s" % [str(diagnostic.get("code", "")), str(diagnostic.get("message", ""))]
 	var counts: Dictionary = {"workshop": 0, "mods-folder": 0, "manual": 0}
 	for record: Dictionary in model.records:
 		var kind: String = str(record.get("kind", "manual"))
 		counts[kind] = int(str(counts.get(kind, 0))) + 1
-	_counts.text = "All installed: Workshop %s Â· Mods folder %s Â· Manual %s%s" % [
+	_counts.text = "All installed: Workshop %s | Mods folder %s | Manual %s%s" % [
 		str(counts["workshop"]), str(counts["mods-folder"]), str(counts["manual"]),
-		" â€” Workingâ€¦" if model.busy else ""]
+		" - Working..." if model.busy else ""]
+	if not model.discovery_complete:
+		_counts.text = "All installed: discovering..." if model.client.state == ModsServiceClient.State.READY else "All installed: unknown"
 	_banner.text = model.banner
 	_banner.visible = not model.banner.is_empty()
+	_render_warnings()
 	_first.visible = model.loaded and model.first_run
 	_main.visible = model.loaded and not model.first_run
 	_button("Refresh").disabled = model.busy
@@ -75,8 +92,10 @@ func render() -> void:
 	for button_name: String in ["Copy", "Rename", "Delete", "SaveLaunch"]:
 		var button: Button = get_node("%" + button_name) as Button
 		button.disabled = model.busy or model.selected.is_empty()
-	_button("New").disabled = model.busy
-	_button("Create").disabled = model.busy or model.game_root().is_empty()
+	_button("New").disabled = model.busy or model.game_root().is_empty()
+	_update_create()
+	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
+	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Skip").disabled = model.busy
 	_button("Play").disabled = not model.can_play()
 	_mode.disabled = model.busy or model.selected.is_empty()
@@ -105,7 +124,7 @@ func _render_profiles() -> void:
 	_profiles.clear()
 	var selected_id: String = str(model.selected.get("id", ""))
 	for profile: Dictionary in model.profiles:
-		var index: int = _profiles.add_item("%s â€” %s" % [str(profile.get("name", "")), str(profile.get("status", "unknown"))])
+		var index: int = _profiles.add_item("%s - %s" % [str(profile.get("name", "")), str(profile.get("status", "unknown"))])
 		if str(profile.get("id", "")) == selected_id:
 			_profiles.select(index)
 	_heading.text = str(model.selected.get("name", "Select or create a profile"))
@@ -116,10 +135,13 @@ func _render_profiles() -> void:
 			str(layer.get("why", "unknown")), str(layer.get("state", "unknown")))
 	_add_layer(root, "Forces of Corruption", "always last (fixed)", "base game")
 	_add_layer(root, "Empire at War", "always last (fixed)", "base game")
-	var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
-	_mode.select(0)
-	_render.select(1 if str(launch.get("render_thread", "safe")) == "separate" else 0)
-	_fps.value = float(str(launch.get("frame_rate_limit", 120)))
+	# Changes to counts, errors or the same profile must not discard the editor's draft.
+	if not selected_id.is_empty() and selected_id != _launch_profile_id:
+		_launch_profile_id = selected_id
+		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
+		_mode.select(0)
+		_render.select(1 if str(launch.get("render_thread")) == "separate" else 0)
+		_fps.value = float(str(launch.get("frame_rate_limit")))
 
 
 func _add_layer(root: TreeItem, name_text: String, why: String, state: String) -> void:
@@ -147,8 +169,8 @@ func _edit(action: String) -> void:
 	_name.text = "" if action == "New" else str(model.selected.get("name", "")) + (" copy" if action == "Copy" else "")
 	_leaf.visible = action == "New"
 	_leaf.clear()
-	_suggestions = model.suggestions()
-	for item: Dictionary in _suggestions:
+	_dialog_suggestions = model.suggestions()
+	for item: Dictionary in _dialog_suggestions:
 		_leaf.add_item(str(item.get("name", "")))
 	_dialog.popup_centered()
 	_name.grab_focus()
@@ -161,7 +183,7 @@ func _confirm_edit() -> void:
 		return
 	match _dialog_action:
 		"New":
-			var item: Dictionary = _suggestions[_leaf.selected].duplicate()
+			var item: Dictionary = _dialog_suggestions[_leaf.selected].duplicate()
 			item["name"] = name_text
 			model.create([item])
 		"Copy": model.copy_profile(name_text)
@@ -199,3 +221,26 @@ func _focus_order() -> void:
 
 func _button(node_name: String) -> Button:
 	return get_node("%" + node_name) as Button
+
+
+func _render_warnings() -> void:
+	var messages: PackedStringArray = PackedStringArray()
+	for warning: Dictionary in model.discovery_warnings:
+		messages.append("%s: %s" % [str(warning.get("code", "")), str(warning.get("message", ""))])
+	for record: Dictionary in model.records:
+		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
+			messages.append("%s - %s: %s" % [str(record.get("name", "")),
+				str(warning.get("code", "")), str(warning.get("message", ""))])
+	_warnings.text = "\n".join(messages)
+	_warnings.visible = not messages.is_empty()
+
+
+func _update_create() -> void:
+	var any_selected: bool = false
+	var root: TreeItem = _suggested.get_root()
+	if root != null:
+		var row: TreeItem = root.get_first_child()
+		while row != null:
+			any_selected = any_selected or row.is_checked(0)
+			row = row.get_next()
+	_button("Create").disabled = model.busy or model.game_root().is_empty() or not any_selected

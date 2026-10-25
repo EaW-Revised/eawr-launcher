@@ -117,6 +117,12 @@ def word_digest(word: str) -> str:
 
 def check_text(rel: str, text: str, findings: list[str]) -> None:
     lines = text.split("\n")
+    if rel.endswith((".gd", ".tscn", ".md")):
+        if text.startswith("\ufeff"):
+            findings.append(f"{rel}:1: UTF-8 BOM is not allowed")
+        for number, line in enumerate(lines, start=1):
+            if re.search(r"\u00e2\u20ac|\u00c2|\u00c3", line):
+                findings.append(f"{rel}:{number}: probable UTF-8 mojibake")
     if rel.endswith(".gd") and len(lines) > GD_MAX_LINES:
         findings.append(f"{rel}:1: {len(lines)} lines, the cap for .gd files is {GD_MAX_LINES}")
     if rel.startswith("tools/") and rel.endswith(".py") and len(lines) > PY_MAX_LINES:

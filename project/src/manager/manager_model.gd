@@ -8,6 +8,7 @@ signal play_requested(profile: Dictionary, game_root: String)
 var client: ModsServiceClient
 var game: Dictionary = {}
 var records: Array[Dictionary] = []
+var discovery_warnings: Array[Dictionary] = []
 var profiles: Array[Dictionary] = []
 var selected: Dictionary = {}
 var selected_status: String = "unknown"
@@ -16,6 +17,8 @@ var banner: String = ""
 var first_run: bool = false
 var busy: bool = false
 var loaded: bool = false
+var game_checked: bool = false
+var discovery_complete: bool = false
 ## Deterministic ids for transcript tests; production uses random ids independent of names.
 var profile_id_factory: Callable = Callable()
 var _requests: Dictionary = {}
@@ -23,6 +26,8 @@ var _creation_queue: Array[Dictionary] = []
 var _play_after_save: bool = false
 var _preferred_id: String = ""
 var _skipped: bool = false
+var _batch_saved: int = 0
+var _pending_error: String = ""
 
 
 func _init(service: ModsServiceClient) -> void:
@@ -30,12 +35,15 @@ func _init(service: ModsServiceClient) -> void:
 	client.response_received.connect(_response)
 	client.request_failed.connect(_failed)
 	client.service_reported.connect(_reported)
+	client.state_changed.connect(_state_changed)
 
 
 func begin(hint: String = "") -> void:
 	banner = ""
 	busy = true
 	loaded = false
+	game_checked = false
+	discovery_complete = false
 	_send("game.find", {} if hint.is_empty() else {"hint": hint})
 
 
@@ -44,7 +52,9 @@ func refresh() -> void:
 		return
 	banner = ""
 	busy = true
+	discovery_complete = false
 	records.clear()
+	discovery_warnings.clear()
 	_send("mods.discover")
 	changed.emit()
 
@@ -53,7 +63,7 @@ func suggestions() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	for record: Dictionary in records:
 		if str(record.get("role")) == "playable":
-			items.append({"name": str(record.get("alias", "")) if record.get("alias") != null
+			items.append({"name": str(record.get("alias", "")) if record.get("alias") is String and not str(record.get("alias")).is_empty()
 				else str(record.get("name", "")), "leaf": str(record.get("key", ""))})
 	items.append({"name": "Unmodded FoC", "leaf": ""})
 	return items
@@ -70,6 +80,7 @@ func create(items: Array[Dictionary]) -> void:
 		return
 	banner = ""
 	busy = true
+	_batch_saved = 0
 	_creation_queue = items.duplicate(true)
 	_create_next()
 	changed.emit()
@@ -137,6 +148,10 @@ func game_root() -> String:
 	return root if root is String else ""
 
 
+func _state_changed(_state: ModsServiceClient.State) -> void:
+	changed.emit()
+
+
 func _reported(code: String, message: String) -> void:
 	show_error("%s: %s" % [code, message])
 
@@ -154,6 +169,9 @@ func _save(profile: Dictionary) -> void:
 
 
 func _send(method: String, params: Dictionary = {}) -> void:
+	if client.state != ModsServiceClient.State.READY:
+		_failed(-1, method, "Not connected", "The EAWR service is not connected.")
+		return
 	if not client.has_capability(method):
 		_failed(-1, method, "Unavailable", "This EAWR service does not support %s yet." % method)
 		return
@@ -170,13 +188,17 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	match method:
 		"game.find":
 			game = result
+			game_checked = true
 			records.clear()
+			discovery_warnings.clear()
 			_send("mods.discover")
 		"mods.discover":
 			records.append_array(rows(result.get("records")))
+			discovery_warnings.append_array(rows(result.get("warnings")))
 			if result.get("next_cursor") != null:
 				_send(method, {"cursor": str(result["next_cursor"])})
 			else:
+				discovery_complete = true
 				profiles.clear()
 				_send("profile.list")
 		"profile.list":
@@ -200,7 +222,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			busy = false
 		"chain.resolve":
 			var item: Dictionary = _creation_queue[0]
-			var profile: Dictionary = _blank_profile(str(item.get("name", "")))
+			var profile: Dictionary = _new_profile(str(item.get("name", "")))
 			# The service returns the complete leaf-first chain. Preserve it exactly.
 			profile["layers"] = rows(result.get("layers"))
 			_send("profile.save", {"profile": profile})
@@ -212,6 +234,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				busy = false
 				play_requested.emit(selected, game_root())
 			elif not _creation_queue.is_empty():
+				_batch_saved += 1
 				_creation_queue.pop_front()
 				_create_next()
 			else:
@@ -226,6 +249,9 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	if method == "profile.load" and str(selected.get("id", "")) != str(params.get("id", "")):
 		show_error("The service returned a different profile than requested.")
 		selected = {}
+	if not busy and not _pending_error.is_empty():
+		banner = _pending_error
+		_pending_error = ""
 	changed.emit()
 
 
@@ -238,18 +264,34 @@ func _create_next() -> void:
 	var item: Dictionary = _creation_queue[0]
 	var leaf: String = str(item.get("leaf", ""))
 	if leaf.is_empty():
-		_send("profile.save", {"profile": _blank_profile(str(item.get("name", "Unmodded FoC")))})
+		_send("profile.save", {"profile": _new_profile(str(item.get("name", "Unmodded FoC")))})
 	else:
 		var hints: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/known-chains.json"))
+		if not hints is Dictionary:
+			_failed(-1, "chain.resolve", "Invalid hints", "The shipped known-chain hints could not be read.")
+			return
 		_send("chain.resolve", {"leaf": leaf, "known_chains": object(hints), "edges": []})
 
 
 func _failed(id: int, method: String, code: String, message: String) -> void:
 	_requests.erase(id)
-	busy = false
+	var error: String = "%s - %s: %s" % [method, code, message]
+	var recover_batch: bool = not _creation_queue.is_empty() and _batch_saved > 0 \
+		and client.state == ModsServiceClient.State.READY and client.has_capability("profile.list")
 	_creation_queue.clear()
+	_batch_saved = 0
 	_play_after_save = false
-	show_error("%s — %s: %s" % [method, code, message])
+	if recover_batch:
+		_pending_error = error
+		profiles.clear()
+		busy = true
+		_send("profile.list")
+		return
+	busy = false
+	if not _pending_error.is_empty():
+		error = _pending_error + " | " + error
+		_pending_error = ""
+	show_error(error)
 
 
 func _new_id() -> String:
@@ -259,10 +301,9 @@ func _new_id() -> String:
 	return "profile-" + Crypto.new().generate_random_bytes(16).hex_encode()
 
 
-func _blank_profile(name: String) -> Dictionary:
-	return {"format": "eawr-mod-profile", "version": 1, "id": _new_id(), "name": name,
-		"layers": [], "order_source": "chain", "separators": [],
-		"launch": {"mode": "front-end", "render_thread": "safe", "frame_rate_limit": 120}, "accepted": {}}
+func _new_profile(name: String) -> Dictionary:
+	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
+	return {"id": _new_id(), "name": name, "layers": []}
 
 
 static func object(value: Variant) -> Dictionary:
