@@ -83,9 +83,9 @@ func test_progress_events_then_response() -> void:
 	])
 	var seen: Array[String] = []
 	client.event_received.connect(func(id: int, event_name: String, data: Dictionary) -> void:
-		seen.append("%d %s %s" % [id, event_name, str(data.get("done"))]))
+		seen.append("%d %s %d" % [id, event_name, data.get("done")]))
 	client.response_received.connect(func(id: int, method: String, result: Dictionary) -> void:
-		seen.append("%d %s %s" % [id, method, str(result.get("warnings"))]))
+		seen.append("%d %s %d" % [id, method, result.get("warnings")]))
 	client.request("loadcheck.start", {"profile": "p1"})
 	client.poll()
 	check_equal(seen, ["2 loadcheck.progress 1", "2 loadcheck.progress 2", "2 loadcheck.start 3"] as Array[String], "order")

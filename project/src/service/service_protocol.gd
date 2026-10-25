@@ -24,6 +24,15 @@ const ERR_NOT_READY: String = "EAWR-MODS-CLI-0007"
 const SVC_PROTOCOL_NOT_SUPPORTED: String = "EAWR-MODS-SVC-0006"
 
 
+## Parses one protocol line. Returns the value, or null when the text is not valid JSON; unlike
+## JSON.parse_string it logs nothing, because a bad line from the other side is data, not an engine error.
+static func parse_line(line: String) -> Variant:
+	var json: JSON = JSON.new()
+	if json.parse(line) != OK:
+		return null
+	return json.data
+
+
 static func client_version() -> String:
 	var version: String = str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
 	return version

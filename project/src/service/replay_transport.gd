@@ -25,7 +25,7 @@ func _init(lines: PackedStringArray) -> void:
 		var text: String = lines[index].strip_edges()
 		if text.is_empty():
 			continue
-		var parsed: Variant = JSON.parse_string(text)
+		var parsed: Variant = ServiceProtocol.parse_line(text)
 		if not parsed is Dictionary:
 			_error = "transcript line %d is not a JSON object" % (index + 1)
 			return
@@ -74,7 +74,7 @@ func send_line(line: String) -> bool:
 		_cursor += 1
 		_queue_replies()
 		return true
-	var sent: Variant = JSON.parse_string(line)
+	var sent: Variant = ServiceProtocol.parse_line(line)
 	var expected: Variant = _entries[_cursor].get("msg")
 	if not sent is Dictionary or not expected is Dictionary:
 		return _fail("transcript entry %d: sent line is not a JSON object" % (_cursor + 1))
@@ -126,7 +126,8 @@ func _queue_replies() -> void:
 			return
 		var msg: Dictionary = msg_value
 		var reply: Dictionary = msg.duplicate(true)
-		if reply.has("id"):
+		var reply_id: Variant = reply.get("id")
+		if reply_id is int or reply_id is float:
 			var transcript_id: int = _as_id(reply["id"])
 			var client_id: int = _id_map.get(transcript_id, transcript_id)
 			reply["id"] = client_id

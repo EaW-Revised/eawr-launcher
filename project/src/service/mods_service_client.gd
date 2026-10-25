@@ -121,7 +121,7 @@ func _handle_line(line: String) -> void:
 	if line.to_utf8_buffer().size() > ServiceProtocol.MAX_LINE_BYTES:
 		_fail(ServiceProtocol.ERR_MALFORMED_LINE, "the service sent a line larger than the line limit")
 		return
-	var parsed: Variant = JSON.parse_string(line)
+	var parsed: Variant = ServiceProtocol.parse_line(line)
 	if not parsed is Dictionary:
 		_fail(ServiceProtocol.ERR_MALFORMED_LINE, "the service sent a line that is not a JSON object: %s" % line.left(120))
 		return
