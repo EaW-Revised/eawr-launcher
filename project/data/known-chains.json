@@ -1,5 +1,50 @@
 {
   "format": "eawr-known-chains",
   "version": 1,
-  "chains": []
+  "chains": [
+    {
+      "id": "3229239424",
+      "name": "French Fried Taters EAW Remake + CW Holdouts SubMod (WIP)",
+      "parents": [
+        "2794270450",
+        "1770851727"
+      ]
+    },
+    {
+      "id": "2794270450",
+      "name": "Empire at War Remake: Clone Wars Holdout Factions Submod",
+      "parents": [
+        "1770851727"
+      ]
+    },
+    {
+      "id": "1770851727",
+      "name": "Empire at War: Remake 4.0 – [OFFICIAL]",
+      "parents": []
+    },
+    {
+      "id": "3643661236",
+      "name": "Thrawn's Revenge 3.5.1: The Art of War (EAWX Submod)",
+      "parents": [
+        "1125571106"
+      ]
+    },
+    {
+      "id": "1125571106",
+      "name": "EaWX: Thrawn's Revenge 3.5.1 (Updated Feb 6th 2026)",
+      "parents": []
+    },
+    {
+      "id": "3080006196",
+      "name": "AOTR: Buildable Republic Era units (For 2.11.9)",
+      "parents": [
+        "1397421866"
+      ]
+    },
+    {
+      "id": "1397421866",
+      "name": "Awakening of the Rebellion 2.11.9: Jump To Hyperspace",
+      "parents": []
+    }
+  ]
 }

@@ -1,27 +1,7 @@
 class_name ManagerModel
-extends RefCounted
+extends ManagerState
 ## Presentation state over finished service rows. No discovery or dependency resolution here.
 
-signal changed()
-signal play_requested(profile: Dictionary, game_root: String)
-
-var client: ModsServiceClient
-var game: Dictionary = {}
-var records: Array[Dictionary] = []
-var discovery_warnings: Array[Dictionary] = []
-var profiles: Array[Dictionary] = []
-var selected: Dictionary = {}
-var selected_status: String = "unknown"
-var selected_launchable: bool = false
-var layer_rows: Array[Dictionary] = []
-var banner: String = ""
-var first_run: bool = false
-var busy: bool = false
-var loaded: bool = false
-var game_checked: bool = false
-var discovery_complete: bool = false
-## Deterministic ids for transcript tests; production uses random ids independent of names.
-var profile_id_factory: Callable = Callable()
 var _requests: Dictionary = {}
 var _creation_queue: Array[Dictionary] = []
 var _play_after_save: bool = false
@@ -31,7 +11,6 @@ var _batch_saved: int = 0
 var _pending_error: String = ""
 var _validation_profile: Dictionary = {}
 var _save_after_resolve: bool = false
-
 
 func _init(service: ModsServiceClient) -> void:
 	client = service
@@ -94,6 +73,7 @@ func select_profile(id: String) -> void:
 		return
 	banner = ""
 	_preferred_id = id
+	_play_after_save = false
 	busy = true
 	selected = {}
 	selected_status = "unknown"
@@ -132,20 +112,39 @@ func delete_profile() -> void:
 func save_launch(mode: String, render_thread: String, fps: int, play: bool = false, use_my_setting: bool = false) -> void:
 	if busy or selected.is_empty():
 		return
-	if play and not can_play():
+	if play and not can_request_play():
 		if banner.is_empty():
 			show_error("This profile cannot play until the game and all its layers are available.")
 		return
 	var copy: Dictionary = selected.duplicate(true)
 	copy["launch"] = {"mode": mode, "render_thread": render_thread, "frame_rate_limit": null if use_my_setting else fps}
+	_play_after_save = false
+	if play and order_check.unchecked:
+		unchecked_play_requested.emit(copy)
+		return
 	_play_after_save = play
 	_save(copy)
 
 
+func play_unchecked(profile: Dictionary) -> void:
+	if not can_request_play() or not order_check.unchecked or profile.get("id") != selected.get("id") or profile.get("layers") != selected.get("layers"):
+		return
+	_play_after_save = true
+	_save(profile)
+
+
 func can_play() -> bool:
+	return _play_available() and selected_launchable
+
+
+func can_request_play() -> bool:
+	return _play_available() and (selected_launchable or order_check.unchecked)
+
+
+func _play_available() -> bool:
 	return client.state == ModsServiceClient.State.READY and loaded and not busy \
 		and not selected.is_empty() and not game_root().is_empty() \
-		and selected_status == "ok" and selected_launchable
+		and selected_status == "ok"
 
 
 func game_root() -> String:
@@ -173,7 +172,37 @@ func _save(profile: Dictionary) -> void:
 	changed.emit()
 
 
+func save_order(profile: Dictionary) -> void:
+	if not busy and not selected.is_empty():
+		_save(profile)
+
+
+func accept_order_warnings() -> void:
+	if busy or not order_check.can_accept():
+		return
+	order_check.accept()
+	busy = true
+	_validate_profile(_validation_profile, _save_after_resolve)
+	changed.emit()
+
+
 func _validate_profile(profile: Dictionary, save: bool) -> void:
+	order_check.unchecked = str(profile.get("order_source")) == "player" and not client.has_capability("chain.check")
+	unchecked_profiles[str(profile.get("id", ""))] = order_check.unchecked
+	if str(profile.get("order_source")) == "player":
+		_validation_profile = profile
+		_save_after_resolve = save
+		if client.has_capability("chain.check"):
+			_send("chain.check", order_check.params(profile))
+		else:
+			banner = "Order not checked by this EAWR version."
+			selected_launchable = false
+			if save:
+				_send("profile.save", {"profile": profile})
+			else:
+				busy = false
+		return
+	order_check.reset()
 	var layers: Array[Dictionary] = rows(profile.get("layers"))
 	if layers.is_empty():
 		selected_launchable = true
@@ -244,10 +273,23 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 							pick = _preferred_id
 					select_profile(pick)
 		"profile.load":
+			if str(object(result.get("profile")).get("id", "")) != str(params.get("id", "")):
+				_failed(id, method, "Invalid profile", "The service returned a different profile than requested.")
+				return
 			selected = object(result.get("profile"))
 			selected_status = str(result.get("status", "unknown"))
 			layer_rows = rows(result.get("rows"))
 			_validate_profile(selected, false)
+		"chain.check":
+			order_check.read(result)
+			banner = order_check.note
+			selected_launchable = result.get("launchable", false) == true
+			if selected_launchable and _save_after_resolve:
+				_save_after_resolve = false
+				_send("profile.save", {"profile": _validation_profile})
+			else:
+				_play_after_save = false
+				busy = false
 		"chain.resolve":
 			selected_launchable = result.get("launchable", false) == true
 			if not selected_launchable:
@@ -285,9 +327,6 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			_preferred_id = ""
 			profiles.clear()
 			_send("profile.list")
-	if method == "profile.load" and str(selected.get("id", "")) != str(params.get("id", "")):
-		show_error("The service returned a different profile than requested.")
-		selected = {}
 	if not busy and not _pending_error.is_empty():
 		banner = _pending_error
 		_pending_error = ""
@@ -310,8 +349,9 @@ func _create_next() -> void:
 
 func _failed(id: int, method: String, code: String, message: String, data: Dictionary = {}) -> void:
 	_requests.erase(id)
-	if method == "chain.resolve":
+	if method in ["chain.resolve", "chain.check"]:
 		selected_launchable = false
+		order_check.reset()
 	var error: String = "%s - %s: %s" % [method, code, message]
 	for diagnostic: Dictionary in rows(data.get("diagnostics")):
 		error += "\n%s %s: %s" % [diagnostic.get("code", ""), diagnostic.get("key", ""), diagnostic.get("message", "")]
@@ -345,17 +385,3 @@ func _new_id() -> String:
 func _new_profile(name: String) -> Dictionary:
 	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
 	return {"id": _new_id(), "name": name, "layers": []}
-
-
-static func object(value: Variant) -> Dictionary:
-	return value if value is Dictionary else {}
-
-
-static func rows(value: Variant) -> Array[Dictionary]:
-	var result: Array[Dictionary] = []
-	if value is Array:
-		var array: Array = value
-		for item: Variant in array:
-			if item is Dictionary:
-				result.append(item)
-	return result

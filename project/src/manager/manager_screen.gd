@@ -7,6 +7,10 @@ var _dialog_action: String = ""
 var _suggestions: Array[Dictionary] = []
 var _dialog_suggestions: Array[Dictionary] = []
 var _launch_profile_id: String = ""
+var shell_open: Callable = OS.shell_open
+var _pending_action: Callable = Callable()
+var _waiting_for_order: bool = false
+var _unchecked_profile: Dictionary = {}
 
 @onready var _game: Label = %Game
 @onready var _counts: Label = %Counts
@@ -16,7 +20,7 @@ var _launch_profile_id: String = ""
 @onready var _main: HBoxContainer = %ProfilesAndPlay
 @onready var _suggested: Tree = %Suggested
 @onready var _profiles: ItemList = %Profiles
-@onready var _layers: Tree = %Layers
+@onready var _order: LoadOrderEditor = %LoadOrder
 @onready var _heading: Label = %ProfileName
 @onready var _mode: OptionButton = %Mode
 @onready var _render: OptionButton = %RenderThread
@@ -26,6 +30,8 @@ var _launch_profile_id: String = ""
 @onready var _name: LineEdit = %NameInput
 @onready var _leaf: OptionButton = %Leaf
 @onready var _delete: ConfirmationDialog = %DeleteDialog
+@onready var _unsaved: ConfirmationDialog = %UnsavedOrderDialog
+@onready var _unchecked: ConfirmationDialog = %UncheckedOrderDialog
 
 
 func bind(state: ManagerModel) -> void:
@@ -33,15 +39,15 @@ func bind(state: ManagerModel) -> void:
 	model.changed.connect(render)
 	_button("Create").pressed.connect(_create_selected)
 	_button("Skip").pressed.connect(model.skip)
-	_button("Refresh").pressed.connect(model.refresh)
+	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
+	_button("BrowseWorkshop").pressed.connect(_browse_workshop)
 	_profiles.item_selected.connect(func(index: int) -> void:
-		model.select_profile(str(model.profiles[index].get("id", ""))))
-	_button("New").pressed.connect(func() -> void: _edit("New"))
-	_button("Copy").pressed.connect(func() -> void: _edit("Copy"))
-	_button("Rename").pressed.connect(func() -> void: _edit("Rename"))
-	_button("Delete").pressed.connect(func() -> void:
-		_delete.dialog_text = "Delete profile '%s'? Installed mods are kept." % str(model.selected.get("name", ""))
-		_delete.popup_centered())
+		var id: String = str(model.profiles[index].get("id", ""))
+		_guard(func() -> void: model.select_profile(id)))
+	_button("New").pressed.connect(func() -> void: _guard(func() -> void: _edit("New")))
+	_button("Copy").pressed.connect(func() -> void: _guard(func() -> void: _edit("Copy")))
+	_button("Rename").pressed.connect(func() -> void: _guard(func() -> void: _edit("Rename")))
+	_button("Delete").pressed.connect(func() -> void: _guard(_confirm_delete))
 	_delete.confirmed.connect(model.delete_profile)
 	_dialog.confirmed.connect(_confirm_edit)
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
@@ -51,9 +57,23 @@ func bind(state: ManagerModel) -> void:
 	_suggested.set_column_title(0, "Suggested profile")
 	_suggested.set_column_title(1, "Leaf key")
 	_suggested.item_edited.connect(_update_create)
-	_layers.set_column_title(0, "Layers (leaf first)")
-	_layers.set_column_title(1, "Why")
-	_layers.set_column_title(2, "State")
+	_order.bind(model)
+	_order.draft_changed.connect(render)
+	_unsaved.add_button("Discard", false, "discard")
+	_unsaved.confirmed.connect(func() -> void: _continue_order(true))
+	_unsaved.custom_action.connect(func(action: String) -> void:
+		if action == "discard":
+			_unsaved.hide()
+			_continue_order(false))
+	_unsaved.canceled.connect(func() -> void: _pending_action = Callable())
+	model.unchecked_play_requested.connect(func(profile: Dictionary) -> void:
+		_unchecked_profile = profile.duplicate(true)
+		_unchecked.popup_centered())
+	_unchecked.confirmed.connect(func() -> void:
+		if not _order.dirty:
+			model.play_unchecked(_unchecked_profile)
+		_unchecked_profile = {})
+	_unchecked.canceled.connect(func() -> void: _unchecked_profile = {})
 	render()
 
 
@@ -92,7 +112,7 @@ func render() -> void:
 		_render_suggestions()
 	else:
 		_render_profiles()
-	for button_name: String in ["Copy", "Rename", "Delete", "SaveLaunch"]:
+	for button_name: String in ["Copy", "Rename", "Delete"]:
 		var button: Button = get_node("%" + button_name) as Button
 		button.disabled = model.busy or model.selected.is_empty()
 	_button("New").disabled = model.busy or model.game_root().is_empty()
@@ -100,12 +120,19 @@ func render() -> void:
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Skip").disabled = model.busy
-	_button("Play").disabled = not model.can_play()
+	_button("Play").disabled = not model.can_request_play() or _order.dirty
+	_button("SaveLaunch").disabled = model.busy or model.selected.is_empty() or _order.dirty
 	_mode.disabled = model.busy or model.selected.is_empty()
 	_render.disabled = _mode.disabled
 	_use_my_fps.disabled = _mode.disabled
 	_fps.editable = not _mode.disabled and not _use_my_fps.button_pressed
 	_focus_order()
+	if _waiting_for_order and not model.busy:
+		_waiting_for_order = false
+		var action: Callable = _pending_action
+		_pending_action = Callable()
+		if not _order.dirty and action.is_valid():
+			action.call()
 
 
 func _render_suggestions() -> void:
@@ -128,17 +155,14 @@ func _render_profiles() -> void:
 	_profiles.clear()
 	var selected_id: String = str(model.selected.get("id", ""))
 	for profile: Dictionary in model.profiles:
-		var index: int = _profiles.add_item("%s - %s" % [str(profile.get("name", "")), str(profile.get("status", "unknown"))])
+		var status: String = str(profile.get("status", "unknown"))
+		if model.unchecked_profiles.get(str(profile.get("id", "")), false) == true:
+			status += " - order not checked"
+		var index: int = _profiles.add_item("%s - %s" % [str(profile.get("name", "")), status])
 		if str(profile.get("id", "")) == selected_id:
 			_profiles.select(index)
 	_heading.text = str(model.selected.get("name", "Select or create a profile"))
-	_layers.clear()
-	var root: TreeItem = _layers.create_item()
-	for layer: Dictionary in model.layer_rows:
-		_add_layer(root, str(layer.get("name", layer.get("key", ""))),
-			str(layer.get("why", "unknown")), str(layer.get("state", "unknown")))
-	_add_layer(root, "Forces of Corruption", "always last (fixed)", "base game")
-	_add_layer(root, "Empire at War", "always last (fixed)", "base game")
+	_order.render()
 	# Changes to counts, errors or the same profile must not discard the editor's draft.
 	if not selected_id.is_empty() and selected_id != _launch_profile_id:
 		_launch_profile_id = selected_id
@@ -150,11 +174,10 @@ func _render_profiles() -> void:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
 
 
-func _add_layer(root: TreeItem, name_text: String, why: String, state: String) -> void:
-	var row: TreeItem = _layers.create_item(root)
-	row.set_text(0, name_text)
-	row.set_text(1, why)
-	row.set_text(2, state)
+func _browse_workshop() -> void:
+	var error: int = shell_open.call("steam://url/SteamWorkshopPage/32470")
+	if error != OK:
+		model.show_error("Steam could not open the EaW Workshop (%s)." % error)
 
 
 func _create_selected() -> void:
@@ -202,8 +225,10 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
-		"Rename", "Delete", "Layers", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
+	var names: Array[String] = ["BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
+		"Rename", "Delete", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "OpenWorkshop",
+		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
+		"RevertOrder", "AcceptOrderWarnings", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
 	for control_name: String in names:
 		var control: Control = get_node("%" + control_name) as Control
 		if control.is_visible_in_tree():
@@ -250,3 +275,25 @@ func _update_create() -> void:
 			any_selected = any_selected or row.is_checked(0)
 			row = row.get_next()
 	_button("Create").disabled = model.busy or model.game_root().is_empty() or not any_selected
+
+
+func _guard(action: Callable) -> void:
+	if not _order.dirty:
+		action.call()
+		return
+	_pending_action = action
+	_unsaved.popup_centered()
+	render()
+
+
+func _continue_order(save: bool) -> void:
+	_waiting_for_order = true
+	if save:
+		model.save_order(_order.draft.duplicate(true))
+	else:
+		_order.revert_order()
+
+
+func _confirm_delete() -> void:
+	_delete.dialog_text = "Delete profile '%s'? Installed mods are kept." % str(model.selected.get("name", ""))
+	_delete.popup_centered()

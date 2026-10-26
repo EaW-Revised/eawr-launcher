@@ -5,6 +5,7 @@ extends TestCase
 var _transport: ReplayTransport
 var _recorded: Dictionary = {}
 var _draft_responses: Dictionary = {}
+var _draft_protocol: String = "1.1"
 
 
 func _assert_blocked(model: ManagerModel, response_id: int) -> void:
@@ -36,7 +37,7 @@ func _open(after: Array[Dictionary], existing: bool = false, missing: bool = fal
 	_add(plan, "shutdown", {}, 14)
 	var lines: PackedStringArray = PackedStringArray()
 	if not _draft_responses.is_empty():
-		lines.append(JSON.stringify({"dir": "meta", "msg": {"draft": true, "protocol": "1.1"}}))
+		lines.append(JSON.stringify({"dir": "meta", "msg": {"draft": true, "protocol": _draft_protocol}}))
 	for entry: Dictionary in plan:
 		lines.append(JSON.stringify(entry))
 	_transport = ReplayTransport.new(lines)
