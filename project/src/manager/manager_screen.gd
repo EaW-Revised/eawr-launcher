@@ -7,6 +7,7 @@ var _dialog_action: String = ""
 var _suggestions: Array[Dictionary] = []
 var _dialog_suggestions: Array[Dictionary] = []
 var _launch_profile_id: String = ""
+var shell_open: Callable = OS.shell_open
 
 @onready var _game: Label = %Game
 @onready var _counts: Label = %Counts
@@ -16,7 +17,7 @@ var _launch_profile_id: String = ""
 @onready var _main: HBoxContainer = %ProfilesAndPlay
 @onready var _suggested: Tree = %Suggested
 @onready var _profiles: ItemList = %Profiles
-@onready var _layers: Tree = %Layers
+@onready var _order: LoadOrderEditor = %LoadOrder
 @onready var _heading: Label = %ProfileName
 @onready var _mode: OptionButton = %Mode
 @onready var _render: OptionButton = %RenderThread
@@ -34,6 +35,7 @@ func bind(state: ManagerModel) -> void:
 	_button("Create").pressed.connect(_create_selected)
 	_button("Skip").pressed.connect(model.skip)
 	_button("Refresh").pressed.connect(model.refresh)
+	_button("BrowseWorkshop").pressed.connect(_browse_workshop)
 	_profiles.item_selected.connect(func(index: int) -> void:
 		model.select_profile(str(model.profiles[index].get("id", ""))))
 	_button("New").pressed.connect(func() -> void: _edit("New"))
@@ -51,9 +53,8 @@ func bind(state: ManagerModel) -> void:
 	_suggested.set_column_title(0, "Suggested profile")
 	_suggested.set_column_title(1, "Leaf key")
 	_suggested.item_edited.connect(_update_create)
-	_layers.set_column_title(0, "Layers (leaf first)")
-	_layers.set_column_title(1, "Why")
-	_layers.set_column_title(2, "State")
+	_order.bind(model)
+	_order.draft_changed.connect(render)
 	render()
 
 
@@ -100,7 +101,8 @@ func render() -> void:
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Skip").disabled = model.busy
-	_button("Play").disabled = not model.can_play()
+	_button("Play").disabled = not model.can_play() or _order.dirty
+	_button("SaveLaunch").disabled = _button("SaveLaunch").disabled or _order.dirty
 	_mode.disabled = model.busy or model.selected.is_empty()
 	_render.disabled = _mode.disabled
 	_use_my_fps.disabled = _mode.disabled
@@ -132,13 +134,7 @@ func _render_profiles() -> void:
 		if str(profile.get("id", "")) == selected_id:
 			_profiles.select(index)
 	_heading.text = str(model.selected.get("name", "Select or create a profile"))
-	_layers.clear()
-	var root: TreeItem = _layers.create_item()
-	for layer: Dictionary in model.layer_rows:
-		_add_layer(root, str(layer.get("name", layer.get("key", ""))),
-			str(layer.get("why", "unknown")), str(layer.get("state", "unknown")))
-	_add_layer(root, "Forces of Corruption", "always last (fixed)", "base game")
-	_add_layer(root, "Empire at War", "always last (fixed)", "base game")
+	_order.render()
 	# Changes to counts, errors or the same profile must not discard the editor's draft.
 	if not selected_id.is_empty() and selected_id != _launch_profile_id:
 		_launch_profile_id = selected_id
@@ -150,11 +146,10 @@ func _render_profiles() -> void:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
 
 
-func _add_layer(root: TreeItem, name_text: String, why: String, state: String) -> void:
-	var row: TreeItem = _layers.create_item(root)
-	row.set_text(0, name_text)
-	row.set_text(1, why)
-	row.set_text(2, state)
+func _browse_workshop() -> void:
+	var error: int = shell_open.call("steam://url/SteamWorkshopPage/32470")
+	if error != OK:
+		model.show_error("Steam could not open the EaW Workshop (%s)." % error)
 
 
 func _create_selected() -> void:
@@ -202,8 +197,10 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
-		"Rename", "Delete", "Layers", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
+	var names: Array[String] = ["BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
+		"Rename", "Delete", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "OpenWorkshop",
+		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
+		"RevertOrder", "AcceptOrderWarnings", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
 	for control_name: String in names:
 		var control: Control = get_node("%" + control_name) as Control
 		if control.is_visible_in_tree():

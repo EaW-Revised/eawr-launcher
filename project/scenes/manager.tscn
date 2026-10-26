@@ -1,6 +1,9 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/manager/manager_screen.gd" id="1"]
+
+[ext_resource type="Script" path="res://src/manager/load_order_editor.gd" id="2"]
+[ext_resource type="Script" path="res://src/manager/load_order_tree.gd" id="3"]
 
 [node name="Manager" type="VBoxContainer"]
 layout_mode = 2
@@ -22,6 +25,12 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 text = "All installed: discovering…"
+
+[node name="BrowseWorkshop" type="Button" parent="Installed"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Browse EaW Workshop"
+tooltip_text = "Open Steam. Use Refresh after downloads finish."
 
 [node name="Refresh" type="Button" parent="Installed"]
 unique_name_in_owner = true
@@ -123,13 +132,106 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Select a profile"
 
-[node name="Layers" type="Tree" parent="ProfilesAndPlay/Details"]
+[node name="LoadOrder" type="VBoxContainer" parent="ProfilesAndPlay/Details"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
+script = ExtResource("2")
+
+[node name="Layers" type="Tree" parent="ProfilesAndPlay/Details/LoadOrder"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("3")
 columns = 3
 column_titles_visible = true
 hide_root = true
+
+[node name="OrderNote" type="Label" parent="ProfilesAndPlay/Details/LoadOrder"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="OrderActions" type="HBoxContainer" parent="ProfilesAndPlay/Details/LoadOrder"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="MoveUp" type="Button" parent="ProfilesAndPlay/Details/LoadOrder/OrderActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Move up"
+
+[node name="MoveDown" type="Button" parent="ProfilesAndPlay/Details/LoadOrder/OrderActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Move down"
+
+[node name="RemoveLayer" type="Button" parent="ProfilesAndPlay/Details/LoadOrder/OrderActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Remove layer"
+
+[node name="OpenWorkshop" type="Button" parent="ProfilesAndPlay/Details/LoadOrder/OrderActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Open Workshop page"
+
+[node name="LayerActions" type="HBoxContainer" parent="ProfilesAndPlay/Details/LoadOrder"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="AddLayerChoice" type="OptionButton" parent="ProfilesAndPlay/Details/LoadOrder/LayerActions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="AddLayer" type="Button" parent="ProfilesAndPlay/Details/LoadOrder/LayerActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Add layer"
+
+[node name="SeparatorActions" type="HBoxContainer" parent="ProfilesAndPlay/Details/LoadOrder"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="SeparatorLabel" type="LineEdit" parent="ProfilesAndPlay/Details/LoadOrder/SeparatorActions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Separator label"
+
+[node name="AddSeparator" type="Button" parent="ProfilesAndPlay/Details/LoadOrder/SeparatorActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Add separator"
+
+[node name="RemoveSeparator" type="Button" parent="ProfilesAndPlay/Details/LoadOrder/SeparatorActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Remove separator"
+
+[node name="SaveOrderActions" type="HBoxContainer" parent="ProfilesAndPlay/Details/LoadOrder"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="SaveOrder" type="Button" parent="ProfilesAndPlay/Details/LoadOrder/SaveOrderActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save load order"
+
+[node name="RevertOrder" type="Button" parent="ProfilesAndPlay/Details/LoadOrder/SaveOrderActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Revert"
+
+[node name="AcceptOrderWarnings" type="Button" parent="ProfilesAndPlay/Details/LoadOrder/SaveOrderActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Accept service warnings"
 
 [node name="Settings" type="HBoxContainer" parent="ProfilesAndPlay/Details"]
 layout_mode = 2

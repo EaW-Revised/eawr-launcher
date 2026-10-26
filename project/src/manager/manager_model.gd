@@ -31,7 +31,7 @@ var _batch_saved: int = 0
 var _pending_error: String = ""
 var _validation_profile: Dictionary = {}
 var _save_after_resolve: bool = false
-
+var order_check: PlayerOrderCheck = PlayerOrderCheck.new()
 
 func _init(service: ModsServiceClient) -> void:
 	client = service
@@ -40,7 +40,6 @@ func _init(service: ModsServiceClient) -> void:
 	client.service_reported.connect(_reported)
 	client.state_changed.connect(_state_changed)
 
-
 func begin(hint: String = "") -> void:
 	banner = ""
 	busy = true
@@ -48,7 +47,6 @@ func begin(hint: String = "") -> void:
 	game_checked = false
 	discovery_complete = false
 	_send("game.find", {} if hint.is_empty() else {"hint": hint})
-
 
 func refresh() -> void:
 	if busy:
@@ -61,7 +59,6 @@ func refresh() -> void:
 	_send("mods.discover")
 	changed.emit()
 
-
 func suggestions() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	for record: Dictionary in records:
@@ -71,12 +68,10 @@ func suggestions() -> Array[Dictionary]:
 	items.append({"name": "Unmodded FoC", "leaf": ""})
 	return items
 
-
 func skip() -> void:
 	_skipped = true
 	first_run = false
 	changed.emit()
-
 
 func create(items: Array[Dictionary]) -> void:
 	if busy or items.is_empty():
@@ -88,12 +83,12 @@ func create(items: Array[Dictionary]) -> void:
 	_create_next()
 	changed.emit()
 
-
 func select_profile(id: String) -> void:
 	if busy:
 		return
 	banner = ""
 	_preferred_id = id
+	_play_after_save = false
 	busy = true
 	selected = {}
 	selected_status = "unknown"
@@ -101,7 +96,6 @@ func select_profile(id: String) -> void:
 	layer_rows.clear()
 	_send("profile.load", {"id": id})
 	changed.emit()
-
 
 func copy_profile(name: String) -> void:
 	if busy or selected.is_empty():
@@ -111,14 +105,12 @@ func copy_profile(name: String) -> void:
 	copy["name"] = name
 	_save(copy)
 
-
 func rename_profile(name: String) -> void:
 	if busy or selected.is_empty() or name.strip_edges().is_empty():
 		return
 	var copy: Dictionary = selected.duplicate(true)
 	copy["name"] = name.strip_edges()
 	_save(copy)
-
 
 func delete_profile() -> void:
 	if busy or selected.is_empty():
@@ -127,7 +119,6 @@ func delete_profile() -> void:
 	busy = true
 	_send("profile.delete", {"id": str(selected.get("id", ""))})
 	changed.emit()
-
 
 func save_launch(mode: String, render_thread: String, fps: int, play: bool = false, use_my_setting: bool = false) -> void:
 	if busy or selected.is_empty():
@@ -141,30 +132,24 @@ func save_launch(mode: String, render_thread: String, fps: int, play: bool = fal
 	_play_after_save = play
 	_save(copy)
 
-
 func can_play() -> bool:
 	return client.state == ModsServiceClient.State.READY and loaded and not busy \
 		and not selected.is_empty() and not game_root().is_empty() \
 		and selected_status == "ok" and selected_launchable
 
-
 func game_root() -> String:
 	var root: Variant = game.get("root")
 	return root if root is String else ""
 
-
 func _state_changed(_state: ModsServiceClient.State) -> void:
 	changed.emit()
-
 
 func _reported(code: String, message: String) -> void:
 	show_error("%s: %s" % [code, message])
 
-
 func show_error(message: String) -> void:
 	banner = message
 	changed.emit()
-
 
 func _save(profile: Dictionary) -> void:
 	banner = ""
@@ -172,8 +157,32 @@ func _save(profile: Dictionary) -> void:
 	_validate_profile(profile, true)
 	changed.emit()
 
+func save_order(profile: Dictionary) -> void:
+	if not busy and not selected.is_empty():
+		_save(profile)
+
+func accept_order_warnings() -> void:
+	if busy or not order_check.can_accept():
+		return
+	order_check.accept()
+	busy = true
+	_validate_profile(_validation_profile, _save_after_resolve)
+	changed.emit()
 
 func _validate_profile(profile: Dictionary, save: bool) -> void:
+	if str(profile.get("order_source")) == "player":
+		_validation_profile = profile
+		_save_after_resolve = save
+		if client.has_capability("chain.check"):
+			_send("chain.check", order_check.params(profile))
+		else:
+			banner = "Order not checked by this EAWR version."
+			selected_launchable = true
+			if save:
+				_send("profile.save", {"profile": profile})
+			else:
+				busy = false
+		return
 	var layers: Array[Dictionary] = rows(profile.get("layers"))
 	if layers.is_empty():
 		selected_launchable = true
@@ -187,14 +196,12 @@ func _validate_profile(profile: Dictionary, save: bool) -> void:
 	# Do not turn saved order into player edges: those override the service's mod metadata.
 	_resolve(str(layers[0]["key"]), [])
 
-
 func _resolve(leaf: String, edges: Array[Dictionary]) -> void:
 	var hints: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/known-chains.json"))
 	if not hints is Dictionary:
 		_failed(-1, "chain.resolve", "Invalid hints", "The shipped known-chain hints could not be read.")
 		return
 	_send("chain.resolve", {"leaf": leaf, "known_chains": object(hints), "edges": edges})
-
 
 func _send(method: String, params: Dictionary = {}) -> void:
 	if client.state != ModsServiceClient.State.READY:
@@ -208,7 +215,6 @@ func _send(method: String, params: Dictionary = {}) -> void:
 		_requests[id] = params
 	else:
 		_failed(id, method, client.error_code, client.error_message)
-
 
 func _response(id: int, method: String, result: Dictionary) -> void:
 	var params: Dictionary = object(_requests.get(id))
@@ -248,6 +254,14 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			selected_status = str(result.get("status", "unknown"))
 			layer_rows = rows(result.get("rows"))
 			_validate_profile(selected, false)
+		"chain.check":
+			order_check.read(result)
+			banner = order_check.note
+			selected_launchable = result.get("launchable", false) == true
+			if selected_launchable and _save_after_resolve:
+				_send("profile.save", {"profile": _validation_profile})
+			else:
+				busy = false
 		"chain.resolve":
 			selected_launchable = result.get("launchable", false) == true
 			if not selected_launchable:
@@ -293,7 +307,6 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		_pending_error = ""
 	changed.emit()
 
-
 func _create_next() -> void:
 	if _creation_queue.is_empty():
 		_skipped = true
@@ -307,10 +320,9 @@ func _create_next() -> void:
 	else:
 		_resolve(leaf, [])
 
-
 func _failed(id: int, method: String, code: String, message: String, data: Dictionary = {}) -> void:
 	_requests.erase(id)
-	if method == "chain.resolve":
+	if method in ["chain.resolve", "chain.check"]:
 		selected_launchable = false
 	var error: String = "%s - %s: %s" % [method, code, message]
 	for diagnostic: Dictionary in rows(data.get("diagnostics")):
@@ -334,22 +346,18 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 		_pending_error = ""
 	show_error(error)
 
-
 func _new_id() -> String:
 	if profile_id_factory.is_valid():
 		var id: String = profile_id_factory.call()
 		return id
 	return "profile-" + Crypto.new().generate_random_bytes(16).hex_encode()
 
-
 func _new_profile(name: String) -> Dictionary:
 	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
 	return {"id": _new_id(), "name": name, "layers": []}
 
-
 static func object(value: Variant) -> Dictionary:
 	return value if value is Dictionary else {}
-
 
 static func rows(value: Variant) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
