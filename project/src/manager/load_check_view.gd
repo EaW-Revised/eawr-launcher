@@ -34,6 +34,7 @@ func bind(state: ManagerModel) -> void:
 	_confirm.confirmed.connect(check_model.confirm_play)
 	_confirm.canceled.connect(check_model.decline_play)
 	model.changed.connect(render)
+	check_model.progress.connect(func() -> void: _status.text = check_model.status())
 	render()
 
 

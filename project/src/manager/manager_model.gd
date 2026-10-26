@@ -249,6 +249,8 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				loaded = true
 				busy = false
 				first_run = profiles.is_empty() and not _skipped
+				if profiles.is_empty():
+					load_check.reset()
 				if not profiles.is_empty():
 					var pick: String = str(profiles[0].get("id", ""))
 					for profile: Dictionary in profiles:
@@ -312,6 +314,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			selected_launchable = false
 			layer_rows.clear()
 			_preferred_id = ""
+			load_check.reset()
 			profiles.clear()
 			_send("profile.list")
 	if not busy and not _pending_error.is_empty():
@@ -371,10 +374,8 @@ func _new_profile(name: String) -> Dictionary:
 	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
 	return {"id": _new_id(), "name": name, "layers": []}
 
-
 func _load_check_changed() -> void:
 	changed.emit()
-
 
 func _load_check_finished(launch: bool) -> void:
 	if launch and not selected.is_empty():

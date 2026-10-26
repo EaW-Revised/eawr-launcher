@@ -3,6 +3,7 @@ extends RefCounted
 ## The service owns cache validity, fingerprints and diagnostic severity.
 
 signal changed()
+signal progress()
 signal finished(launch: bool)
 signal confirmation_requested()
 signal warnings_ready()
@@ -37,6 +38,27 @@ func _init(service: ModsServiceClient) -> void:
 
 func available() -> bool:
 	return client.has_capability("loadcheck.start")
+
+
+func reset() -> void:
+	_pending.clear()
+	_cursors.clear()
+	_seen.erase(profile_id)
+	_times.erase(profile_id)
+	profile_id = ""
+	report = {}
+	groups.clear()
+	stage = ""
+	done = 0
+	total = 0
+	active = false
+	note = "not run"
+	last_run = ""
+	_request = -1
+	_play = false
+	_warning_wait = false
+	_cancelled = false
+	changed.emit()
 
 
 func select_profile(id: String) -> void:
@@ -80,6 +102,9 @@ func run() -> void:
 func cancel() -> void:
 	if not active:
 		return
+	if _request < 0 and not _pending.is_empty():
+		_abort_query()
+		return
 	_cancelled = true
 	_play = false
 	_warning_wait = false
@@ -110,15 +135,36 @@ func decline_play() -> void:
 
 func status() -> String:
 	if active:
+		if stage.is_empty():
+			return "Load check: " + note
 		return "Load check: %s - %s %s/%s" % [note, stage, done, total]
 	if report.is_empty():
 		return "Load check: " + note
-	return "Load check: %s errors, %s warnings (last run %s)" % [
-		int(str(report.get("error_count", 0))), int(str(report.get("warning_count", 0))), last_run]
+	return "Load check: %s errors, %s warnings (%s)" % [
+		int(str(report.get("error_count", 0))), int(str(report.get("warning_count", 0))),
+		"cached" if last_run == "cached" else "last run " + last_run]
+
+
+func _abort_query() -> void:
+	# A cached-result read is not a run: Cancel only abandons the read and keeps what is cached.
+	var was_play: bool = _play
+	_pending.clear()
+	_cursors.clear()
+	_play = false
+	_warning_wait = false
+	active = false
+	if report.is_empty():
+		note = "out of date" if _seen.has(profile_id) else "not run"
+	changed.emit()
+	if was_play:
+		finished.emit(false)
 
 
 func _query(for_play: bool) -> void:
 	active = true
+	stage = ""
+	done = 0
+	total = 0
 	_cursors.clear()
 	if for_play:
 		note = "checking current chain"
@@ -144,7 +190,7 @@ func _event(id: int, name: String, data: Dictionary) -> void:
 	stage = str(data.get("stage", ""))
 	done = int(str(data.get("done", 0)))
 	total = int(str(data.get("total", 0)))
-	changed.emit()
+	progress.emit()
 
 
 func _response(id: int, method: String, result: Dictionary) -> void:
@@ -168,6 +214,13 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		_seen[profile_id] = true
 		last_run = str(_times[profile_id])
 		report = ManagerState.object(result.get("report"))
+		if report.is_empty():
+			active = false
+			_play = false
+			_warning_wait = false
+			note = "The service returned no load check report."
+			changed.emit()
+			return
 		groups = ManagerState.rows(report.get("diagnostics"))
 	else:
 		var params: Dictionary = entry["params"]
@@ -236,6 +289,7 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 	_play = offer_override
 	_warning_wait = false
 	report = {}
+	stage = ""
 	note = "cancelled" if code == "EAWR-MODS-SVC-0009" else (
 		"a load check is already running" if code == "EAWR-MODS-SVC-0010" else code + ": " + message)
 	groups = ManagerState.rows(data.get("diagnostics"))
