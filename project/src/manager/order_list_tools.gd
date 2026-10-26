@@ -163,7 +163,7 @@ func show_details() -> void:
 	var lines: PackedStringArray = PackedStringArray(["ID: " + key, "Display name: " + editor.model.layer_name(key)])
 	for field: String in ["name", "root", "kind", "source", "why", "state", "parents", "parent_reasons", "requirements", "warnings", "modinfo"]:
 		if info.has(field):
-			lines.append(field.capitalize() + ": " + (JSON.stringify(info[field], "  ") if info[field] is Dictionary or info[field] is Array else str(info[field])))
+			lines.append(field.capitalize() + ":\n" + _readable(info[field]))
 	lines.append("Load check: " + editor.model.load_check.status())
 	details.text = "\n\n".join(lines)
 
@@ -193,3 +193,26 @@ func import_text(contents: String) -> void:
 	editor.draft["separators"] = parsed["separators"]
 	editor._selected = -1
 	editor._edit()
+
+
+func _readable(value: Variant) -> String:
+	if value is Dictionary:
+		var fields: Dictionary = value
+		if fields.has("key"):
+			var shown: String = editor.model.layer_name(str(fields["key"]))
+			var reason: String = _readable(fields.get("reason", fields.get("why", "")))
+			return shown + (" (" + reason + ")" if not reason.is_empty() else "")
+		var lines: PackedStringArray = PackedStringArray()
+		for field: Variant in fields:
+			lines.append(str(field).capitalize() + ": " + _readable(fields[field]))
+		return "\n".join(lines)
+	if value is Array:
+		var entries: Array = value
+		var lines: PackedStringArray = PackedStringArray()
+		for entry: Variant in entries:
+			lines.append(_readable(entry))
+		return "\n".join(lines)
+	if value is PackedStringArray:
+		var entries: PackedStringArray = value
+		return ", ".join(entries)
+	return "" if value == null else str(value)

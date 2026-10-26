@@ -264,12 +264,6 @@ size_flags_vertical = 3
 editable = false
 wrap_mode = 1
 
-[node name="ProfileName" type="Label" parent="ProfilesAndPlay/Details/Details"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "Select a profile"
-
 [node name="Load check" type="VBoxContainer" parent="ProfilesAndPlay/Details"]
 layout_mode = 2
 
@@ -280,6 +274,12 @@ layout_mode = 2
 [node name="Launch" type="VBoxContainer" parent="ProfilesAndPlay/Details"]
 layout_mode = 2
 
+
+[node name="ProfileName" type="Label" parent="ProfilesAndPlay/Details/Launch"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Select a profile"
 
 [node name="Settings" type="HFlowContainer" parent="ProfilesAndPlay/Details/Launch"]
 layout_mode = 2
