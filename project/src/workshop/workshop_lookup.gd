@@ -48,6 +48,8 @@ func set_enabled(value: bool, acknowledge: bool = false) -> bool:
 	noted = noted or acknowledge
 	if not enabled:
 		_transport.cancel()
+		for id: String in _pending:
+			_attempted.erase(id)
 		_pending.clear()
 		failed = false
 	changed.emit()

@@ -47,6 +47,7 @@ func _save(value: bool, acknowledge: bool) -> bool:
 
 func _updated() -> void:
 	_toggle.set_pressed_no_signal(lookup.enabled)
+	_refresh.disabled = not lookup.enabled
 	_status.text = "Names could not be looked up." if lookup.failed else ""
 	_model.names.cached_titles = lookup.titles()
 	_model.changed.emit()
