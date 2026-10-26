@@ -250,7 +250,7 @@ func _focus_order() -> void:
 	var names: Array[String] = ["ProfilePicker", "BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
 		"Rename", "Delete", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
-		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
+		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator"]
 	for control_name: String in names:

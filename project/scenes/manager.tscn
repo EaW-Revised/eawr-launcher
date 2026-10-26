@@ -339,6 +339,30 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Save launch settings"
 
+[node name="SteamNames" type="CheckBox" parent="ProfilesAndPlay/Details/Launch"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Look up mod names on Steam"
+button_pressed = true
+
+[node name="RefreshSteamNames" type="Button" parent="ProfilesAndPlay/Details/Launch"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Refresh Steam names"
+
+[node name="SteamNamesStatus" type="Label" parent="ProfilesAndPlay/Details/Launch"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="SteamNamesNote" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "Mod names"
+dialog_text = "EAWR looks up mod names on Steam. Only Workshop item numbers are sent. You can turn this off in Settings."
+dialog_close_on_escape = false
+exclusive = true
+size = Vector2i(560, 140)
+
 [node name="Conflicts" type="Label" parent="ProfilesAndPlay/Details"]
 layout_mode = 2
 text = "Conflicts — coming later"
