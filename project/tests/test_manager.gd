@@ -290,7 +290,7 @@ func _response(id: int) -> Dictionary:
 				check_equal(ManagerModel.object(entry.get("msg")).get("recorded_by"), "eawr_mods_service", "real recording")
 			elif str(entry.get("dir")) == "s2c":
 				var message: Dictionary = ManagerModel.object(entry.get("msg"))
-				_recorded[int(message["id"])] = message
+				_recorded[int(str(message["id"]))] = message
 	var response: Dictionary = _recorded[id]
 	return response.duplicate(true)
 

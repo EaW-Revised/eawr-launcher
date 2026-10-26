@@ -35,7 +35,7 @@ func _ready() -> void:
 	if not replay_path.is_empty():
 		_replaying = true
 		var replay: ReplayTransport = ReplayTransport.from_file(replay_path)
-		_replay_has_manager = replay.has_method("game.find")
+		_replay_has_manager = replay.has_recorded_method("game.find")
 		_client.start(replay)
 	elif not service_path.is_empty():
 		_client.start(PipeTransport.new(service_path))

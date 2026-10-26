@@ -57,7 +57,7 @@ static func from_file(path: String) -> ReplayTransport:
 	return replay
 
 
-func has_method(method: String) -> bool:
+func has_recorded_method(method: String) -> bool:
 	for entry: Dictionary in _entries:
 		if str(entry.get("dir")) == "c2s":
 			var value: Variant = entry.get("msg")
