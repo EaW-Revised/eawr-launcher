@@ -106,7 +106,12 @@ func _completed(success: bool, details: Array[Dictionary]) -> void:
 
 
 static func _read(path: String) -> Dictionary:
-	return ManagerState.object(JSON.parse_string(FileAccess.get_file_as_string(path))) if FileAccess.file_exists(path) else {}
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed: JSON = JSON.new()
+	if parsed.parse(FileAccess.get_file_as_string(path)) != OK:
+		return {}
+	return ManagerState.object(parsed.data)
 
 
 static func _write(path: String, document: Dictionary) -> bool:

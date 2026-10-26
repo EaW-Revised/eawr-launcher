@@ -29,7 +29,8 @@ func cancel() -> void:
 
 
 func _finished(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
-	var response: Dictionary = ManagerState.object(ManagerState.object(parsed).get("response"))
-	var valid: bool = result == HTTPRequest.RESULT_SUCCESS and status == 200 and response.get("publishedfiledetails") is Array
+	var parsed: JSON = JSON.new()
+	var error: Error = parsed.parse(body.get_string_from_utf8())
+	var response: Dictionary = ManagerState.object(ManagerState.object(parsed.data).get("response")) if error == OK else {}
+	var valid: bool = error == OK and result == HTTPRequest.RESULT_SUCCESS and status == 200 and response.get("publishedfiledetails") is Array
 	completed.emit(valid, ManagerState.rows(response.get("publishedfiledetails")))
