@@ -63,6 +63,8 @@ func reset() -> void:
 
 
 func select_profile(id: String) -> void:
+	if id == profile_id and _request > 0:
+		return # Revert or Save of the same profile does not interrupt its running check.
 	if id != profile_id:
 		_abandon_run()
 	profile_id = id

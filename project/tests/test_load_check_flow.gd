@@ -180,3 +180,23 @@ func test_deleting_the_profile_mid_check_cancels_the_run() -> void:
 	check_equal(int(str(cancel["params"]["request"])), running, "cancel names the running request")
 	check(not gate.active, "nothing left running")
 	client.shutdown()
+
+
+func test_reselecting_the_same_profile_keeps_the_running_check() -> void:
+	_open()
+	gate.select_profile("first")
+	_cached(null)
+	gate.run()
+	var running: int = _latest_id()
+	var sent: int = transport.sent.size()
+	gate.select_profile("first")
+	check_equal(transport.sent.size(), sent, "no request sent on Revert")
+	check(gate.active and gate.note == "running", "the check is still running")
+	transport.replies.append(JSON.stringify({"id": running, "event": "loadcheck.progress",
+		"data": {"stage": "catalog", "done": 3, "total": 20}}))
+	client.poll()
+	check_contains(gate.status(), "catalog 3/20", "progress stays live")
+	gate.cancel()
+	check_equal(transport.sent.back()["method"], "loadcheck.cancel", "Cancel still reaches the running check")
+	check_equal(int(str(transport.sent.back()["params"]["request"])), running, "Cancel names the running request")
+	client.shutdown()
