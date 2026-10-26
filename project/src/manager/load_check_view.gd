@@ -39,10 +39,15 @@ func bind(state: ManagerModel) -> void:
 func render() -> void:
 	if model == null:
 		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
 	visible = check_model.available()
 	_status.text = check_model.status()
 	_run.disabled = model.busy or model.selected.is_empty() or draft_dirty
 	_cancel.disabled = not check_model.active
+	if focused == _run and check_model.active:
+		_cancel.grab_focus()
+	elif focused == _cancel and not check_model.active and not _run.disabled:
+		_run.grab_focus()
 	_details.disabled = check_model.report.is_empty() and check_model.groups.is_empty()
 	_code.text = str(check_model.report.get("content_code", ""))
 	var lines: PackedStringArray = PackedStringArray()

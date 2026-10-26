@@ -170,6 +170,8 @@ func _normalised(message: Dictionary) -> String:
 	var params_value: Variant = copy.get("params")
 	if params_value is Dictionary:
 		var params: Dictionary = params_value
+		if str(copy.get("method", "")) == "loadcheck.cancel":
+			params["request"] = _as_id(params.get("request"))
 		params.erase("client_version")
 		if normalise_hello_floor and str(copy.get("method")) == "hello":
 			var value: Variant = params.get("protocol")

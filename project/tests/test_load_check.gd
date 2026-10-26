@@ -234,6 +234,34 @@ func test_failure_codes_are_local_to_load_check_and_cancel_race_is_neutral() -> 
 	client.shutdown()
 
 
+func test_controller_focus_reaches_run_details_and_cancel() -> void:
+	_open()
+	var model: ManagerModel = ManagerModel.new(client)
+	model.loaded = true
+	model.game = {"root": "synthetic-game"}
+	model.selected = {"id": "fixture", "layers": []}
+	model.load_check.profile_id = "fixture"
+	model.load_check.report = _report()
+	var scene: PackedScene = load("res://scenes/manager.tscn")
+	var screen: ManagerScreen = scene.instantiate() as ManagerScreen
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	tree.root.get_child(0).add_child(screen)
+	screen.bind(model)
+	var view: LoadCheckView = screen.get_node("%LoadCheck") as LoadCheckView
+	var run_button: Button = view.get_node("%RunLoadCheck") as Button
+	var cancel_button: Button = view.get_node("%CancelLoadCheck") as Button
+	var details: Button = view.get_node("%LoadCheckDetails") as Button
+	var save: Button = screen.get_node("%SaveLaunch") as Button
+	check_equal(save.get_node(save.focus_next), run_button, "Tab reaches Run")
+	check_equal(run_button.get_node(run_button.focus_neighbor_bottom), details, "controller reaches Details")
+	run_button.grab_focus()
+	run_button.pressed.emit()
+	check_equal(view.get_viewport().gui_get_focus_owner(), cancel_button, "focus follows asynchronous Run to Cancel")
+	check(not cancel_button.disabled, "Cancel remains enabled while manager edits are locked")
+	screen.free()
+	client.shutdown()
+
+
 func test_loadcheck_transcripts_through_production_client() -> void:
 	for file_name: String in DirAccess.get_files_at("res://tests/transcripts"):
 		if not file_name.begins_with("loadcheck_") or not file_name.ends_with(".jsonl"):
