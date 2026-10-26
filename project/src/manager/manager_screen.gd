@@ -10,6 +10,7 @@ var _launch_profile_id: String = ""
 var shell_open: Callable = OS.shell_open
 var _pending_action: Callable = Callable()
 var _waiting_for_order: bool = false
+var _checking: bool = false
 var _unchecked_profile: Dictionary = {}
 
 @onready var _load_check: LoadCheckView = %LoadCheck
@@ -20,6 +21,7 @@ var _unchecked_profile: Dictionary = {}
 @onready var _first: VBoxContainer = %FirstRun
 @onready var _main: HBoxContainer = %ProfilesAndPlay
 @onready var _suggested: Tree = %Suggested
+@onready var _picker: OptionButton = %ProfilePicker
 @onready var _profiles: ItemList = %Profiles
 @onready var _order: LoadOrderEditor = %LoadOrder
 @onready var _heading: Label = %ProfileName
@@ -38,10 +40,16 @@ var _unchecked_profile: Dictionary = {}
 func bind(state: ManagerModel) -> void:
 	model = state
 	model.changed.connect(render)
+	_button("AddMenu").pressed.connect(func() -> void:
+		(%AddPopup as PopupPanel).popup_centered()
+		_focus_order())
+	(%AddPopup as PopupPanel).popup_hide.connect(_focus_order)
+	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: _focus_order())
 	_button("Create").pressed.connect(_create_selected)
 	_button("Skip").pressed.connect(model.skip)
 	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
 	_button("BrowseWorkshop").pressed.connect(_browse_workshop)
+	_picker.item_selected.connect(func(index: int) -> void: _profiles.item_selected.emit(index))
 	_profiles.item_selected.connect(func(index: int) -> void:
 		var id: String = str(model.profiles[index].get("id", ""))
 		_guard(func() -> void: model.select_profile(id)))
@@ -99,6 +107,7 @@ func render() -> void:
 	for record: Dictionary in model.records:
 		var kind: String = str(record.get("kind", "manual"))
 		counts[kind] = int(str(counts.get(kind, 0))) + 1
+	_game.tooltip_text = _game.text
 	_counts.text = "All installed: Workshop %s | Mods folder %s | Manual %s%s" % [
 		str(counts["workshop"]), str(counts["mods-folder"]), str(counts["manual"]),
 		" - Working..." if model.busy else ""]
@@ -119,6 +128,7 @@ func render() -> void:
 		button.disabled = model.busy or model.selected.is_empty()
 	_button("New").disabled = model.busy or model.game_root().is_empty()
 	_update_create()
+	_picker.disabled = model.busy
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Skip").disabled = model.busy
@@ -128,6 +138,11 @@ func render() -> void:
 	_render.disabled = _mode.disabled
 	_use_my_fps.disabled = _mode.disabled
 	_fps.editable = not _mode.disabled and not _use_my_fps.button_pressed
+	if model.load_check.active and not _checking:
+		(%Details as TabContainer).current_tab = 1
+	_checking = model.load_check.active
+	_banner.text = model.banner
+	_banner.visible = not model.banner.is_empty()
 	_load_check.draft_dirty = _order.dirty
 	_load_check.render()
 	_focus_order()
@@ -157,14 +172,17 @@ func _render_suggestions() -> void:
 
 func _render_profiles() -> void:
 	_profiles.clear()
+	_picker.clear()
 	var selected_id: String = str(model.selected.get("id", ""))
 	for profile: Dictionary in model.profiles:
 		var status: String = str(profile.get("status", "unknown"))
 		if model.unchecked_profiles.get(str(profile.get("id", "")), false) == true:
 			status += " - order not checked"
 		var index: int = _profiles.add_item("%s - %s" % [str(profile.get("name", "")), status])
+		_picker.add_item("%s - %s" % [str(profile.get("name", "")), status])
 		if str(profile.get("id", "")) == selected_id:
 			_profiles.select(index)
+			_picker.select(index)
 	_heading.text = str(model.selected.get("name", "Select or create a profile"))
 	_order.render()
 	# Changes to counts, errors or the same profile must not discard the editor's draft.
@@ -229,19 +247,24 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
-		"Rename", "Delete", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop",
+	var names: Array[String] = ["ProfilePicker", "BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
+		"Rename", "Delete", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
-		"RevertOrder", "AcceptOrderWarnings", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
+		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
+	if (%AddPopup as PopupPanel).visible:
+		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator"]
 	for control_name: String in names:
-		if control_name == "Play" and _load_check.visible:
+		if control_name == "Play" and _load_check.is_visible_in_tree():
 			for button_name: String in ["RunLoadCheck", "CancelLoadCheck", "LoadCheckDetails"]:
 				var button: Button = _load_check.get_node("%" + button_name) as Button
 				if not button.disabled:
 					controls.append(button)
 		var control: Control = get_node("%" + control_name) as Control
 		if control.is_visible_in_tree():
-			if control is SpinBox:
+			if control is TabContainer:
+				var tabs: TabContainer = control
+				controls.append(tabs.get_tab_bar())
+			elif control is SpinBox:
 				var spin: SpinBox = control
 				controls.append(spin.get_line_edit())
 			else:
@@ -255,7 +278,7 @@ func _focus_order() -> void:
 		controls[index].focus_neighbor_left = before
 		controls[index].focus_neighbor_bottom = after
 		controls[index].focus_neighbor_right = after
-	if not controls.is_empty() and get_viewport().gui_get_focus_owner() == null:
+	if not controls.is_empty() and controls[0].get_viewport().gui_get_focus_owner() == null:
 		controls[0].grab_focus()
 
 
@@ -298,7 +321,7 @@ func _guard(action: Callable) -> void:
 func _continue_order(save: bool) -> void:
 	_waiting_for_order = true
 	if save:
-		model.save_order(_order.draft.duplicate(true))
+		_order.save_order()
 	else:
 		_order.revert_order()
 

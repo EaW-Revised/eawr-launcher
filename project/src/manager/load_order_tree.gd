@@ -36,7 +36,7 @@ func _get_drag_data(position: Vector2) -> Variant:
 	if locked or row == null or not row.get_metadata(0) is int:
 		return null
 	var preview: Label = Label.new()
-	preview.text = row.get_text(0)
+	preview.text = row.get_text(2)
 	set_drag_preview(preview)
 	drop_mode_flags = Tree.DROP_MODE_INBETWEEN
 	return {"tree": get_instance_id(), "source": row.get_metadata(0)}
@@ -63,3 +63,10 @@ func _drop_data(position: Vector2, data: Variant) -> void:
 static func drop_index(source: int, target: int, below: bool) -> int:
 	var destination: int = target + (1 if below else 0)
 	return destination - 1 if source < destination else destination
+
+
+func current_row() -> TreeItem:
+	var row: TreeItem = get_selected()
+	if row != null and row.is_selected(0):
+		return row
+	return get_next_selected(null)

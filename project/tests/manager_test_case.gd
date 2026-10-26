@@ -46,6 +46,7 @@ func _open(after: Array[Dictionary], existing: bool = false, missing: bool = fal
 	var client: ModsServiceClient = ModsServiceClient.new()
 	DirAccess.remove_absolute(NAMES_PATH)
 	var model: ManagerModel = ManagerModel.new(client, LayerNames.new(NAMES_PATH))
+	model.profile_lists.state.directory = "user://test-manager-lists-" + Crypto.new().generate_random_bytes(8).hex_encode()
 	model.profile_id_factory = func() -> String: return "fixture"
 	check(client.start(_transport), "recorded responses open")
 	client.poll()
@@ -120,6 +121,11 @@ static func _screen(model: ManagerModel) -> ManagerScreen:
 
 
 func _finish(model: ManagerModel) -> void:
+	var directory: String = model.profile_lists.state.directory
+	if DirAccess.dir_exists_absolute(directory):
+		for file: String in DirAccess.get_files_at(directory):
+			DirAccess.remove_absolute(directory.path_join(file))
+		DirAccess.remove_absolute(directory)
 	check(not model.busy, "flow finished")
 	check_equal(model.client.pending_count(), 0, "no pending requests")
 	model.client.shutdown()

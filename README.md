@@ -55,8 +55,8 @@ creates a new profile id, and Rename and Delete affect profiles only. Refresh re
 table shows the service's leaf-first rows, provenance and state, followed by fixed FoC and EaW rows.
 Save launch settings writes the selected profile through the service; Play saves the current settings before
 handing off. Front end is the supported launch mode for this milestone. Render thread and FPS are profile overrides.
-FPS applies from the next game version through the profile overlay; the current direct fallback leaves the
-game's existing frame pacing in control. New/Create send only id, name and resolved layers; the service returns
+The engine applies the profile's FPS override through `video.frame_rate_limit`: 0 means unlimited, -1 means
+display refresh, and Use my setting keeps the player's in-game setting. New/Create send only id, name and resolved layers; the service returns
 the complete profile with its format and launch defaults.
 
 Launcher 0.1.2 requires at least service protocol 1.1; a 1.0 service shows "needs a newer EAWR".
@@ -134,3 +134,39 @@ current game version. PLAY asks the service whether its cached report still matc
 runs a fresh check when needed; load errors or an internal check failure offer **Play anyway**
 (with Return to manager focused by default), warnings continue, and Cancel returns
 to the manager. Protocol 1.2 services keep the existing launch flow without load check controls.
+
+
+### Two-pane manager and modlist.txt
+
+Choose a profile in the toolbar, then edit its list on the left. The strongest layer is at the top;
+its priority number is the highest (higher # wins). Fixed game bases remain last. Use drag, Alt+Up/Down,
+or controller shoulders to move selected rows; Ctrl/Shift selects several rows. Filter searches names,
+keys and state. The context menu is available with right-click, Menu or Shift+F10. The compact toolbar and Add… popup keep the list tall; Save/Revert sit beside the filter.
+Renaming changes a manager display name only. Opening a folder never writes mod files from the manager.
+
+Details, Load check and Launch settings are tabs on the right. Conflicts and Files are explicitly marked coming later.
+Run/cancel, advisory launch decisions and service capability checks retain their existing behavior.
+The native Tree draws visible rows without instantiating a scene or control for every mod.
+
+Import reads or accepts pasted MO2 `modlist.txt` contents. Export provides copyable text and a file under
+user-data `launcher/exports/`; it never writes into a mod or game folder. Entries are strongest first:
+`+name` enabled, `-name` disabled, `*name` unmanaged, and `-Group_separator` a presentation separator.
+Comments beginning with `#` and blank lines are ignored. Workshop names map to numeric Workshop IDs;
+local names map to exact folder basenames. Exact layer keys are also accepted. Display aliases and
+online titles never change this mapping. Unknown, ambiguous, duplicate or malformed lines are listed
+and the whole import is left unapplied, so resolving them cannot silently omit a requested mod.
+
+The service still owns profile files and sees only active, managed layers, in order. A manager JSON
+sidecar under user-data `launcher/modlists/` stores the full list, disabled/unmanaged rows, separators
+and collapsed state. Its filename hashes the profile ID to prevent path traversal. On load, the profile
+is authoritative: its layers are enabled in its order, newly present profile layers are added, and
+sidecar rows absent from the profile are disabled. Deleting a profile removes its sidecar after the
+service confirms deletion. Disabled rows are therefore manager state, not a new engine profile format.
+
+
+A partial import keeps unlisted manager rows at the end, disabled, and reports the count.
+Import replaces separator groups and collapse state; its banner reports how many existing groups were replaced. Unmanaged (`*`)
+rows are unticked and marked "unmanaged, not loaded". Separators belong exclusively to the manager sidecar;
+service profile saves carry `separators: []`. Copy carries the reconciled sidecar after the service confirms
+the new profile. Stable separator IDs keep collapse state attached to its group when other groups are removed;
+legacy index-based state migrates on load. A corrupt sidecar produces a banner and is preserved as `.bad`.

@@ -1,0 +1,243 @@
+class_name OrderListTools
+extends RefCounted
+## Presentation-only list tools; no dependency decisions or writes to installed mods.
+
+var editor: LoadOrderEditor
+var filter: LineEdit
+var details: TextEdit
+var menu: PopupMenu
+var exchange: AcceptDialog
+var text: TextEdit
+var files: FileDialog
+var importing: bool = false
+var collapsed: Dictionary = {}
+
+
+func _init(owner_editor: LoadOrderEditor) -> void:
+	editor = owner_editor
+	filter = editor.get_node("%Filter") as LineEdit
+	details = editor.get_node("%LayerDetails") as TextEdit
+	filter.text_changed.connect(func(_value: String) -> void: apply_filter())
+	menu = PopupMenu.new()
+	editor.add_child(menu)
+	for title: String in ["Rename display name", "Open folder (read-only manager)", "Open Workshop page", "Remove from profile", "Collapse / expand separator"]:
+		menu.add_item(title)
+	menu.id_pressed.connect(_context_action)
+	editor._tree.item_activated.connect(func() -> void: _context_action(4))
+	editor._tree.item_mouse_selected.connect(func(position: Vector2, button: int) -> void:
+		if button == MOUSE_BUTTON_RIGHT:
+			popup(position))
+	editor._tree.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventKey:
+			var key: InputEventKey = event
+			if key.pressed and (key.keycode == KEY_MENU or (key.shift_pressed and key.keycode == KEY_F10)):
+				popup(Vector2.ZERO))
+	exchange = AcceptDialog.new()
+	exchange.title = "modlist.txt"
+	exchange.add_button("Read file…", false, "read")
+	exchange.add_button("Save export to user-data", false, "write")
+	files = FileDialog.new()
+	files.access = FileDialog.ACCESS_FILESYSTEM
+	files.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	files.filters = PackedStringArray(["*.txt ; Mod list"])
+	files.use_native_dialog = false
+	editor.add_child(files)
+	files.file_selected.connect(func(path: String) -> void:
+		if FileAccess.get_file_as_bytes(path).size() > 1048576:
+			editor.model.show_error("modlist.txt exceeds the 1 MiB import limit.")
+			return
+		text.text = FileAccess.get_file_as_string(path))
+	exchange.custom_action.connect(func(action: String) -> void:
+		if action == "read":
+			files.popup_centered_ratio(0.7)
+		elif action == "write":
+			var folder: String = "user://launcher/exports"
+			var error: Error = DirAccess.make_dir_recursive_absolute(folder)
+			var path: String = folder.path_join(str(editor.draft.get("id", "")).sha256_text() + "-modlist.txt")
+			var file: FileAccess = FileAccess.open(path, FileAccess.WRITE) if error == OK else null
+			if file == null:
+				editor.model.show_error("Could not export modlist.txt to user-data.")
+			else:
+				file.store_string(ModlistFormat.encode(ManagerState.rows(editor.draft.get("layers")), ManagerState.rows(editor.draft.get("separators"))))
+				file.close()
+				editor.model.show_error("Exported modlist.txt to " + ProjectSettings.globalize_path(path)))
+	exchange.size = Vector2i(700, 430)
+	text = TextEdit.new()
+	text.custom_minimum_size = Vector2(660, 350)
+	text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	exchange.add_child(text)
+	editor.add_child(exchange)
+	exchange.confirmed.connect(func() -> void:
+		if importing:
+			import_text(text.text))
+	(editor.get_node("%ImportModlist") as Button).pressed.connect(func() -> void: _exchange(true))
+	(editor.get_node("%ExportModlist") as Button).pressed.connect(func() -> void: _exchange(false))
+
+
+
+func popup(position: Vector2) -> void:
+	for index: int in 4:
+		menu.set_item_disabled(index, editor._tree.locked or editor._selected < 0)
+	menu.set_item_disabled(2, editor.workshop_url().is_empty())
+	var row: TreeItem = editor._tree.current_row()
+	menu.set_item_disabled(4, editor._tree.locked or row == null or not row.get_metadata(0) is Dictionary)
+	menu.position = Vector2i(editor._tree.global_position + position)
+	menu.popup()
+
+
+func _context_action(id: int) -> void:
+	if editor._tree.locked:
+		return
+	match id:
+		0: editor.begin_rename()
+		1:
+			var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
+			if editor._selected >= 0 and editor._selected < layers.size():
+				var root: String = str(layers[editor._selected].get("root", ""))
+				if not root.is_empty():
+					var error: int = editor.shell_open.call(root)
+					if error != OK:
+						editor.model.show_error("Could not open the mod folder (%s)." % error)
+		2: editor.open_workshop()
+		3: editor.remove_selected()
+		4:
+			var row: TreeItem = editor._tree.current_row()
+			if row != null and row.get_metadata(0) is Dictionary:
+				var key: String = str(ManagerState.object(row.get_metadata(0)).get("separator", -1))
+				collapsed[key] = collapsed.get(key, false) != true
+				editor.draft["collapsed"] = collapsed.duplicate()
+				if not editor.dirty and editor.list_state.write(editor.draft, ManagerListState.active_layers(editor.draft)) != OK:
+					editor.model.show_error("Could not save collapsed groups.")
+				editor.render()
+
+
+func selected_key() -> String:
+	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
+	return str(layers[editor._selected].get("key", "")) if editor._selected >= 0 and editor._selected < layers.size() else ""
+
+
+func render() -> void:
+	var row: TreeItem = editor._tree.get_root().get_first_child()
+	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
+	var flags_by_key: Dictionary = {}
+	for warning: Dictionary in editor.model.order_check.diagnostics + editor.model.order_check.warnings:
+		var key: String = str(warning.get("key", ""))
+		var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
+		flags.append(str(warning.get("code", "")) + " " + str(warning.get("message", "")))
+		flags_by_key[key] = flags
+	while row != null:
+		if row.get_metadata(0) is int:
+			var index: int = int(str(row.get_metadata(0)))
+			var key: String = str(layers[index].get("key", ""))
+			row.set_tooltip_text(2, key)
+			var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
+			if not flags.is_empty():
+				row.set_text(3, row.get_text(3) + " • " + " | ".join(flags))
+			row.set_tooltip_text(3, row.get_text(3) + "\nProfile load check: " + editor.model.load_check.status())
+		row = row.get_next()
+	for name: String in ["ImportModlist", "ExportModlist"]:
+		(editor.get_node("%" + name) as Button).disabled = editor._tree.locked
+	apply_filter()
+
+
+func apply_filter() -> void:
+	var root: TreeItem = editor._tree.get_root()
+	if root == null:
+		return
+	var hidden_group: bool = false
+	var row: TreeItem = root.get_first_child()
+	while row != null:
+		var metadata: Variant = row.get_metadata(0)
+		if metadata is Dictionary:
+			var heading: Dictionary = metadata
+			hidden_group = collapsed.get(str(heading.get("separator", -1)), false) == true
+			row.visible = true
+		elif metadata is int:
+			row.visible = (not hidden_group or not filter.text.is_empty()) and (filter.text.is_empty() or
+				(row.get_text(2) + " " + row.get_tooltip_text(2) + " " + row.get_text(3)).to_lower().contains(filter.text.to_lower()))
+		row = row.get_next()
+
+
+func show_details() -> void:
+	var key: String = selected_key()
+	if key.is_empty():
+		details.text = "Select a layer to view its source, parents and modinfo.\nNo conflict or file results are available yet."
+		return
+	var info: Dictionary = editor._info(key)
+	var lines: PackedStringArray = PackedStringArray(["ID: " + key, "Display name: " + editor.model.layer_name(key)])
+	for field: String in ["name", "root", "kind", "source", "why", "state", "parents", "parent_reasons", "requirements", "warnings", "modinfo"]:
+		if info.has(field):
+			lines.append(field.capitalize() + ":\n" + _readable(info[field]))
+	lines.append("Load check: " + editor.model.load_check.status())
+	details.text = "\n\n".join(lines)
+
+
+func _exchange(import_mode: bool) -> void:
+	if editor._tree.locked:
+		return
+	importing = import_mode
+	exchange.title = "Import modlist.txt — paste contents, then OK" if importing else "Export modlist.txt — copy contents"
+	text.editable = importing
+	text.text = "" if importing else ModlistFormat.encode(ManagerState.rows(editor.draft.get("layers")), ManagerState.rows(editor.draft.get("separators")))
+	exchange.popup_centered()
+	text.grab_focus()
+	if not importing:
+		text.select_all()
+
+
+func import_text(contents: String) -> void:
+	if editor._tree.locked:
+		return
+	var parsed: Dictionary = ModlistFormat.decode(contents, editor.model.records)
+	var unknown: PackedStringArray = parsed["unknown"]
+	if not unknown.is_empty():
+		editor.model.show_error("Import not applied. Resolve these modlist.txt entries first:\n" + "\n".join(unknown))
+		return
+	var previous_groups: int = ManagerState.rows(editor.draft.get("separators")).size()
+	var imported: Array[Dictionary] = ManagerState.rows(parsed["layers"])
+	var listed: Dictionary = {}
+	for entry: Dictionary in imported:
+		listed[str(entry.get("key", ""))] = true
+	var kept: int = 0
+	for entry: Dictionary in ManagerState.rows(editor.draft.get("layers")):
+		if not listed.has(str(entry.get("key", ""))):
+			var disabled: Dictionary = entry.duplicate(true)
+			disabled["enabled"] = false
+			imported.append(disabled)
+			kept += 1
+	editor.draft["layers"] = imported
+	editor.draft["separators"] = parsed["separators"]
+	editor.draft["collapsed"] = {}
+	editor.draft = ManagerListState.presentation(editor.draft)
+	collapsed = ManagerState.object(editor.draft["collapsed"])
+	editor._selected = -1
+	editor._edit()
+	var message: String = "Import applied."
+	if kept > 0:
+		message += " %s unlisted rows kept disabled." % kept
+	if previous_groups > 0:
+		message += " %s existing groups replaced with %s imported groups; collapse reset." % [previous_groups, ManagerState.rows(parsed["separators"]).size()]
+	editor.model.show_error(message + " Save to apply the active order.")
+
+
+func _readable(value: Variant) -> String:
+	if value is Dictionary:
+		var fields: Dictionary = value
+		if fields.has("key"):
+			var shown: String = editor.model.layer_name(str(fields["key"]))
+			var reason: String = _readable(fields.get("reason", fields.get("why", "")))
+			return shown + (" (" + reason + ")" if not reason.is_empty() else "")
+		var lines: PackedStringArray = PackedStringArray()
+		for field: Variant in fields:
+			lines.append(str(field).capitalize() + ": " + _readable(fields[field]))
+		return "\n".join(lines)
+	if value is Array:
+		var entries: Array = value
+		var lines: PackedStringArray = PackedStringArray()
+		for entry: Variant in entries:
+			lines.append(_readable(entry))
+		return "\n".join(lines)
+	if value is PackedStringArray:
+		var entries: PackedStringArray = value
+		return ", ".join(entries)
+	return "" if value == null else str(value)

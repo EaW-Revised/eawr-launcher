@@ -34,9 +34,9 @@ func test_profile_rows_keep_saved_provenance_and_fixed_bases() -> void:
 	var layers: Tree = screen.get_node("%Layers") as Tree
 	var root: TreeItem = layers.get_root()
 	check_equal(root.get_child_count(), 3, "one saved layer and two fixed bases")
-	check_equal(root.get_child(0).get_text(1), "chain", "profile provenance uses order_source")
-	check_equal(root.get_child(1).get_text(0), "Forces of Corruption", "fixed FoC")
-	check_equal(root.get_child(2).get_text(0), "Empire at War", "fixed EaW")
+	check_equal(root.get_child(0).get_tooltip_text(2), "mods:Leaf", "layer identity remains accessible")
+	check_equal(root.get_child(1).get_text(2), "Forces of Corruption", "fixed FoC")
+	check_equal(root.get_child(2).get_text(2), "Empire at War", "fixed EaW")
 	var fps: SpinBox = screen.get_node("%FPS") as SpinBox
 	var use_my_fps: CheckBox = screen.get_node("%UseMyFPS") as CheckBox
 	check(use_my_fps.button_pressed, "null selects Use my setting")
@@ -206,7 +206,7 @@ func test_first_run_focus_and_main_focus_order() -> void:
 		var screen: ManagerScreen = _screen(model)
 		var names: Array[String] = ["Suggested", "Create", "Skip"]
 		if existing:
-			names = ["Profiles", "New", "Copy", "Rename", "Delete", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play", "BrowseWorkshop", "Refresh"]
+			names = ["ProfilePicker", "BrowseWorkshop", "Refresh", "New", "Copy", "Rename", "Delete", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu", "SaveOrder", "RevertOrder"]
 		for index: int in names.size() - 1:
 			var control: Control = screen.get_node("%" + names[index]) as Control
 			var next: Control = screen.get_node("%" + names[index + 1]) as Control

@@ -9,7 +9,7 @@ func _player_profile() -> Dictionary:
 	layers.reverse()
 	profile["layers"] = layers
 	profile["order_source"] = "player"
-	profile["separators"] = [{"before": 0, "label": "My group"}]
+	profile["separators"] = []
 	return profile
 
 
