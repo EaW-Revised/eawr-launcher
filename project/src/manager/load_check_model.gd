@@ -153,6 +153,8 @@ func _abandon_run() -> void:
 	# so its late answers (ignored by profile) cannot leave this model waiting on it.
 	if _request > 0:
 		_send("loadcheck.cancel", {"request": _request})
+	_pending.clear()
+	_cursors.clear()
 	_request = -1
 	active = false
 	stage = ""
