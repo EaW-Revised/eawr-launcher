@@ -197,7 +197,8 @@ func begin_rename() -> void:
 	var key: String = selected_key()
 	if key.is_empty():
 		return
-	_name_input.text = model.layer_name(key)
+	_name_input.text = model.names.rename_of(key)
+	_name_input.placeholder_text = model.layer_name(key)
 	_name_dialog.popup_centered()
 	_name_input.grab_focus()
 	_name_input.select_all()
@@ -219,15 +220,9 @@ func workshop_url() -> String:
 	var layers: Array[Dictionary] = ManagerModel.rows(draft.get("layers"))
 	if _selected < 0 or _selected >= layers.size():
 		return ""
-	var key: String = str(layers[_selected].get("key", ""))
-	if not key.begins_with("workshop:"):
-		return ""
-	var id: String = key.trim_prefix("workshop:")
+	var id: String = LayerNames.workshop_id(str(layers[_selected].get("key", "")))
 	if id.is_empty():
 		return ""
-	for character: String in id:
-		if character < "0" or character > "9":
-			return ""
 	return "steam://url/CommunityFilePage/" + id
 
 

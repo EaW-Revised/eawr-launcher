@@ -26,7 +26,6 @@ func test_name_rule_order_each_fallback_level() -> void:
 	check_equal(names.display(key, "Modinfo Name"), "My Remake", "player rename wins over everything")
 	check(names.reset(key), "reset stored")
 	check_equal(names.display(key, "Modinfo Name"), "Modinfo Name", "reset returns to modinfo name")
-	check_equal(names.label(key, "Modinfo Name"), "Modinfo Name (workshop:1770851727)", "label keeps the key")
 
 
 func test_shipped_known_chains_name_owner_items() -> void:
@@ -65,7 +64,7 @@ func test_screen_uses_one_rule_and_rename_never_reaches_service() -> void:
 		texts.append(choice.get_item_text(index))
 	check(texts.has(REMAKE), "Add dropdown shows the known-chains name")
 	check(texts.has("Workshop item 777"), "Add dropdown falls back to the id")
-	check(model.suggestions().any(func(item: Dictionary) -> bool: return item["name"] == REMAKE), "suggested rows use the rule")
+	check(model.suggestions().any(func(item: Dictionary) -> bool: return item["label"] == REMAKE), "suggested rows use the rule")
 	editor.add_layer(model.records[model.records.size() - 2])
 	check_equal(tree.get_root().get_child(1).get_text(0), REMAKE, "layer list uses the rule")
 	var rename: Button = screen.get_node("%RenameLayer") as Button
@@ -83,3 +82,47 @@ func test_screen_uses_one_rule_and_rename_never_reaches_service() -> void:
 	check_equal(tree.get_root().get_child(1).get_text(0), REMAKE, "Reset name restores the fallback")
 	screen.free()
 	_finish(model)
+
+
+func test_profile_names_never_carry_a_display_name() -> void:
+	var model: ManagerModel = _open([], true)
+	model.records.append({"key": "workshop:1770851727", "name": "Workshop item 1770851727", "alias": "remake", "root": "w1", "role": "playable", "kind": "workshop"})
+	model.names.rename("workshop:1770851727", "Mine")
+	var found: bool = false
+	for item: Dictionary in model.suggestions():
+		if item["leaf"] == "workshop:1770851727":
+			found = true
+			check_equal(item["name"], "remake", "profile name stays the service alias")
+			check_equal(item["label"], "Mine", "label carries the display name")
+		check(str(item["name"]) != "Mine" and str(item["name"]) != REMAKE, "no rename or known-chains name becomes a profile name")
+	check(found, "suggestion present")
+	_finish(model)
+
+
+func test_rename_dialog_prefills_only_existing_rename() -> void:
+	var model: ManagerModel = _open([], true)
+	model.records.append({"key": "workshop:1770851727", "name": "Workshop item 1770851727", "root": "w1", "role": "playable", "kind": "workshop"})
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var input: LineEdit = screen.get_node("%LayerNameInput") as LineEdit
+	editor.add_layer(model.records[model.records.size() - 1])
+	editor.begin_rename()
+	check_equal(input.text, "", "no prefill without a rename")
+	check_equal(input.placeholder_text, REMAKE, "placeholder shows the current name")
+	editor.confirm_rename()
+	check(not model.names.has_rename("workshop:1770851727"), "empty confirm stores nothing")
+	input.text = "Mine"
+	editor.confirm_rename()
+	editor.begin_rename()
+	check_equal(input.text, "Mine", "existing rename is prefilled")
+	editor.confirm_rename()
+	check_equal(model.names.rename_of("workshop:1770851727"), "Mine", "unchanged confirm keeps the rename")
+	screen.free()
+	_finish(model)
+
+
+func test_failed_save_rolls_back_rename() -> void:
+	DirAccess.remove_absolute(SETTINGS)
+	var names: LayerNames = LayerNames.new("user://absent-dir/names.json")
+	check(not names.rename("workshop:42", "Nope"), "save fails")
+	check(not names.has_rename("workshop:42"), "failed rename is rolled back")

@@ -38,10 +38,8 @@ func display(key: String, service_name: String = "") -> String:
 	return modinfo if not modinfo.is_empty() else key
 
 
-## "Name (key)" for messages that quote the service's key.
-func label(key: String, service_name: String = "") -> String:
-	var shown: String = display(key, service_name)
-	return key if shown == key or key.is_empty() else "%s (%s)" % [shown, key]
+func rename_of(key: String) -> String:
+	return str(_renames.get(key, ""))
 
 
 func has_rename(key: String) -> bool:
@@ -54,15 +52,32 @@ func rename(key: String, name: String) -> bool:
 		return false
 	if clean.is_empty():
 		return reset(key)
+	if _renames.get(key, "") == clean:
+		return true
+	var previous: Variant = _renames.get(key)
 	_renames[key] = clean
-	return _save()
+	if _save():
+		return true
+	_restore(key, previous)
+	return false
 
 
 func reset(key: String) -> bool:
 	if not _renames.has(key):
 		return true
+	var previous: Variant = _renames[key]
 	_renames.erase(key)
-	return _save()
+	if _save():
+		return true
+	_restore(key, previous)
+	return false
+
+
+func _restore(key: String, previous: Variant) -> void:
+	if previous == null:
+		_renames.erase(key)
+	else:
+		_renames[key] = previous
 
 
 static func workshop_id(key: String) -> String:

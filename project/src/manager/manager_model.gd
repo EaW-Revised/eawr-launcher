@@ -48,9 +48,10 @@ func suggestions() -> Array[Dictionary]:
 	for record: Dictionary in records:
 		if str(record.get("role")) == "playable":
 			var alias: String = str(record.get("alias", "")) if record.get("alias") is String else ""
-			items.append({"name": names.display(str(record.get("key", "")), alias if not alias.is_empty() else str(record.get("name", ""))),
-				"leaf": str(record.get("key", ""))})
-	items.append({"name": "Unmodded FoC", "leaf": ""})
+			var key: String = str(record.get("key", ""))
+			var service_name: String = alias if not alias.is_empty() else str(record.get("name", ""))
+			items.append({"name": service_name, "label": names.display(key, service_name), "leaf": key})
+	items.append({"name": "Unmodded FoC", "label": "Unmodded FoC", "leaf": ""})
 	return items
 
 func skip() -> void:

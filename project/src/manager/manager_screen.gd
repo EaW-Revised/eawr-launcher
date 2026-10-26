@@ -151,7 +151,7 @@ func _render_suggestions() -> void:
 		row.set_cell_mode(0, TreeItem.CELL_MODE_CHECK)
 		row.set_editable(0, true)
 		row.set_checked(0, true)
-		row.set_text(0, str(suggestion.get("name", "")))
+		row.set_text(0, str(suggestion.get("label", suggestion.get("name", ""))))
 		row.set_text(1, str(suggestion.get("leaf", "")))
 
 
@@ -204,7 +204,7 @@ func _edit(action: String) -> void:
 	_leaf.clear()
 	_dialog_suggestions = model.suggestions()
 	for item: Dictionary in _dialog_suggestions:
-		_leaf.add_item(str(item.get("name", "")))
+		_leaf.add_item(str(item.get("label", item.get("name", ""))))
 	_dialog.popup_centered()
 	_name.grab_focus()
 

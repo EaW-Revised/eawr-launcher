@@ -66,11 +66,14 @@ Profile rows show saved order provenance (`chain` or `player`); dependency-edge 
 in profiles. The FPS checkbox "Use my setting" sends null (inherit the player's own limit); unchecked FPS values
 are sent unchanged, including 0 (off) and -1 (display refresh). A service without a required capability shows
 a clear banner. Lists are not virtualised in this milestone.
+
 Layer names follow one rule everywhere (layer list, Add dropdown, suggested profiles, banners, load check
 details): your own rename, then the name the service reports from the mod's modinfo, then `known-chains.json`,
 then `Workshop item <id>`. Rename and Reset name on a selected layer store the name in
 `launcher-settings.json` in the launcher's user data folder; it is never written to profiles or mod folders
-and names are never sent to the service (ids stay the identity).
+and names are never sent to the service (ids stay the identity). Profiles created from Suggested keep the service's alias or name as the profile name;
+the known-chains name is display only.
+
 Statuses use text, and keyboard and controller focus follow the visible controls in layout order. Load checks,
 and record browsing are later work. Reordering, display separators and explicit Steam Workshop links are available.
 
