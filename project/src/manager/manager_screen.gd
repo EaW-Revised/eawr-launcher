@@ -141,7 +141,7 @@ func _render_profiles() -> void:
 		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
 		_mode.select(0)
 		_render.select(1 if str(launch.get("render_thread")) == "separate" else 0)
-		_fps.value = float(str(launch.get("frame_rate_limit")))
+		_fps.value = 0.0 if launch.get("frame_rate_limit") == null else float(str(launch.get("frame_rate_limit")))
 
 
 func _add_layer(root: TreeItem, name_text: String, why: String, state: String) -> void:

@@ -34,7 +34,7 @@ def main() -> int:
                 sys.stderr.write(f"stub: log line {index:05d} " + "x" * 48 + "\n")
             sys.stderr.flush()
             write({"id": request["id"], "result": {
-                "protocol": {"major": 1, "minor": 0}, "service_version": "0.0.0",
+                "protocol": {"major": 1, "minor": 1}, "service_version": "0.0.0",
                 "engine_build": "0.0.0+stub", "game_release": "0.0.0", "capabilities": ["hello", "shutdown"]}})
         elif method == "shutdown":
             write({"id": request["id"], "result": {}})

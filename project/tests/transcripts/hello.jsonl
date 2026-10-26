@@ -1,5 +1,5 @@
-{"dir": "meta", "msg": {"draft": true, "protocol": "1.0"}}
-{"dir": "c2s", "msg": {"id": 1, "method": "hello", "params": {"client": "eawr-launcher", "client_version": "0.1.0", "protocol": {"major": 1, "min_minor": 0}}}}
-{"dir": "s2c", "msg": {"id": 1, "result": {"protocol": {"major": 1, "minor": 0}, "service_version": "0.1.0", "engine_build": "0.1.0+draft", "game_release": "0.1.0", "capabilities": ["hello", "shutdown"]}}}
-{"dir": "c2s", "msg": {"id": 2, "method": "shutdown", "params": {}}}
-{"dir": "s2c", "msg": {"id": 2, "result": {}}}
+{"dir":"meta","msg":{"protocol":"1.1","recorded_by":"eawr_mods_service"}}
+{"dir":"c2s","msg":{"id":1,"method":"hello","params":{"client":"eawr-launcher","client_version":"0.1.0","protocol":{"major":1,"min_minor":0}}}}
+{"dir":"s2c","msg":{"id":1,"result":{"protocol":{"major":1,"minor":1},"service_version":"0.0.0","engine_build":"0.0.0+transcript","game_release":"0.0.0","capabilities":["chain.resolve","game.find","hello","mods.discover","profile.delete","profile.list","profile.load","profile.save","shutdown"]}}}
+{"dir":"c2s","msg":{"id":2,"method":"shutdown","params":{}}}
+{"dir":"s2c","msg":{"id":2,"result":{}}}
