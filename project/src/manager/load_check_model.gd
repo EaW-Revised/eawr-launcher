@@ -20,6 +20,7 @@ var last_run: String = ""
 var _request: int = -1
 var _pending: Dictionary = {}
 var _play: bool = false
+var _warning_wait: bool = false
 var _cancelled: bool = false
 var _times: Dictionary = {}
 var _seen: Dictionary = {}
@@ -41,6 +42,7 @@ func select_profile(id: String) -> void:
 	profile_id = id
 	_cancelled = false
 	_play = false
+	_warning_wait = false
 	report = {}
 	groups.clear()
 	note = "out of date" if _seen.has(id) else "not run"
@@ -53,6 +55,7 @@ func prepare_play() -> void:
 	if active:
 		return
 	_play = true
+	_warning_wait = false
 	_cancelled = false
 	_query(true)
 
@@ -61,6 +64,7 @@ func run() -> void:
 	if active or not available() or profile_id.is_empty():
 		return
 	_cancelled = false
+	_warning_wait = false
 	report = {}
 	groups.clear()
 	stage = "starting"
@@ -77,6 +81,7 @@ func cancel() -> void:
 		return
 	_cancelled = true
 	_play = false
+	_warning_wait = false
 	if _request > 0:
 		_send("loadcheck.cancel", {"request": _request})
 	elif _pending.is_empty():
@@ -92,11 +97,13 @@ func cancel() -> void:
 func confirm_play() -> void:
 	if _play and not active and not _cancelled:
 		_play = false
+		_warning_wait = false
 		finished.emit(true)
 
 
 func decline_play() -> void:
 	_play = false
+	_warning_wait = false
 	finished.emit(false)
 
 
@@ -125,6 +132,7 @@ func _send(method: String, params: Dictionary, timeout: int = 0) -> int:
 	else:
 		active = false
 		_play = false
+		_warning_wait = false
 		note = "service unavailable"
 	return id
 
@@ -171,6 +179,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			if _cursors.has(cursor):
 				active = false
 				_play = false
+				_warning_wait = false
 				report = {}
 				note = "The service repeated a load check page cursor."
 				changed.emit()
@@ -182,6 +191,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	if _cancelled:
 		note = "cancelled"
 		_play = false
+		_warning_wait = false
 	elif report.is_empty():
 		note = "out of date" if _seen.has(profile_id) else "not run"
 		if _play:
@@ -198,6 +208,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			else:
 				if int(str(report.get("warning_count", 0))) > 0:
 					active = true
+					_warning_wait = true
 					note = "%d warnings; continuing to PLAY" % int(str(report.get("warning_count", 0)))
 					warnings_ready.emit()
 				else:
@@ -220,6 +231,7 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 	_request = -1
 	active = false
 	_play = false
+	_warning_wait = false
 	report = {}
 	note = "cancelled" if code == "EAWR-MODS-SVC-0009" else (
 		"a load check is already running" if code == "EAWR-MODS-SVC-0010" else code + ": " + message)
@@ -228,7 +240,7 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 
 
 func continue_after_warnings() -> void:
-	if _play and not _cancelled and _request < 0 and _pending.is_empty():
+	if _warning_wait and active and _play and not _cancelled and _request < 0 and _pending.is_empty():
 		active = false
 		confirm_play()
 		changed.emit()

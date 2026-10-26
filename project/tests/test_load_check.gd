@@ -150,6 +150,11 @@ func test_warning_notice_continues_and_can_be_cancelled() -> void:
 	gate.cancel()
 	gate.continue_after_warnings()
 	check_equal(launches, [true, false], "Cancel suppresses delayed launch")
+	gate.prepare_play()
+	_cached(_report(2))
+	gate.continue_after_warnings()
+	check_equal(launches, [true, false], "old warning timer cannot accept later errors")
+	gate.decline_play()
 	client.shutdown()
 
 
