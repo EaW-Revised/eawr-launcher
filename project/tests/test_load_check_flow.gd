@@ -7,8 +7,7 @@ func _recorded_answers(file_name: String, method: String, occurrence: int = 0) -
 	var answers: Array[Dictionary] = []
 	var request_id: int = -1
 	var seen: int = 0
-	for line: String in FileAccess.get_file_as_string("res://tests/transcripts/" + file_name).split("
-", false):
+	for line: String in FileAccess.get_file_as_string("res://tests/transcripts/" + file_name).split("\n", false):
 		var entry: Dictionary = ManagerState.object(JSON.parse_string(line))
 		var message: Dictionary = ManagerState.object(entry.get("msg"))
 		if entry.get("dir") == "c2s" and message.get("method") == method:
@@ -139,4 +138,45 @@ func test_recorded_answers_drive_the_load_check_model() -> void:
 	_deliver(_recorded_answers("loadcheck_diagnostic.jsonl", "loadcheck.start"))
 	check_contains(gate.status(), "0 errors, 5 warnings", "recorded warning totals")
 	check(not gate.groups.is_empty(), "recorded diagnostic groups kept")
+	client.shutdown()
+
+
+func test_switching_profile_mid_check_forgets_the_abandoned_request() -> void:
+	_open()
+	gate.select_profile("first")
+	_cached(null)
+	gate.run()
+	var running: int = _latest_id()
+	gate.select_profile("second")
+	var cancel: Dictionary = transport.sent[transport.sent.size() - 2]
+	check_equal(cancel["method"], "loadcheck.cancel", "the abandoned check is cancelled")
+	check_equal(int(str(cancel["params"]["request"])), running, "cancel names the abandoned request")
+	_cached(_report(0, 2))
+	_answer(running, {"report": _report(3)})
+	check_equal(int(str(gate.report.get("warning_count"))), 2, "late answer for the old profile is ignored")
+	var launches: Array[bool] = []
+	gate.finished.connect(func(launch: bool) -> void: launches.append(launch))
+	gate.warnings_ready.connect(gate.continue_after_warnings)
+	gate.prepare_play()
+	_cached(_report(0, 2))
+	check_equal(launches, [true], "PLAY with warnings continues on the new profile")
+	gate.run()
+	var started: int = _latest_id()
+	gate.cancel()
+	_answer(started, {"report": _report()})
+	check(not gate.active and gate.note == "cancelled", "Cancel resolves instead of sticking at cancelling")
+	client.shutdown()
+
+
+func test_deleting_the_profile_mid_check_cancels_the_run() -> void:
+	_open()
+	gate.select_profile("first")
+	_cached(null)
+	gate.run()
+	var running: int = _latest_id()
+	gate.reset()
+	var cancel: Dictionary = transport.sent.back()
+	check_equal(cancel["method"], "loadcheck.cancel", "reset cancels the running check")
+	check_equal(int(str(cancel["params"]["request"])), running, "cancel names the running request")
+	check(not gate.active, "nothing left running")
 	client.shutdown()

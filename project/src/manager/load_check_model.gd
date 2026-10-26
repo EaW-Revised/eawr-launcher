@@ -41,6 +41,7 @@ func available() -> bool:
 
 
 func reset() -> void:
+	_abandon_run()
 	_pending.clear()
 	_cursors.clear()
 	_seen.erase(profile_id)
@@ -62,6 +63,8 @@ func reset() -> void:
 
 
 func select_profile(id: String) -> void:
+	if id != profile_id:
+		_abandon_run()
 	profile_id = id
 	_cancelled = false
 	_play = false
@@ -145,6 +148,16 @@ func status() -> String:
 		"cached" if last_run == "cached" else "last run " + last_run]
 
 
+func _abandon_run() -> void:
+	# The running check belongs to the profile being left: stop it and forget its request id,
+	# so its late answers (ignored by profile) cannot leave this model waiting on it.
+	if _request > 0:
+		_send("loadcheck.cancel", {"request": _request})
+	_request = -1
+	active = false
+	stage = ""
+
+
 func _abort_query() -> void:
 	# A cached-result read is not a run: Cancel only abandons the read and keeps what is cached.
 	var was_play: bool = _play
@@ -199,6 +212,8 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	var entry: Dictionary = _pending[id]
 	_pending.erase(id)
 	if str(entry["profile"]) != profile_id or method == "loadcheck.cancel":
+		if id == _request:
+			_request = -1
 		return
 	if _cancelled:
 		active = false
@@ -277,6 +292,8 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 	var entry: Dictionary = _pending[id]
 	_pending.erase(id)
 	if str(entry["profile"]) != profile_id:
+		if id == _request:
+			_request = -1
 		return
 	if str(entry["method"]) == "loadcheck.cancel":
 		if not code.ends_with("0009"):
