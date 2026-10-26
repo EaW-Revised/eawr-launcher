@@ -2,6 +2,7 @@ class_name PlayerOrderCheck
 extends RefCounted
 ## Draft protocol 1.2 presentation adapter. Dependency decisions belong to chain.check.
 
+var unchecked: bool = false
 var warnings: Array[Dictionary] = []
 var note: String = ""
 var _accepted: PackedStringArray = PackedStringArray()

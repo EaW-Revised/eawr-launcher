@@ -1,4 +1,4 @@
-extends ManagerTestCase
+extends OrderTestCase
 ## Unchanged 1.1 recording for discovery/refresh. Edited profiles and planned chain.check are drafts.
 
 
@@ -60,7 +60,8 @@ func test_player_order_saved_unchanged_on_11_without_invented_checks() -> void:
 	check(_transport.is_draft, "new profile responses marked draft")
 	check_equal(model.selected, ManagerModel.object(JSON.parse_string(JSON.stringify(profile))), "service profile preserves reversed order and separators")
 	check_contains(model.banner, "Order not checked", "1.1 fallback is explicit")
-	check(model.can_play(), "1.1 player profile remains usable")
+	check(not model.can_play(), "1.1 player profile is never marked service checked")
+	check(model.can_request_play(), "1.1 player profile can request explicit confirmation")
 	_finish(model)
 
 
@@ -199,45 +200,3 @@ func test_revert_revalidates_saved_profile_after_draft_veto() -> void:
 	check(not model.order_check.can_accept(), "old draft warnings no longer actionable")
 	screen.free()
 	_finish(model)
-
-
-func _player_profile() -> Dictionary:
-	var profile: Dictionary = _profile()
-	var layers: Array[Dictionary] = ManagerModel.rows(_result(4)["layers"])
-	layers.reverse()
-	profile["layers"] = layers
-	profile["order_source"] = "player"
-	profile["separators"] = [{"before": 0, "label": "My group"}]
-	return profile
-
-
-func _draft_profile(profile: Dictionary) -> void:
-	_draft_responses[5] = {"id": 5, "result": {"profile": profile}}
-	var loaded: Dictionary = _response(7)
-	ManagerModel.object(loaded["result"])["profile"] = profile
-	_draft_responses[7] = loaded
-
-
-func _chain_bootstrap() -> Array[Dictionary]:
-	# Initial chain profile remains the unchanged 1.1 response even when edited save/load is a draft.
-	_draft_responses[30] = {"id": 30, "result": _result(7).duplicate(true)}
-	var initial: Dictionary = _profile()
-	initial["order_source"] = "chain"
-	initial["layers"] = [ManagerModel.rows(_result(4)["layers"])[0]]
-	initial["separators"] = []
-	ManagerModel.object(_draft_responses[30]["result"])["profile"] = initial
-	var boot: Array[Dictionary] = []
-	_discovery(boot)
-	_add(boot, "profile.list", {}, 6)
-	_add(boot, "profile.load", {"id": "fixture"}, 30)
-	_add(boot, "chain.resolve", _resolve_params(), 4)
-	return boot
-
-
-func _enable_check() -> void:
-	_draft_protocol = "1.2"
-	var hello: Dictionary = _response(1)
-	var result: Dictionary = ManagerModel.object(hello["result"])
-	result["capabilities"] = ["chain.check", "chain.resolve", "game.find", "hello", "mods.discover", "profile.delete", "profile.list", "profile.load", "profile.save", "shutdown"]
-	result["protocol"] = {"major": 1, "minor": 2}
-	_draft_responses[1] = hello

@@ -8,6 +8,9 @@ var _suggestions: Array[Dictionary] = []
 var _dialog_suggestions: Array[Dictionary] = []
 var _launch_profile_id: String = ""
 var shell_open: Callable = OS.shell_open
+var _pending_action: Callable = Callable()
+var _waiting_for_order: bool = false
+var _unchecked_profile: Dictionary = {}
 
 @onready var _game: Label = %Game
 @onready var _counts: Label = %Counts
@@ -27,6 +30,8 @@ var shell_open: Callable = OS.shell_open
 @onready var _name: LineEdit = %NameInput
 @onready var _leaf: OptionButton = %Leaf
 @onready var _delete: ConfirmationDialog = %DeleteDialog
+@onready var _unsaved: ConfirmationDialog = %UnsavedOrderDialog
+@onready var _unchecked: ConfirmationDialog = %UncheckedOrderDialog
 
 
 func bind(state: ManagerModel) -> void:
@@ -34,16 +39,15 @@ func bind(state: ManagerModel) -> void:
 	model.changed.connect(render)
 	_button("Create").pressed.connect(_create_selected)
 	_button("Skip").pressed.connect(model.skip)
-	_button("Refresh").pressed.connect(model.refresh)
+	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
 	_button("BrowseWorkshop").pressed.connect(_browse_workshop)
 	_profiles.item_selected.connect(func(index: int) -> void:
-		model.select_profile(str(model.profiles[index].get("id", ""))))
-	_button("New").pressed.connect(func() -> void: _edit("New"))
-	_button("Copy").pressed.connect(func() -> void: _edit("Copy"))
-	_button("Rename").pressed.connect(func() -> void: _edit("Rename"))
-	_button("Delete").pressed.connect(func() -> void:
-		_delete.dialog_text = "Delete profile '%s'? Installed mods are kept." % str(model.selected.get("name", ""))
-		_delete.popup_centered())
+		var id: String = str(model.profiles[index].get("id", ""))
+		_guard(func() -> void: model.select_profile(id)))
+	_button("New").pressed.connect(func() -> void: _guard(func() -> void: _edit("New")))
+	_button("Copy").pressed.connect(func() -> void: _guard(func() -> void: _edit("Copy")))
+	_button("Rename").pressed.connect(func() -> void: _guard(func() -> void: _edit("Rename")))
+	_button("Delete").pressed.connect(func() -> void: _guard(_confirm_delete))
 	_delete.confirmed.connect(model.delete_profile)
 	_dialog.confirmed.connect(_confirm_edit)
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
@@ -55,6 +59,21 @@ func bind(state: ManagerModel) -> void:
 	_suggested.item_edited.connect(_update_create)
 	_order.bind(model)
 	_order.draft_changed.connect(render)
+	_unsaved.add_button("Discard", false, "discard")
+	_unsaved.confirmed.connect(func() -> void: _continue_order(true))
+	_unsaved.custom_action.connect(func(action: String) -> void:
+		if action == "discard":
+			_unsaved.hide()
+			_continue_order(false))
+	_unsaved.canceled.connect(func() -> void: _pending_action = Callable())
+	model.unchecked_play_requested.connect(func(profile: Dictionary) -> void:
+		_unchecked_profile = profile.duplicate(true)
+		_unchecked.popup_centered())
+	_unchecked.confirmed.connect(func() -> void:
+		if not _order.dirty:
+			model.play_unchecked(_unchecked_profile)
+		_unchecked_profile = {})
+	_unchecked.canceled.connect(func() -> void: _unchecked_profile = {})
 	render()
 
 
@@ -93,7 +112,7 @@ func render() -> void:
 		_render_suggestions()
 	else:
 		_render_profiles()
-	for button_name: String in ["Copy", "Rename", "Delete", "SaveLaunch"]:
+	for button_name: String in ["Copy", "Rename", "Delete"]:
 		var button: Button = get_node("%" + button_name) as Button
 		button.disabled = model.busy or model.selected.is_empty()
 	_button("New").disabled = model.busy or model.game_root().is_empty()
@@ -101,13 +120,19 @@ func render() -> void:
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Skip").disabled = model.busy
-	_button("Play").disabled = not model.can_play() or _order.dirty
-	_button("SaveLaunch").disabled = _button("SaveLaunch").disabled or _order.dirty
+	_button("Play").disabled = not model.can_request_play() or _order.dirty
+	_button("SaveLaunch").disabled = model.busy or model.selected.is_empty() or _order.dirty
 	_mode.disabled = model.busy or model.selected.is_empty()
 	_render.disabled = _mode.disabled
 	_use_my_fps.disabled = _mode.disabled
 	_fps.editable = not _mode.disabled and not _use_my_fps.button_pressed
 	_focus_order()
+	if _waiting_for_order and not model.busy:
+		_waiting_for_order = false
+		var action: Callable = _pending_action
+		_pending_action = Callable()
+		if not _order.dirty and action.is_valid():
+			action.call()
 
 
 func _render_suggestions() -> void:
@@ -130,7 +155,10 @@ func _render_profiles() -> void:
 	_profiles.clear()
 	var selected_id: String = str(model.selected.get("id", ""))
 	for profile: Dictionary in model.profiles:
-		var index: int = _profiles.add_item("%s - %s" % [str(profile.get("name", "")), str(profile.get("status", "unknown"))])
+		var status: String = str(profile.get("status", "unknown"))
+		if model.unchecked_profiles.get(str(profile.get("id", "")), false) == true:
+			status += " - order not checked"
+		var index: int = _profiles.add_item("%s - %s" % [str(profile.get("name", "")), status])
 		if str(profile.get("id", "")) == selected_id:
 			_profiles.select(index)
 	_heading.text = str(model.selected.get("name", "Select or create a profile"))
@@ -247,3 +275,25 @@ func _update_create() -> void:
 			any_selected = any_selected or row.is_checked(0)
 			row = row.get_next()
 	_button("Create").disabled = model.busy or model.game_root().is_empty() or not any_selected
+
+
+func _guard(action: Callable) -> void:
+	if not _order.dirty:
+		action.call()
+		return
+	_pending_action = action
+	_unsaved.popup_centered()
+	render()
+
+
+func _continue_order(save: bool) -> void:
+	_waiting_for_order = true
+	if save:
+		model.save_order(_order.draft.duplicate(true))
+	else:
+		_order.revert_order()
+
+
+func _confirm_delete() -> void:
+	_delete.dialog_text = "Delete profile '%s'? Installed mods are kept." % str(model.selected.get("name", ""))
+	_delete.popup_centered()

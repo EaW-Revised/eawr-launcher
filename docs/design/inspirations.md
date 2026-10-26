@@ -20,6 +20,11 @@ network client is added.
 Player order validation uses capability-gated `chain.check` (planned protocol 1.2):
 `{layers:[{key}],accepted_warnings:[codes]}` returns `{launchable,rows:[{key,why,state}],warnings:[{code,key,message}]}`.
 Warnings are displayed verbatim and acceptance resubmits the same order and service codes for a fresh decision.
-With protocol 1.1, the manager displays "Order not checked by this EAWR version" and permits saving player order;
-it does not substitute `chain.resolve` or invent dependency warnings. Chain-derived profiles still use
+With protocol 1.1, the manager displays "Order not checked by this EAWR version" and permits saving player order.
+The profile row also says "order not checked". Play requires a separate "Play anyway?" confirmation for each launch
+attempt; Cancel sends no save or launch request. It does not substitute `chain.resolve` or invent dependency warnings. Chain-derived profiles still use
 `chain.resolve`. The service remains the only profile writer.
+
+Unsaved load-order edits are protected before profile switches, Refresh, New, Copy, Rename and Delete. The player
+chooses Save, Discard or Cancel; a rejected save keeps the draft and cancels the pending navigation action. A vetoed
+Play never arms a later save, rename, copy or warning acceptance to launch the game.

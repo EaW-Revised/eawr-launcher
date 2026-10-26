@@ -1,0 +1,230 @@
+extends OrderTestCase
+## Product decisions for unchecked Play and unsaved navigation; missing 1.2 cases are marked drafts.
+
+
+func test_unchecked_play_requires_confirmation_and_cancel_does_not_arm_save() -> void:
+	var profile: Dictionary = _player_profile()
+	_draft_profile(profile)
+	var plan: Array[Dictionary] = []
+	_add(plan, "profile.save", {"profile": profile}, 5)
+	_player_reload(plan)
+	_add(plan, "profile.save", {"profile": profile}, 5)
+	var model: ManagerModel = _open(plan, true, false, 4, _player_bootstrap(profile))
+	var screen: ManagerScreen = _screen(model)
+	var played: Array[Dictionary] = []
+	model.play_requested.connect(func(saved: Dictionary, _root: String) -> void: played.append(saved))
+	check(not model.can_play() and not model.selected_launchable, "unchecked never masquerades as service approval")
+	var profiles: ItemList = screen.get_node("%Profiles") as ItemList
+	check_contains(profiles.get_item_text(0), "order not checked", "profile row labels unchecked state")
+	var play: Button = screen.get_node("%Play") as Button
+	check(not play.disabled, "unchecked Play can request confirmation")
+	play.pressed.emit()
+	var confirm: ConfirmationDialog = screen.get_node("%UncheckedOrderDialog") as ConfirmationDialog
+	check(confirm.visible, "unchecked launch shows confirmation")
+	check_equal(model.client.pending_count(), 0, "no save before confirmation")
+	check(played.is_empty(), "no launch before confirmation")
+	confirm.canceled.emit()
+	confirm.hide()
+	model.save_launch("front-end", "safe", 0, false, true)
+	_pump(model)
+	check(played.is_empty(), "Cancel cannot arm an unrelated save")
+	play.pressed.emit()
+	confirm.confirmed.emit()
+	confirm.hide()
+	_pump(model)
+	check_equal(played.size(), 1, "confirmed attempt launches exactly once after save")
+	check(not model.selected_launchable, "confirmation did not claim a dependency check")
+	screen.free()
+	_finish(model)
+
+
+func test_vetoed_play_cannot_launch_on_rename_or_warning_acceptance() -> void:
+	for action: String in ["rename", "accept"]:
+		_draft_responses.clear()
+		_enable_check()
+		var initial: Dictionary = _player_profile()
+		var saved: Dictionary = initial.duplicate(true)
+		if action == "rename":
+			saved["name"] = "Edited"
+		_draft_profile(saved)
+		_draft_responses[20] = {"id": 20, "result": {"launchable": false, "rows": [],
+			"warnings": [{"code": "DRAFT-ORDER", "message": "Review order"}]}}
+		_draft_responses[21] = {"id": 21, "result": {"launchable": true, "rows": [], "warnings": []}}
+		var accepted: Array = ["DRAFT-ORDER"] if action == "accept" else []
+		var plan: Array[Dictionary] = []
+		_add(plan, "chain.check", _check_params(), 20)
+		_add(plan, "chain.check", _check_params(accepted), 21)
+		_add(plan, "profile.save", {"profile": saved}, 5)
+		_player_reload(plan)
+		_add(plan, "chain.check", _check_params(accepted), 21)
+		var boot: Array[Dictionary] = _player_bootstrap(initial)
+		_add(boot, "chain.check", _check_params(), 21)
+		var model: ManagerModel = _open(plan, true, false, 4, boot)
+		var played: Array[Dictionary] = []
+		model.play_requested.connect(func(profile: Dictionary, _root: String) -> void: played.append(profile))
+		model.save_launch("front-end", "safe", 0, true, true)
+		_pump(model)
+		check(not model.can_play(), "service veto blocks attempted launch")
+		if action == "rename":
+			model.rename_profile("Edited")
+		else:
+			model.accept_order_warnings()
+		_pump(model)
+		check(played.is_empty(), "veto cannot arm later " + action)
+		_finish(model)
+
+
+func test_profile_switch_asks_save_discard_cancel() -> void:
+	for choice: String in ["Save", "Discard", "Cancel"]:
+		_draft_responses.clear()
+		var saved: Dictionary = _profile()
+		saved["layers"] = _result(4)["layers"]
+		saved["order_source"] = "player"
+		if choice == "Save":
+			_draft_profile(saved)
+		var other: Dictionary = _profile()
+		other["id"] = "other"
+		other["name"] = "Other"
+		other["order_source"] = "chain"
+		other["layers"] = [ManagerModel.rows(_result(4)["layers"])[0]]
+		_draft_responses[31] = {"id": 31, "result": {"profile": other, "status": "ok", "rows": _result(7)["rows"]}}
+		_draft_responses[6] = {"id": 6, "result": {"profiles": [{"id": "fixture", "name": "Fixture", "status": "ok"},
+			{"id": "other", "name": "Other", "status": "ok"}], "next_cursor": null}}
+		var plan: Array[Dictionary] = []
+		if choice == "Save":
+			_add(plan, "profile.save", {"profile": saved}, 5)
+			_player_reload(plan)
+		elif choice == "Discard":
+			_add(plan, "profile.load", {"id": "fixture"}, 7)
+			_add(plan, "chain.resolve", _resolve_params(), 4)
+		if choice != "Cancel":
+			_add(plan, "profile.load", {"id": "other"}, 31)
+			_add(plan, "chain.resolve", _resolve_params(), 4)
+		var model: ManagerModel = _open(plan, true, false, 4, _chain_bootstrap())
+		var screen: ManagerScreen = _screen(model)
+		var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+		editor.add_layer(model.records[1])
+		var profiles: ItemList = screen.get_node("%Profiles") as ItemList
+		profiles.item_selected.emit(1)
+		var dialog: ConfirmationDialog = screen.get_node("%UnsavedOrderDialog") as ConfirmationDialog
+		check(dialog.visible and editor.dirty, "unsaved profile switch is guarded")
+		check_equal(model.selected["id"], "fixture", "switch waits for decision")
+		match choice:
+			"Save": dialog.confirmed.emit()
+			"Discard": dialog.custom_action.emit("discard")
+			"Cancel": dialog.canceled.emit()
+		dialog.hide()
+		_pump(model)
+		check_equal(model.selected["id"], "fixture" if choice == "Cancel" else "other", "decision controls navigation")
+		check_equal(editor.dirty, choice == "Cancel", "Cancel preserves edits")
+		screen.free()
+		_finish(model)
+
+
+func test_other_profile_actions_guard_unsaved_order() -> void:
+	for name: String in ["Refresh", "Copy", "Rename", "New", "Delete"]:
+		var model: ManagerModel = _open([], true)
+		var screen: ManagerScreen = _screen(model)
+		var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+		editor.add_layer(model.records[1])
+		var button: Button = screen.get_node("%" + name) as Button
+		button.pressed.emit()
+		var dialog: ConfirmationDialog = screen.get_node("%UnsavedOrderDialog") as ConfirmationDialog
+		check(dialog.visible, name + " asks before replacing a draft")
+		dialog.canceled.emit()
+		dialog.hide()
+		check(editor.dirty, "Cancel preserves draft for " + name)
+		screen.free()
+		_finish(model)
+
+
+func test_vetoed_guard_save_keeps_draft_and_cancels_pending_refresh() -> void:
+	_enable_check()
+	var saved: Dictionary = _profile()
+	saved["layers"] = _result(4)["layers"]
+	saved["order_source"] = "player"
+	_draft_profile(saved)
+	_draft_responses[20] = {"id": 20, "result": {"launchable": false, "rows": [],
+		"warnings": [{"code": "DRAFT-ORDER", "message": "Review order"}]}}
+	_draft_responses[21] = {"id": 21, "result": {"launchable": true, "rows": [], "warnings": []}}
+	var keys: Array[Dictionary] = [{"key": "mods:Leaf"}, {"key": "mods:Parent"}]
+	var plan: Array[Dictionary] = []
+	_add(plan, "chain.check", {"layers": keys, "accepted_warnings": []}, 20)
+	_add(plan, "chain.check", {"layers": keys, "accepted_warnings": ["DRAFT-ORDER"]}, 21)
+	_add(plan, "profile.save", {"profile": saved}, 5)
+	_player_reload(plan)
+	_add(plan, "chain.check", {"layers": keys, "accepted_warnings": ["DRAFT-ORDER"]}, 21)
+	var model: ManagerModel = _open(plan, true, false, 4, _chain_bootstrap())
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	editor.add_layer(model.records[1])
+	var refresh: Button = screen.get_node("%Refresh") as Button
+	refresh.pressed.emit()
+	var dialog: ConfirmationDialog = screen.get_node("%UnsavedOrderDialog") as ConfirmationDialog
+	dialog.confirmed.emit()
+	dialog.hide()
+	_pump(model)
+	check(editor.dirty, "rejected save retains editable draft")
+	model.accept_order_warnings()
+	_pump(model)
+	check(not editor.dirty, "explicit acceptance can save the draft")
+	check_equal(model.records.size(), 2, "no pending Refresh ran after later acceptance")
+	screen.free()
+	_finish(model)
+
+
+func test_workshop_rejects_bad_ids_without_opening_shell() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var opened: Array[String] = []
+	editor.shell_open = func(url: String) -> int:
+		opened.append(url)
+		return OK
+	for key: String in ["workshop:", "workshop:12 3", "workshop:../x", "workshop:-1", "workshop:123?x", "mods:123"]:
+		editor.add_layer({"key": key, "root": "<fixture>/item"})
+		check(editor.workshop_url().is_empty(), "bad id rejected: " + key)
+		editor.open_workshop()
+	check(opened.is_empty(), "bad ids never reach OS shell")
+	screen.free()
+	_finish(model)
+
+
+func test_drag_drop_index_math_for_both_directions_and_row_halves() -> void:
+	var cases: Array[Dictionary] = [
+		{"source": 0, "target": 2, "below": false, "order": ["B", "A", "C", "D"]},
+		{"source": 0, "target": 2, "below": true, "order": ["B", "C", "A", "D"]},
+		{"source": 3, "target": 1, "below": false, "order": ["A", "D", "B", "C"]},
+		{"source": 3, "target": 1, "below": true, "order": ["A", "B", "D", "C"]},
+		{"source": 0, "target": 3, "below": true, "order": ["B", "C", "D", "A"]},
+		{"source": 3, "target": 0, "below": false, "order": ["D", "A", "B", "C"]},
+		{"source": 1, "target": 1, "below": false, "order": ["A", "B", "C", "D"]},
+		{"source": 1, "target": 1, "below": true, "order": ["A", "B", "C", "D"]}]
+	for example: Dictionary in cases:
+		var source: int = int(str(example["source"]))
+		var target: int = int(str(example["target"]))
+		var below: bool = example["below"]
+		var destination: int = LoadOrderTree.drop_index(source, target, below)
+		var order: Array[String] = ["A", "B", "C", "D"]
+		var item: String = order[source]
+		order.remove_at(source)
+		order.insert(destination, item)
+		check_equal(Array(order), example["order"], "drag destination preserves priority order")
+
+
+func _player_bootstrap(profile: Dictionary) -> Array[Dictionary]:
+	_draft_responses[30] = {"id": 30, "result": {"profile": profile, "rows": _result(7)["rows"], "status": "ok"}}
+	var boot: Array[Dictionary] = []
+	_discovery(boot)
+	_add(boot, "profile.list", {}, 6)
+	_add(boot, "profile.load", {"id": "fixture"}, 30)
+	return boot
+
+
+func _player_reload(plan: Array[Dictionary]) -> void:
+	_add(plan, "profile.list", {}, 6)
+	_add(plan, "profile.load", {"id": "fixture"}, 7)
+
+
+static func _check_params(accepted: Array = []) -> Dictionary:
+	return {"layers": [{"key": "mods:Parent"}, {"key": "mods:Leaf"}], "accepted_warnings": accepted}

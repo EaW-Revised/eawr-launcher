@@ -35,12 +35,7 @@ func bind(state: ManagerModel) -> void:
 	_button("AddSeparator").pressed.connect(add_separator)
 	_button("RemoveSeparator").pressed.connect(remove_separator)
 	_button("SaveOrder").pressed.connect(func() -> void: model.save_order(draft.duplicate(true)))
-	_button("RevertOrder").pressed.connect(func() -> void:
-		draft = model.selected.duplicate(true)
-		dirty = false
-		render()
-		draft_changed.emit()
-		model.select_profile(str(model.selected.get("id", ""))))
+	_button("RevertOrder").pressed.connect(revert_order)
 	_button("AcceptOrderWarnings").pressed.connect(model.accept_order_warnings)
 	_button("OpenWorkshop").pressed.connect(func() -> void: open_workshop())
 	render()
@@ -223,3 +218,11 @@ func _row(root: TreeItem, text: String, why: String, state: String) -> TreeItem:
 
 func _button(node_name: String) -> Button:
 	return get_node("%" + node_name) as Button
+
+
+func revert_order() -> void:
+	draft = model.selected.duplicate(true)
+	dirty = false
+	render()
+	model.select_profile(str(model.selected.get("id", "")))
+	draft_changed.emit()

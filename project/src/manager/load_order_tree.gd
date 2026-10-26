@@ -56,9 +56,10 @@ func _drop_data(position: Vector2, data: Variant) -> void:
 	var payload: Dictionary = data
 	var row: TreeItem = get_item_at_position(position)
 	var source: int = int(str(payload["source"]))
-	var destination: int = int(str(row.get_metadata(0)))
-	if get_drop_section_at_position(position) > 0:
-		destination += 1
-	if source < destination:
-		destination -= 1
-	move_requested.emit(source, destination)
+	var target: int = int(str(row.get_metadata(0)))
+	move_requested.emit(source, drop_index(source, target, get_drop_section_at_position(position) > 0))
+
+
+static func drop_index(source: int, target: int, below: bool) -> int:
+	var destination: int = target + (1 if below else 0)
+	return destination - 1 if source < destination else destination

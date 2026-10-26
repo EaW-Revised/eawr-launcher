@@ -13,6 +13,11 @@ class KnownChainsTest(unittest.TestCase):
         sources = (DATA / "known-chains.sources.md").read_text(encoding="utf-8")
         self.assertEqual(document["format"], "eawr-known-chains")
         self.assertEqual(document["version"], 1)
+        source_parents = {}
+        for line in sources.splitlines():
+            cells = [cell.strip() for cell in line.split("|")]
+            if len(cells) >= 5 and cells[1].isdigit():
+                source_parents[cells[1]] = [] if cells[3] == "None listed" else cells[3].split(", ")
         entries = document["chains"]
         self.assertLessEqual(len(entries), 10)
         indexed = {entry["id"]: entry for entry in entries}
@@ -26,6 +31,7 @@ class KnownChainsTest(unittest.TestCase):
             self.assertNotIn("\ufffd", entry["name"])
             self.assertIn(entry["name"], sources)
             self.assertIn("https://steamcommunity.com/sharedfiles/filedetails/?id=" + entry["id"], sources)
+            self.assertEqual(entry["parents"], source_parents[entry["id"]])
             self.assertEqual(len(entry["parents"]), len(set(entry["parents"])))
             for parent in entry["parents"]:
                 self.assertIn(parent, indexed)

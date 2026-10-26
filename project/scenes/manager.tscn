@@ -316,3 +316,17 @@ unique_name_in_owner = true
 [node name="DeleteDialog" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
 title = "Delete profile"
+
+[node name="UnsavedOrderDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Unsaved load order"
+dialog_text = "Save your load order before continuing?"
+ok_button_text = "Save"
+cancel_button_text = "Cancel"
+
+[node name="UncheckedOrderDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Order not checked"
+dialog_text = "This order was not checked by this EAWR version. Play anyway?"
+ok_button_text = "Play anyway"
+cancel_button_text = "Cancel"
