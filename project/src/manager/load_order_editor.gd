@@ -10,6 +10,7 @@ var dirty: bool = false
 var shell_open: Callable = OS.shell_open
 var _profile: Dictionary = {}
 var _selected: int = -1
+var _selected_separator: int = -1
 var _rendering: bool = false
 var _selected_keys: PackedStringArray = PackedStringArray()
 var extras: OrderListTools
@@ -31,7 +32,7 @@ func bind(state: ManagerModel) -> void:
 	extras = OrderListTools.new(self)
 	_tree.columns = 6
 	var titles: Array[String] = ["#", "On", "Name", "Flags / state", "Version", "Updated"]
-	var widths: PackedInt32Array = PackedInt32Array([34, 32, 150, 120, 60, 60])
+	var widths: PackedInt32Array = PackedInt32Array([48, 36, 150, 120, 60, 60])
 	for column: int in 6:
 		_tree.set_column_title(column, titles[column])
 		_tree.set_column_expand(column, column == 2 or column == 3)
@@ -69,6 +70,7 @@ func render() -> void:
 		extras.collapsed = ManagerState.object(draft.get("collapsed"))
 		dirty = false
 		_selected = -1
+		_selected_separator = -1
 		_selected_keys.clear()
 	_rendering = true
 	_tree.locked = model.busy or draft.is_empty()
@@ -80,8 +82,15 @@ func render() -> void:
 		for separator: Dictionary in separators:
 			if int(str(separator.get("before", -1))) == index:
 				var heading: TreeItem = _row(root, "--- " + str(separator.get("label", "")), "separator", "display only")
+				var collapsed: bool = extras.collapsed.get(str(separators.find(separator)), false) == true
+				heading.set_text(0, ("> " if collapsed else "v ") + str(separator.get("label", "")))
+				heading.set_tooltip_text(0, "Enter or double-click to collapse / expand this group.")
+				heading.set_text(2, "")
+				heading.set_text(3, "")
 				heading.set_metadata(0, {"separator": separators.find(separator)})
 				heading.set_expand_right(0, true)
+				if separators.find(separator) == _selected_separator:
+					heading.select(0)
 		if index == layers.size():
 			break
 		var key: String = str(layers[index].get("key", ""))
@@ -114,7 +123,7 @@ func render() -> void:
 	_note.text = "Unsaved load order" if dirty else "Drag layers, Alt+Up/Down, or controller shoulders to reorder."
 	if not dirty and str(draft.get("order_source")) == "player" and not model.client.has_capability("chain.check"):
 		_note.text = "Order not checked by this EAWR version."
-	for node_name: String in ["AddLayer", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder"]:
+	for node_name: String in ["AddLayer", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AddMenu"]:
 		_button(node_name).disabled = _tree.locked
 	_button("AddLayer").disabled = _tree.locked or _available.is_empty()
 	_button("SaveOrder").disabled = _tree.locked or not dirty
@@ -192,7 +201,7 @@ func add_separator() -> void:
 
 
 func remove_separator() -> void:
-	var row: TreeItem = _tree.get_selected()
+	var row: TreeItem = _tree.current_row()
 	if _tree.locked or row == null or not row.get_metadata(0) is Dictionary:
 		return
 	var metadata: Dictionary = row.get_metadata(0)
@@ -219,8 +228,9 @@ func _selection_changed() -> void:
 	for index: int in selected_indices():
 		if index < layers.size():
 			_selected_keys.append(str(layers[index].get("key", "")))
-	var row: TreeItem = _tree.get_selected()
+	var row: TreeItem = _tree.current_row()
 	_selected = -1
+	_selected_separator = int(str(ManagerState.object(row.get_metadata(0)).get("separator", -1))) if row != null else -1
 	if row != null and row.get_metadata(0) is int:
 		_selected = int(str(row.get_metadata(0)))
 	_button("MoveUp").disabled = _tree.locked or _selected <= 0
@@ -266,13 +276,14 @@ func reset_name() -> void:
 
 
 func workshop_url() -> String:
+	var row: TreeItem = _tree.current_row()
+	if row == null or not row.get_metadata(0) is int:
+		return ""
 	var layers: Array[Dictionary] = ManagerModel.rows(draft.get("layers"))
-	if _selected < 0 or _selected >= layers.size():
-		return ""
-	var id: String = LayerNames.workshop_id(str(layers[_selected].get("key", "")))
-	if id.is_empty():
-		return ""
-	return "steam://url/CommunityFilePage/" + id
+	var key: String = str(layers[int(str(row.get_metadata(0)))].get("key", ""))
+	var id: String = LayerNames.workshop_id(key)
+	return "steam://url/CommunityFilePage/" + id if not id.is_empty() else ""
+
 
 
 func open_workshop() -> void:
@@ -284,17 +295,18 @@ func open_workshop() -> void:
 
 
 func _info(key: String) -> Dictionary:
-	for info: Dictionary in model.layer_rows + model.records:
+	var merged: Dictionary = {}
+	for info: Dictionary in model.records + model.layer_rows:
 		if str(info.get("key", "")) == key:
-			return info
-	return {}
+			merged.merge(info, true)
+	return merged
+
 
 
 func _row(root: TreeItem, text: String, why: String, state: String) -> TreeItem:
 	var row: TreeItem = _tree.create_item(root)
-	row.set_text(0, text)
-	row.set_text(1, why)
-	row.set_text(2, state)
+	row.set_text(2, text)
+	row.set_text(3, why + " " + state)
 	return row
 
 
@@ -360,7 +372,12 @@ func saved_response(_id: int, method: String, result: Dictionary) -> void:
 	var active: Array[Dictionary] = ManagerListState.active_layers(_pending_save)
 	if profile.get("id") == _pending_save.get("id") and profile.get("layers") == active:
 		if list_state.write(_pending_save, active) != OK:
+			_profile = profile.duplicate(true)
+			draft = _pending_save.duplicate(true)
+			dirty = true
+			_pending_save = {}
 			model.show_error("Could not save manager list state. Export modlist.txt to preserve disabled entries.")
+			return
 		draft = list_state.read(profile)
 		_profile = profile.duplicate(true)
 		dirty = false

@@ -193,8 +193,11 @@ func test_controller_focus_reaches_run_details_and_cancel() -> void:
 	var run_button: Button = view.get_node("%RunLoadCheck") as Button
 	var cancel_button: Button = view.get_node("%CancelLoadCheck") as Button
 	var details: Button = view.get_node("%LoadCheckDetails") as Button
-	var save: Button = screen.get_node("%SaveLaunch") as Button
-	check_equal(save.get_node(save.focus_next), run_button, "Tab reaches Run")
+	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
+	tabs.current_tab = 1
+	screen.render()
+	var tab_bar: TabBar = tabs.get_tab_bar()
+	check_equal(tab_bar.get_node(tab_bar.focus_next), run_button, "Tab reaches Run from pane tabs")
 	check_equal(run_button.get_node(run_button.focus_neighbor_bottom), details, "controller reaches Details")
 	run_button.grab_focus()
 	run_button.pressed.emit()

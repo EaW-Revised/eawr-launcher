@@ -11,7 +11,7 @@
 layout_mode = 2
 size_flags_vertical = 3
 script = ExtResource("1")
-theme_override_constants/separation = 12
+theme_override_constants/separation = 4
 
 [node name="TopBar" type="HBoxContainer" parent="."]
 layout_mode = 2
@@ -63,19 +63,23 @@ custom_minimum_size = Vector2(90, 36)
 layout_mode = 2
 text = "PLAY"
 
-[node name="Game" type="Label" parent="."]
-unique_name_in_owner = true
-layout_mode = 2
-autowrap_mode = 3
-text = "Forces of Corruption: finding installation…"
-
 [node name="Installed" type="HBoxContainer" parent="."]
 layout_mode = 2
+
+[node name="Game" type="Label" parent="Installed"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+theme_override_font_sizes/font_size = 14
+text = "Forces of Corruption: finding installation…"
 
 [node name="Counts" type="Label" parent="Installed"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+clip_text = true
+theme_override_font_sizes/font_size = 14
 text = "All installed: discovering…"
 
 [node name="Banner" type="Label" parent="."]
@@ -122,7 +126,7 @@ text = "Skip, I'll build my own"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 12
+theme_override_constants/separation = 4
 
 [node name="LoadOrder" type="VBoxContainer" parent="ProfilesAndPlay"]
 unique_name_in_owner = true
@@ -151,28 +155,17 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Export"
 
-[node name="PriorityHint" type="Label" parent="ProfilesAndPlay/LoadOrder"]
-layout_mode = 2
-text = "Priority: higher # wins • strongest at top"
-
-[node name="Layers" type="Tree" parent="ProfilesAndPlay/LoadOrder"]
+[node name="SaveOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/ListTools"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
-script = ExtResource("3")
-columns = 6
-select_mode = 2
-allow_rmb_select = true
-custom_minimum_size = Vector2(0, 180)
-column_titles_visible = true
-hide_root = true
+text = "Save"
 
-[node name="OrderNote" type="Label" parent="ProfilesAndPlay/LoadOrder"]
+[node name="RevertOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/ListTools"]
 unique_name_in_owner = true
 layout_mode = 2
-autowrap_mode = 3
+text = "Revert"
 
-[node name="OrderActions" type="HFlowContainer" parent="ProfilesAndPlay/LoadOrder"]
+[node name="OrderActions" type="HBoxContainer" parent="ProfilesAndPlay/LoadOrder"]
 unique_name_in_owner = true
 layout_mode = 2
 
@@ -180,84 +173,74 @@ layout_mode = 2
 [node name="MoveUp" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Move up"
+text = "↑"
+tooltip_text = "Move selected up (Alt+Up / left shoulder)"
 
 [node name="MoveDown" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Move down"
+text = "↓"
+tooltip_text = "Move selected down (Alt+Down / right shoulder)"
 
 [node name="RemoveLayer" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Remove layer"
+text = "−"
+tooltip_text = "Remove selected from profile"
 
 [node name="RenameLayer" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Rename"
+tooltip_text = "Rename display name"
 
 [node name="ResetLayerName" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Reset name"
+text = "Reset"
+tooltip_text = "Reset display name"
 
 [node name="OpenWorkshop" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
-[node name="OpenWorkshop" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Open Workshop page"
+text = "Steam"
+tooltip_text = "Open selected Workshop page"
 
-[node name="LayerActions" type="HBoxContainer" parent="ProfilesAndPlay/LoadOrder"]
+[node name="AddMenu" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 unique_name_in_owner = true
 layout_mode = 2
+text = "Add…"
 
 
-[node name="AddLayerChoice" type="OptionButton" parent="ProfilesAndPlay/LoadOrder/LayerActions"]
+[node name="PriorityHint" type="Label" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
+layout_mode = 2
+text = "Higher # wins (top)"
+
+[node name="Layers" type="Tree" parent="ProfilesAndPlay/LoadOrder"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("3")
+columns = 6
+theme_override_constants/v_separation = 1
+select_mode = 2
+allow_rmb_select = true
+custom_minimum_size = Vector2(0, 180)
+column_titles_visible = true
+hide_root = true
+hide_folding = true
 
-[node name="AddLayer" type="Button" parent="ProfilesAndPlay/LoadOrder/LayerActions"]
+[node name="OrderNote" type="Label" parent="ProfilesAndPlay/LoadOrder"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Add layer"
+clip_text = true
+text_overrun_behavior = 3
+theme_override_font_sizes/font_size = 14
 
-[node name="SeparatorActions" type="HBoxContainer" parent="ProfilesAndPlay/LoadOrder"]
-unique_name_in_owner = true
-layout_mode = 2
-
-
-[node name="SeparatorLabel" type="LineEdit" parent="ProfilesAndPlay/LoadOrder/SeparatorActions"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-placeholder_text = "Separator label"
-
-[node name="AddSeparator" type="Button" parent="ProfilesAndPlay/LoadOrder/SeparatorActions"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Add separator"
-
-[node name="RemoveSeparator" type="Button" parent="ProfilesAndPlay/LoadOrder/SeparatorActions"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Remove separator"
-
-[node name="SaveOrderActions" type="HBoxContainer" parent="ProfilesAndPlay/LoadOrder"]
+[node name="SaveOrderActions" type="VBoxContainer" parent="ProfilesAndPlay/LoadOrder"]
 unique_name_in_owner = true
 layout_mode = 2
 
-
-[node name="SaveOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/SaveOrderActions"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Save load order"
-
-[node name="RevertOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/SaveOrderActions"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Revert"
 
 [node name="AcceptOrderWarnings" type="Button" parent="ProfilesAndPlay/LoadOrder/SaveOrderActions"]
 unique_name_in_owner = true
@@ -287,14 +270,25 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Select a profile"
 
-[node name="Settings" type="HFlowContainer" parent="ProfilesAndPlay/Details/Details"]
+[node name="Load check" type="VBoxContainer" parent="ProfilesAndPlay/Details"]
 layout_mode = 2
 
-[node name="ModeLabel" type="Label" parent="ProfilesAndPlay/Details/Details/Settings"]
+[node name="LoadCheck" parent="ProfilesAndPlay/Details/Load check" instance=ExtResource("4")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Launch" type="VBoxContainer" parent="ProfilesAndPlay/Details"]
+layout_mode = 2
+
+
+[node name="Settings" type="HFlowContainer" parent="ProfilesAndPlay/Details/Launch"]
+layout_mode = 2
+
+[node name="ModeLabel" type="Label" parent="ProfilesAndPlay/Details/Launch/Settings"]
 layout_mode = 2
 text = "Mode"
 
-[node name="Mode" type="OptionButton" parent="ProfilesAndPlay/Details/Details/Settings"]
+[node name="Mode" type="OptionButton" parent="ProfilesAndPlay/Details/Launch/Settings"]
 unique_name_in_owner = true
 layout_mode = 2
 item_count = 1
@@ -302,11 +296,11 @@ selected = 0
 popup/item_0/text = "Front end"
 popup/item_0/id = 0
 
-[node name="RenderLabel" type="Label" parent="ProfilesAndPlay/Details/Details/Settings"]
+[node name="RenderLabel" type="Label" parent="ProfilesAndPlay/Details/Launch/Settings"]
 layout_mode = 2
 text = "Render thread"
 
-[node name="RenderThread" type="OptionButton" parent="ProfilesAndPlay/Details/Details/Settings"]
+[node name="RenderThread" type="OptionButton" parent="ProfilesAndPlay/Details/Launch/Settings"]
 unique_name_in_owner = true
 layout_mode = 2
 item_count = 2
@@ -316,18 +310,18 @@ popup/item_0/id = 0
 popup/item_1/text = "Separate"
 popup/item_1/id = 1
 
-[node name="FPSLabel" type="Label" parent="ProfilesAndPlay/Details/Details/Settings"]
+[node name="FPSLabel" type="Label" parent="ProfilesAndPlay/Details/Launch/Settings"]
 layout_mode = 2
 text = "FPS"
-tooltip_text = "Applies from the next game version through the saved profile."
+tooltip_text = "0 = unlimited, -1 = display refresh; Use my setting = your in-game setting"
 
-[node name="UseMyFPS" type="CheckBox" parent="ProfilesAndPlay/Details/Details/Settings"]
+[node name="UseMyFPS" type="CheckBox" parent="ProfilesAndPlay/Details/Launch/Settings"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Use my setting"
 button_pressed = true
 
-[node name="FPS" type="SpinBox" parent="ProfilesAndPlay/Details/Details/Settings"]
+[node name="FPS" type="SpinBox" parent="ProfilesAndPlay/Details/Launch/Settings"]
 unique_name_in_owner = true
 layout_mode = 2
 min_value = -1.0
@@ -335,22 +329,15 @@ max_value = 1000.0
 allow_greater = true
 value = 120.0
 
-[node name="FPSNote" type="Label" parent="ProfilesAndPlay/Details/Details"]
+[node name="FPSNote" type="Label" parent="ProfilesAndPlay/Details/Launch"]
 layout_mode = 2
-text = "FPS applies from the next game version (0 = unlimited, -1 = display refresh)."
+text = "0 = unlimited, -1 = display refresh; Use my setting = your in-game setting"
 autowrap_mode = 3
 
-[node name="SaveLaunch" type="Button" parent="ProfilesAndPlay/Details/Details"]
+[node name="SaveLaunch" type="Button" parent="ProfilesAndPlay/Details/Launch"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Save launch settings"
-
-[node name="Load check" type="VBoxContainer" parent="ProfilesAndPlay/Details"]
-layout_mode = 2
-
-[node name="LoadCheck" parent="ProfilesAndPlay/Details/Load check" instance=ExtResource("4")]
-unique_name_in_owner = true
-layout_mode = 2
 
 [node name="Conflicts" type="Label" parent="ProfilesAndPlay/Details"]
 layout_mode = 2
@@ -407,3 +394,51 @@ title = "Order not checked"
 dialog_text = "This order was not checked by this EAWR version. Play anyway?"
 ok_button_text = "Play anyway"
 cancel_button_text = "Cancel"
+
+[node name="AddPopup" type="PopupPanel" parent="."]
+unique_name_in_owner = true
+size = Vector2i(600, 120)
+
+
+[node name="Form" type="VBoxContainer" parent="AddPopup"]
+offset_left = 8.0
+offset_top = 8.0
+offset_right = 592.0
+offset_bottom = 112.0
+
+
+[node name="LayerActions" type="HBoxContainer" parent="AddPopup/Form"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="AddLayerChoice" type="OptionButton" parent="AddPopup/Form/LayerActions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="AddLayer" type="Button" parent="AddPopup/Form/LayerActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Add layer"
+
+[node name="SeparatorActions" type="HBoxContainer" parent="AddPopup/Form"]
+unique_name_in_owner = true
+layout_mode = 2
+
+
+[node name="SeparatorLabel" type="LineEdit" parent="AddPopup/Form/SeparatorActions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Separator label"
+
+[node name="AddSeparator" type="Button" parent="AddPopup/Form/SeparatorActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Add separator"
+
+[node name="RemoveSeparator" type="Button" parent="AddPopup/Form/SeparatorActions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Remove separator"

@@ -69,7 +69,7 @@ func test_panes_tabs_filter_import_and_priority() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
-	check_equal(tabs.get_tab_count(), 4, "Details, Load check, Conflicts and Files")
+	check_equal(tabs.get_tab_count(), 5, "Details, Load check, Launch, Conflicts and Files")
 	check_equal(tabs.get_tab_title(0), "Details", "first tab details")
 	check_equal(tabs.get_tab_title(1), "Load check", "diagnostic controls moved to tab")
 	for index: int in tabs.get_tab_count():
@@ -93,5 +93,83 @@ func test_panes_tabs_filter_import_and_priority() -> void:
 	filter.text = ""
 	filter.text_changed.emit("")
 	check(tree.get_root().get_child(0).visible, "clearing filter restores rows")
+	screen.free()
+	_finish(model)
+
+
+func test_multi_selection_steps_and_collapsed_separator_filter() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	editor.add_layer(model.records[1])
+	editor.add_layer({"key": "mods:Third", "root": "<fixture>/Third"})
+	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	tree.deselect_all()
+	tree.get_root().get_child(0).select(0)
+	tree.get_root().get_child(1).select(0)
+	editor._selection_changed()
+	editor.step(1)
+	check_equal(ManagerState.rows(editor.draft["layers"])[0]["key"], "mods:Third", "selected block steps below adjacent layer")
+	check_equal(editor.selected_indices().size(), 2, "multi-selection survives moving")
+	var label: LineEdit = screen.get_node("%SeparatorLabel") as LineEdit
+	label.text = "Group"
+	editor._selected = 0
+	editor.add_separator()
+	tree.deselect_all()
+	tree.get_root().get_child(0).select(0)
+	editor.extras._context_action(4)
+	check(not tree.get_root().get_child(1).visible, "collapsed separator hides its group")
+	var filter: LineEdit = screen.get_node("%Filter") as LineEdit
+	filter.text = "Third"
+	editor.extras.apply_filter()
+	check(tree.get_root().get_child(1).visible, "filter reveals matching rows inside collapsed group")
+	check_equal(editor.draft.get("collapsed"), {"0": true}, "collapse state is saved with manager list")
+	screen.free()
+	_finish(model)
+
+
+func test_hundreds_of_rows_use_native_items_without_per_row_controls() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	var child_controls: int = tree.get_child_count()
+	var layers: Array[Dictionary] = []
+	for index: int in 500:
+		layers.append({"key": "mods:Synthetic%s" % index})
+	editor.draft["layers"] = layers
+	editor.render()
+	check_equal(tree.get_root().get_child_count(), 502, "hundreds of native items plus fixed bases")
+	check_equal(tree.get_child_count(), child_controls, "row count never creates per-row scene controls")
+	check_equal(tree.get_root().get_child(0).get_text(0), "500", "priority count covers large lists")
+	screen.free()
+	_finish(model)
+
+
+func test_disabled_rows_save_active_profile_only_and_restore_on_acknowledgement() -> void:
+	_disable_check()
+	var saved: Dictionary = _profile()
+	saved["order_source"] = "player"
+	_draft_profile(saved)
+	var plan: Array[Dictionary] = []
+	_add(plan, "profile.save", {"profile": saved}, 5)
+	_add(plan, "profile.list", {}, 6)
+	_add(plan, "profile.load", {"id": "fixture"}, 7)
+	var model: ManagerModel = _open(plan, true, false, 4, _chain_bootstrap())
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	editor.add_layer(model.records[1])
+	var entries: Array[Dictionary] = ManagerState.rows(editor.draft["layers"])
+	entries[1]["enabled"] = false
+	editor.draft["layers"] = entries
+	editor._edit()
+	editor.save_order()
+	_pump(model)
+	check_equal(model.selected, saved, "strict transcript verifies active layers only, no enable metadata")
+	check(not editor.dirty, "acknowledged profile and sidecar clear dirty state")
+	check_equal(ManagerState.rows(editor.draft["layers"]).size(), 2, "disabled row survives service save/reload")
+	check_equal(ManagerState.rows(editor.draft["layers"])[1].get("enabled"), false, "disabled state restored")
+	check_equal(editor.list_state.remove("fixture"), OK, "test sidecar cleanup")
+	DirAccess.remove_absolute(editor.list_state.directory)
 	screen.free()
 	_finish(model)

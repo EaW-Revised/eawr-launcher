@@ -40,6 +40,10 @@ var _unchecked_profile: Dictionary = {}
 func bind(state: ManagerModel) -> void:
 	model = state
 	model.changed.connect(render)
+	_button("AddMenu").pressed.connect(func() -> void:
+		(%AddPopup as PopupPanel).popup_centered()
+		_focus_order())
+	(%AddPopup as PopupPanel).popup_hide.connect(_focus_order)
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: _focus_order())
 	_button("Create").pressed.connect(_create_selected)
 	_button("Skip").pressed.connect(model.skip)
@@ -103,6 +107,7 @@ func render() -> void:
 	for record: Dictionary in model.records:
 		var kind: String = str(record.get("kind", "manual"))
 		counts[kind] = int(str(counts.get(kind, 0))) + 1
+	_game.tooltip_text = _game.text
 	_counts.text = "All installed: Workshop %s | Mods folder %s | Manual %s%s" % [
 		str(counts["workshop"]), str(counts["mods-folder"]), str(counts["manual"]),
 		" - Working..." if model.busy else ""]
@@ -241,9 +246,11 @@ func _save_launch(play: bool) -> void:
 func _focus_order() -> void:
 	var controls: Array[Control] = []
 	var names: Array[String] = ["ProfilePicker", "BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
-		"Rename", "Delete", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop",
+		"Rename", "Delete", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
+	if (%AddPopup as PopupPanel).visible:
+		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator"]
 	for control_name: String in names:
 		if control_name == "Play" and _load_check.is_visible_in_tree():
 			for button_name: String in ["RunLoadCheck", "CancelLoadCheck", "LoadCheckDetails"]:
@@ -269,7 +276,7 @@ func _focus_order() -> void:
 		controls[index].focus_neighbor_left = before
 		controls[index].focus_neighbor_bottom = after
 		controls[index].focus_neighbor_right = after
-	if not controls.is_empty() and get_viewport().gui_get_focus_owner() == null:
+	if not controls.is_empty() and controls[0].get_viewport().gui_get_focus_owner() == null:
 		controls[0].grab_focus()
 
 

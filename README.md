@@ -141,10 +141,10 @@ to the manager. Protocol 1.2 services keep the existing launch flow without load
 Choose a profile in the toolbar, then edit its list on the left. The strongest layer is at the top;
 its priority number is the highest (higher # wins). Fixed game bases remain last. Use drag, Alt+Up/Down,
 or controller shoulders to move selected rows; Ctrl/Shift selects several rows. Filter searches names,
-keys and state. The context menu is available with right-click, Menu or Shift+F10. Renaming changes a
-manager display name only. Opening a folder never writes mod files from the manager.
+keys and state. The context menu is available with right-click, Menu or Shift+F10. The compact toolbar and Add… popup keep the list tall; Save/Revert sit beside the filter.
+Renaming changes a manager display name only. Opening a folder never writes mod files from the manager.
 
-Details and Load check are tabs on the right. Conflicts and Files are explicitly marked coming later.
+Details, Load check and Launch settings are tabs on the right. Conflicts and Files are explicitly marked coming later.
 Run/cancel, advisory launch decisions and service capability checks retain their existing behavior.
 The native Tree draws visible rows without instantiating a scene or control for every mod.
 

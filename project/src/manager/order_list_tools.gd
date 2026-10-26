@@ -23,6 +23,7 @@ func _init(owner_editor: LoadOrderEditor) -> void:
 	for title: String in ["Rename display name", "Open folder (read-only manager)", "Open Workshop page", "Remove from profile", "Collapse / expand separator"]:
 		menu.add_item(title)
 	menu.id_pressed.connect(_context_action)
+	editor._tree.item_activated.connect(func() -> void: _context_action(4))
 	editor._tree.item_mouse_selected.connect(func(position: Vector2, button: int) -> void:
 		if button == MOUSE_BUTTON_RIGHT:
 			popup(position))
@@ -98,12 +99,14 @@ func _context_action(id: int) -> void:
 		2: editor.open_workshop()
 		3: editor.remove_selected()
 		4:
-			var row: TreeItem = editor._tree.get_selected()
+			var row: TreeItem = editor._tree.current_row()
 			if row != null and row.get_metadata(0) is Dictionary:
 				var key: String = str(ManagerState.object(row.get_metadata(0)).get("separator", -1))
 				collapsed[key] = collapsed.get(key, false) != true
 				editor.draft["collapsed"] = collapsed.duplicate()
-				editor._edit()
+				if not editor.dirty and editor.list_state.write(editor.draft, ManagerListState.active_layers(editor.draft)) != OK:
+					editor.model.show_error("Could not save collapsed groups.")
+				editor.render()
 
 
 func selected_key() -> String:
@@ -126,7 +129,7 @@ func render() -> void:
 					flags.append(str(warning.get("code", "")) + " " + str(warning.get("message", "")))
 			if not flags.is_empty():
 				row.set_text(3, row.get_text(3) + " • " + " | ".join(flags))
-			row.set_tooltip_text(3, row.get_text(3))
+			row.set_tooltip_text(3, row.get_text(3) + "\nProfile load check: " + editor.model.load_check.status())
 		row = row.get_next()
 	for name: String in ["ImportModlist", "ExportModlist"]:
 		(editor.get_node("%" + name) as Button).disabled = editor._tree.locked
@@ -157,8 +160,8 @@ func show_details() -> void:
 		details.text = "Select a layer to view its source, parents and modinfo.\nNo conflict or file results are available yet."
 		return
 	var info: Dictionary = editor._info(key)
-	var lines: PackedStringArray = PackedStringArray(["ID: " + key])
-	for field: String in ["name", "root", "kind", "source", "why", "state", "parents", "warnings", "modinfo"]:
+	var lines: PackedStringArray = PackedStringArray(["ID: " + key, "Display name: " + editor.model.layer_name(key)])
+	for field: String in ["name", "root", "kind", "source", "why", "state", "parents", "parent_reasons", "requirements", "warnings", "modinfo"]:
 		if info.has(field):
 			lines.append(field.capitalize() + ": " + (JSON.stringify(info[field], "  ") if info[field] is Dictionary or info[field] is Array else str(info[field])))
 	lines.append("Load check: " + editor.model.load_check.status())

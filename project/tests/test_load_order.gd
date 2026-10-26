@@ -34,6 +34,7 @@ func test_move_keys_controller_and_display_only_separators() -> void:
 	separator.select(0)
 	editor.remove_separator()
 	check(ManagerModel.rows(editor.draft["separators"]).is_empty(), "selected separator removable")
+	tree.deselect_all()
 	tree.get_root().get_child(0).select(0)
 	editor.remove_selected()
 	check_equal(ManagerModel.rows(editor.draft["layers"]).size(), 1, "remove only selected layer")
@@ -121,6 +122,7 @@ func test_workshop_links_are_explicit_shell_actions_and_refresh_is_manual() -> v
 	check_equal(opened, PackedStringArray(["steam://url/CommunityFilePage/3229239424", "steam://url/SteamWorkshopPage/32470"]), "only exact W1 links opened")
 	_pump(model)
 	check_equal(model.client.pending_count(), 0, "returning from Steam sends no requests")
+	tree.deselect_all()
 	tree.get_root().get_child(0).select(0)
 	check(editor.workshop_url().is_empty(), "local layer has no Workshop action")
 	# Revert draft before refreshing; the real recorded two-page discovery is replayed.

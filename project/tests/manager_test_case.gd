@@ -115,6 +115,8 @@ static func _screen(model: ManagerModel) -> ManagerScreen:
 	var screen: ManagerScreen = scene.instantiate() as ManagerScreen
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	tree.root.get_child(0).add_child(screen)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	editor.list_state.directory = "user://test-manager-lists-" + Crypto.new().generate_random_bytes(8).hex_encode()
 	screen.bind(model)
 	return screen
 
