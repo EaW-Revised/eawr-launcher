@@ -141,6 +141,8 @@ func render() -> void:
 	if model.load_check.active and not _checking:
 		(%Details as TabContainer).current_tab = 1
 	_checking = model.load_check.active
+	_banner.text = model.banner
+	_banner.visible = not model.banner.is_empty()
 	_load_check.draft_dirty = _order.dirty
 	_load_check.render()
 	_focus_order()

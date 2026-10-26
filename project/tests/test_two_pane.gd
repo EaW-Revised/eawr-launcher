@@ -6,14 +6,17 @@ func test_modlist_round_trip_priority_flags_and_separators() -> void:
 	var layers: Array[Dictionary] = [
 		{"key": "workshop:123", "root": "<fixture>/123", "enabled": true, "unmanaged": false},
 		{"key": "mods:Base", "root": "<fixture>/Base", "enabled": false, "unmanaged": false},
-		{"key": "mods:Loose", "root": "<fixture>/Loose", "enabled": true, "unmanaged": true}]
+		{"key": "mods:Loose", "root": "<fixture>/Loose", "enabled": false, "unmanaged": true}]
 	var separators: Array[Dictionary] = [{"before": 0, "label": "High"}, {"before": 2, "label": "Loose"}]
 	var encoded: String = ModlistFormat.encode(layers, separators)
 	check_contains(encoded, "+123\n-Base\n", "highest priority remains first; explicit disabled row")
 	check_contains(encoded, "*Loose", "unmanaged marker")
 	var parsed: Dictionary = ModlistFormat.decode(encoded, layers)
 	check_equal(parsed["layers"], layers, "export/import retains order and flags")
-	check_equal(parsed["separators"], separators, "separator positions and labels round trip")
+	var parsed_groups: Array[Dictionary] = ManagerState.rows(parsed["separators"])
+	for index: int in separators.size():
+		check_equal(parsed_groups[index].get("before"), separators[index]["before"], "separator position round trips")
+		check_equal(parsed_groups[index].get("label"), separators[index]["label"], "separator label round trips")
 	check_equal(parsed["unknown"], PackedStringArray(), "own export resolves exactly")
 	check_equal(ManagerListState.active_layers({"layers": layers}), [{"key": "workshop:123", "root": "<fixture>/123"}], "disabled/unmanaged never enter active profile")
 
@@ -48,8 +51,9 @@ func test_profile_is_authority_over_sidecar_active_state_and_order() -> void:
 	for entry: Dictionary in entries:
 		if entry.get("key") == "Removed":
 			check_equal(entry.get("enabled"), false, "sidecar row absent from profile becomes disabled")
-	check_equal(restored["collapsed"], saved["collapsed"], "collapse state retained")
-	check_equal(restored["separators"], saved["separators"], "sidecar separators retained")
+	var restored_group: Dictionary = ManagerState.rows(restored["separators"])[0]
+	check_equal(ManagerState.object(restored["collapsed"]).get(restored_group["id"]), true, "legacy collapse index migrates to stable ID")
+	check_equal(restored_group.get("label"), "Group", "sidecar separator retained")
 
 
 func test_sidecar_writes_only_manager_state_and_deletes() -> void:
@@ -123,7 +127,8 @@ func test_multi_selection_steps_and_collapsed_separator_filter() -> void:
 	filter.text = "Third"
 	editor.extras.apply_filter()
 	check(tree.get_root().get_child(1).visible, "filter reveals matching rows inside collapsed group")
-	check_equal(editor.draft.get("collapsed"), {"0": true}, "collapse state is saved with manager list")
+	var group_id: String = str(ManagerState.rows(editor.draft["separators"])[0]["id"])
+	check_equal(ManagerState.object(editor.draft.get("collapsed")).get(group_id), true, "collapse state is keyed by separator ID")
 	screen.free()
 	_finish(model)
 

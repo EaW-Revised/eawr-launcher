@@ -36,3 +36,13 @@ The two-pane toolbar/list/details layout, collapsible separators and `modlist.tx
 The implementation is independently written typed GDScript; no MO2 source is copied or ported.
 EAWR maps text names to exact stable IDs/folders and rejects unknown or ambiguous imports visibly.
 It does not provide MO2's virtual filesystem, per-file hiding, or dependency resolution in scripts.
+
+
+The synthetic interoperability fixture `project/tests/fixtures/mo2_modlist.txt` follows MO2 commit
+[`4ba22f0d8b6f9e08e44008b8395cd774551b4ebe`](https://github.com/ModOrganizer2/modorganizer/tree/4ba22f0d8b6f9e08e44008b8395cd774551b4ebe):
+`src/profile.cpp`, `Profile::doWriteModlist` writes a sign plus the full name and CRLF in descending
+priority order. `src/modinfo.cpp`, `ModInfo::isSeparatorName` identifies names ending `_separator`;
+`src/modinfoseparator.h`, `ModInfoSeparator::canBeEnabled` returns false, giving the ordinary disabled
+separator form `-Campaign_separator`. The launcher also accepts an enabled separator line when a file
+contains one; an exact known layer identity takes precedence over the suffix convention. This is
+format verification against GPL-3.0-or-later source, not a source-code port.

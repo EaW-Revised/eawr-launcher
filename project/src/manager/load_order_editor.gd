@@ -10,9 +10,10 @@ var dirty: bool = false
 var shell_open: Callable = OS.shell_open
 var _profile: Dictionary = {}
 var _selected: int = -1
-var _selected_separator: int = -1
+var _selected_separator: String = ""
 var _rendering: bool = false
 var _selected_keys: PackedStringArray = PackedStringArray()
+var rows_view: OrderListRows = OrderListRows.new()
 var extras: OrderListTools
 var list_state: ManagerListState = ManagerListState.new()
 var _pending_save: Dictionary = {}
@@ -28,6 +29,7 @@ var _available: Array[Dictionary] = []
 
 func bind(state: ManagerModel) -> void:
 	model = state
+	list_state = model.profile_lists.state
 	model.client.response_received.connect(saved_response)
 	extras = OrderListTools.new(self)
 	_tree.columns = 6
@@ -67,59 +69,17 @@ func render() -> void:
 	if _profile != model.selected:
 		_profile = model.selected.duplicate(true)
 		draft = list_state.read(_profile)
+		var message: String = list_state.take_warning()
+		if not message.is_empty():
+			model.banner = message
 		extras.collapsed = ManagerState.object(draft.get("collapsed"))
 		dirty = false
 		_selected = -1
-		_selected_separator = -1
+		_selected_separator = ""
 		_selected_keys.clear()
 	_rendering = true
 	_tree.locked = model.busy or draft.is_empty()
-	_tree.clear()
-	var root: TreeItem = _tree.create_item()
-	var layers: Array[Dictionary] = ManagerModel.rows(draft.get("layers"))
-	var separators: Array[Dictionary] = ManagerModel.rows(draft.get("separators"))
-	for index: int in layers.size() + 1:
-		for separator: Dictionary in separators:
-			if int(str(separator.get("before", -1))) == index:
-				var heading: TreeItem = _row(root, "--- " + str(separator.get("label", "")), "separator", "display only")
-				var collapsed: bool = extras.collapsed.get(str(separators.find(separator)), false) == true
-				heading.set_text(0, ("> " if collapsed else "v ") + str(separator.get("label", "")))
-				heading.set_tooltip_text(0, "Enter or double-click to collapse / expand this group.")
-				heading.set_text(2, "")
-				heading.set_text(3, "")
-				heading.set_metadata(0, {"separator": separators.find(separator)})
-				heading.set_expand_right(0, true)
-				if separators.find(separator) == _selected_separator:
-					heading.select(0)
-		if index == layers.size():
-			break
-		var key: String = str(layers[index].get("key", ""))
-		var info: Dictionary = _info(key)
-		var row: TreeItem = _row(root, "", "", "")
-		row.set_text(0, str(layers.size() - index))
-		row.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
-		var editable: bool = not _tree.locked and layers[index].get("unmanaged", false) != true
-		var enabled: bool = layers[index].get("enabled", true) == true
-		row.set_editable(1, editable)
-		row.set_checked(1, enabled)
-		row.set_text(2, model.layer_name(key))
-		row.set_text(3, str(info.get("state", "unknown")) + (" • unmanaged" if layers[index].get("unmanaged", false) == true else ""))
-		row.set_text(4, str(info.get("version", "")))
-		row.set_text(5, str(info.get("updated", info.get("time_updated", ""))))
-		row.set_metadata(0, index)
-		if _selected_keys.has(key) or (_selected_keys.is_empty() and index == _selected):
-			row.select(0)
-	_row(root, "Forces of Corruption", "always last (fixed)", "base game")
-	_row(root, "Empire at War", "always last (fixed)", "base game")
-	_add.clear()
-	_available.clear()
-	for record: Dictionary in model.records:
-		var present: bool = false
-		for layer: Dictionary in layers:
-			present = present or layer.get("key") == record.get("key")
-		if not present:
-			_available.append(record)
-			_add.add_item(model.layer_name(str(record.get("key", ""))))
+	rows_view.render(self)
 	_note.text = "Unsaved load order" if dirty else "Drag layers, Alt+Up/Down, or controller shoulders to reorder."
 	if not dirty and str(draft.get("order_source")) == "player" and not model.client.has_capability("chain.check"):
 		_note.text = "Order not checked by this EAWR version."
@@ -195,7 +155,7 @@ func add_separator() -> void:
 	if _tree.locked or _label.text.strip_edges().is_empty():
 		return
 	var separators: Array[Dictionary] = ManagerModel.rows(draft.get("separators"))
-	separators.append({"before": maxi(0, _selected), "label": _label.text.strip_edges()})
+	separators.append({"id": ManagerListState.new_separator_id(), "before": maxi(0, _selected), "label": _label.text.strip_edges()})
 	draft["separators"] = separators
 	_edit()
 
@@ -206,7 +166,11 @@ func remove_separator() -> void:
 		return
 	var metadata: Dictionary = row.get_metadata(0)
 	var separators: Array[Dictionary] = ManagerModel.rows(draft.get("separators"))
-	separators.remove_at(int(str(metadata["separator"])))
+	for index: int in range(separators.size() - 1, -1, -1):
+		if str(separators[index].get("id", "")) == str(metadata["separator"]):
+			separators.remove_at(index)
+			extras.collapsed.erase(str(metadata["separator"]))
+	draft["collapsed"] = extras.collapsed.duplicate()
 	draft["separators"] = separators
 	_edit()
 
@@ -230,7 +194,7 @@ func _selection_changed() -> void:
 			_selected_keys.append(str(layers[index].get("key", "")))
 	var row: TreeItem = _tree.current_row()
 	_selected = -1
-	_selected_separator = int(str(ManagerState.object(row.get_metadata(0)).get("separator", -1))) if row != null else -1
+	_selected_separator = str(ManagerState.object(row.get_metadata(0)).get("separator", "")) if row != null else ""
 	if row != null and row.get_metadata(0) is int:
 		_selected = int(str(row.get_metadata(0)))
 	_button("MoveUp").disabled = _tree.locked or _selected <= 0
@@ -295,11 +259,7 @@ func open_workshop() -> void:
 
 
 func _info(key: String) -> Dictionary:
-	var merged: Dictionary = {}
-	for info: Dictionary in model.records + model.layer_rows:
-		if str(info.get("key", "")) == key:
-			merged.merge(info, true)
-	return merged
+	return ManagerState.object(rows_view.by_key.get(key))
 
 
 
@@ -315,8 +275,10 @@ func _button(node_name: String) -> Button:
 
 
 func revert_order() -> void:
+	_pending_save = {}
 	_selected_keys.clear()
 	draft = list_state.read(model.selected)
+	extras.collapsed = ManagerState.object(draft.get("collapsed"))
 	dirty = false
 	render()
 	model.select_profile(str(model.selected.get("id", "")))
@@ -359,9 +321,8 @@ func save_order() -> void:
 	var submitted: Dictionary = draft.duplicate(true)
 	submitted["layers"] = ManagerListState.active_layers(draft)
 	submitted.erase("collapsed")
-	# Separators are indexed into the full manager list and live in its sidecar.
-	if submitted["layers"] != draft.get("layers"):
-		submitted["separators"] = []
+	# All separator metadata belongs to the manager sidecar.
+	submitted["separators"] = []
 	model.save_order(submitted)
 
 

@@ -79,6 +79,8 @@ func popup(position: Vector2) -> void:
 	for index: int in 4:
 		menu.set_item_disabled(index, editor._tree.locked or editor._selected < 0)
 	menu.set_item_disabled(2, editor.workshop_url().is_empty())
+	var row: TreeItem = editor._tree.current_row()
+	menu.set_item_disabled(4, editor._tree.locked or row == null or not row.get_metadata(0) is Dictionary)
 	menu.position = Vector2i(editor._tree.global_position + position)
 	menu.popup()
 
@@ -117,16 +119,18 @@ func selected_key() -> String:
 func render() -> void:
 	var row: TreeItem = editor._tree.get_root().get_first_child()
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
+	var flags_by_key: Dictionary = {}
+	for warning: Dictionary in editor.model.order_check.diagnostics + editor.model.order_check.warnings:
+		var key: String = str(warning.get("key", ""))
+		var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
+		flags.append(str(warning.get("code", "")) + " " + str(warning.get("message", "")))
+		flags_by_key[key] = flags
 	while row != null:
 		if row.get_metadata(0) is int:
 			var index: int = int(str(row.get_metadata(0)))
 			var key: String = str(layers[index].get("key", ""))
-			row.set_text(2, editor.model.layer_name(key))
 			row.set_tooltip_text(2, key)
-			var flags: PackedStringArray = PackedStringArray()
-			for warning: Dictionary in editor.model.order_check.diagnostics + editor.model.order_check.warnings:
-				if str(warning.get("key", "")) == key:
-					flags.append(str(warning.get("code", "")) + " " + str(warning.get("message", "")))
+			var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
 			if not flags.is_empty():
 				row.set_text(3, row.get_text(3) + " • " + " | ".join(flags))
 			row.set_tooltip_text(3, row.get_text(3) + "\nProfile load check: " + editor.model.load_check.status())
@@ -189,10 +193,25 @@ func import_text(contents: String) -> void:
 	if not unknown.is_empty():
 		editor.model.show_error("Import not applied. Resolve these modlist.txt entries first:\n" + "\n".join(unknown))
 		return
-	editor.draft["layers"] = parsed["layers"]
+	var imported: Array[Dictionary] = ManagerState.rows(parsed["layers"])
+	var listed: Dictionary = {}
+	for entry: Dictionary in imported:
+		listed[str(entry.get("key", ""))] = true
+	var kept: int = 0
+	for entry: Dictionary in ManagerState.rows(editor.draft.get("layers")):
+		if not listed.has(str(entry.get("key", ""))):
+			var disabled: Dictionary = entry.duplicate(true)
+			disabled["enabled"] = false
+			imported.append(disabled)
+			kept += 1
+	editor.draft["layers"] = imported
 	editor.draft["separators"] = parsed["separators"]
+	editor.draft["collapsed"] = {}
+	editor.draft = ManagerListState.presentation(editor.draft)
+	collapsed = ManagerState.object(editor.draft["collapsed"])
 	editor._selected = -1
 	editor._edit()
+	editor.model.show_error("Import applied; %s unlisted rows kept disabled. Save to apply the active order." % kept)
 
 
 func _readable(value: Variant) -> String:

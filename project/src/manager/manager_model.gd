@@ -2,6 +2,7 @@ class_name ManagerModel
 extends ManagerState
 ## Presentation state over finished service rows. No discovery or dependency resolution here.
 
+var profile_lists: ManagerProfileLists = ManagerProfileLists.new()
 var _requests: Dictionary = {}
 var _creation_queue: Array[Dictionary] = []
 var _play_after_save: bool = false
@@ -89,6 +90,7 @@ func copy_profile(name: String) -> void:
 	var copy: Dictionary = selected.duplicate(true)
 	copy["id"] = _new_id()
 	copy["name"] = name
+	profile_lists.prepare_copy(selected, str(copy["id"]))
 	_save(copy)
 
 func rename_profile(name: String) -> void:
@@ -154,6 +156,8 @@ func show_error(message: String) -> void:
 	changed.emit()
 
 func _save(profile: Dictionary) -> void:
+	profile_lists.prepare_save(profile)
+	profile["separators"] = []
 	banner = ""
 	busy = true
 	_validate_profile(profile, true)
@@ -297,6 +301,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			else:
 				busy = false
 		"profile.save":
+			profile_lists.saved(object(result.get("profile")))
 			selected = object(result.get("profile"))
 			_preferred_id = str(selected.get("id", ""))
 			if _play_after_save:
@@ -314,8 +319,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				profiles.clear()
 				_send("profile.list")
 		"profile.delete":
-			var list_state: ManagerListState = ManagerListState.new()
-			if list_state.remove(str(params.get("id", ""))) != OK:
+			if profile_lists.state.remove(str(params.get("id", ""))) != OK:
 				_pending_error = "Profile deleted; manager list sidecar could not be removed."
 			selected = {}
 			selected_launchable = false
@@ -327,6 +331,9 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	if not busy and not _pending_error.is_empty():
 		banner = _pending_error
 		_pending_error = ""
+	var list_warning: String = profile_lists.state.take_warning()
+	if not list_warning.is_empty():
+		banner = list_warning
 	changed.emit()
 
 func _create_next() -> void:

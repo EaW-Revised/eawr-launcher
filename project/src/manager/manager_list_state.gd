@@ -2,6 +2,7 @@ class_name ManagerListState
 extends RefCounted
 ## Manager-only JSON sidecar. The service is the sole profile writer and authority on active order.
 
+var warning: String = ""
 var directory: String = "user://launcher/modlists"
 
 
@@ -13,9 +14,59 @@ func file_path(id: String) -> String:
 func read(profile: Dictionary) -> Dictionary:
 	var path: String = file_path(str(profile.get("id", "")))
 	if not FileAccess.file_exists(path):
-		return profile.duplicate(true)
-	var saved: Dictionary = ManagerState.object(JSON.parse_string(FileAccess.get_file_as_string(path)))
-	return reconcile(profile, saved)
+		return presentation(profile.duplicate(true))
+	var document: JSON = JSON.new()
+	var parsed: Variant = document.data if document.parse(FileAccess.get_file_as_string(path)) == OK else null
+	if not parsed is Dictionary or not valid_document(ManagerState.object(parsed)):
+		var bad: String = path + ".bad"
+		if FileAccess.file_exists(bad):
+			bad += "-" + str(Time.get_ticks_usec())
+		var error: Error = DirAccess.rename_absolute(path, bad)
+		warning = "Corrupt manager list: " + ("kept aside as " + bad if error == OK else "could not preserve the bad file; export changes before saving")
+		return presentation(profile.duplicate(true))
+	return reconcile(profile, ManagerState.object(parsed))
+
+
+static func valid_document(saved: Dictionary) -> bool:
+	if not saved.get("entries") is Array or not saved.get("separators") is Array or not saved.get("collapsed", {}) is Dictionary:
+		return false
+	var entries: Array = saved["entries"]
+	for entry: Variant in entries:
+		if not entry is Dictionary or not ManagerState.object(entry).get("key") is String:
+			return false
+	var separators: Array = saved["separators"]
+	for separator: Variant in separators:
+		if not separator is Dictionary or not ManagerState.object(separator).has("before"):
+			return false
+	return true
+
+
+static func new_separator_id() -> String:
+	return Crypto.new().generate_random_bytes(12).hex_encode()
+
+
+static func presentation(profile: Dictionary) -> Dictionary:
+	var separators: Array[Dictionary] = ManagerState.rows(profile.get("separators")).duplicate(true)
+	var old: Dictionary = ManagerState.object(profile.get("collapsed"))
+	var collapsed: Dictionary = {}
+	var ids: Dictionary = {}
+	for index: int in separators.size():
+		var id: String = str(separators[index].get("id", ""))
+		if id.is_empty() or ids.has(id):
+			id = new_separator_id()
+		ids[id] = true
+		separators[index]["id"] = id
+		collapsed[id] = old.get(id, old.get(str(index), false)) == true
+	profile["separators"] = separators
+	profile["collapsed"] = collapsed
+	return profile
+
+
+func take_warning() -> String:
+	var message: String = warning
+	warning = ""
+	return message
+
 
 
 static func reconcile(profile: Dictionary, saved: Dictionary) -> Dictionary:
@@ -51,7 +102,7 @@ static func reconcile(profile: Dictionary, saved: Dictionary) -> Dictionary:
 	result["layers"] = merged
 	result["separators"] = saved.get("separators", profile.get("separators", []))
 	result["collapsed"] = saved.get("collapsed", {})
-	return result
+	return presentation(result)
 
 
 func write(profile: Dictionary, _active: Array[Dictionary]) -> Error:

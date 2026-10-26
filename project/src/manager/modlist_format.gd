@@ -29,6 +29,14 @@ static func decode(text: String, records: Array[Dictionary]) -> Dictionary:
 	var separators: Array[Dictionary] = []
 	var unknown: PackedStringArray = PackedStringArray()
 	var seen: PackedStringArray = PackedStringArray()
+	var keys: Dictionary = {}
+	var folders: Dictionary = {}
+	for record: Dictionary in records:
+		keys[str(record.get("key", ""))] = record
+		var name: String = token(record)
+		var matches: Array[Dictionary] = ManagerState.rows(folders.get(name))
+		matches.append(record)
+		folders[name] = matches
 	var number: int = 0
 	for raw: String in text.trim_prefix("\ufeff").split("\n"):
 		number += 1
@@ -40,13 +48,14 @@ static func decode(text: String, records: Array[Dictionary]) -> Dictionary:
 		if not prefix in ["+", "-", "*"] or name.is_empty():
 			unknown.append("Line %s: %s (invalid entry)" % [number, line])
 			continue
-		if name.ends_with("_separator"):
-			separators.append({"before": layers.size(), "label": name.trim_suffix("_separator")})
-			continue
 		var matches: Array[Dictionary] = []
-		for record: Dictionary in records:
-			if name == str(record.get("key", "")) or name == token(record):
-				matches.append(record)
+		if keys.has(name):
+			matches.append(ManagerState.object(keys[name]))
+		else:
+			matches = ManagerState.rows(folders.get(name))
+		if matches.is_empty() and name.ends_with("_separator"):
+			separators.append({"id": ManagerListState.new_separator_id(), "before": layers.size(), "label": name.trim_suffix("_separator")})
+			continue
 		if matches.size() != 1:
 			unknown.append("Line %s: %s (%s)" % [number, line, "ambiguous" if matches.size() > 1 else "unknown"])
 			continue
@@ -55,7 +64,7 @@ static func decode(text: String, records: Array[Dictionary]) -> Dictionary:
 			unknown.append("Line %s: %s (duplicate)" % [number, line])
 			continue
 		seen.append(key)
-		layers.append({"key": key, "root": str(matches[0].get("root", "")), "enabled": prefix != "-", "unmanaged": prefix == "*"})
+		layers.append({"key": key, "root": str(matches[0].get("root", "")), "enabled": prefix == "+", "unmanaged": prefix == "*"})
 	return {"layers": layers, "separators": separators, "unknown": unknown}
 
 

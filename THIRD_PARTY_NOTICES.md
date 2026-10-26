@@ -19,3 +19,10 @@ adopt the two-pane layout, priority numbering, separators and `modlist.txt` conv
 [Mod Organizer 2](https://github.com/ModOrganizer2/modorganizer), GPL-3.0.
 This is design/format compatibility implemented independently in GDScript, rather than a source-file port;
 there is no upstream source-file commit to attribute. See `docs/design/inspirations.md`.
+
+
+The synthetic `project/tests/fixtures/mo2_modlist.txt` format was verified against
+ModOrganizer2/modorganizer commit `4ba22f0d8b6f9e08e44008b8395cd774551b4ebe`,
+`src/profile.cpp` (`Profile::doWriteModlist`), `src/modinfo.cpp` (`ModInfo::isSeparatorName`),
+and `src/modinfoseparator.h` (`ModInfoSeparator::canBeEnabled`), GPL-3.0-or-later.
+No upstream implementation is copied into the fixture or codec.

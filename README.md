@@ -162,3 +162,10 @@ and collapsed state. Its filename hashes the profile ID to prevent path traversa
 is authoritative: its layers are enabled in its order, newly present profile layers are added, and
 sidecar rows absent from the profile are disabled. Deleting a profile removes its sidecar after the
 service confirms deletion. Disabled rows are therefore manager state, not a new engine profile format.
+
+
+A partial import keeps unlisted manager rows at the end, disabled, and reports the count. Unmanaged (`*`)
+rows are unticked and marked "unmanaged, not loaded". Separators belong exclusively to the manager sidecar;
+service profile saves carry `separators: []`. Copy carries the reconciled sidecar after the service confirms
+the new profile. Stable separator IDs keep collapse state attached to its group when other groups are removed;
+legacy index-based state migrates on load. A corrupt sidecar produces a banner and is preserved as `.bad`.
