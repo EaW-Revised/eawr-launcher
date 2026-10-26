@@ -1,0 +1,85 @@
+extends ManagerTestCase
+## The display-name rule, local renames and their isolation from the service.
+
+const SETTINGS: String = "user://test-layer-names-unit.json"
+const REMAKE: String = "Empire at War: Remake 4.0 – [OFFICIAL]"
+
+
+func _names() -> LayerNames:
+	DirAccess.remove_absolute(SETTINGS)
+	return LayerNames.new(SETTINGS)
+
+
+func test_name_rule_order_each_fallback_level() -> void:
+	var names: LayerNames = _names()
+	var key: String = "workshop:1770851727"
+	check_equal(names.display(key, "Modinfo Name"), "Modinfo Name", "modinfo name beats known-chains")
+	check_equal(names.display(key, "Workshop item 1770851727"), REMAKE, "service fallback text yields to known-chains")
+	check_equal(names.display(key), REMAKE, "no service name uses known-chains")
+	names.cached_titles = {"999": "Steam Title", "1770851727": "Cached"}
+	check_equal(names.display("workshop:999"), "Steam Title", "cached title hook beats the id fallback")
+	check_equal(names.display(key), REMAKE, "known-chains beats the cached title")
+	check_equal(names.display("workshop:555"), "Workshop item 555", "id fallback")
+	check_equal(names.display("mods:Local", "Local Mod"), "Local Mod", "non-workshop keeps service name")
+	check_equal(names.display("mods:Local"), "mods:Local", "non-workshop without a name shows its key")
+	check(names.rename(key, "  My Remake  "), "rename stored")
+	check_equal(names.display(key, "Modinfo Name"), "My Remake", "player rename wins over everything")
+	check(names.reset(key), "reset stored")
+	check_equal(names.display(key, "Modinfo Name"), "Modinfo Name", "reset returns to modinfo name")
+	check_equal(names.label(key, "Modinfo Name"), "Modinfo Name (workshop:1770851727)", "label keeps the key")
+
+
+func test_shipped_known_chains_name_owner_items() -> void:
+	var names: LayerNames = _names()
+	for id: String in ["1145741406", "2191440256", "3689306867", "1770851727", "2794270450", "3229239424"]:
+		check(not names.display("workshop:" + id).begins_with("Workshop item"), "known name for " + id)
+
+
+func test_rename_persists_and_keeps_other_settings() -> void:
+	var names: LayerNames = _names()
+	var file: FileAccess = FileAccess.open(SETTINGS, FileAccess.WRITE)
+	file.store_string('{"other": 7}')
+	file.close()
+	names = LayerNames.new(SETTINGS)
+	check(names.rename("workshop:42", "Local Name"), "saved")
+	var restarted: LayerNames = LayerNames.new(SETTINGS)
+	check_equal(restarted.display("workshop:42", "Workshop item 42"), "Local Name", "rename survives restart")
+	check(restarted.has_rename("workshop:42"), "has_rename after restart")
+	var document: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)))
+	check_equal(int(str(document.get("other"))), 7, "unrelated settings preserved")
+	check(restarted.rename("workshop:42", ""), "empty name resets")
+	check_equal(LayerNames.new(SETTINGS).display("workshop:42"), "Workshop item 42", "reset persists")
+	DirAccess.remove_absolute(SETTINGS)
+
+
+func test_screen_uses_one_rule_and_rename_never_reaches_service() -> void:
+	var model: ManagerModel = _open([], true)
+	model.records.append({"key": "workshop:1770851727", "name": "Workshop item 1770851727", "root": "w1", "role": "playable", "kind": "workshop"})
+	model.records.append({"key": "workshop:777", "name": "Workshop item 777", "root": "w2", "role": "playable", "kind": "workshop"})
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	var choice: OptionButton = screen.get_node("%AddLayerChoice") as OptionButton
+	var texts: PackedStringArray = PackedStringArray()
+	for index: int in choice.item_count:
+		texts.append(choice.get_item_text(index))
+	check(texts.has(REMAKE), "Add dropdown shows the known-chains name")
+	check(texts.has("Workshop item 777"), "Add dropdown falls back to the id")
+	check(model.suggestions().any(func(item: Dictionary) -> bool: return item["name"] == REMAKE), "suggested rows use the rule")
+	editor.add_layer(model.records[model.records.size() - 2])
+	check_equal(tree.get_root().get_child(1).get_text(0), REMAKE, "layer list uses the rule")
+	var rename: Button = screen.get_node("%RenameLayer") as Button
+	var reset: Button = screen.get_node("%ResetLayerName") as Button
+	check(not rename.disabled, "Rename reachable for the selected layer")
+	check(reset.disabled, "Reset name disabled without a rename")
+	editor.begin_rename()
+	(screen.get_node("%LayerNameInput") as LineEdit).text = "Remake (mine)"
+	editor.confirm_rename()
+	check_equal(tree.get_root().get_child(1).get_text(0), "Remake (mine)", "renamed layer shows the local name")
+	check(not reset.disabled, "Reset name enabled after rename")
+	check_equal(model.label_for_key("workshop:1770851727"), "Remake (mine) (workshop:1770851727)", "banner label uses the local name")
+	check_equal(ManagerModel.rows(editor.draft["layers"])[1], {"key": "workshop:1770851727", "root": "w1"}, "profile layer carries ids only")
+	editor.reset_name()
+	check_equal(tree.get_root().get_child(1).get_text(0), REMAKE, "Reset name restores the fallback")
+	screen.free()
+	_finish(model)

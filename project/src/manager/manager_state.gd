@@ -8,6 +8,7 @@ signal unchecked_play_requested(profile: Dictionary)
 
 var load_check: LoadCheckModel
 var client: ModsServiceClient
+var names: LayerNames
 var game: Dictionary = {}
 var records: Array[Dictionary] = []
 var discovery_warnings: Array[Dictionary] = []
@@ -45,3 +46,30 @@ static func rows(value: Variant) -> Array[Dictionary]:
 			if item is Dictionary:
 				result.append(item)
 	return result
+
+
+## The single display name for a layer key, from whichever service row knows it.
+func layer_name(key: String) -> String:
+	var service_name: String = ""
+	for info: Dictionary in layer_rows + records:
+		if str(info.get("key", "")) == key:
+			service_name = str(info.get("name", ""))
+			break
+	return names.display(key, service_name)
+
+
+func label_for_key(key: String) -> String:
+	var shown: String = layer_name(key)
+	return key if shown == key or key.is_empty() else "%s (%s)" % [shown, key]
+
+
+func rename_layer(key: String, name: String) -> void:
+	if not names.rename(key, name):
+		banner = "The layer name could not be saved in the launcher settings."
+	changed.emit()
+
+
+func reset_layer_name(key: String) -> void:
+	if not names.reset(key):
+		banner = "The layer name could not be reset in the launcher settings."
+	changed.emit()

@@ -2,6 +2,8 @@ class_name ManagerTestCase
 extends TestCase
 ## Recorded 1.2 responses; supplemental draft overrides are explicitly marked in replay metadata.
 
+const NAMES_PATH: String = "user://test-layer-names.json"
+
 var _transport: ReplayTransport
 var _recorded: Dictionary = {}
 var _draft_responses: Dictionary = {}
@@ -42,7 +44,8 @@ func _open(after: Array[Dictionary], existing: bool = false, missing: bool = fal
 		lines.append(JSON.stringify(entry))
 	_transport = ReplayTransport.new(lines)
 	var client: ModsServiceClient = ModsServiceClient.new()
-	var model: ManagerModel = ManagerModel.new(client)
+	DirAccess.remove_absolute(NAMES_PATH)
+	var model: ManagerModel = ManagerModel.new(client, LayerNames.new(NAMES_PATH))
 	model.profile_id_factory = func() -> String: return "fixture"
 	check(client.start(_transport), "recorded responses open")
 	client.poll()

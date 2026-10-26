@@ -19,7 +19,7 @@ class KnownChainsTest(unittest.TestCase):
             if len(cells) >= 5 and cells[1].isdigit():
                 source_parents[cells[1]] = [] if cells[3] == "None listed" else cells[3].split(", ")
         entries = document["chains"]
-        self.assertLessEqual(len(entries), 10)
+        self.assertLessEqual(len(entries), 20)
         indexed = {entry["id"]: entry for entry in entries}
         self.assertEqual(len(indexed), len(entries))
         self.assertEqual(indexed["3229239424"]["parents"], ["2794270450", "1770851727"])

@@ -12,8 +12,10 @@ var _pending_error: String = ""
 var _validation_profile: Dictionary = {}
 var _save_after_resolve: bool = false
 
-func _init(service: ModsServiceClient) -> void:
+func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client = service
+	names = layer_names if layer_names != null else LayerNames.new()
+	order_check.labeler = label_for_key
 	load_check = LoadCheckModel.new(service)
 	load_check.changed.connect(_load_check_changed)
 	load_check.finished.connect(_load_check_finished)
@@ -45,8 +47,9 @@ func suggestions() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	for record: Dictionary in records:
 		if str(record.get("role")) == "playable":
-			items.append({"name": str(record.get("alias", "")) if record.get("alias") is String and not str(record.get("alias")).is_empty()
-				else str(record.get("name", "")), "leaf": str(record.get("key", ""))})
+			var alias: String = str(record.get("alias", "")) if record.get("alias") is String else ""
+			items.append({"name": names.display(str(record.get("key", "")), alias if not alias.is_empty() else str(record.get("name", ""))),
+				"leaf": str(record.get("key", ""))})
 	items.append({"name": "Unmodded FoC", "leaf": ""})
 	return items
 
@@ -281,7 +284,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			if not selected_launchable:
 				var diagnostics: PackedStringArray = PackedStringArray()
 				for row: Dictionary in rows(result.get("diagnostics")):
-					diagnostics.append("%s %s: %s" % [row.get("code", ""), row.get("key", ""), row.get("message", "")])
+					diagnostics.append("%s %s: %s" % [row.get("code", ""), label_for_key(str(row.get("key", ""))), row.get("message", "")])
 				_failed(id, method, "Chain not launchable", "\n".join(diagnostics))
 			elif not _creation_queue.is_empty():
 				var profile: Dictionary = _new_profile(str(_creation_queue[0].get("name", "")))
@@ -344,7 +347,7 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 		order_check.reset()
 	var error: String = "%s - %s: %s" % [method, code, message]
 	for diagnostic: Dictionary in rows(data.get("diagnostics")):
-		error += "\n%s %s: %s" % [diagnostic.get("code", ""), diagnostic.get("key", ""), diagnostic.get("message", "")]
+		error += "\n%s %s: %s" % [diagnostic.get("code", ""), label_for_key(str(diagnostic.get("key", ""))), diagnostic.get("message", "")]
 	var recover_batch: bool = not _creation_queue.is_empty() and _batch_saved > 0 \
 		and client.state == ModsServiceClient.State.READY and client.has_capability("profile.list")
 	_creation_queue.clear()

@@ -1,0 +1,121 @@
+class_name LayerNames
+extends RefCounted
+## One display-name rule for layers. Names stay local: only ids ever reach the service.
+## Order: player rename > modinfo name (service) > known-chains > cached Steam title (hook) > "Workshop item <id>".
+
+const SETTINGS_PATH: String = "user://launcher-settings.json"
+const KNOWN_CHAINS_PATH: String = "res://data/known-chains.json"
+const MAX_LENGTH: int = 80
+
+## Filled by the opt-in Steam title lookup (MM-W2); empty until then.
+var cached_titles: Dictionary = {}
+var _path: String
+var _renames: Dictionary = {}
+var _known: Dictionary = {}
+
+
+func _init(settings_path: String = SETTINGS_PATH, known_path: String = KNOWN_CHAINS_PATH) -> void:
+	_path = settings_path
+	_load_known(known_path)
+	_load_renames()
+
+
+func display(key: String, service_name: String = "") -> String:
+	var renamed: String = str(_renames.get(key, ""))
+	if not renamed.is_empty():
+		return renamed
+	var id: String = workshop_id(key)
+	var modinfo: String = service_name.strip_edges()
+	if not modinfo.is_empty() and modinfo != "Workshop item " + id and modinfo != key:
+		return modinfo
+	if not id.is_empty():
+		if _known.has(id):
+			return str(_known[id])
+		var title: String = str(cached_titles.get(id, ""))
+		if not title.is_empty():
+			return title
+		return "Workshop item " + id
+	return modinfo if not modinfo.is_empty() else key
+
+
+## "Name (key)" for messages that quote the service's key.
+func label(key: String, service_name: String = "") -> String:
+	var shown: String = display(key, service_name)
+	return key if shown == key or key.is_empty() else "%s (%s)" % [shown, key]
+
+
+func has_rename(key: String) -> bool:
+	return _renames.has(key)
+
+
+func rename(key: String, name: String) -> bool:
+	var clean: String = _clean(name)
+	if key.is_empty():
+		return false
+	if clean.is_empty():
+		return reset(key)
+	_renames[key] = clean
+	return _save()
+
+
+func reset(key: String) -> bool:
+	if not _renames.has(key):
+		return true
+	_renames.erase(key)
+	return _save()
+
+
+static func workshop_id(key: String) -> String:
+	if not key.begins_with("workshop:"):
+		return ""
+	var id: String = key.trim_prefix("workshop:")
+	for character: String in id:
+		if character < "0" or character > "9":
+			return ""
+	return id
+
+
+static func _clean(name: String) -> String:
+	var text: String = ""
+	for character: String in name:
+		text += " " if character.unicode_at(0) < 32 else character
+	return text.strip_edges().left(MAX_LENGTH).strip_edges()
+
+
+func _load_known(path: String) -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if parsed is Dictionary:
+		var document: Dictionary = parsed
+		for entry: Dictionary in ManagerState.rows(document.get("chains")):
+			_known[str(entry.get("id", ""))] = str(entry.get("name", ""))
+
+
+func _document() -> Dictionary:
+	if not FileAccess.file_exists(_path):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_path))
+	return parsed if parsed is Dictionary else {}
+
+
+func _load_renames() -> void:
+	var names: Variant = _document().get("layer_names")
+	if names is Dictionary:
+		var table: Dictionary = names
+		for key: Variant in table:
+			var clean: String = _clean(str(table[key]))
+			if not clean.is_empty():
+				_renames[str(key)] = clean
+
+
+func _save() -> bool:
+	var document: Dictionary = _document()
+	document["format"] = "eawr-launcher-settings"
+	document["version"] = 1
+	document["layer_names"] = _renames
+	var temp: String = _path + ".tmp"
+	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(document, "\t"))
+	file.close()
+	return DirAccess.rename_absolute(temp, _path) == OK

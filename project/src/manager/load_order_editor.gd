@@ -16,6 +16,8 @@ var _available: Array[Dictionary] = []
 @onready var _add: OptionButton = %AddLayerChoice
 @onready var _label: LineEdit = %SeparatorLabel
 @onready var _note: Label = %OrderNote
+@onready var _name_dialog: ConfirmationDialog = %LayerNameDialog
+@onready var _name_input: LineEdit = %LayerNameInput
 
 
 func bind(state: ManagerModel) -> void:
@@ -37,6 +39,10 @@ func bind(state: ManagerModel) -> void:
 	_button("SaveOrder").pressed.connect(func() -> void: model.save_order(draft.duplicate(true)))
 	_button("RevertOrder").pressed.connect(revert_order)
 	_button("AcceptOrderWarnings").pressed.connect(model.accept_order_warnings)
+	_button("RenameLayer").pressed.connect(begin_rename)
+	_button("ResetLayerName").pressed.connect(reset_name)
+	_name_dialog.confirmed.connect(confirm_rename)
+	_name_dialog.register_text_enter(_name_input)
 	_button("OpenWorkshop").pressed.connect(func() -> void: open_workshop())
 	render()
 
@@ -63,7 +69,7 @@ func render() -> void:
 			break
 		var key: String = str(layers[index].get("key", ""))
 		var info: Dictionary = _info(key)
-		var row: TreeItem = _row(root, str(info.get("name", key)),
+		var row: TreeItem = _row(root, model.layer_name(key),
 			str(draft.get("order_source", "chain")), str(info.get("state", "unknown")))
 		row.set_metadata(0, index)
 		if index == _selected:
@@ -78,7 +84,7 @@ func render() -> void:
 			present = present or layer.get("key") == record.get("key")
 		if not present:
 			_available.append(record)
-			_add.add_item(str(record.get("name", record.get("key", ""))))
+			_add.add_item(model.layer_name(str(record.get("key", ""))))
 	_note.text = "Unsaved load order" if dirty else "Drag layers, Alt+Up/Down, or controller shoulders to reorder."
 	if not dirty and str(draft.get("order_source")) == "player" and not model.client.has_capability("chain.check"):
 		_note.text = "Order not checked by this EAWR version."
@@ -175,6 +181,38 @@ func _selection_changed() -> void:
 	_button("RemoveLayer").disabled = _tree.locked or _selected < 0
 	_button("RemoveSeparator").disabled = _tree.locked or row == null or not row.get_metadata(0) is Dictionary
 	_button("OpenWorkshop").disabled = workshop_url().is_empty()
+	var key: String = selected_key()
+	_button("RenameLayer").disabled = key.is_empty()
+	_button("ResetLayerName").disabled = key.is_empty() or not model.names.has_rename(key)
+
+
+func selected_key() -> String:
+	var layers: Array[Dictionary] = ManagerModel.rows(draft.get("layers"))
+	if _selected < 0 or _selected >= layers.size():
+		return ""
+	return str(layers[_selected].get("key", ""))
+
+
+func begin_rename() -> void:
+	var key: String = selected_key()
+	if key.is_empty():
+		return
+	_name_input.text = model.layer_name(key)
+	_name_dialog.popup_centered()
+	_name_input.grab_focus()
+	_name_input.select_all()
+
+
+func confirm_rename() -> void:
+	var key: String = selected_key()
+	if not key.is_empty():
+		model.rename_layer(key, _name_input.text)
+
+
+func reset_name() -> void:
+	var key: String = selected_key()
+	if not key.is_empty():
+		model.reset_layer_name(key)
 
 
 func workshop_url() -> String:
