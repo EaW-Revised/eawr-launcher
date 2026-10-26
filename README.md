@@ -98,4 +98,7 @@ pages into this repository.
 
 ## Licence
 
-Not chosen yet; see `LICENSE`.
+GPL-3.0-or-later; see `LICENSE`. Code reused from other projects keeps its own licence and notices and is
+listed in `THIRD_PARTY_NOTICES.md` (for example Mod Organizer 2, GPL-3.0, and TES5Edit, MPL-2.0). The game
+(EmpireAtWar-Revised, MIT) is a separate program; the launcher talks to it only over the `eawr_mods_service`
+stdio protocol.
