@@ -96,8 +96,10 @@ There are no hosted CI workflows; the scripts run on our own machines.
 
 A transcript (`*.jsonl`) is a recorded session between a client and the service, one `{"dir", "msg"}` object
 per line. The game repository records them from the real service; this repository copies them into
-`project/tests/transcripts/` unchanged. The nine recordings (`hello`, `malformed`, `unknown_method`,
-`model_methods`, and five `chain_check_*` cases) come from the game repository's protocol 1.2 contract suite.
+`project/tests/transcripts/` unchanged. The protocol 1.3 recordings (`hello`, `malformed`, `unknown_method`,
+`model_methods`, five `chain_check_*` cases and eleven `loadcheck_*` cases) come from the game
+repository's contract suite. The unchanged `model_methods_1_2` recording is retained from the prior
+service for manager-order tests and explicit coverage of services without load check capabilities.
 Manager tests compose UI request sequences with unchanged recorded response objects and assert outgoing
 parameters through strict replay. Supplemental profile presentation tests use clearly marked synthetic
 responses; chain-check results come from the recordings. The hello recording predates the launcher's increased

@@ -1,5 +1,5 @@
 extends TestCase
-## Synthetic presentation tests plus draft protocol 1.3 replay variants pending service recordings.
+## Presentation regressions plus unchanged recorded protocol 1.3 sessions.
 
 class ControlledTransport extends ServiceTransport:
 	var sent: Array[Dictionary] = []
@@ -303,6 +303,7 @@ func test_loadcheck_transcripts_through_production_client() -> void:
 			continue
 		var path: String = "res://tests/transcripts/" + file_name
 		var replay: ReplayTransport = ReplayTransport.from_file(path)
+		check(not replay.is_draft, "load check session is recorded: " + file_name)
 		var service: ModsServiceClient = ModsServiceClient.new()
 		check(service.start(replay), "transcript opens " + file_name)
 		service.poll()
