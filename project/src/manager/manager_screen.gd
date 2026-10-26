@@ -12,6 +12,7 @@ var _pending_action: Callable = Callable()
 var _waiting_for_order: bool = false
 var _unchecked_profile: Dictionary = {}
 
+@onready var _load_check: LoadCheckView = %LoadCheck
 @onready var _game: Label = %Game
 @onready var _counts: Label = %Counts
 @onready var _banner: Label = %Banner
@@ -58,6 +59,7 @@ func bind(state: ManagerModel) -> void:
 	_suggested.set_column_title(1, "Leaf key")
 	_suggested.item_edited.connect(_update_create)
 	_order.bind(model)
+	_load_check.bind(model)
 	_order.draft_changed.connect(render)
 	_unsaved.add_button("Discard", false, "discard")
 	_unsaved.confirmed.connect(func() -> void: _continue_order(true))
@@ -126,6 +128,8 @@ func render() -> void:
 	_render.disabled = _mode.disabled
 	_use_my_fps.disabled = _mode.disabled
 	_fps.editable = not _mode.disabled and not _use_my_fps.button_pressed
+	_load_check.draft_dirty = _order.dirty
+	_load_check.render()
 	_focus_order()
 	if _waiting_for_order and not model.busy:
 		_waiting_for_order = false
@@ -230,6 +234,11 @@ func _focus_order() -> void:
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
 	for control_name: String in names:
+		if control_name == "Play" and _load_check.visible:
+			for button_name: String in ["RunLoadCheck", "CancelLoadCheck", "LoadCheckDetails"]:
+				var button: Button = _load_check.get_node("%" + button_name) as Button
+				if not button.disabled:
+					controls.append(button)
 		var control: Control = get_node("%" + control_name) as Control
 		if control.is_visible_in_tree():
 			if control is SpinBox:

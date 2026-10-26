@@ -76,7 +76,7 @@ func _response(id: int) -> Dictionary:
 		var draft_response: Dictionary = _draft_responses[id]
 		return draft_response.duplicate(true)
 	if _recorded.is_empty():
-		var text: String = FileAccess.get_file_as_string("res://tests/transcripts/model_methods.jsonl")
+		var text: String = FileAccess.get_file_as_string("res://tests/transcripts/model_methods_1_2.jsonl")
 		for line: String in text.split("\n"):
 			if line.is_empty():
 				continue

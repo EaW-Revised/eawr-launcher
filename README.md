@@ -96,8 +96,10 @@ There are no hosted CI workflows; the scripts run on our own machines.
 
 A transcript (`*.jsonl`) is a recorded session between a client and the service, one `{"dir", "msg"}` object
 per line. The game repository records them from the real service; this repository copies them into
-`project/tests/transcripts/` unchanged. The nine recordings (`hello`, `malformed`, `unknown_method`,
-`model_methods`, and five `chain_check_*` cases) come from the game repository's protocol 1.2 contract suite.
+`project/tests/transcripts/` unchanged. The protocol 1.3 recordings (`hello`, `malformed`, `unknown_method`,
+`model_methods`, five `chain_check_*` cases and eleven `loadcheck_*` cases) come from the game
+repository's contract suite. The unchanged `model_methods_1_2` recording is retained from the prior
+service for manager-order tests and explicit coverage of services without load check capabilities.
 Manager tests compose UI request sequences with unchanged recorded response objects and assert outgoing
 parameters through strict replay. Supplemental profile presentation tests use clearly marked synthetic
 responses; chain-check results come from the recordings. The hello recording predates the launcher's increased
@@ -117,3 +119,10 @@ GPL-3.0-or-later; see `LICENSE`. Code reused from other projects keeps its own l
 listed in `THIRD_PARTY_NOTICES.md` (for example Mod Organizer 2, GPL-3.0, and TES5Edit, MPL-2.0). The game
 (EmpireAtWar-Revised, MIT) is a separate program; the launcher talks to it only over the `eawr_mods_service`
 stdio protocol.
+
+With protocol 1.3 services, the manager shows load check status, cancellable stage progress and
+copyable details with grouped diagnostics, requirements and a space skirmish content code for the
+current game version. PLAY asks the service whether its cached report still matches the chain and
+runs a fresh check when needed; load errors or an internal check failure offer **Play anyway**
+(with Return to manager focused by default), warnings continue, and Cancel returns
+to the manager. Protocol 1.2 services keep the existing launch flow without load check controls.

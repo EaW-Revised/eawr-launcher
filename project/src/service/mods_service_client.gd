@@ -52,11 +52,11 @@ func start(transport: ServiceTransport) -> bool:
 
 
 ## Sends a request and returns its id, or -1 when the client is not READY or the line is too long.
-## timeout <= 0 uses timeout_msec.
+## timeout == -1 disables the deadline for cancellable background work; 0 uses timeout_msec.
 func request(method: String, params: Dictionary = {}, timeout: int = 0) -> int:
 	if state != State.READY:
 		return -1
-	return _send(method, params, timeout if timeout > 0 else timeout_msec)
+	return _send(method, params, timeout if timeout != 0 else timeout_msec)
 
 
 ## Reads what the service sent, dispatches it and expires overdue requests.
@@ -220,7 +220,7 @@ func _expire(now: int) -> void:
 	for id: int in _pending:
 		var entry: Dictionary = _pending[id]
 		var deadline: int = entry["deadline"]
-		if deadline <= now:
+		if int(str(entry["timeout"])) > 0 and deadline <= now:
 			overdue.append(id)
 	for id: int in overdue:
 		var entry: Dictionary = _pending[id]
