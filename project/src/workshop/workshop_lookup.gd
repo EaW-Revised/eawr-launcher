@@ -63,7 +63,7 @@ func lookup(records: Array[Dictionary], names: LayerNames, refresh: bool = false
 		_attempted.clear()
 		failed = false
 	var ids: PackedStringArray = []
-	var now: int = int(clock.call())
+	var now: int = int(str(clock.call()))
 	for record: Dictionary in records:
 		var key: String = str(record.get("key", ""))
 		var id: String = LayerNames.workshop_id(key)
@@ -96,7 +96,7 @@ func _completed(success: bool, details: Array[Dictionary]) -> void:
 		if title.is_empty():
 			continue
 		received.append(id)
-		_cache[id] = {"title": title, "time_updated": detail.get("time_updated", 0), "fetched_at": int(clock.call())}
+		_cache[id] = {"title": title, "time_updated": detail.get("time_updated", 0), "fetched_at": int(str(clock.call()))}
 	failed = failed or not success or received.size() != _pending.size()
 	_pending.clear()
 	if not received.is_empty():
