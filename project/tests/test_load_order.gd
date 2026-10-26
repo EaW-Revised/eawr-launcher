@@ -99,6 +99,8 @@ func test_draft_check_warnings_require_explicit_acceptance_and_service_recheck()
 
 func test_workshop_links_are_explicit_shell_actions_and_refresh_is_manual() -> void:
 	var plan: Array[Dictionary] = []
+	_add(plan, "profile.load", {"id": "fixture"}, 7)
+	_add(plan, "chain.resolve", _resolve_params(), 4)
 	_discovery(plan)
 	_list_load(plan)
 	var model: ManagerModel = _open(plan, true)
@@ -123,6 +125,7 @@ func test_workshop_links_are_explicit_shell_actions_and_refresh_is_manual() -> v
 	# Revert draft before refreshing; the real recorded two-page discovery is replayed.
 	var revert: Button = screen.get_node("%RevertOrder") as Button
 	revert.pressed.emit()
+	_pump(model)
 	model.refresh()
 	_pump(model)
 	check_equal(model.records.size(), 2, "Refresh replaces discovery through service")
@@ -170,6 +173,31 @@ func test_check_transport_error_cannot_be_accepted() -> void:
 	check(not model.busy and not model.can_play(), "failed request releases controls and blocks Play")
 	check(not model.order_check.can_accept(), "transport errors cannot be accepted as warnings")
 	check_contains(model.banner, "EAWR-MODS-SVC-0005", "error retained")
+	_finish(model)
+
+
+func test_revert_revalidates_saved_profile_after_draft_veto() -> void:
+	_enable_check()
+	_draft_responses[20] = {"id": 20, "result": {"launchable": false, "rows": [],
+		"warnings": [{"code": "DRAFT-ORDER", "message": "Review order"}]}}
+	var plan: Array[Dictionary] = []
+	_add(plan, "chain.check", {"layers": [{"key": "mods:Leaf"}, {"key": "mods:Parent"}], "accepted_warnings": []}, 20)
+	_add(plan, "profile.load", {"id": "fixture"}, 7)
+	_add(plan, "chain.resolve", _resolve_params(), 4)
+	var model: ManagerModel = _open(plan, true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	editor.add_layer(model.records[1])
+	model.save_order(editor.draft)
+	_pump(model)
+	check(not model.can_play() and editor.dirty, "veto keeps draft for correction")
+	var revert: Button = screen.get_node("%RevertOrder") as Button
+	revert.pressed.emit()
+	_pump(model)
+	check(model.can_play(), "Revert restores service-validated saved profile")
+	check(not editor.dirty, "Revert discards local edits")
+	check(not model.order_check.can_accept(), "old draft warnings no longer actionable")
+	screen.free()
 	_finish(model)
 
 

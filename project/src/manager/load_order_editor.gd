@@ -39,7 +39,8 @@ func bind(state: ManagerModel) -> void:
 		draft = model.selected.duplicate(true)
 		dirty = false
 		render()
-		draft_changed.emit())
+		draft_changed.emit()
+		model.select_profile(str(model.selected.get("id", ""))))
 	_button("AcceptOrderWarnings").pressed.connect(model.accept_order_warnings)
 	_button("OpenWorkshop").pressed.connect(func() -> void: open_workshop())
 	render()
@@ -93,10 +94,7 @@ func render() -> void:
 	_button("RevertOrder").disabled = _tree.locked or not dirty
 	_add.disabled = _tree.locked
 	_label.editable = not _tree.locked
-	_button("AcceptOrderWarnings").visible = not dirty and model.order_check.can_accept()
-	# A failed save's draft is still displayed, so its service warnings may be accepted.
-	if dirty:
-		_button("AcceptOrderWarnings").visible = model.order_check.can_accept()
+	_button("AcceptOrderWarnings").visible = model.order_check.can_accept()
 	_button("AcceptOrderWarnings").disabled = model.busy
 	_selection_changed()
 

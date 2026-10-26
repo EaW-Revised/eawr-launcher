@@ -33,7 +33,6 @@ var _validation_profile: Dictionary = {}
 var _save_after_resolve: bool = false
 var order_check: PlayerOrderCheck = PlayerOrderCheck.new()
 
-
 func _init(service: ModsServiceClient) -> void:
 	client = service
 	client.response_received.connect(_response)
@@ -203,6 +202,7 @@ func _validate_profile(profile: Dictionary, save: bool) -> void:
 			else:
 				busy = false
 		return
+	order_check.reset()
 	var layers: Array[Dictionary] = rows(profile.get("layers"))
 	if layers.is_empty():
 		selected_launchable = true
