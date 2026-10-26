@@ -63,7 +63,8 @@ Launcher 0.1.1 requires service protocol 1.1; a 1.0 service shows "needs a newer
 The manager checks the service's `launchable` result before saving or playing a mod chain, including
 loaded profiles. Missing parents, downloading layers and cycles display the service diagnostics in a banner.
 Profile rows show saved order provenance (`chain` or `player`); dependency-edge provenance is not stored
-in profiles. FPS 0 uses the service's null default override. A service without a required capability shows
+in profiles. The FPS checkbox "Use my setting" sends null (inherit the player's own limit); unchecked FPS values
+are sent unchanged, including 0 (off) and -1 (display refresh). A service without a required capability shows
 a clear banner. Lists are not virtualised in this milestone.
 Statuses use text, and keyboard and controller focus follow the visible controls in layout order. Load checks,
 reordering, separators and Workshop links are later work.
@@ -93,7 +94,9 @@ per line. The game repository records them from the real service; this repositor
 `project/tests/transcripts/` unchanged. The four recordings (`hello`, `malformed`, `unknown_method`,
 `model_methods`) come from the game repository's protocol 1.1 contract suite. Manager tests compose UI
 request sequences with unchanged recorded response objects and assert outgoing parameters through strict
-replay. They do not invent service result shapes. The hello recording predates the launcher's increased
+replay. Supplemental tests are clearly marked launcher-side drafts derived from the same 1.1 shapes. They cover
+playable rows and profile-list cursors that the current recordings lack, plus numeric FPS round trips and
+`error.data.diagnostics`. Those branches await game-side recordings; no copied recording is modified. The hello recording predates the launcher's increased
 minimum minor; file replay ignores that historical request floor and client version, while the client still
 validates the recorded service version. The main scene can replay a hello-only session without starting
 manager requests absent from that recording.

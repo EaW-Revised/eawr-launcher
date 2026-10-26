@@ -78,7 +78,7 @@ func test_error_response() -> void:
 		_s2c({"id": 2, "error": {"code": "EAWR-MODS-SVC-0004", "message": "unknown method"}}),
 	])
 	var failures: Array[String] = []
-	client.request_failed.connect(func(id: int, method: String, code: String, _message: String) -> void:
+	client.request_failed.connect(func(id: int, method: String, code: String, _message: String, _data: Dictionary) -> void:
 		failures.append("%d %s %s" % [id, method, code]))
 	var id: int = client.request("nope")
 	client.poll()
@@ -128,7 +128,7 @@ func test_malformed_line_fails_the_session() -> void:
 		{"dir": "s2c", "raw": "this is not json"},
 	])
 	var codes: Array[String] = []
-	client.request_failed.connect(func(_id: int, _method: String, code: String, _message: String) -> void:
+	client.request_failed.connect(func(_id: int, _method: String, code: String, _message: String, _data: Dictionary) -> void:
 		codes.append(code))
 	client.request("profile.list")
 	client.poll()
@@ -161,7 +161,7 @@ func test_request_timeout() -> void:
 		_c2s({"id": 2, "method": "profile.list", "params": {}})]))
 	client.poll()
 	var codes: Array[String] = []
-	client.request_failed.connect(func(_id: int, _method: String, code: String, _message: String) -> void:
+	client.request_failed.connect(func(_id: int, _method: String, code: String, _message: String, _data: Dictionary) -> void:
 		codes.append(code))
 	client.request("profile.list")
 	now[0] = 1499

@@ -129,7 +129,7 @@ func delete_profile() -> void:
 	changed.emit()
 
 
-func save_launch(mode: String, render_thread: String, fps: int, play: bool = false) -> void:
+func save_launch(mode: String, render_thread: String, fps: int, play: bool = false, use_my_setting: bool = false) -> void:
 	if busy or selected.is_empty():
 		return
 	if play and not can_play():
@@ -137,7 +137,7 @@ func save_launch(mode: String, render_thread: String, fps: int, play: bool = fal
 			show_error("This profile cannot play until the game and all its layers are available.")
 		return
 	var copy: Dictionary = selected.duplicate(true)
-	copy["launch"] = {"mode": mode, "render_thread": render_thread, "frame_rate_limit": fps if fps > 0 else null}
+	copy["launch"] = {"mode": mode, "render_thread": render_thread, "frame_rate_limit": null if use_my_setting else fps}
 	_play_after_save = play
 	_save(copy)
 
@@ -308,11 +308,13 @@ func _create_next() -> void:
 		_resolve(leaf, [])
 
 
-func _failed(id: int, method: String, code: String, message: String) -> void:
+func _failed(id: int, method: String, code: String, message: String, data: Dictionary = {}) -> void:
 	_requests.erase(id)
 	if method == "chain.resolve":
 		selected_launchable = false
 	var error: String = "%s - %s: %s" % [method, code, message]
+	for diagnostic: Dictionary in rows(data.get("diagnostics")):
+		error += "\n%s %s: %s" % [diagnostic.get("code", ""), diagnostic.get("key", ""), diagnostic.get("message", "")]
 	var recover_batch: bool = not _creation_queue.is_empty() and _batch_saved > 0 \
 		and client.state == ModsServiceClient.State.READY and client.has_capability("profile.list")
 	_creation_queue.clear()

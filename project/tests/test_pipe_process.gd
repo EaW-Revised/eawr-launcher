@@ -26,7 +26,7 @@ func test_hello_round_trip_stderr_drain_and_shutdown() -> void:
 	check(Time.get_ticks_msec() - started < NON_BLOCKING_MSEC, "read_lines with nothing to read does not wait")
 
 	var codes: Array[String] = []
-	client.request_failed.connect(func(_id: int, _method: String, code: String, _message: String) -> void:
+	client.request_failed.connect(func(_id: int, _method: String, code: String, _message: String, _data: Dictionary) -> void:
 		codes.append(code))
 	client.request("nope")
 	var deadline: int = Time.get_ticks_msec() + WAIT_MSEC
