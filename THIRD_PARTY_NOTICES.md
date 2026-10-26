@@ -26,3 +26,7 @@ ModOrganizer2/modorganizer commit `4ba22f0d8b6f9e08e44008b8395cd774551b4ebe`,
 `src/profile.cpp` (`Profile::doWriteModlist`), `src/modinfo.cpp` (`ModInfo::isSeparatorName`),
 and `src/modinfoseparator.h` (`ModInfoSeparator::canBeEnabled`), GPL-3.0-or-later.
 No upstream implementation is copied into the fixture or codec.
+
+
+The independently written launcher implementations and synthetic tests described above are licensed under
+GPL-3.0-or-later, as is the rest of this launcher. Upstream project licence labels identify their own terms.

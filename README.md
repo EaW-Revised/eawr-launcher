@@ -164,7 +164,8 @@ sidecar rows absent from the profile are disabled. Deleting a profile removes it
 service confirms deletion. Disabled rows are therefore manager state, not a new engine profile format.
 
 
-A partial import keeps unlisted manager rows at the end, disabled, and reports the count. Unmanaged (`*`)
+A partial import keeps unlisted manager rows at the end, disabled, and reports the count.
+Import replaces separator groups and collapse state; its banner reports how many existing groups were replaced. Unmanaged (`*`)
 rows are unticked and marked "unmanaged, not loaded". Separators belong exclusively to the manager sidecar;
 service profile saves carry `separators: []`. Copy carries the reconciled sidecar after the service confirms
 the new profile. Stable separator IDs keep collapse state attached to its group when other groups are removed;

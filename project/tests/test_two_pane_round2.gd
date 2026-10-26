@@ -91,7 +91,9 @@ func test_real_mo2_format_fixture_and_separator_named_layer() -> void:
 	# src/modinfo.cpp ModInfo::isSeparatorName(); src/modinfoseparator.h canBeEnabled() is false.
 	# The hand-written fixture contains only synthetic names; no upstream implementation is copied.
 	var records: Array[Dictionary] = [{"key": "mods:Fleet", "root": "<fixture>/Fleet Pack"}, {"key": "mods:Base", "root": "<fixture>/Base Pack"}, {"key": "mods:External", "root": "<fixture>/External Pack"}]
-	var parsed: Dictionary = ModlistFormat.decode(FileAccess.get_file_as_string("res://tests/fixtures/mo2_modlist.txt"), records)
+	var fixture: String = FileAccess.get_file_as_string("res://tests/fixtures/mo2_modlist.txt")
+	# The repository normalizes files to LF; exercise actual MO2 CRLF input explicitly.
+	var parsed: Dictionary = ModlistFormat.decode(fixture.replace("\r\n", "\n").replace("\n", "\r\n"), records)
 	check_equal(parsed["unknown"], PackedStringArray(), "hand-written MO2 format accepted")
 	check_equal(ManagerState.rows(parsed["separators"])[0].get("label"), "Campaign", "disabled separator form parsed")
 	var layers: Array[Dictionary] = ManagerState.rows(parsed["layers"])
@@ -169,5 +171,19 @@ func test_context_collapse_is_enabled_only_for_separators_and_unmanaged_is_untic
 	var row: TreeItem = editor._tree.get_root().get_child(1)
 	check(not row.is_checked(1), "even legacy unmanaged enabled=true appears unticked")
 	check_contains(row.get_text(3), "unmanaged, not loaded", "unmanaged launch state explicit")
+	screen.free()
+	_finish(model)
+
+
+func test_import_reports_replaced_groups_and_omits_zero_retention_clause() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	editor.draft["separators"] = [{"id": "old", "before": 0, "label": "Old group"}]
+	editor.draft["collapsed"] = {"old": true}
+	editor.extras.import_text("+Leaf\r\n")
+	check_contains(model.banner, "1 existing groups replaced with 0 imported groups", "group replacement is explicit")
+	check_contains(model.banner, "collapse reset", "collapse replacement is explicit")
+	check(not model.banner.contains("0 unlisted"), "no unnecessary zero-retention clause")
 	screen.free()
 	_finish(model)

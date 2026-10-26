@@ -193,6 +193,7 @@ func import_text(contents: String) -> void:
 	if not unknown.is_empty():
 		editor.model.show_error("Import not applied. Resolve these modlist.txt entries first:\n" + "\n".join(unknown))
 		return
+	var previous_groups: int = ManagerState.rows(editor.draft.get("separators")).size()
 	var imported: Array[Dictionary] = ManagerState.rows(parsed["layers"])
 	var listed: Dictionary = {}
 	for entry: Dictionary in imported:
@@ -211,7 +212,12 @@ func import_text(contents: String) -> void:
 	collapsed = ManagerState.object(editor.draft["collapsed"])
 	editor._selected = -1
 	editor._edit()
-	editor.model.show_error("Import applied; %s unlisted rows kept disabled. Save to apply the active order." % kept)
+	var message: String = "Import applied."
+	if kept > 0:
+		message += " %s unlisted rows kept disabled." % kept
+	if previous_groups > 0:
+		message += " %s existing groups replaced with %s imported groups; collapse reset." % [previous_groups, ManagerState.rows(parsed["separators"]).size()]
+	editor.model.show_error(message + " Save to apply the active order.")
 
 
 func _readable(value: Variant) -> String:

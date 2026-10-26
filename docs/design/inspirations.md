@@ -46,3 +46,7 @@ priority order. `src/modinfo.cpp`, `ModInfo::isSeparatorName` identifies names e
 separator form `-Campaign_separator`. The launcher also accepts an enabled separator line when a file
 contains one; an exact known layer identity takes precedence over the suffix convention. This is
 format verification against GPL-3.0-or-later source, not a source-code port.
+
+
+Our independent GDScript implementation and synthetic fixtures are GPL-3.0-or-later under the launcher's
+LICENSE; the upstream project labels in the table describe those projects' licences.
