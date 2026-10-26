@@ -314,6 +314,9 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				profiles.clear()
 				_send("profile.list")
 		"profile.delete":
+			var list_state: ManagerListState = ManagerListState.new()
+			if list_state.remove(str(params.get("id", ""))) != OK:
+				_pending_error = "Profile deleted; manager list sidecar could not be removed."
 			selected = {}
 			selected_launchable = false
 			layer_rows.clear()

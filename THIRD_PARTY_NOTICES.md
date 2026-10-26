@@ -11,3 +11,11 @@ licence and commit. Files taken from MPL-2.0 projects keep their original licenc
 
 Design ideas and file formats adopted from other tools (without copied code) are described in
 `docs/design/inspirations.md`.
+
+
+MO2 UX and file-format reuse (no copied source): `project/src/manager/modlist_format.gd`,
+`load_order_editor.gd`, `load_order_tree.gd`, `order_list_tools.gd` and `project/scenes/manager.tscn`
+adopt the two-pane layout, priority numbering, separators and `modlist.txt` conventions from
+[Mod Organizer 2](https://github.com/ModOrganizer2/modorganizer), GPL-3.0.
+This is design/format compatibility implemented independently in GDScript, rather than a source-file port;
+there is no upstream source-file commit to attribute. See `docs/design/inspirations.md`.
