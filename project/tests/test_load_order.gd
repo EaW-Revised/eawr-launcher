@@ -1,5 +1,5 @@
 extends OrderTestCase
-## Unchanged 1.1 recording for discovery/refresh. Edited profiles and planned chain.check are drafts.
+## Recorded 1.2 discovery/check responses with synthetic profile presentation sequences.
 
 
 func test_move_keys_controller_and_display_only_separators() -> void:
@@ -48,6 +48,7 @@ func test_move_keys_controller_and_display_only_separators() -> void:
 
 
 func test_player_order_saved_unchanged_on_11_without_invented_checks() -> void:
+	_disable_check()
 	var profile: Dictionary = _player_profile()
 	_draft_profile(profile)
 	var plan: Array[Dictionary] = []
@@ -65,28 +66,27 @@ func test_player_order_saved_unchanged_on_11_without_invented_checks() -> void:
 	_finish(model)
 
 
-func test_draft_check_warnings_require_explicit_acceptance_and_service_recheck() -> void:
+func test_recorded_check_warnings_require_explicit_acceptance_and_service_recheck() -> void:
 	_enable_check()
 	var profile: Dictionary = _player_profile()
 	_draft_profile(profile)
-	var warnings: Array[Dictionary] = [{"code": "DRAFT-ORDER", "key": "mods:Parent", "message": "Dependency is above its child"}]
-	_draft_responses[20] = {"id": 20, "result": {"launchable": false, "rows": [], "warnings": warnings}}
-	_draft_responses[21] = {"id": 21, "result": {"launchable": true, "rows": [], "warnings": warnings}}
+	_check_response(20, "warning")
+	_check_response(21, "accepted")
 	var plan: Array[Dictionary] = []
 	var layers: Array[Dictionary] = [{"key": "mods:Parent"}, {"key": "mods:Leaf"}]
 	_add(plan, "chain.check", {"layers": layers, "accepted_warnings": []}, 20)
-	_add(plan, "chain.check", {"layers": layers, "accepted_warnings": ["DRAFT-ORDER"]}, 21)
+	_add(plan, "chain.check", {"layers": layers, "accepted_warnings": ["EAWR-MODS-0019"]}, 21)
 	_add(plan, "profile.save", {"profile": profile}, 5)
 	_add(plan, "profile.list", {}, 6)
 	_add(plan, "profile.load", {"id": "fixture"}, 7)
-	_add(plan, "chain.check", {"layers": layers, "accepted_warnings": ["DRAFT-ORDER"]}, 21)
+	_add(plan, "chain.check", {"layers": layers, "accepted_warnings": ["EAWR-MODS-0019"]}, 21)
 	var model: ManagerModel = _open(plan, true, false, 4, _chain_bootstrap())
 	model.save_order(profile)
 	_pump(model)
 	check(not model.can_play(), "service veto prevents Play")
 	check_equal(model.selected.get("order_source"), "chain", "warning did not save draft")
-	check_contains(model.banner, "DRAFT-ORDER", "service code shown verbatim")
-	check_contains(model.banner, "Dependency is above its child", "service message shown verbatim")
+	check_contains(model.banner, "EAWR-MODS-0019", "service code shown verbatim")
+	check_contains(model.banner, "declared order requires mods:Leaf above mods:Parent", "service message shown verbatim")
 	var screen: ManagerScreen = _screen(model)
 	var accept: Button = screen.get_node("%AcceptOrderWarnings") as Button
 	check(accept.visible and not accept.disabled, "service warnings expose explicit acceptance control")
@@ -137,29 +137,32 @@ func test_workshop_links_are_explicit_shell_actions_and_refresh_is_manual() -> v
 func test_acceptance_does_not_survive_a_different_order() -> void:
 	var gate: PlayerOrderCheck = PlayerOrderCheck.new()
 	gate.params(_player_profile())
-	gate.read({"launchable": false, "warnings": [{"code": "DRAFT-ORDER", "message": "Review"}]})
+	gate.read(_check_result("warning"))
 	gate.accept()
 	var different: Dictionary = _player_profile()
 	different["layers"] = []
 	check_equal(gate.params(different)["accepted_warnings"], [], "edited order loses acceptance")
 
 
-func test_removed_parent_warning_is_only_the_service_result() -> void:
-	_enable_check()
-	var profile: Dictionary = _player_profile()
-	profile["layers"] = [ManagerModel.rows(_result(4)["layers"])[0]]
-	_draft_profile(profile)
-	_draft_responses[20] = {"id": 20, "result": {"launchable": false, "rows": [],
-		"warnings": [{"code": "DRAFT-MISSING-PARENT", "key": "mods:Parent", "message": "Parent removed from order"}]}}
-	var plan: Array[Dictionary] = []
-	_add(plan, "chain.check", {"layers": [{"key": "mods:Leaf"}], "accepted_warnings": []}, 20)
-	var model: ManagerModel = _open(plan, true, false, 4, _chain_bootstrap())
-	model.save_order(profile)
-	_pump(model)
-	check_contains(model.banner, "DRAFT-MISSING-PARENT", "missing parent comes from service")
-	check(not model.can_play(), "vetoed order cannot play")
-	check(model.order_check.can_accept(), "player can ask service to accept warnings")
-	_finish(model)
+func test_missing_parent_diagnostic_cannot_be_accepted_or_saved() -> void:
+	for case_name: String in ["missing", "unknown"]:
+		_draft_responses.clear()
+		_enable_check()
+		var profile: Dictionary = _player_profile()
+		profile["layers"] = [{"key": "mods:Leaf" if case_name == "missing" else "mods:Unknown"}]
+		_check_response(20, case_name)
+		var plan: Array[Dictionary] = []
+		_add(plan, "chain.check", {"layers": profile["layers"], "accepted_warnings": []}, 20)
+		var model: ManagerModel = _open(plan, true, false, 4, _chain_bootstrap())
+		model.save_order(profile)
+		_pump(model)
+		check_contains(model.banner, "EAWR-MODS-0003", "diagnostic comes from service")
+		check(not model.can_request_play(), "diagnostic blocks Play")
+		check(not model.order_check.can_accept(), "diagnostic cannot be accepted")
+		model.accept_order_warnings()
+		check_equal(model.client.pending_count(), 0, "acceptance does not send or save")
+		check_equal(model.selected.get("order_source"), "chain", "diagnostic prevented save")
+		_finish(model)
 
 
 func test_check_transport_error_cannot_be_accepted() -> void:
@@ -179,8 +182,7 @@ func test_check_transport_error_cannot_be_accepted() -> void:
 
 func test_revert_revalidates_saved_profile_after_draft_veto() -> void:
 	_enable_check()
-	_draft_responses[20] = {"id": 20, "result": {"launchable": false, "rows": [],
-		"warnings": [{"code": "DRAFT-ORDER", "message": "Review order"}]}}
+	_check_response(20, "warning")
 	var plan: Array[Dictionary] = []
 	_add(plan, "chain.check", {"layers": [{"key": "mods:Leaf"}, {"key": "mods:Parent"}], "accepted_warnings": []}, 20)
 	_add(plan, "profile.load", {"id": "fixture"}, 7)

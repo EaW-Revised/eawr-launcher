@@ -1,8 +1,9 @@
 extends OrderTestCase
-## Product decisions for unchecked Play and unsaved navigation; missing 1.2 cases are marked drafts.
+## Product decisions for 1.1 unchecked Play and unsaved navigation with recorded 1.2 checks.
 
 
 func test_unchecked_play_requires_confirmation_and_cancel_does_not_arm_save() -> void:
+	_disable_check()
 	var profile: Dictionary = _player_profile()
 	_draft_profile(profile)
 	var plan: Array[Dictionary] = []
@@ -47,10 +48,9 @@ func test_vetoed_play_cannot_launch_on_rename_or_warning_acceptance() -> void:
 		if action == "rename":
 			saved["name"] = "Edited"
 		_draft_profile(saved)
-		_draft_responses[20] = {"id": 20, "result": {"launchable": false, "rows": [],
-			"warnings": [{"code": "DRAFT-ORDER", "message": "Review order"}]}}
-		_draft_responses[21] = {"id": 21, "result": {"launchable": true, "rows": [], "warnings": []}}
-		var accepted: Array = ["DRAFT-ORDER"] if action == "accept" else []
+		_check_response(20, "warning")
+		_check_response(21, "accepted")
+		var accepted: Array = ["EAWR-MODS-0019"] if action == "accept" else []
 		var plan: Array[Dictionary] = []
 		_add(plan, "chain.check", _check_params(), 20)
 		_add(plan, "chain.check", _check_params(accepted), 21)
@@ -58,7 +58,8 @@ func test_vetoed_play_cannot_launch_on_rename_or_warning_acceptance() -> void:
 		_player_reload(plan)
 		_add(plan, "chain.check", _check_params(accepted), 21)
 		var boot: Array[Dictionary] = _player_bootstrap(initial)
-		_add(boot, "chain.check", _check_params(), 21)
+		_check_response(22, "clean")
+		_add(boot, "chain.check", _check_params(), 22)
 		var model: ManagerModel = _open(plan, true, false, 4, boot)
 		var played: Array[Dictionary] = []
 		model.play_requested.connect(func(profile: Dictionary, _root: String) -> void: played.append(profile))
@@ -77,6 +78,7 @@ func test_vetoed_play_cannot_launch_on_rename_or_warning_acceptance() -> void:
 func test_profile_switch_asks_save_discard_cancel() -> void:
 	for choice: String in ["Save", "Discard", "Cancel"]:
 		_draft_responses.clear()
+		_disable_check()
 		var saved: Dictionary = _profile()
 		saved["layers"] = _result(4)["layers"]
 		saved["order_source"] = "player"
@@ -144,16 +146,15 @@ func test_vetoed_guard_save_keeps_draft_and_cancels_pending_refresh() -> void:
 	saved["layers"] = _result(4)["layers"]
 	saved["order_source"] = "player"
 	_draft_profile(saved)
-	_draft_responses[20] = {"id": 20, "result": {"launchable": false, "rows": [],
-		"warnings": [{"code": "DRAFT-ORDER", "message": "Review order"}]}}
-	_draft_responses[21] = {"id": 21, "result": {"launchable": true, "rows": [], "warnings": []}}
+	_check_response(20, "warning")
+	_check_response(21, "accepted")
 	var keys: Array[Dictionary] = [{"key": "mods:Leaf"}, {"key": "mods:Parent"}]
 	var plan: Array[Dictionary] = []
 	_add(plan, "chain.check", {"layers": keys, "accepted_warnings": []}, 20)
-	_add(plan, "chain.check", {"layers": keys, "accepted_warnings": ["DRAFT-ORDER"]}, 21)
+	_add(plan, "chain.check", {"layers": keys, "accepted_warnings": ["EAWR-MODS-0019"]}, 21)
 	_add(plan, "profile.save", {"profile": saved}, 5)
 	_player_reload(plan)
-	_add(plan, "chain.check", {"layers": keys, "accepted_warnings": ["DRAFT-ORDER"]}, 21)
+	_add(plan, "chain.check", {"layers": keys, "accepted_warnings": ["EAWR-MODS-0019"]}, 21)
 	var model: ManagerModel = _open(plan, true, false, 4, _chain_bootstrap())
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor

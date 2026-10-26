@@ -193,7 +193,8 @@ func _validate_profile(profile: Dictionary, save: bool) -> void:
 		_validation_profile = profile
 		_save_after_resolve = save
 		if client.has_capability("chain.check"):
-			_send("chain.check", order_check.params(profile))
+			var params: Dictionary = order_check.params(profile)
+			_with_hints("chain.check", params)
 		else:
 			banner = "Order not checked by this EAWR version."
 			selected_launchable = false
@@ -218,11 +219,16 @@ func _validate_profile(profile: Dictionary, save: bool) -> void:
 
 
 func _resolve(leaf: String, edges: Array[Dictionary]) -> void:
+	_with_hints("chain.resolve", {"leaf": leaf, "edges": edges})
+
+
+func _with_hints(method: String, params: Dictionary) -> void:
 	var hints: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/known-chains.json"))
 	if not hints is Dictionary:
-		_failed(-1, "chain.resolve", "Invalid hints", "The shipped known-chain hints could not be read.")
+		_failed(-1, method, "Invalid hints", "The shipped known-chain hints could not be read.")
 		return
-	_send("chain.resolve", {"leaf": leaf, "known_chains": object(hints), "edges": edges})
+	params["known_chains"] = object(hints)
+	_send(method, params)
 
 
 func _send(method: String, params: Dictionary = {}) -> void:
@@ -283,7 +289,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		"chain.check":
 			order_check.read(result)
 			banner = order_check.note
-			selected_launchable = result.get("launchable", false) == true
+			selected_launchable = result.get("launchable", false) == true and order_check.diagnostics.is_empty()
 			if selected_launchable and _save_after_resolve:
 				_save_after_resolve = false
 				_send("profile.save", {"profile": _validation_profile})

@@ -1,6 +1,6 @@
 class_name OrderTestCase
 extends ManagerTestCase
-## Draft profile and optional 1.2 check fixtures over unchanged 1.1 discovery rows.
+## Profile presentation fixtures and recorded protocol 1.2 check responses.
 
 
 func _player_profile() -> Dictionary:
@@ -37,9 +37,27 @@ func _chain_bootstrap() -> Array[Dictionary]:
 
 
 func _enable_check() -> void:
-	_draft_protocol = "1.2"
+	_draft_responses.erase(1)
+
+
+func _disable_check() -> void:
 	var hello: Dictionary = _response(1)
 	var result: Dictionary = ManagerModel.object(hello["result"])
-	result["capabilities"] = ["chain.check", "chain.resolve", "game.find", "hello", "mods.discover", "profile.delete", "profile.list", "profile.load", "profile.save", "shutdown"]
-	result["protocol"] = {"major": 1, "minor": 2}
+	var capabilities: Array = result["capabilities"]
+	capabilities.erase("chain.check")
+	result["protocol"] = {"major": 1, "minor": 1}
 	_draft_responses[1] = hello
+
+
+func _check_result(case_name: String) -> Dictionary:
+	var text: String = FileAccess.get_file_as_string("res://tests/transcripts/chain_check_%s.jsonl" % case_name)
+	for line: String in text.split("\n", false):
+		var entry: Dictionary = ManagerModel.object(JSON.parse_string(line))
+		var message: Dictionary = ManagerModel.object(entry.get("msg"))
+		if entry.get("dir") == "s2c" and message.get("id") == 4:
+			return ManagerModel.object(message.get("result"))
+	return {}
+
+
+func _check_response(id: int, case_name: String) -> void:
+	_draft_responses[id] = {"id": id, "result": _check_result(case_name)}
