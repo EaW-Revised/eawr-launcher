@@ -53,7 +53,7 @@ func render() -> void:
 		lines.append("  needs %s %s: %s" % ["FoC" if requirement.get("kind") == "foc" else "parent", requirement.get("key", ""),
 			"satisfied" if requirement.get("satisfied", false) == true else "not satisfied"])
 	for group: Dictionary in check_model.groups:
-		lines.append("%s (%s) - %s" % [group.get("code", ""), group.get("count", 0), group.get("severity", "")])
+		lines.append("%s (%s) - %s" % [group.get("code", ""), int(str(group.get("count", 0))), group.get("severity", "")])
 		var examples: Variant = group.get("examples", [])
 		if examples is Array:
 			var entries: Array = examples

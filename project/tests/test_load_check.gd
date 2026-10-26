@@ -122,7 +122,7 @@ func test_progress_no_watchdog_and_cancel_never_launches() -> void:
 	client.poll()
 	check(gate.active and client.pending_count() == 1, "silent worker remains cancellable without deadline")
 	gate.cancel()
-	check_equal(ManagerState.object(transport.sent.back()["params"]).get("request"), running, "cancel targets start id")
+	check_equal(int(str(ManagerState.object(transport.sent.back()["params"]).get("request"))), running, "cancel targets start id")
 	_answer(_latest_id(), {"cancelled": true})
 	transport.replies.append(JSON.stringify({"id": running, "error": {"code": "EAWR-MODS-SVC-0009", "message": "cancelled"}}))
 	client.poll()

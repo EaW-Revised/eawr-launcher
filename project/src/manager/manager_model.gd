@@ -15,10 +15,8 @@ var _save_after_resolve: bool = false
 func _init(service: ModsServiceClient) -> void:
 	client = service
 	load_check = LoadCheckModel.new(service)
-	load_check.changed.connect(func() -> void: changed.emit())
-	load_check.finished.connect(func(launch: bool) -> void:
-		if launch and not selected.is_empty():
-			play_requested.emit(selected, game_root()))
+	load_check.changed.connect(_load_check_changed)
+	load_check.finished.connect(_load_check_finished)
 	client.response_received.connect(_response)
 	client.request_failed.connect(_failed)
 	client.service_reported.connect(_reported)
@@ -372,3 +370,12 @@ func _new_id() -> String:
 func _new_profile(name: String) -> Dictionary:
 	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
 	return {"id": _new_id(), "name": name, "layers": []}
+
+
+func _load_check_changed() -> void:
+	changed.emit()
+
+
+func _load_check_finished(launch: bool) -> void:
+	if launch and not selected.is_empty():
+		play_requested.emit(selected, game_root())

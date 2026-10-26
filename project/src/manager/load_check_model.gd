@@ -106,7 +106,7 @@ func status() -> String:
 	if report.is_empty():
 		return "Load check: " + note
 	return "Load check: %s errors, %s warnings (last run %s)" % [
-		report.get("error_count", "?"), report.get("warning_count", "?"), last_run]
+		int(str(report.get("error_count", 0))), int(str(report.get("warning_count", 0))), last_run]
 
 
 func _query(for_play: bool) -> void:
@@ -198,7 +198,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			else:
 				if int(str(report.get("warning_count", 0))) > 0:
 					active = true
-					note = "%s warnings; continuing to PLAY" % report.get("warning_count")
+					note = "%d warnings; continuing to PLAY" % int(str(report.get("warning_count", 0)))
 					warnings_ready.emit()
 				else:
 					confirm_play()
