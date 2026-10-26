@@ -20,7 +20,7 @@ func request(ids: PackedStringArray) -> void:
 		fields.append("publishedfileids%5B%d%5D=%s" % [index, ids[index].uri_encode()])
 	var error: Error = _http.request(ENDPOINT, ["Content-Type: application/x-www-form-urlencoded"], HTTPClient.METHOD_POST, "&".join(fields))
 	if error != OK:
-		completed.emit(false, [])
+		completed.emit(false, ManagerState.rows([]))
 
 
 func cancel() -> void:

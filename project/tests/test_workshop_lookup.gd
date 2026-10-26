@@ -50,7 +50,7 @@ func test_cache_write_read_expiry_refresh_and_plain_title_order() -> void:
 	lookup.lookup(_rows(), names)
 	check_equal(fake.requests.size(), 1, "missing title requested")
 	check_equal(fake.requests[0], PackedStringArray(["123"]), "only item ids reach transport")
-	fake.completed.emit(true, [{"publishedfileid": "123", "result": 1, "title": "[b]Author STEAMMOD=456[/b]", "time_updated": 1234}])
+	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 1, "title": "[b]Author STEAMMOD=456[/b]", "time_updated": 1234}]))
 	names.cached_titles = lookup.titles()
 	check_equal(names.display("workshop:123"), "[b]Author STEAMMOD=456[/b]", "title remains plain author text")
 	check_equal(names.display("workshop:123", "Modinfo"), "Modinfo", "modinfo beats cached title")
@@ -65,7 +65,7 @@ func test_cache_write_read_expiry_refresh_and_plain_title_order() -> void:
 	restart.clock = func() -> int: return 1000000 + WorkshopLookup.MAX_AGE
 	restart.lookup(_rows(), names)
 	check_equal(fake.requests.size(), 2, "exactly seven days expires")
-	fake.completed.emit(false, [])
+	fake.completed.emit(false, ManagerState.rows([]))
 	check(restart.failed, "failure produces small note state")
 	check_equal(restart.titles().get("123"), "[b]Author STEAMMOD=456[/b]", "offline retains stale title")
 	restart.lookup(_rows(), names)
@@ -84,7 +84,7 @@ func test_local_names_skip_request_and_off_ignores_late_reply() -> void:
 	check(fake.requests.is_empty(), "known-chain, modinfo and local rows need no network")
 	lookup.lookup(_rows(), names)
 	lookup.set_enabled(false)
-	fake.completed.emit(true, [{"publishedfileid": "123", "result": 1, "title": "Late"}])
+	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 1, "title": "Late"}]))
 	check(lookup.titles().is_empty(), "disabled lookup ignores late response")
 	fake.free()
 
