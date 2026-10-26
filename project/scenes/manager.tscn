@@ -165,6 +165,12 @@ layout_mode = 2
 text = "FPS"
 tooltip_text = "Applies from the next game version through the saved profile."
 
+[node name="UseMyFPS" type="CheckBox" parent="ProfilesAndPlay/Details/Settings"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Use my setting"
+button_pressed = true
+
 [node name="FPS" type="SpinBox" parent="ProfilesAndPlay/Details/Settings"]
 unique_name_in_owner = true
 layout_mode = 2

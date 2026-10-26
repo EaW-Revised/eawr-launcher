@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cut a launcher release artifact (Python 3 standard library only).
 
-    python tools/release.py --version 0.1.0
+    python tools/release.py --version 0.1.1
 
 Zips the files git tracks under project/, without tests/; refuses to run while project/ holds untracked
 files. Adds the global script class cache

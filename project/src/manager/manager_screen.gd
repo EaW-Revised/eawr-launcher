@@ -21,6 +21,7 @@ var _launch_profile_id: String = ""
 @onready var _mode: OptionButton = %Mode
 @onready var _render: OptionButton = %RenderThread
 @onready var _fps: SpinBox = %FPS
+@onready var _use_my_fps: CheckBox = %UseMyFPS
 @onready var _dialog: ConfirmationDialog = %ProfileDialog
 @onready var _name: LineEdit = %NameInput
 @onready var _leaf: OptionButton = %Leaf
@@ -45,6 +46,8 @@ func bind(state: ManagerModel) -> void:
 	_dialog.confirmed.connect(_confirm_edit)
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
 	_button("Play").pressed.connect(func() -> void: _save_launch(true))
+	_use_my_fps.toggled.connect(func(use_my_setting: bool) -> void:
+		_fps.editable = not _mode.disabled and not use_my_setting)
 	_suggested.set_column_title(0, "Suggested profile")
 	_suggested.set_column_title(1, "Leaf key")
 	_suggested.item_edited.connect(_update_create)
@@ -100,7 +103,8 @@ func render() -> void:
 	_button("Play").disabled = not model.can_play()
 	_mode.disabled = model.busy or model.selected.is_empty()
 	_render.disabled = _mode.disabled
-	_fps.editable = not _mode.disabled
+	_use_my_fps.disabled = _mode.disabled
+	_fps.editable = not _mode.disabled and not _use_my_fps.button_pressed
 	_focus_order()
 
 
@@ -141,7 +145,9 @@ func _render_profiles() -> void:
 		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
 		_mode.select(0)
 		_render.select(1 if str(launch.get("render_thread")) == "separate" else 0)
-		_fps.value = float(str(launch.get("frame_rate_limit")))
+		_use_my_fps.set_pressed_no_signal(launch.get("frame_rate_limit") == null)
+		if launch.get("frame_rate_limit") != null:
+			_fps.value = float(str(launch.get("frame_rate_limit")))
 
 
 func _add_layer(root: TreeItem, name_text: String, why: String, state: String) -> void:
@@ -191,13 +197,13 @@ func _confirm_edit() -> void:
 
 
 func _save_launch(play: bool) -> void:
-	model.save_launch("front-end", "separate" if _render.selected == 1 else "safe", int(_fps.value), play)
+	model.save_launch("front-end", "separate" if _render.selected == 1 else "safe", int(_fps.value), play, _use_my_fps.button_pressed)
 
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
 	var names: Array[String] = ["Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
-		"Rename", "Delete", "Layers", "Mode", "RenderThread", "FPS", "SaveLaunch", "Play"]
+		"Rename", "Delete", "Layers", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
 	for control_name: String in names:
 		var control: Control = get_node("%" + control_name) as Control
 		if control.is_visible_in_tree():

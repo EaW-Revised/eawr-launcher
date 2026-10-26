@@ -12,6 +12,7 @@ var discovery_warnings: Array[Dictionary] = []
 var profiles: Array[Dictionary] = []
 var selected: Dictionary = {}
 var selected_status: String = "unknown"
+var selected_launchable: bool = false
 var layer_rows: Array[Dictionary] = []
 var banner: String = ""
 var first_run: bool = false
@@ -28,6 +29,8 @@ var _preferred_id: String = ""
 var _skipped: bool = false
 var _batch_saved: int = 0
 var _pending_error: String = ""
+var _validation_profile: Dictionary = {}
+var _save_after_resolve: bool = false
 
 
 func _init(service: ModsServiceClient) -> void:
@@ -94,6 +97,7 @@ func select_profile(id: String) -> void:
 	busy = true
 	selected = {}
 	selected_status = "unknown"
+	selected_launchable = false
 	layer_rows.clear()
 	_send("profile.load", {"id": id})
 	changed.emit()
@@ -125,14 +129,15 @@ func delete_profile() -> void:
 	changed.emit()
 
 
-func save_launch(mode: String, render_thread: String, fps: int, play: bool = false) -> void:
+func save_launch(mode: String, render_thread: String, fps: int, play: bool = false, use_my_setting: bool = false) -> void:
 	if busy or selected.is_empty():
 		return
 	if play and not can_play():
-		show_error("This profile cannot play until the game and all its layers are available.")
+		if banner.is_empty():
+			show_error("This profile cannot play until the game and all its layers are available.")
 		return
 	var copy: Dictionary = selected.duplicate(true)
-	copy["launch"] = {"mode": mode, "render_thread": render_thread, "frame_rate_limit": fps}
+	copy["launch"] = {"mode": mode, "render_thread": render_thread, "frame_rate_limit": null if use_my_setting else fps}
 	_play_after_save = play
 	_save(copy)
 
@@ -140,7 +145,7 @@ func save_launch(mode: String, render_thread: String, fps: int, play: bool = fal
 func can_play() -> bool:
 	return client.state == ModsServiceClient.State.READY and loaded and not busy \
 		and not selected.is_empty() and not game_root().is_empty() \
-		and selected_status == "ok"
+		and selected_status == "ok" and selected_launchable
 
 
 func game_root() -> String:
@@ -164,8 +169,31 @@ func show_error(message: String) -> void:
 func _save(profile: Dictionary) -> void:
 	banner = ""
 	busy = true
-	_send("profile.save", {"profile": profile})
+	_validate_profile(profile, true)
 	changed.emit()
+
+
+func _validate_profile(profile: Dictionary, save: bool) -> void:
+	var layers: Array[Dictionary] = rows(profile.get("layers"))
+	if layers.is_empty():
+		selected_launchable = true
+		if save:
+			_send("profile.save", {"profile": profile})
+		else:
+			busy = false
+		return
+	_validation_profile = profile
+	_save_after_resolve = save
+	# Do not turn saved order into player edges: those override the service's mod metadata.
+	_resolve(str(layers[0]["key"]), [])
+
+
+func _resolve(leaf: String, edges: Array[Dictionary]) -> void:
+	var hints: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/known-chains.json"))
+	if not hints is Dictionary:
+		_failed(-1, "chain.resolve", "Invalid hints", "The shipped known-chain hints could not be read.")
+		return
+	_send("chain.resolve", {"leaf": leaf, "known_chains": object(hints), "edges": edges})
 
 
 func _send(method: String, params: Dictionary = {}) -> void:
@@ -219,13 +247,23 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			selected = object(result.get("profile"))
 			selected_status = str(result.get("status", "unknown"))
 			layer_rows = rows(result.get("rows"))
-			busy = false
+			_validate_profile(selected, false)
 		"chain.resolve":
-			var item: Dictionary = _creation_queue[0]
-			var profile: Dictionary = _new_profile(str(item.get("name", "")))
-			# The service returns the complete leaf-first chain. Preserve it exactly.
-			profile["layers"] = rows(result.get("layers"))
-			_send("profile.save", {"profile": profile})
+			selected_launchable = result.get("launchable", false) == true
+			if not selected_launchable:
+				var diagnostics: PackedStringArray = PackedStringArray()
+				for row: Dictionary in rows(result.get("diagnostics")):
+					diagnostics.append("%s %s: %s" % [row.get("code", ""), row.get("key", ""), row.get("message", "")])
+				_failed(id, method, "Chain not launchable", "\n".join(diagnostics))
+			elif not _creation_queue.is_empty():
+				var profile: Dictionary = _new_profile(str(_creation_queue[0].get("name", "")))
+				profile["layers"] = rows(result.get("layers"))
+				_send("profile.save", {"profile": profile})
+			elif _save_after_resolve:
+				_save_after_resolve = false
+				_send("profile.save", {"profile": _validation_profile})
+			else:
+				busy = false
 		"profile.save":
 			selected = object(result.get("profile"))
 			_preferred_id = str(selected.get("id", ""))
@@ -242,6 +280,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				_send("profile.list")
 		"profile.delete":
 			selected = {}
+			selected_launchable = false
 			layer_rows.clear()
 			_preferred_id = ""
 			profiles.clear()
@@ -266,21 +305,23 @@ func _create_next() -> void:
 	if leaf.is_empty():
 		_send("profile.save", {"profile": _new_profile(str(item.get("name", "Unmodded FoC")))})
 	else:
-		var hints: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/known-chains.json"))
-		if not hints is Dictionary:
-			_failed(-1, "chain.resolve", "Invalid hints", "The shipped known-chain hints could not be read.")
-			return
-		_send("chain.resolve", {"leaf": leaf, "known_chains": object(hints), "edges": []})
+		_resolve(leaf, [])
 
 
-func _failed(id: int, method: String, code: String, message: String) -> void:
+func _failed(id: int, method: String, code: String, message: String, data: Dictionary = {}) -> void:
 	_requests.erase(id)
+	if method == "chain.resolve":
+		selected_launchable = false
 	var error: String = "%s - %s: %s" % [method, code, message]
+	for diagnostic: Dictionary in rows(data.get("diagnostics")):
+		error += "\n%s %s: %s" % [diagnostic.get("code", ""), diagnostic.get("key", ""), diagnostic.get("message", "")]
 	var recover_batch: bool = not _creation_queue.is_empty() and _batch_saved > 0 \
 		and client.state == ModsServiceClient.State.READY and client.has_capability("profile.list")
 	_creation_queue.clear()
 	_batch_saved = 0
 	_play_after_save = false
+	_save_after_resolve = false
+	_validation_profile = {}
 	if recover_batch:
 		_pending_error = error
 		profiles.clear()

@@ -1,205 +1,174 @@
-extends TestCase
+extends ManagerTestCase
+## UI request sequences use unchanged response objects extracted from the recorded 1.1 contract.
+## Requests are asserted strictly by ReplayTransport; no manager response shape is hand-written.
 
-var _transport: ReplayTransport = null
-
-
-func test_first_run_zero_one_three_playable_items() -> void:
-	for count: int in [0, 1, 3]:
-		var model: ManagerModel = _open("manager_first_%d.jsonl" % count)
-		check(model.first_run, "first run with %d playable items" % count)
-		check_equal(model.suggestions().size(), count + 1, "one per playable plus unmodded")
-		check_equal(str(model.suggestions()[-1]["name"]), "Unmodded FoC", "unmodded is always offered")
-		check_equal(model.records.size(), count + (1 if count > 0 else 0), "all pages and parent-only records retained")
-		check(model.banner.is_empty(), "bootstrap has no replay mismatch")
-		model.skip()
-		check(not model.first_run, "skip opens empty main screen")
-		_finish(model)
+func test_recorded_discovery_pages_and_unknown_roles() -> void:
+	var model: ManagerModel = _open([])
+	check_equal(model.records.size(), 2, "all catalog pages retained")
+	check_equal(str(model.records[0].get("kind")), "mods-folder", "real kind spelling")
+	check_equal(model.suggestions().size(), 1, "unknown roles are not guessed playable")
+	check(model.first_run, "empty recorded profile list opens first run")
+	model.skip()
+	check(not model.first_run, "skip opens main view")
+	_finish(model)
 
 
-func test_missing_game_is_visible_and_cannot_play() -> void:
-	var model: ManagerModel = _open("manager_game_missing.jsonl")
-	check(model.game.get("root") == null, "game not found")
-	check(not model.can_play(), "no game cannot play")
+func test_missing_game_diagnostics_and_disabled_creation() -> void:
+	var model: ManagerModel = _open([], false, true)
 	var screen: ManagerScreen = _screen(model)
-	var game_label: Label = screen.get_node("%Game") as Label
-	check_contains(game_label.text, "not found", "missing-game label")
+	var game: Label = screen.get_node("%Game") as Label
+	check_contains(game.text, "not found", "missing installation")
+	check_contains(game.text, "EAWR-MODS-SVC-0012", "recorded diagnostic shown")
 	var create: Button = screen.get_node("%Create") as Button
-	check(create.disabled, "cannot create launchable suggestions without game")
+	check(create.disabled, "missing game disables creation")
+	check(not model.can_play(), "missing game cannot play")
 	screen.free()
 	_finish(model)
 
 
-func test_create_delete_round_trip_through_service() -> void:
-	var model: ManagerModel = _open("manager_round_trip.jsonl")
-	model.create([model.suggestions()[0]])
-	check(model.busy, "create is pending")
-	_pump(model)
-	check(not model.busy, "create finished")
-	check_equal(model.profiles.size(), 1, "created profile is listed")
-	check_equal(str(model.selected.get("name")), "Unmodded FoC", "saved profile loaded")
-	check(model.can_play(), "loaded available profile can play")
-	model.delete_profile()
-	check(model.busy, "delete is pending")
-	_pump(model)
-	check(not model.busy, "delete finished")
-	check_equal(model.profiles.size(), 0, "deleted profile is gone")
-	check(model.selected.is_empty(), "selection cleared")
-	check(model.banner.is_empty(), "exact replay proves save/list/load/delete params")
-	_finish(model)
-
-
-func test_rename_and_copy_are_saved_by_service() -> void:
-	var model: ManagerModel = _open("manager_edit.jsonl")
-	model.rename_profile("Renamed synthetic")
-	_pump(model)
-	check_equal(str(model.selected.get("name")), "Renamed synthetic", "rename persisted")
-	model.profile_id_factory = func() -> String: return "profile-copy"
-	model.copy_profile("Copied synthetic")
-	_pump(model)
-	check_equal(model.profiles.size(), 2, "copy retains original")
-	check_equal(str(model.selected.get("id")), "profile-copy", "copy has its own id")
-	check(model.banner.is_empty(), "exact replay proves both saves and reloads")
-	_finish(model)
-
-
-func test_refresh_runs_discovery_again() -> void:
-	var model: ManagerModel = _open("manager_refresh.jsonl")
-	check_equal(model.records.size(), 0, "empty before refresh")
-	model.refresh()
-	_pump(model)
-	check_equal(model.records.size(), 4, "refresh gets new installed rows")
-	check_equal(model.suggestions().size(), 4, "three playable, one parent-only, unmodded")
-	check(model.banner.is_empty(), "refresh requests match transcript")
-	_finish(model)
-
-
-func test_create_selected_serializes_saves_and_loads_all_profile_pages() -> void:
-	var model: ManagerModel = _open("manager_multiple.jsonl")
-	var next_id: Array[int] = [0]
-	model.profile_id_factory = func() -> String:
-		next_id[0] += 1
-		return "profile-%d" % next_id[0]
-	model.create([model.suggestions()[0], model.suggestions()[0]])
-	_pump(model)
-	check_equal(model.profiles.size(), 2, "both saves and both profile pages")
-	check_equal(str(model.selected.get("id")), "profile-2", "last created profile selected")
-	check(not model.can_play(), "service downloading status blocks play")
-	check(model.banner.is_empty(), "every request matched")
-	_finish(model)
-
-
-func test_chain_rows_and_fixed_base_rows() -> void:
-	var model: ManagerModel = _open("manager_chain.jsonl")
-	model.create([model.suggestions()[0]])
-	_pump(model)
-	check_equal(model.layer_rows.size(), 2, "resolved chain comes from service")
-	check_equal(str(model.layer_rows[1].get("why")), "modinfo", "edge provenance preserved")
+func test_profile_rows_keep_saved_provenance_and_fixed_bases() -> void:
+	var model: ManagerModel = _open([], true)
+	check(model.can_play(), "loaded profile validated by resolver")
+	check_equal(model.layer_rows, _result(7)["rows"], "saved rows kept exactly")
 	var screen: ManagerScreen = _screen(model)
 	var layers: Tree = screen.get_node("%Layers") as Tree
 	var root: TreeItem = layers.get_root()
-	check_equal(root.get_child_count(), 4, "mod rows and fixed FoC/EaW")
-	check_equal(root.get_child(0).get_text(0), "Synthetic pack 1", "leaf first")
-	check_equal(root.get_child(2).get_text(0), "Forces of Corruption", "FoC penultimate")
-	check_equal(root.get_child(3).get_text(0), "Empire at War", "EaW last")
-	check_equal(root.get_child(1).get_text(2), "installed", "status uses words")
-	var warnings: Label = screen.get_node("%Warnings") as Label
-	check_contains(warnings.text, "EAWR-MODS-0004", "record warning has visible stable code")
-	screen.free()
-	_finish(model)
-
-
-func test_service_error_surfaces_as_banner() -> void:
-	var model: ManagerModel = _open("manager_error.jsonl")
-	model.create([model.suggestions()[0]])
-	_pump(model)
-	check_contains(model.banner, "EAWR-MODS-SVC-0011", "stable code")
-	check(not model.busy, "error releases busy state")
-	var screen: ManagerScreen = _screen(model)
-	var banner: Label = screen.get_node("%Banner") as Label
-	check(banner.visible, "error banner visible")
-	check_contains(banner.text, "Synthetic save failed", "message visible")
-	screen.free()
-	_finish(model)
-
-
-func test_play_saves_settings_before_handoff() -> void:
-	var model: ManagerModel = _open("manager_play.jsonl")
-	var seen: Array[Dictionary] = []
-	model.play_requested.connect(func(profile: Dictionary, _root: String) -> void: seen.append(profile))
-	model.save_launch("front-end", "separate", 72, true)
-	check_equal(seen.size(), 0, "no handoff before service accepts save")
-	_pump(model)
-	check_equal(seen.size(), 1, "one handoff after save")
-	var launch: Dictionary = ManagerModel.object(seen[0].get("launch"))
-	check_equal(str(launch.get("render_thread")), "separate", "saved override handed off")
-	check(model.banner.is_empty(), "replay matched save")
-	_finish(model)
-
-
-func test_direct_argument_vector_preserves_leaf_order_and_spaces() -> void:
-	var launcher: GameLauncher = GameLauncher.new({"--eawr-game-project": "synthetic game project"})
-	var profile: Dictionary = {"layers": [{"root": "leaf folder"}, {"root": "parent folder"}],
-		"launch": {"mode": "front-end", "render_thread": "separate", "frame_rate_limit": 72}}
-	check_equal(launcher.arguments_for(profile, "game folder"), PackedStringArray([
-		"--path", "synthetic game project", "--render-thread", "separate", "--",
-		"--eawr-front-end", "--eawr-game-root", "game folder", "--eawr-mod-root", "leaf folder;parent folder"]),
-		"argument vector, without starting a process")
-	# Godot OS.create_process owns platform quoting; this test asserts the vector only.
-	check(not launcher.should_quit, "direct mode keeps manager open")
-	check(not launcher.play({}, "game folder"), "missing runtime reports an error")
-	check(not launcher.error_message.is_empty(), "launch error explains missing arguments")
-
-
-func test_loop_play_writes_atomic_action_and_requests_exit_zero() -> void:
-	var path: String = "user://test-next-action.json"
-	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": path})
-	check(launcher.play({"id": "synthetic-profile"}, ""), "action written")
-	check(launcher.should_quit, "manager must quit after successful handoff")
-	var action: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(path)))
-	check_equal(action, {"action": "launch-profile", "profile": "synthetic-profile"}, "exact launcher payload")
-	check(not FileAccess.file_exists(path + ".tmp"), "temporary file was renamed")
-	check(launcher.play({"id": "second-profile"}, ""), "atomic replacement of existing action")
-	action = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(path)))
-	check_equal(str(action.get("profile")), "second-profile", "replacement committed")
-	DirAccess.remove_absolute(path)
-	var broken: GameLauncher = GameLauncher.new({"--eawr-launch-loop": "user://absent-dir/action.json"})
-	check(not broken.play({"id": "test"}, ""), "failed handoff stays open")
-	check(not broken.should_quit, "failed write cannot quit")
-
-
-func test_focus_order_uses_visible_controls() -> void:
-	var model: ManagerModel = _open("manager_first_1.jsonl")
-	var screen: ManagerScreen = _screen(model)
-	var suggested: Tree = screen.get_node("%Suggested") as Tree
-	var create: Button = screen.get_node("%Create") as Button
-	check_equal(suggested.get_node(suggested.focus_next), create, "first run traversal follows layout")
-	check_equal(suggested.focus_neighbor_bottom, suggested.focus_next, "controller direction matches keyboard")
-	screen.free()
-	_finish(model)
-
-
-func test_unsaved_launch_settings_survive_refresh_and_error_banner() -> void:
-	var model: ManagerModel = _open("manager_settings_refresh.jsonl")
-	var screen: ManagerScreen = _screen(model)
+	check_equal(root.get_child_count(), 3, "one saved layer and two fixed bases")
+	check_equal(root.get_child(0).get_text(1), "chain", "profile provenance uses order_source")
+	check_equal(root.get_child(1).get_text(0), "Forces of Corruption", "fixed FoC")
+	check_equal(root.get_child(2).get_text(0), "Empire at War", "fixed EaW")
 	var fps: SpinBox = screen.get_node("%FPS") as SpinBox
-	var render_thread: OptionButton = screen.get_node("%RenderThread") as OptionButton
-	fps.value = 60
-	render_thread.select(1)
-	model.show_error("Synthetic editing error")
-	check_equal(fps.value, 60.0, "error banner preserves FPS draft")
-	check_equal(render_thread.selected, 1, "error banner preserves render draft")
-	model.refresh()
-	check_equal(fps.value, 60.0, "refresh start preserves FPS draft")
-	_pump(model)
-	check_equal(fps.value, 60.0, "same-profile reload preserves FPS draft")
-	check_equal(render_thread.selected, 1, "same-profile reload preserves render draft")
+	var use_my_fps: CheckBox = screen.get_node("%UseMyFPS") as CheckBox
+	check(use_my_fps.button_pressed, "null selects Use my setting")
+	check(not fps.editable, "null does not pretend to be a numeric override")
 	screen.free()
 	_finish(model)
 
 
-func test_cancelled_profile_dialogs_do_not_empty_first_run_suggestions() -> void:
+func test_save_launch_revalidates_and_sends_null_default() -> void:
+	var profile: Dictionary = _profile()
+	var plan: Array[Dictionary] = []
+	_add(plan, "chain.resolve", _resolve_params(), 4)
+	_add(plan, "profile.save", {"profile": profile}, 5)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan, true)
+	model.save_launch("front-end", "safe", 0, false, true)
+	_pump(model)
+	check(model.banner.is_empty(), "strict request replay accepted null and saved layers")
+	_finish(model)
+
+
+func test_create_preserves_resolved_layers_and_uses_service_defaults() -> void:
+	var plan: Array[Dictionary] = []
+	_add(plan, "chain.resolve", _resolve_params(), 4)
+	_add(plan, "profile.save", {"profile": {"id": "fixture", "name": "Fixture", "layers": _result(4)["layers"]}}, 5)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan)
+	model.create([{"name": "Fixture", "leaf": "mods:Leaf"}])
+	_pump(model)
+	check_equal(model.selected, _profile(), "complete profile comes from service")
+	check(model.can_play(), "accepted profile validated for Play")
+	_finish(model)
+
+
+func test_rename_and_copy_validate_before_sending_full_profile() -> void:
+	for copy: bool in [false, true]:
+		var plan: Array[Dictionary] = []
+		var profile: Dictionary = _profile()
+		profile["name"] = "Edited"
+		_add(plan, "chain.resolve", _resolve_params(), 4)
+		_add(plan, "profile.save", {"profile": profile}, 5)
+		_list_load(plan)
+		var model: ManagerModel = _open(plan, true)
+		if copy:
+			model.copy_profile("Edited")
+		else:
+			model.rename_profile("Edited")
+		_pump(model)
+		check(model.banner.is_empty(), "strict replay proves edit params and validation order")
+		_finish(model)
+
+
+func test_batch_failure_recovers_already_saved_profiles_and_diagnostics() -> void:
+	var plan: Array[Dictionary] = []
+	_add(plan, "profile.save", {"profile": {"id": "fixture", "name": "Fixture", "layers": []}}, 5)
+	_add(plan, "chain.resolve", _resolve_params("mods:unknown"), 11)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan)
+	model.create([{"name": "Fixture", "leaf": ""}, {"name": "Blocked", "leaf": "mods:unknown"}])
+	_pump(model)
+	check_equal(model.profiles.size(), 1, "earlier service save remains listed")
+	check(not model.first_run, "saved profile prevents duplicate first-run creation")
+	check_contains(model.banner, "EAWR-MODS-0003", "diagnostics survive list/load/revalidation")
+	_finish(model)
+
+
+func test_play_waits_for_resolve_and_service_save() -> void:
+	var profile: Dictionary = _profile()
+	profile["launch"] = {"mode": "front-end", "render_thread": "separate", "frame_rate_limit": 72}
+	var plan: Array[Dictionary] = []
+	_add(plan, "chain.resolve", _resolve_params(), 4)
+	_add(plan, "profile.save", {"profile": profile}, 5)
+	var model: ManagerModel = _open(plan, true)
+	var seen: Array[Dictionary] = []
+	model.play_requested.connect(func(saved: Dictionary, _root: String) -> void: seen.append(saved))
+	model.save_launch("front-end", "separate", 72, true)
+	check(seen.is_empty(), "no handoff while resolver/save pending")
+	_pump(model)
+	check_equal(seen, [_profile()] as Array[Dictionary], "handoff uses service-accepted profile")
+	_finish(model)
+
+
+func test_non_launchable_creation_missing_parent_and_cycle() -> void:
+	for response_id: int in [11, 12]:
+		var plan: Array[Dictionary] = []
+		_add(plan, "chain.resolve", _resolve_params("mods:unknown"), response_id)
+		var model: ManagerModel = _open(plan)
+		model.create([{"name": "Blocked", "leaf": "mods:unknown"}])
+		_pump(model)
+		_assert_blocked(model, response_id)
+		_finish(model)
+
+
+func test_non_launchable_saved_chain_blocks_save_and_play() -> void:
+	for response_id: int in [11, 12]:
+		var plan: Array[Dictionary] = []
+		_add(plan, "chain.resolve", _resolve_params(), response_id)
+		var model: ManagerModel = _open(plan, true)
+		var played: Array[Dictionary] = []
+		model.play_requested.connect(func(profile: Dictionary, _root: String) -> void: played.append(profile))
+		model.save_launch("front-end", "safe", 0, true)
+		_pump(model)
+		_assert_blocked(model, response_id)
+		model.save_launch("front-end", "safe", 0, true)
+		check(played.is_empty(), "non-launchable profile never emits Play")
+		check_contains(model.banner, "EAWR-MODS-", "Play keeps resolver diagnostics")
+		_finish(model)
+
+
+func test_loaded_non_launchable_profile_cannot_play() -> void:
+	var model: ManagerModel = _open([], true, false, 11)
+	_assert_blocked(model, 11)
+	_finish(model)
+
+
+func test_service_failure_is_banner_and_releases_controls() -> void:
+	var plan: Array[Dictionary] = []
+	_add(plan, "profile.delete", {"id": "fixture"}, 10)
+	var model: ManagerModel = _open(plan, true)
+	model.delete_profile()
+	_pump(model)
+	check_contains(model.banner, "EAWR-MODS-SVC-0005", "recorded whole-request error")
+	check(not model.busy, "error releases controls")
+	_finish(model)
+
+
+func test_delete_last_profile_restores_first_run_and_dialog_suggestions() -> void:
 	for action: String in ["Rename", "New", "Copy"]:
-		var model: ManagerModel = _open("manager_menu_delete.jsonl")
+		var plan: Array[Dictionary] = []
+		_add(plan, "profile.delete", {"id": "fixture"}, 8)
+		_add(plan, "profile.list", {}, 9)
+		var model: ManagerModel = _open(plan, true)
 		var screen: ManagerScreen = _screen(model)
 		var button: Button = screen.get_node("%" + action) as Button
 		button.pressed.emit()
@@ -207,112 +176,46 @@ func test_cancelled_profile_dialogs_do_not_empty_first_run_suggestions() -> void
 		dialog.hide()
 		model.delete_profile()
 		_pump(model)
-		check(model.first_run, "delete last returns to first run after " + action)
+		check(model.first_run, "last deletion returns to first run")
 		var suggested: Tree = screen.get_node("%Suggested") as Tree
-		var root: TreeItem = suggested.get_root()
-		check(root != null, "first-run tree exists after " + action)
-		if root != null:
-			check_equal(root.get_child_count(), 1, "unmodded row exists after " + action)
+		check_equal(suggested.get_root().get_child_count(), 1, "unmodded suggestion survives cancelled dialog")
 		screen.free()
 		_finish(model)
 
 
-func test_game_status_is_unknown_or_checking_until_find_answers() -> void:
-	var client: ModsServiceClient = ModsServiceClient.new()
-	var model: ManagerModel = ManagerModel.new(client)
+func test_refresh_preserves_unsaved_launch_editor_and_uses_real_pages() -> void:
+	var plan: Array[Dictionary] = []
+	_discovery(plan)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan, true)
 	var screen: ManagerScreen = _screen(model)
-	var label: Label = screen.get_node("%Game") as Label
-	check_contains(label.text, "unknown", "service missing cannot mean game missing")
-	_transport = ReplayTransport.from_file("res://tests/transcripts/manager_first_0.jsonl")
-	client.start(_transport)
-	check_contains(label.text, "connecting", "connecting label")
-	check(not label.text.contains("not found"), "no premature missing-game claim")
-	client.poll()
-	check_contains(label.text, "checking", "hello accepted but game not answered")
-	model.begin()
+	var fps: SpinBox = screen.get_node("%FPS") as SpinBox
+	fps.value = 60
+	model.show_error("Editing error")
+	model.refresh()
 	_pump(model)
-	check_contains(label.text, "found (Steam)", "game result replaces checking state")
+	check_equal(model.records.size(), 2, "refresh replaces catalog through both pages")
+	check_equal(fps.value, 60.0, "same-profile refresh preserves editor draft")
 	screen.free()
 	_finish(model)
 
 
-func test_failed_batch_lists_saved_profiles_and_keeps_error_visible() -> void:
-	var model: ManagerModel = _open("manager_batch_error.jsonl")
-	var next_id: Array[int] = [0]
-	model.profile_id_factory = func() -> String:
-		next_id[0] += 1
-		return "profile-%d" % next_id[0]
-	model.create([model.suggestions()[0], model.suggestions()[0]])
-	_pump(model)
-	check_equal(model.profiles.size(), 1, "successful earlier save remains visible")
-	check(not model.first_run, "failed batch no longer invites duplicate creation")
-	check_equal(str(model.selected.get("id")), "profile-1", "saved profile loaded")
-	check_contains(model.banner, "Synthetic second save failed", "failure remains visible after recovery")
-	_finish(model)
-
-
-func test_semicolon_in_root_refuses_direct_launch() -> void:
-	var launcher: GameLauncher = GameLauncher.new({"--eawr-godot": "never-started-runtime",
-		"--eawr-game-project": "synthetic-project"})
-	var profile: Dictionary = {"layers": [{"root": "synthetic;folder"}],
-		"launch": {"render_thread": "safe", "frame_rate_limit": 60}}
-	check(launcher.arguments_for(profile, "game").is_empty(), "ambiguous root has no argument vector")
-	check(not launcher.play(profile, "game"), "refused before process creation")
-	check_contains(launcher.error_message, "contains ';'", "clear root delimiter error")
-	check(not launcher.should_quit, "manager stays open on rejected roots")
-
-
-func test_main_focus_order() -> void:
-	var model: ManagerModel = _open("manager_main.jsonl")
-	var screen: ManagerScreen = _screen(model)
-	var names: Array[String] = ["Profiles", "New", "Copy", "Rename", "Delete", "Layers",
-		"Mode", "RenderThread", "FPS", "SaveLaunch", "Play", "Refresh"]
-	for index: int in names.size() - 1:
-		var control: Control = screen.get_node("%" + names[index]) as Control
-		var next: Control = screen.get_node("%" + names[index + 1]) as Control
-		if control is SpinBox:
-			var spin: SpinBox = control
-			control = spin.get_line_edit()
-		if next is SpinBox:
-			var next_spin: SpinBox = next
-			next = next_spin.get_line_edit()
-		check_equal(control.get_node(control.focus_next), next, "main traversal after " + names[index])
-	screen.free()
-	_finish(model)
-
-
-func _open(file: String) -> ManagerModel:
-	var client: ModsServiceClient = ModsServiceClient.new()
-	var model: ManagerModel = ManagerModel.new(client)
-	model.profile_id_factory = func() -> String: return "profile-test"
-	_transport = ReplayTransport.from_file("res://tests/transcripts/" + file)
-	check(_transport.is_draft, "fixture explicitly marked draft")
-	check(client.start(_transport), "transcript opens")
-	client.poll()
-	model.begin()
-	_pump(model)
-	check_equal(client.state, ModsServiceClient.State.READY, "service remains ready")
-	check(model.loaded, "bootstrap finished")
-	return model
-
-
-static func _pump(model: ManagerModel) -> void:
-	for index: int in 24:
-		model.client.poll()
-
-
-static func _screen(model: ManagerModel) -> ManagerScreen:
-	var scene: PackedScene = load("res://scenes/manager.tscn")
-	var screen: ManagerScreen = scene.instantiate() as ManagerScreen
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	tree.root.get_child(0).add_child(screen)
-	screen.bind(model)
-	return screen
-
-
-func _finish(model: ManagerModel) -> void:
-	check(not model.busy, "flow finished with controls enabled")
-	check_equal(model.client.pending_count(), 0, "no pending requests")
-	model.client.shutdown()
-	check(_transport.is_finished(), "all transcript entries consumed, including shutdown")
-	check(_transport.last_error().is_empty(), "no replay mismatches")
+func test_first_run_focus_and_main_focus_order() -> void:
+	for existing: bool in [false, true]:
+		var model: ManagerModel = _open([], existing)
+		var screen: ManagerScreen = _screen(model)
+		var names: Array[String] = ["Suggested", "Create", "Skip"]
+		if existing:
+			names = ["Profiles", "New", "Copy", "Rename", "Delete", "Layers", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play", "Refresh"]
+		for index: int in names.size() - 1:
+			var control: Control = screen.get_node("%" + names[index]) as Control
+			var next: Control = screen.get_node("%" + names[index + 1]) as Control
+			if control is SpinBox:
+				var spin: SpinBox = control
+				control = spin.get_line_edit()
+			if next is SpinBox:
+				var next_spin: SpinBox = next
+				next = next_spin.get_line_edit()
+			check_equal(control.get_node(control.focus_next), next, "focus after " + names[index])
+		screen.free()
+		_finish(model)

@@ -12,6 +12,7 @@ var _client: ModsServiceClient = ModsServiceClient.new()
 var _quit_after_frames: int = -1
 var _frames: int = 0
 var _replaying: bool = false
+var _replay_has_manager: bool = true
 var _model: ManagerModel = null
 var _launcher: GameLauncher = null
 
@@ -33,7 +34,9 @@ func _ready() -> void:
 	var service_path: String = str(arguments.get("--eawr-mods-service", ""))
 	if not replay_path.is_empty():
 		_replaying = true
-		_client.start(ReplayTransport.from_file(replay_path))
+		var replay: ReplayTransport = ReplayTransport.from_file(replay_path)
+		_replay_has_manager = replay.has_recorded_method("game.find")
+		_client.start(replay)
 	elif not service_path.is_empty():
 		_client.start(PipeTransport.new(service_path))
 	else:
@@ -77,6 +80,8 @@ func _show_hello(result: Dictionary) -> void:
 		str(result.get("service_version", "?")), str(result.get("engine_build", "?")),
 		str(result.get("game_release", "?")), str(protocol.get("major", "?")), str(protocol.get("minor", "?"))]
 	_show("ready", "Connected to the EAWR mods service", details)
+	if _replaying and not _replay_has_manager:
+		return
 	if _client.has_capability("game.find"):
 		_model.begin(str(_launcher.options.get("--eawr-game-root", "")))
 	else:

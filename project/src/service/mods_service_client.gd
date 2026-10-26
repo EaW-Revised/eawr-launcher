@@ -10,7 +10,7 @@ extends RefCounted
 
 signal state_changed(new_state: State)
 signal response_received(id: int, method: String, result: Dictionary)
-signal request_failed(id: int, method: String, code: String, message: String)
+signal request_failed(id: int, method: String, code: String, message: String, data: Dictionary)
 signal event_received(id: int, event_name: String, data: Dictionary)
 ## The service rejected a line it could not tie to a request (error with "id": null).
 signal service_reported(code: String, message: String)
@@ -180,7 +180,8 @@ func _handle_response(message: Dictionary) -> void:
 				hello_result = service_hello
 				_become_incompatible(mismatch)
 				return
-		request_failed.emit(id, method, code, text)
+		var data: Dictionary = data_value if data_value is Dictionary else {}
+		request_failed.emit(id, method, code, text, data)
 		if id == _hello_id:
 			_fail(code, text)
 	elif result_value is Dictionary:
@@ -226,7 +227,7 @@ func _expire(now: int) -> void:
 		_pending.erase(id)
 		var method: String = str(entry["method"])
 		var text: String = "the service did not answer %s in time" % method
-		request_failed.emit(id, method, ServiceProtocol.ERR_TIMEOUT, text)
+		request_failed.emit(id, method, ServiceProtocol.ERR_TIMEOUT, text, {})
 		if id == _hello_id:
 			_fail(ServiceProtocol.ERR_TIMEOUT, text)
 			return
@@ -245,7 +246,7 @@ func _fail_pending(code: String, message: String) -> void:
 	_pending = {}
 	for id: int in open_requests:
 		var entry: Dictionary = open_requests[id]
-		request_failed.emit(id, str(entry["method"]), code, message)
+		request_failed.emit(id, str(entry["method"]), code, message, {})
 
 
 func _close_transport() -> void:

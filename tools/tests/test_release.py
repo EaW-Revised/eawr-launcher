@@ -58,7 +58,7 @@ class ReleaseTest(unittest.TestCase):
     def test_changed_file_changes_sha256(self) -> None:
         first = self.build("a")
         copy = self.copy_project()
-        (copy / "data" / "known-chains.json").write_text('{"schema": 1, "chains": []}\n', encoding="utf-8")
+        (copy / "data" / "known-chains.json").write_text('{"format": "eawr-known-chains", "version": 1, "chains": []}\n', encoding="utf-8")
         self.assertNotEqual(first["artifact"]["sha256"], self.build("b", copy)["artifact"]["sha256"])
 
     def test_contents_and_manifest(self) -> None:
@@ -74,7 +74,7 @@ class ReleaseTest(unittest.TestCase):
         written = json.loads((self.work / "a" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(written, manifest)
         self.assertEqual(written["launcher_version"], self.version)
-        self.assertEqual(written["protocol"], {"major": 1, "min_minor": 0})
+        self.assertEqual(written["protocol"], {"major": 1, "min_minor": 1})
         self.assertEqual(written["game"], release.GAME_RANGE)
         self.assertEqual([entry["path"] for entry in written["files"]], names)
 

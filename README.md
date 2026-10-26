@@ -59,8 +59,13 @@ FPS applies from the next game version through the profile overlay; the current 
 game's existing frame pacing in control. New/Create send only id, name and resolved layers; the service returns
 the complete profile with its format and launch defaults.
 
-Manager transcripts prefixed `manager_` are synthetic drafts until the service fixes these planned method
-shapes. A service without the capabilities shows a clear banner. Lists are not virtualised in this milestone.
+Launcher 0.1.1 requires service protocol 1.1; a 1.0 service shows "needs a newer EAWR".
+The manager checks the service's `launchable` result before saving or playing a mod chain, including
+loaded profiles. Missing parents, downloading layers and cycles display the service diagnostics in a banner.
+Profile rows show saved order provenance (`chain` or `player`); dependency-edge provenance is not stored
+in profiles. The FPS checkbox "Use my setting" sends null (inherit the player's own limit); unchecked FPS values
+are sent unchanged, including 0 (off) and -1 (display refresh). A service without a required capability shows
+a clear banner. Lists are not virtualised in this milestone.
 Statuses use text, and keyboard and controller focus follow the visible controls in layout order. Load checks,
 reordering, separators and Workshop links are later work.
 
@@ -72,7 +77,7 @@ environment variable `EAWR_GODOT`). Godot always runs headless.
 ```sh
 python tools/lint.py --godot <godot>         # text rules + Godot compile of every script
 python tools/run_tests.py --godot <godot>    # tool tests, GDScript tests, smoke runs of the main scene
-python tools/release.py --version 0.1.0      # out/release/: zip, zip.sha256, manifest.json
+python tools/release.py --version 0.1.1      # out/release/: zip, zip.sha256, manifest.json
 ```
 
 - `lint.py` prints one line per finding and exits 1 if there is any. `--no-godot` runs the text rules only.
@@ -86,9 +91,15 @@ There are no hosted CI workflows; the scripts run on our own machines.
 
 A transcript (`*.jsonl`) is a recorded session between a client and the service, one `{"dir", "msg"}` object
 per line. The game repository records them from the real service; this repository copies them into
-`project/tests/transcripts/` unchanged. Hand-written ones are drafts and say so in their first line:
-`{"dir": "meta", "msg": {"draft": true, "protocol": "1.0"}}`. `hello.jsonl` is such a draft until the recorded
-one replaces it.
+`project/tests/transcripts/` unchanged. The four recordings (`hello`, `malformed`, `unknown_method`,
+`model_methods`) come from the game repository's protocol 1.1 contract suite. Manager tests compose UI
+request sequences with unchanged recorded response objects and assert outgoing parameters through strict
+replay. Supplemental tests are clearly marked launcher-side drafts derived from the same 1.1 shapes. They cover
+playable rows and profile-list cursors that the current recordings lack, plus numeric FPS round trips and
+`error.data.diagnostics`. Those branches await game-side recordings; no copied recording is modified. The hello recording predates the launcher's increased
+minimum minor; file replay ignores that historical request floor and client version, while the client still
+validates the recorded service version. The main scene can replay a hello-only session without starting
+manager requests absent from that recording.
 
 ## Clean room
 

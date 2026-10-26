@@ -17,6 +17,9 @@ var _outbox: PackedStringArray = PackedStringArray()
 var _id_map: Dictionary = {}
 var _open: bool = false
 var _error: String = ""
+## The historical hello floor in a recording may differ from today's client floor.
+## Opt in only when replaying a compatible recorded session; other params stay strict.
+var normalise_hello_floor: bool = false
 
 
 ## lines are the transcript's lines; blank lines are skipped.
@@ -49,7 +52,19 @@ static func from_file(path: String) -> ReplayTransport:
 		var empty: ReplayTransport = ReplayTransport.new(PackedStringArray())
 		empty._error = "transcript not found or empty: %s" % path.get_file()
 		return empty
-	return ReplayTransport.new(text.split("\n"))
+	var replay: ReplayTransport = ReplayTransport.new(text.split("\n"))
+	replay.normalise_hello_floor = true
+	return replay
+
+
+func has_recorded_method(method: String) -> bool:
+	for entry: Dictionary in _entries:
+		if str(entry.get("dir")) == "c2s":
+			var value: Variant = entry.get("msg")
+			var message: Dictionary = value if value is Dictionary else {}
+			if str(message.get("method")) == method:
+				return true
+	return false
 
 
 func open() -> bool:
@@ -142,13 +157,17 @@ func _fail(message: String) -> bool:
 	return false
 
 
-static func _normalised(message: Dictionary) -> String:
+func _normalised(message: Dictionary) -> String:
 	var copy: Dictionary = message.duplicate(true)
 	copy.erase("id")
 	var params_value: Variant = copy.get("params")
 	if params_value is Dictionary:
 		var params: Dictionary = params_value
 		params.erase("client_version")
+		if normalise_hello_floor and str(copy.get("method")) == "hello":
+			var value: Variant = params.get("protocol")
+			var protocol: Dictionary = value if value is Dictionary else {}
+			protocol.erase("min_minor")
 	return JSON.stringify(copy, "", true)
 
 
