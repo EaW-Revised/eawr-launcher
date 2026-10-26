@@ -220,7 +220,7 @@ func _expire(now: int) -> void:
 	for id: int in _pending:
 		var entry: Dictionary = _pending[id]
 		var deadline: int = entry["deadline"]
-		if int(entry["timeout"]) > 0 and deadline <= now:
+		if int(str(entry["timeout"])) > 0 and deadline <= now:
 			overdue.append(id)
 	for id: int in overdue:
 		var entry: Dictionary = _pending[id]
