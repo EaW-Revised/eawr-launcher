@@ -283,7 +283,7 @@ func test_internal_failure_during_play_is_advisory_with_return_focused() -> void
 		check_equal(dialog.visible, code.ends_with("0011"), "only internal error offers override")
 	check(outcomes.is_empty(), "failure never launches automatically")
 	check_contains(dialog.dialog_text, "could not run (helper missing). Play anyway?", "internal failure explained")
-	check_equal(view.get_viewport().gui_get_focus_owner(), dialog.get_cancel_button(), "default is back to manager")
+	check(dialog.get_cancel_button().has_focus(), "default is back to manager in the dialog viewport")
 	dialog.canceled.emit()
 	dialog.hide()
 	check_equal(outcomes, [false], "player can return to manager")
