@@ -206,7 +206,7 @@ func test_first_run_focus_and_main_focus_order() -> void:
 		var screen: ManagerScreen = _screen(model)
 		var names: Array[String] = ["Suggested", "Create", "Skip"]
 		if existing:
-			names = ["Profiles", "New", "Copy", "Rename", "Delete", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "OpenWorkshop", "AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play", "BrowseWorkshop", "Refresh"]
+			names = ["Profiles", "New", "Copy", "Rename", "Delete", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play", "BrowseWorkshop", "Refresh"]
 		for index: int in names.size() - 1:
 			var control: Control = screen.get_node("%" + names[index]) as Control
 			var next: Control = screen.get_node("%" + names[index + 1]) as Control

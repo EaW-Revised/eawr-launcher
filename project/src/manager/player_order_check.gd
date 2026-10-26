@@ -3,6 +3,8 @@ extends RefCounted
 ## Service protocol 1.2 presentation adapter. Dependency decisions belong to chain.check.
 
 var unchecked: bool = false
+## Optional key -> "Name (key)" formatter supplied by the model.
+var labeler: Callable = Callable()
 var diagnostics: Array[Dictionary] = []
 var warnings: Array[Dictionary] = []
 var note: String = ""
@@ -33,7 +35,7 @@ func read(result: Dictionary) -> void:
 	warnings = ManagerModel.rows(result.get("warnings"))
 	var messages: PackedStringArray = PackedStringArray()
 	for warning: Dictionary in diagnostics + warnings:
-		messages.append("%s %s: %s" % [warning.get("code", ""), warning.get("key", ""), warning.get("message", "")])
+		messages.append("%s %s: %s" % [warning.get("code", ""), _label(str(warning.get("key", ""))), warning.get("message", "")])
 	if result.get("launchable", false) != true and messages.is_empty():
 		messages.append("The service did not approve this order.")
 	note = "\n".join(messages)
@@ -55,3 +57,10 @@ func accept() -> void:
 		var code: String = str(warning.get("code", ""))
 		if not code.is_empty() and not _accepted.has(code):
 			_accepted.append(code)
+
+
+func _label(key: String) -> String:
+	if labeler.is_valid():
+		var text: String = labeler.call(key)
+		return text
+	return key

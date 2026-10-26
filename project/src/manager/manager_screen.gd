@@ -151,7 +151,7 @@ func _render_suggestions() -> void:
 		row.set_cell_mode(0, TreeItem.CELL_MODE_CHECK)
 		row.set_editable(0, true)
 		row.set_checked(0, true)
-		row.set_text(0, str(suggestion.get("name", "")))
+		row.set_text(0, str(suggestion.get("label", suggestion.get("name", ""))))
 		row.set_text(1, str(suggestion.get("leaf", "")))
 
 
@@ -204,7 +204,7 @@ func _edit(action: String) -> void:
 	_leaf.clear()
 	_dialog_suggestions = model.suggestions()
 	for item: Dictionary in _dialog_suggestions:
-		_leaf.add_item(str(item.get("name", "")))
+		_leaf.add_item(str(item.get("label", item.get("name", ""))))
 	_dialog.popup_centered()
 	_name.grab_focus()
 
@@ -230,7 +230,7 @@ func _save_launch(play: bool) -> void:
 func _focus_order() -> void:
 	var controls: Array[Control] = []
 	var names: Array[String] = ["BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
-		"Rename", "Delete", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "OpenWorkshop",
+		"Rename", "Delete", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "Play"]
 	for control_name: String in names:
@@ -269,7 +269,7 @@ func _render_warnings() -> void:
 		messages.append("%s: %s" % [str(warning.get("code", "")), str(warning.get("message", ""))])
 	for record: Dictionary in model.records:
 		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
-			messages.append("%s - %s: %s" % [str(record.get("name", "")),
+			messages.append("%s - %s: %s" % [model.layer_name(str(record.get("key", ""))),
 				str(warning.get("code", "")), str(warning.get("message", ""))])
 	_warnings.text = "\n".join(messages)
 	_warnings.visible = not messages.is_empty()

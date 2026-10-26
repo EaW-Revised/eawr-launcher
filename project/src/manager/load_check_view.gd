@@ -57,7 +57,7 @@ func render() -> void:
 	lines.append("Space skirmish content code: for this game version. Multiplayer handshake remains authoritative.")
 	lines.append("Requirement checks:")
 	for requirement: Dictionary in ManagerState.rows(check_model.report.get("requirements")):
-		lines.append("  needs %s %s: %s" % ["FoC" if requirement.get("kind") == "foc" else "parent", requirement.get("key", ""),
+		lines.append("  needs %s %s: %s" % ["FoC" if requirement.get("kind") == "foc" else "parent", model.label_for_key(str(requirement.get("key", ""))),
 			"satisfied" if requirement.get("satisfied", false) == true else "not satisfied"])
 	for group: Dictionary in check_model.groups:
 		lines.append("%s (%s) - %s" % [group.get("code", ""), int(str(group.get("count", 0))), group.get("severity", "")])
