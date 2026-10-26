@@ -243,13 +243,19 @@ func test_loadcheck_transcripts_through_production_client() -> void:
 		var service: ModsServiceClient = ModsServiceClient.new()
 		check(service.start(replay), "transcript opens " + file_name)
 		service.poll()
+		var request_ids: Dictionary = {}
 		for line: String in FileAccess.get_file_as_string(path).split("\n", false):
 			var entry: Dictionary = ManagerState.object(JSON.parse_string(line))
 			var message: Dictionary = ManagerState.object(entry.get("msg"))
 			var method: String = str(message.get("method", ""))
 			if entry.get("dir") != "c2s" or method in ["hello", "shutdown"]:
 				continue
-			check(service.request(method, ManagerState.object(message.get("params")), -1) > 0, "request " + method)
+			var params: Dictionary = ManagerState.object(message.get("params")).duplicate(true)
+			if method == "loadcheck.cancel":
+				params["request"] = request_ids.get(int(str(params.get("request"))), -1)
+			var request_id: int = service.request(method, params, -1)
+			request_ids[int(str(message.get("id")))] = request_id
+			check(request_id > 0, "request " + method)
 			service.poll()
 		service.shutdown()
 		check(replay.is_finished() and replay.last_error().is_empty(), file_name + ": " + replay.last_error())

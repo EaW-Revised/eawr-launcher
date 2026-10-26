@@ -97,6 +97,13 @@ func send_line(line: String) -> bool:
 		return _fail("transcript entry %d: sent line is not a JSON object" % (_cursor + 1))
 	var sent_dict: Dictionary = sent
 	var expected_dict: Dictionary = expected
+	expected_dict = expected_dict.duplicate(true)
+	# Cancel references an earlier request inside params, in addition to its own envelope id.
+	if str(expected_dict.get("method", "")) == "loadcheck.cancel":
+		var params: Dictionary = expected_dict.get("params", {})
+		var request_id: int = _as_id(params.get("request"))
+		if _id_map.has(request_id):
+			params["request"] = _id_map[request_id]
 	if _normalised(sent_dict) != _normalised(expected_dict):
 		return _fail("transcript entry %d differs: sent %s, expected %s" % [
 			_cursor + 1, _normalised(sent_dict), _normalised(expected_dict)])
