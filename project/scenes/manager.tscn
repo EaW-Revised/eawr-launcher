@@ -1,9 +1,11 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/manager/manager_screen.gd" id="1"]
 
 [ext_resource type="Script" path="res://src/manager/load_order_editor.gd" id="2"]
 [ext_resource type="Script" path="res://src/manager/load_order_tree.gd" id="3"]
+
+[ext_resource type="PackedScene" path="res://scenes/load_check.tscn" id="4"]
 
 [node name="Manager" type="VBoxContainer"]
 layout_mode = 2
@@ -290,6 +292,10 @@ autowrap_mode = 3
 unique_name_in_owner = true
 layout_mode = 2
 text = "Save launch settings"
+
+[node name="LoadCheck" parent="ProfilesAndPlay/Details" instance=ExtResource("4")]
+unique_name_in_owner = true
+layout_mode = 2
 
 [node name="Play" type="Button" parent="ProfilesAndPlay/Details"]
 unique_name_in_owner = true

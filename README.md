@@ -117,3 +117,9 @@ GPL-3.0-or-later; see `LICENSE`. Code reused from other projects keeps its own l
 listed in `THIRD_PARTY_NOTICES.md` (for example Mod Organizer 2, GPL-3.0, and TES5Edit, MPL-2.0). The game
 (EmpireAtWar-Revised, MIT) is a separate program; the launcher talks to it only over the `eawr_mods_service`
 stdio protocol.
+
+With protocol 1.3 services, the manager shows load check status, cancellable stage progress and
+copyable details with grouped diagnostics, requirements and a space skirmish content code for the
+current game version. PLAY asks the service whether its cached report still matches the chain and
+runs a fresh check when needed; errors offer **Play anyway**, warnings continue, and Cancel returns
+to the manager. Protocol 1.2 services keep the existing launch flow without load check controls.

@@ -1,0 +1,234 @@
+class_name LoadCheckModel
+extends RefCounted
+## The service owns cache validity, fingerprints and diagnostic severity.
+
+signal changed()
+signal finished(launch: bool)
+signal confirmation_requested()
+signal warnings_ready()
+
+var client: ModsServiceClient
+var profile_id: String = ""
+var report: Dictionary = {}
+var groups: Array[Dictionary] = []
+var stage: String = ""
+var done: int = 0
+var total: int = 0
+var active: bool = false
+var note: String = "not run"
+var last_run: String = ""
+var _request: int = -1
+var _pending: Dictionary = {}
+var _play: bool = false
+var _cancelled: bool = false
+var _times: Dictionary = {}
+var _seen: Dictionary = {}
+var _cursors: Dictionary = {}
+
+
+func _init(service: ModsServiceClient) -> void:
+	client = service
+	client.response_received.connect(_response)
+	client.request_failed.connect(_failed)
+	client.event_received.connect(_event)
+
+
+func available() -> bool:
+	return client.has_capability("loadcheck.start")
+
+
+func select_profile(id: String) -> void:
+	profile_id = id
+	_cancelled = false
+	_play = false
+	report = {}
+	groups.clear()
+	note = "out of date" if _seen.has(id) else "not run"
+	last_run = str(_times.get(id, ""))
+	if available():
+		_query(false)
+
+
+func prepare_play() -> void:
+	if active:
+		return
+	_play = true
+	_cancelled = false
+	_query(true)
+
+
+func run() -> void:
+	if active or not available() or profile_id.is_empty():
+		return
+	_cancelled = false
+	report = {}
+	groups.clear()
+	stage = "starting"
+	done = 0
+	total = 0
+	active = true
+	note = "running"
+	_request = _send("loadcheck.start", {"profile": profile_id}, -1)
+	changed.emit()
+
+
+func cancel() -> void:
+	if not active:
+		return
+	_cancelled = true
+	_play = false
+	if _request > 0:
+		_send("loadcheck.cancel", {"request": _request})
+	elif _pending.is_empty():
+		active = false
+		note = "cancelled"
+		changed.emit()
+		finished.emit(false)
+		return
+	note = "cancelling"
+	changed.emit()
+
+
+func confirm_play() -> void:
+	if _play and not active and not _cancelled:
+		_play = false
+		finished.emit(true)
+
+
+func decline_play() -> void:
+	_play = false
+	finished.emit(false)
+
+
+func status() -> String:
+	if active:
+		return "Load check: %s - %s %s/%s" % [note, stage, done, total]
+	if report.is_empty():
+		return "Load check: " + note
+	return "Load check: %s errors, %s warnings (last run %s)" % [
+		report.get("error_count", "?"), report.get("warning_count", "?"), last_run]
+
+
+func _query(for_play: bool) -> void:
+	active = true
+	_cursors.clear()
+	if for_play:
+		note = "checking current chain"
+	_send("loadcheck.result", {"profile": profile_id})
+	changed.emit()
+
+
+func _send(method: String, params: Dictionary, timeout: int = 0) -> int:
+	var id: int = client.request(method, params, timeout)
+	if id > 0:
+		_pending[id] = {"method": method, "profile": profile_id, "params": params}
+	else:
+		active = false
+		_play = false
+		note = "service unavailable"
+	return id
+
+
+func _event(id: int, name: String, data: Dictionary) -> void:
+	if id != _request or name != "loadcheck.progress":
+		return
+	stage = str(data.get("stage", ""))
+	done = int(str(data.get("done", 0)))
+	total = int(str(data.get("total", 0)))
+	changed.emit()
+
+
+func _response(id: int, method: String, result: Dictionary) -> void:
+	if not _pending.has(id):
+		return
+	var entry: Dictionary = _pending[id]
+	_pending.erase(id)
+	if str(entry["profile"]) != profile_id or method == "loadcheck.cancel":
+		return
+	if _cancelled:
+		active = false
+		_request = -1
+		report = {}
+		groups.clear()
+		note = "cancelled"
+		changed.emit()
+		return
+	if method == "loadcheck.start":
+		_request = -1
+		_times[profile_id] = Time.get_time_string_from_system().left(5)
+		_seen[profile_id] = true
+		last_run = str(_times[profile_id])
+		report = ManagerState.object(result.get("report"))
+		groups = ManagerState.rows(report.get("diagnostics"))
+	else:
+		var params: Dictionary = entry["params"]
+		if not params.has("cursor"):
+			report = ManagerState.object(result.get("report"))
+			groups.clear()
+		groups.append_array(ManagerState.rows(ManagerState.object(result.get("report")).get("diagnostics")))
+		if result.get("next_cursor") != null:
+			var cursor: String = str(result["next_cursor"])
+			if _cursors.has(cursor):
+				active = false
+				_play = false
+				report = {}
+				note = "The service repeated a load check page cursor."
+				changed.emit()
+				return
+			_cursors[cursor] = true
+			_send(method, {"profile": profile_id, "cursor": cursor})
+			return
+	active = false
+	if _cancelled:
+		note = "cancelled"
+		_play = false
+	elif report.is_empty():
+		note = "out of date" if _seen.has(profile_id) else "not run"
+		if _play:
+			run()
+			return
+	else:
+		_seen[profile_id] = true
+		stage = str(report.get("stage", ""))
+		if last_run.is_empty():
+			last_run = "cached"
+		if _play:
+			if int(str(report.get("error_count", 0))) > 0 or report.get("ok", false) != true:
+				confirmation_requested.emit()
+			else:
+				if int(str(report.get("warning_count", 0))) > 0:
+					active = true
+					note = "%s warnings; continuing to PLAY" % report.get("warning_count")
+					warnings_ready.emit()
+				else:
+					confirm_play()
+	changed.emit()
+
+
+func _failed(id: int, _method: String, code: String, message: String, data: Dictionary) -> void:
+	if not _pending.has(id):
+		return
+	var entry: Dictionary = _pending[id]
+	_pending.erase(id)
+	if str(entry["profile"]) != profile_id:
+		return
+	if str(entry["method"]) == "loadcheck.cancel":
+		if not code.ends_with("0009"):
+			note = "Cancel failed: " + message
+		changed.emit()
+		return
+	_request = -1
+	active = false
+	_play = false
+	report = {}
+	note = "cancelled" if code == "EAWR-MODS-SVC-0009" else (
+		"a load check is already running" if code == "EAWR-MODS-SVC-0010" else code + ": " + message)
+	groups = ManagerState.rows(data.get("diagnostics"))
+	changed.emit()
+
+
+func continue_after_warnings() -> void:
+	if _play and not _cancelled and _request < 0 and _pending.is_empty():
+		active = false
+		confirm_play()
+		changed.emit()
