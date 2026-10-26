@@ -69,10 +69,16 @@ a clear banner. Lists are not virtualised in this milestone.
 
 Layer names follow one rule everywhere (layer list, Add dropdown, suggested profiles, banners, load check
 details): your own rename, then the name the service reports from the mod's modinfo, then `known-chains.json`,
-then `Workshop item <id>`. Rename and Reset name on a selected layer store the name in
+then a cached Steam title, then `Workshop item <id>`. Rename and Reset name on a selected layer store the name in
 `launcher-settings.json` in the launcher's user data folder; it is never written to profiles or mod folders
 and names are never sent to the service (ids stay the identity). Profiles created from Suggested keep the service's alias or name as the profile name;
 the known-chains name is display only.
+
+**Look up mod names on Steam** in the Launch tab is ON by default. A first-run note explains that only
+installed Workshop item numbers are sent to Steam's public service; no paths or player names are sent.
+Titles are cached in `mods/workshop-cache.json` under launcher user data for seven days and can be refreshed
+on demand. Lookup runs in the background, with cached titles available offline. Turning the setting off
+stops all lookup requests and cancels any in-flight request.
 
 Statuses use text, and keyboard and controller focus follow the visible controls in layout order. Load checks,
 and record browsing are later work. Reordering, display separators and explicit Steam Workshop links are available.

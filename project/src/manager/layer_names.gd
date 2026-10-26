@@ -7,7 +7,7 @@ const SETTINGS_PATH: String = "user://launcher-settings.json"
 const KNOWN_CHAINS_PATH: String = "res://data/known-chains.json"
 const MAX_LENGTH: int = 80
 
-## Filled by the opt-in Steam title lookup (MM-W2); empty until then.
+## Filled from the local Steam title cache.
 var cached_titles: Dictionary = {}
 var _path: String
 var _renames: Dictionary = {}
@@ -40,6 +40,12 @@ func display(key: String, service_name: String = "") -> String:
 
 func rename_of(key: String) -> String:
 	return str(_renames.get(key, ""))
+
+
+func has_local_name(key: String, service_name: String) -> bool:
+	var id: String = workshop_id(key)
+	var local: String = service_name.strip_edges()
+	return has_rename(key) or _known.has(id) or (not local.is_empty() and local != key and local != "Workshop item " + id)
 
 
 func has_rename(key: String) -> bool:

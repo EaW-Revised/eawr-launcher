@@ -27,6 +27,11 @@ func _ready() -> void:
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
 	_manager.bind(_model)
+	# Transcript playback is always offline; real manager runs use the asynchronous title adapter.
+	if not arguments.has("--eawr-mods-replay"):
+		var workshop: WorkshopNamesView = WorkshopNamesView.new()
+		add_child(workshop)
+		workshop.bind(_model, _manager)
 	_model.play_requested.connect(_play)
 	_quit_after_frames = int(str(arguments.get("--quit-after-frames", "-1")))
 	_client.state_changed.connect(_on_state_changed)

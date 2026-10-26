@@ -1,0 +1,125 @@
+class_name WorkshopLookup
+extends RefCounted
+## Seven-day persisted titles remain usable offline, including stale entries after a failed refresh.
+
+signal changed()
+
+const CACHE_PATH: String = "user://mods/workshop-cache.json"
+const MAX_AGE: int = 7 * 24 * 60 * 60
+var enabled: bool = true
+var noted: bool = false
+var failed: bool = false
+var clock: Callable = func() -> int: return int(Time.get_unix_time_from_system())
+var _settings_path: String
+var _cache_path: String
+var _cache: Dictionary = {}
+var _attempted: Dictionary = {}
+var _pending: PackedStringArray = []
+var _transport: WorkshopTransport
+
+
+func _init(transport: WorkshopTransport, settings_path: String = LayerNames.SETTINGS_PATH, cache_path: String = CACHE_PATH) -> void:
+	_transport = transport
+	_settings_path = settings_path
+	_cache_path = cache_path
+	var settings: Dictionary = _read(_settings_path)
+	enabled = settings.get("steam_name_lookup", true) == true
+	noted = settings.get("steam_name_note_seen", false) == true
+	_cache = _read(_cache_path)
+	_transport.completed.connect(_completed)
+
+
+func titles() -> Dictionary:
+	var result: Dictionary = {}
+	for id: Variant in _cache:
+		var entry: Dictionary = ManagerState.object(_cache[id])
+		if entry.get("title") is String:
+			result[str(id)] = entry["title"]
+	return result
+
+
+func set_enabled(value: bool, acknowledge: bool = false) -> bool:
+	var settings: Dictionary = _read(_settings_path)
+	settings["steam_name_lookup"] = value
+	settings["steam_name_note_seen"] = noted or acknowledge
+	if not _write(_settings_path, settings):
+		return false
+	enabled = value
+	noted = noted or acknowledge
+	if not enabled:
+		_transport.cancel()
+		for id: String in _pending:
+			_attempted.erase(id)
+		_pending.clear()
+		failed = false
+	changed.emit()
+	return true
+
+
+func lookup(records: Array[Dictionary], names: LayerNames, refresh: bool = false) -> void:
+	if not enabled or not _pending.is_empty():
+		return
+	if refresh:
+		_attempted.clear()
+		failed = false
+	var ids: PackedStringArray = []
+	var now: int = int(str(clock.call()))
+	for record: Dictionary in records:
+		var key: String = str(record.get("key", ""))
+		var id: String = LayerNames.workshop_id(key)
+		if id.is_empty() or names.has_local_name(key, str(record.get("name", ""))) or _attempted.has(id) or ids.has(id):
+			continue
+		var entry: Dictionary = ManagerState.object(_cache.get(id))
+		var fetched: int = int(str(entry.get("fetched_at", 0)))
+		if not refresh and not str(entry.get("title", "")).is_empty() and now >= fetched and now - fetched < MAX_AGE:
+			continue
+		ids.append(id)
+		if ids.size() == 100:
+			break
+	if ids.is_empty():
+		return
+	_pending = ids
+	for id: String in ids:
+		_attempted[id] = true
+	_transport.request(ids)
+
+
+func _completed(success: bool, details: Array[Dictionary]) -> void:
+	if not enabled or _pending.is_empty():
+		return
+	var received: PackedStringArray = []
+	for detail: Dictionary in details:
+		var id: String = str(detail.get("publishedfileid", ""))
+		if not success or not _pending.has(id) or int(str(detail.get("result", 0))) != 1 or not detail.get("title") is String:
+			continue
+		var title: String = LayerNames._clean(str(detail["title"]))
+		if title.is_empty():
+			continue
+		received.append(id)
+		_cache[id] = {"title": title, "time_updated": detail.get("time_updated", 0), "fetched_at": int(str(clock.call()))}
+	# Removed/private/missing items simply have no title; only a request failure needs a note.
+	failed = not success
+	_pending.clear()
+	if not received.is_empty():
+		_write(_cache_path, _cache)
+	changed.emit()
+
+
+static func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parsed: JSON = JSON.new()
+	if parsed.parse(FileAccess.get_file_as_string(path)) != OK:
+		return {}
+	return ManagerState.object(parsed.data)
+
+
+static func _write(path: String, document: Dictionary) -> bool:
+	if DirAccess.make_dir_recursive_absolute(path.get_base_dir()) != OK:
+		return false
+	var file: FileAccess = FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(document, "\t"))
+	file.close()
+	return DirAccess.rename_absolute(path + ".tmp", path) == OK
