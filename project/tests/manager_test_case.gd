@@ -1,11 +1,11 @@
 class_name ManagerTestCase
 extends TestCase
-## Recorded 1.1 responses; supplemental draft overrides are explicitly marked in replay metadata.
+## Recorded 1.2 responses; supplemental draft overrides are explicitly marked in replay metadata.
 
 var _transport: ReplayTransport
 var _recorded: Dictionary = {}
 var _draft_responses: Dictionary = {}
-var _draft_protocol: String = "1.1"
+var _draft_protocol: String = "1.2"
 
 
 func _assert_blocked(model: ManagerModel, response_id: int) -> void:
@@ -65,6 +65,8 @@ func _list_load(plan: Array[Dictionary], resolution: int = 4) -> void:
 
 
 func _add(plan: Array[Dictionary], method: String, params: Dictionary, response_id: int) -> void:
+	if method == "chain.check":
+		params["known_chains"] = _resolve_params()["known_chains"]
 	plan.append({"dir": "c2s", "msg": {"id": response_id, "method": method, "params": params}})
 	plan.append({"dir": "s2c", "msg": _response(response_id)})
 

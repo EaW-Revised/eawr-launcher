@@ -1,8 +1,9 @@
 class_name PlayerOrderCheck
 extends RefCounted
-## Draft protocol 1.2 presentation adapter. Dependency decisions belong to chain.check.
+## Service protocol 1.2 presentation adapter. Dependency decisions belong to chain.check.
 
 var unchecked: bool = false
+var diagnostics: Array[Dictionary] = []
 var warnings: Array[Dictionary] = []
 var note: String = ""
 var _accepted: PackedStringArray = PackedStringArray()
@@ -10,6 +11,7 @@ var _layers: Array[Dictionary] = []
 
 
 func reset() -> void:
+	diagnostics.clear()
 	warnings.clear()
 	_accepted.clear()
 	note = ""
@@ -27,9 +29,10 @@ func params(profile: Dictionary) -> Dictionary:
 
 
 func read(result: Dictionary) -> void:
+	diagnostics = ManagerModel.rows(result.get("diagnostics"))
 	warnings = ManagerModel.rows(result.get("warnings"))
 	var messages: PackedStringArray = PackedStringArray()
-	for warning: Dictionary in warnings:
+	for warning: Dictionary in diagnostics + warnings:
 		messages.append("%s %s: %s" % [warning.get("code", ""), warning.get("key", ""), warning.get("message", "")])
 	if result.get("launchable", false) != true and messages.is_empty():
 		messages.append("The service did not approve this order.")
@@ -37,6 +40,8 @@ func read(result: Dictionary) -> void:
 
 
 func can_accept() -> bool:
+	if not diagnostics.is_empty():
+		return false
 	for warning: Dictionary in warnings:
 		if not _accepted.has(str(warning.get("code", ""))):
 			return true
@@ -44,6 +49,8 @@ func can_accept() -> bool:
 
 
 func accept() -> void:
+	if not can_accept():
+		return
 	for warning: Dictionary in warnings:
 		var code: String = str(warning.get("code", ""))
 		if not code.is_empty() and not _accepted.has(code):
