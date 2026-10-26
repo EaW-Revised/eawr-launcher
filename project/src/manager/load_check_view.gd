@@ -26,8 +26,9 @@ func bind(state: ManagerModel) -> void:
 		_dialog.popup_centered()
 		_text.grab_focus())
 	check_model.confirmation_requested.connect(func() -> void:
-		_confirm.dialog_text = check_model.status() + "\nStage reached: " + check_model.stage + "\nPlay anyway?"
-		_confirm.popup_centered())
+		_confirm.dialog_text = check_model.play_question
+		_confirm.popup_centered()
+		_confirm.get_cancel_button().grab_focus())
 	check_model.warnings_ready.connect(func() -> void: _timer.start())
 	_timer.timeout.connect(check_model.continue_after_warnings)
 	_confirm.confirmed.connect(check_model.confirm_play)

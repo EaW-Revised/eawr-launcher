@@ -17,6 +17,7 @@ var total: int = 0
 var active: bool = false
 var note: String = "not run"
 var last_run: String = ""
+var play_question: String = ""
 var _request: int = -1
 var _pending: Dictionary = {}
 var _play: bool = false
@@ -204,6 +205,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			last_run = "cached"
 		if _play:
 			if int(str(report.get("error_count", 0))) > 0 or report.get("ok", false) != true:
+				play_question = status() + "\nStage reached: " + stage + "\nPlay anyway?"
 				confirmation_requested.emit()
 			else:
 				if int(str(report.get("warning_count", 0))) > 0:
@@ -228,14 +230,18 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 			note = "Cancel failed: " + message
 		changed.emit()
 		return
+	var offer_override: bool = _play and not _cancelled and code == "EAWR-MODS-SVC-0011"
 	_request = -1
 	active = false
-	_play = false
+	_play = offer_override
 	_warning_wait = false
 	report = {}
 	note = "cancelled" if code == "EAWR-MODS-SVC-0009" else (
 		"a load check is already running" if code == "EAWR-MODS-SVC-0010" else code + ": " + message)
 	groups = ManagerState.rows(data.get("diagnostics"))
+	if offer_override:
+		play_question = "The load check could not run (%s). Play anyway?" % message
+		confirmation_requested.emit()
 	changed.emit()
 
 

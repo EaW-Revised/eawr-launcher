@@ -262,6 +262,41 @@ func test_controller_focus_reaches_run_details_and_cancel() -> void:
 	client.shutdown()
 
 
+func test_internal_failure_during_play_is_advisory_with_return_focused() -> void:
+	_open()
+	var model: ManagerModel = ManagerModel.new(client)
+	gate = model.load_check
+	gate.profile_id = "fixture"
+	var scene: PackedScene = load("res://scenes/load_check.tscn")
+	var view: LoadCheckView = scene.instantiate() as LoadCheckView
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	tree.root.get_child(0).add_child(view)
+	view.bind(model)
+	var dialog: ConfirmationDialog = view.get_node("%LoadCheckPlayDialog") as ConfirmationDialog
+	var outcomes: Array[bool] = []
+	gate.finished.connect(func(launch: bool) -> void: outcomes.append(launch))
+	for code: String in ["EAWR-MODS-SVC-0010", "EAWR-MODS-SVC-0009", "EAWR-MODS-SVC-0011"]:
+		gate.prepare_play()
+		_cached(null)
+		transport.replies.append(JSON.stringify({"id": _latest_id(), "error": {"code": code, "message": "helper missing"}}))
+		client.poll()
+		check_equal(dialog.visible, code.ends_with("0011"), "only internal error offers override")
+	check(outcomes.is_empty(), "failure never launches automatically")
+	check_contains(dialog.dialog_text, "could not run (helper missing). Play anyway?", "internal failure explained")
+	check_equal(view.get_viewport().gui_get_focus_owner(), dialog.get_cancel_button(), "default is back to manager")
+	dialog.canceled.emit()
+	dialog.hide()
+	check_equal(outcomes, [false], "player can return to manager")
+	gate.prepare_play()
+	_cached(null)
+	transport.replies.append(JSON.stringify({"id": _latest_id(), "error": {"code": "EAWR-MODS-SVC-0011", "message": "helper missing"}}))
+	client.poll()
+	dialog.confirmed.emit()
+	check_equal(outcomes, [false, true], "player may play after helper failure")
+	view.free()
+	client.shutdown()
+
+
 func test_loadcheck_transcripts_through_production_client() -> void:
 	for file_name: String in DirAccess.get_files_at("res://tests/transcripts"):
 		if not file_name.begins_with("loadcheck_") or not file_name.ends_with(".jsonl"):

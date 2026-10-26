@@ -121,5 +121,6 @@ stdio protocol.
 With protocol 1.3 services, the manager shows load check status, cancellable stage progress and
 copyable details with grouped diagnostics, requirements and a space skirmish content code for the
 current game version. PLAY asks the service whether its cached report still matches the chain and
-runs a fresh check when needed; errors offer **Play anyway**, warnings continue, and Cancel returns
+runs a fresh check when needed; load errors or an internal check failure offer **Play anyway**
+(with Return to manager focused by default), warnings continue, and Cancel returns
 to the manager. Protocol 1.2 services keep the existing launch flow without load check controls.
