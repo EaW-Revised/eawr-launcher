@@ -92,12 +92,13 @@ func _completed(success: bool, details: Array[Dictionary]) -> void:
 		var id: String = str(detail.get("publishedfileid", ""))
 		if not success or not _pending.has(id) or int(str(detail.get("result", 0))) != 1 or not detail.get("title") is String:
 			continue
-		var title: String = str(detail["title"]).strip_edges()
+		var title: String = LayerNames._clean(str(detail["title"]))
 		if title.is_empty():
 			continue
 		received.append(id)
 		_cache[id] = {"title": title, "time_updated": detail.get("time_updated", 0), "fetched_at": int(str(clock.call()))}
-	failed = failed or not success or received.size() != _pending.size()
+	# Removed/private/missing items simply have no title; only a request failure needs a note.
+	failed = not success
 	_pending.clear()
 	if not received.is_empty():
 		_write(_cache_path, _cache)

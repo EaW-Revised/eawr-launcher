@@ -57,8 +57,9 @@ In practice:
 
 - Process creation is limited to `project/src/service/pipe_transport.gd` (the service) and
   `project/src/manager/game_launcher.gd` (the game). Both start without a console window (lint).
-- Network classes are allowed only under `project/src/workshop/`, which will hold the opt-in Workshop lookups
-  (lint). Nothing in the launcher opens a connection by default.
+- Network classes are allowed only under `project/src/workshop/` (lint). Steam name lookup is ON by default
+  and sends only installed Workshop item numbers to Steam's public service. Turning it off stops all lookup
+  requests; the rest of the launcher opens no network connections.
 - The launcher writes only under Godot's user-data folder, and never a profile file: it asks the service to save.
 - The launch-loop handoff writes only the next-action path supplied by the launcher (in launcher user data),
   using a temporary file and rename. It never writes under a game or mod root.

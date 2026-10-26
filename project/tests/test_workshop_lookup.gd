@@ -109,3 +109,84 @@ func test_note_ok_focus_and_turn_off_setting_in_launch_tab() -> void:
 	check(not (screen.get_node("%SteamNames") as CheckBox).button_pressed, "visible setting reflects off")
 	screen.free()
 	_finish(model)
+
+
+func test_removed_or_missing_items_are_not_request_failures() -> void:
+	var lookup: WorkshopLookup = _fresh()
+	var fake: FakeTransport = lookup._transport as FakeTransport
+	var records: Array[Dictionary] = _rows()
+	records.append({"key": "workshop:456"})
+	lookup.lookup(records, _names_for_test())
+	fake.completed.emit(false, ManagerState.rows([]))
+	check(lookup.failed, "request failure shows note")
+	lookup.lookup(records, _names_for_test(), true)
+	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 9}]))
+	check(not lookup.failed, "successful reply clears note even with removed and missing ids")
+	check(lookup.titles().is_empty(), "no title entries cached for absent items")
+	lookup.lookup(records, _names_for_test())
+	check_equal(fake.requests.size(), 2, "absent items are not requested again this session")
+	fake.free()
+
+
+func test_titles_are_cleaned_and_capped_before_caching() -> void:
+	var lookup: WorkshopLookup = _fresh()
+	var fake: FakeTransport = lookup._transport as FakeTransport
+	var records: Array[Dictionary] = _rows()
+	records.append({"key": "workshop:456"})
+	lookup.lookup(records, _names_for_test())
+	fake.completed.emit(true, ManagerState.rows([
+		{"publishedfileid": "123", "result": 1, "title": "x".repeat(200)},
+		{"publishedfileid": "456", "result": 1, "title": "  Alpha\tBeta\nGamma  "}]))
+	check_equal(lookup.titles().get("123"), "x".repeat(80), "long title capped at eighty characters")
+	check_equal(lookup.titles().get("456"), "Alpha Beta Gamma", "tabs and newlines replaced with spaces")
+	var stored: Dictionary = WorkshopLookup._read(CACHE)
+	check_equal(ManagerState.object(stored.get("123")).get("title"), "x".repeat(80), "cleaned title is stored on disk")
+	check_equal(ManagerState.object(stored.get("456")).get("title"), "Alpha Beta Gamma", "control characters never enter cache")
+	fake.free()
+
+
+func test_corrupt_cache_is_empty_and_can_be_refilled() -> void:
+	var lookup: WorkshopLookup = _fresh()
+	var fake: FakeTransport = lookup._transport as FakeTransport
+	var file: FileAccess = FileAccess.open(CACHE, FileAccess.WRITE)
+	file.store_string("{invalid json")
+	file.close()
+	lookup = WorkshopLookup.new(fake, SETTINGS, CACHE)
+	check(lookup.titles().is_empty(), "corrupt cache safely loads as empty")
+	lookup.lookup(_rows(), _names_for_test())
+	check_equal(fake.requests.size(), 1, "corrupt cache does not suppress normal lookup")
+	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 1, "title": "Recovered"}]))
+	check_equal(lookup.titles().get("123"), "Recovered", "corrupt cache can be replaced")
+	fake.free()
+
+
+func test_off_at_view_startup_and_profile_switch_and_note_seen_on_second_bind() -> void:
+	var lookup: WorkshopLookup = _fresh()
+	check(lookup.set_enabled(false, true), "off and note_seen persisted")
+	lookup._transport.free()
+	var response: Dictionary = _response(7)
+	response["id"] = 71
+	var result: Dictionary = ManagerState.object(response.get("result"))
+	var profile: Dictionary = ManagerState.object(result.get("profile"))
+	profile["id"] = "other"
+	_draft_responses[71] = response
+	var after: Array[Dictionary] = []
+	_add(after, "profile.load", {"id": "other"}, 71)
+	_add(after, "chain.resolve", _resolve_params(), 4)
+	var model: ManagerModel = _open(after, true)
+	model.records.append_array(_rows())
+	for index: int in 2:
+		var screen: ManagerScreen = _screen(model)
+		var view: WorkshopNamesView = WorkshopNamesView.new()
+		screen.add_child(view)
+		var fake: FakeTransport = FakeTransport.new()
+		view.bind(model, screen, fake, SETTINGS, CACHE)
+		check(not (screen.get_node("%SteamNamesNote") as AcceptDialog).visible, "acknowledged note hidden on bind " + str(index))
+		check_equal(fake.requests.size(), 0, "off blocks transport during view startup")
+		if index == 0:
+			model.select_profile("other")
+			_pump(model)
+			check_equal(str(model.selected.get("id")), "other", "service-backed profile switch completed")
+			check_equal(fake.requests.size(), 0, "off blocks transport through profile switch callbacks")
+		screen.free()
+	_finish(model)
