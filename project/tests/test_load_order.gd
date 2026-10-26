@@ -58,7 +58,7 @@ func test_player_order_saved_unchanged_on_11_without_invented_checks() -> void:
 	model.save_order(profile)
 	_pump(model)
 	check(_transport.is_draft, "new profile responses marked draft")
-	check_equal(model.selected, profile, "service profile preserves reversed order and separators")
+	check_equal(model.selected, ManagerModel.object(JSON.parse_string(JSON.stringify(profile))), "service profile preserves reversed order and separators")
 	check_contains(model.banner, "Order not checked", "1.1 fallback is explicit")
 	check(model.can_play(), "1.1 player profile remains usable")
 	_finish(model)
@@ -86,10 +86,14 @@ func test_draft_check_warnings_require_explicit_acceptance_and_service_recheck()
 	check_equal(model.selected.get("order_source"), "chain", "warning did not save draft")
 	check_contains(model.banner, "DRAFT-ORDER", "service code shown verbatim")
 	check_contains(model.banner, "Dependency is above its child", "service message shown verbatim")
-	model.accept_order_warnings()
+	var screen: ManagerScreen = _screen(model)
+	var accept: Button = screen.get_node("%AcceptOrderWarnings") as Button
+	check(accept.visible and not accept.disabled, "service warnings expose explicit acceptance control")
+	accept.pressed.emit()
 	_pump(model)
+	screen.free()
 	check(model.can_play(), "only service recheck permits Play")
-	check_equal(model.selected, profile, "accepted order saved exactly")
+	check_equal(model.selected, ManagerModel.object(JSON.parse_string(JSON.stringify(profile))), "accepted order saved exactly")
 	_finish(model)
 
 
@@ -132,9 +136,41 @@ func test_acceptance_does_not_survive_a_different_order() -> void:
 	gate.read({"launchable": false, "warnings": [{"code": "DRAFT-ORDER", "message": "Review"}]})
 	gate.accept()
 	var different: Dictionary = _player_profile()
-	ManagerModel.rows(different["layers"]).reverse()
 	different["layers"] = []
 	check_equal(gate.params(different)["accepted_warnings"], [], "edited order loses acceptance")
+
+
+func test_removed_parent_warning_is_only_the_service_result() -> void:
+	_enable_check()
+	var profile: Dictionary = _player_profile()
+	profile["layers"] = [ManagerModel.rows(_result(4)["layers"])[0]]
+	_draft_profile(profile)
+	_draft_responses[20] = {"id": 20, "result": {"launchable": false, "rows": [],
+		"warnings": [{"code": "DRAFT-MISSING-PARENT", "key": "mods:Parent", "message": "Parent removed from order"}]}}
+	var plan: Array[Dictionary] = []
+	_add(plan, "chain.check", {"layers": [{"key": "mods:Leaf"}], "accepted_warnings": []}, 20)
+	var model: ManagerModel = _open(plan, true, false, 4, _chain_bootstrap())
+	model.save_order(profile)
+	_pump(model)
+	check_contains(model.banner, "DRAFT-MISSING-PARENT", "missing parent comes from service")
+	check(not model.can_play(), "vetoed order cannot play")
+	check(model.order_check.can_accept(), "player can ask service to accept warnings")
+	_finish(model)
+
+
+func test_check_transport_error_cannot_be_accepted() -> void:
+	_enable_check()
+	var profile: Dictionary = _player_profile()
+	_draft_responses[20] = {"id": 20, "error": {"code": "EAWR-MODS-SVC-0005", "message": "Invalid order"}}
+	var plan: Array[Dictionary] = []
+	_add(plan, "chain.check", {"layers": [{"key": "mods:Parent"}, {"key": "mods:Leaf"}], "accepted_warnings": []}, 20)
+	var model: ManagerModel = _open(plan, true)
+	model.save_order(profile)
+	_pump(model)
+	check(not model.busy and not model.can_play(), "failed request releases controls and blocks Play")
+	check(not model.order_check.can_accept(), "transport errors cannot be accepted as warnings")
+	check_contains(model.banner, "EAWR-MODS-SVC-0005", "error retained")
+	_finish(model)
 
 
 func _player_profile() -> Dictionary:
@@ -171,6 +207,7 @@ func _chain_bootstrap() -> Array[Dictionary]:
 
 
 func _enable_check() -> void:
+	_draft_protocol = "1.2"
 	var hello: Dictionary = _response(1)
 	var result: Dictionary = ManagerModel.object(hello["result"])
 	result["capabilities"] = ["chain.check", "chain.resolve", "game.find", "hello", "mods.discover", "profile.delete", "profile.list", "profile.load", "profile.save", "shutdown"]
