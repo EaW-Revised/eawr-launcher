@@ -126,3 +126,15 @@ func test_failed_save_rolls_back_rename() -> void:
 	var names: LayerNames = LayerNames.new("user://absent-dir/names.json")
 	check(not names.rename("workshop:42", "Nope"), "save fails")
 	check(not names.has_rename("workshop:42"), "failed rename is rolled back")
+
+
+func test_service_steamdata_title_precedes_known_cache_and_rename_precedes_title() -> void:
+	var settings: String = "user://test-small-backlog-names.json"
+	DirAccess.remove_absolute(settings)
+	var names: LayerNames = LayerNames.new(settings)
+	var key: String = "workshop:1770851727"
+	names.cached_titles = {"1770851727": "Cached Steam title"}
+	check_equal(names.display(key, "Service steamdata title"), "Service steamdata title", "resolved local title beats known/cache")
+	check(names.rename(key, "Player name"), "rename saved")
+	check_equal(names.display(key, "Service steamdata title"), "Player name", "rename has highest precedence")
+	DirAccess.remove_absolute(settings)

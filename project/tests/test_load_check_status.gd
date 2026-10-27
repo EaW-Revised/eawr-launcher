@@ -99,3 +99,36 @@ func test_completed_report_duration_shows_in_details_and_status() -> void:
 	check_contains((view.get_node("%LoadCheckText") as TextEdit).text, "Run time: 3456 ms", "copyable report details run time")
 	view.free()
 	client.shutdown()
+
+
+func test_stale_status_blocks_contradictory_report_body_before_play() -> void:
+	_open()
+	var launches: Array[bool] = []
+	gate.finished.connect(func(play: bool) -> void: launches.append(play))
+	for state: String in ["out_of_date", "not_run"]:
+		gate.select_profile("fixture")
+		_cached(_report())
+		gate.prepare_play()
+		_answer(_latest_id(), {"report": _report(), "next_cursor": "must-not-follow", "status": state})
+		check(launches.is_empty(), "contradictory stale body cannot authorize Play: " + state)
+		check(gate.report.is_empty() and gate.groups.is_empty(), "stale body and diagnostics discarded")
+		check_equal(transport.sent.back()["method"], "loadcheck.start", "fresh run required: " + state)
+		_answer(_latest_id(), {"report": _report()})
+		check_equal(launches, [true], "only the fresh completed check authorizes Play")
+		launches.clear()
+	client.shutdown()
+
+
+func test_later_page_stale_status_discards_first_page_before_play() -> void:
+	_open()
+	gate.select_profile("fixture")
+	_cached(_report())
+	var launches: Array[bool] = []
+	gate.finished.connect(func(play: bool) -> void: launches.append(play))
+	gate.prepare_play()
+	_answer(_latest_id(), {"report": _report(), "next_cursor": "page-two", "status": "current"})
+	_answer(_latest_id(), {"report": _report(), "next_cursor": null, "status": "out_of_date"})
+	check(launches.is_empty(), "stale later page cannot reuse earlier current body")
+	check(gate.report.is_empty() and gate.groups.is_empty(), "all accumulated stale report data discarded")
+	check_equal(transport.sent.back()["method"], "loadcheck.start", "changed chain requires a fresh run")
+	client.shutdown()

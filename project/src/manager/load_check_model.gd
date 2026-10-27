@@ -253,25 +253,31 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		groups = ManagerState.rows(report.get("diagnostics"))
 	else:
 		var params: Dictionary = entry["params"]
+		var state: String = str(result.get("status", ""))
 		if not params.has("cursor"):
-			var state: String = str(result.get("status", ""))
 			_result_state = state if ["current", "out_of_date", "not_run"].has(state) else ""
 			report = ManagerState.object(result.get("report"))
 			groups.clear()
-		groups.append_array(ManagerState.rows(ManagerState.object(result.get("report")).get("diagnostics")))
-		if result.get("next_cursor") != null:
-			var cursor: String = str(result["next_cursor"])
-			if _cursors.has(cursor):
-				active = false
-				_play = false
-				_warning_wait = false
-				report = {}
-				note = "The service repeated a load check page cursor."
-				changed.emit()
+		if ["out_of_date", "not_run"].has(state):
+			# Service status wins over a contradictory body, including later pages.
+			_result_state = state
+			report = {}
+			groups.clear()
+		else:
+			groups.append_array(ManagerState.rows(ManagerState.object(result.get("report")).get("diagnostics")))
+			if result.get("next_cursor") != null:
+				var cursor: String = str(result["next_cursor"])
+				if _cursors.has(cursor):
+					active = false
+					_play = false
+					_warning_wait = false
+					report = {}
+					note = "The service repeated a load check page cursor."
+					changed.emit()
+					return
+				_cursors[cursor] = true
+				_send(method, {"profile": profile_id, "cursor": cursor})
 				return
-			_cursors[cursor] = true
-			_send(method, {"profile": profile_id, "cursor": cursor})
-			return
 	active = false
 	if _cancelled:
 		note = "cancelled"

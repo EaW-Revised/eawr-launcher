@@ -31,15 +31,3 @@ func test_only_user_data_is_added_to_service_arguments() -> void:
 	var options: Dictionary = LauncherArguments.parse(PackedStringArray([
 		"--user-data", "first", "--user-data", "last", "--eawr-game-root", "game", "--quit-after-frames", "5"]))
 	check_equal(LauncherArguments.service_arguments(options), PackedStringArray(["--user-data", "last"]), "last explicit folder wins; manager/game flags stay local")
-
-
-func test_service_steamdata_title_precedes_known_cache_and_rename_precedes_title() -> void:
-	var settings: String = "user://test-small-backlog-names.json"
-	DirAccess.remove_absolute(settings)
-	var names: LayerNames = LayerNames.new(settings)
-	var key: String = "workshop:1770851727"
-	names.cached_titles = {"1770851727": "Cached Steam title"}
-	check_equal(names.display(key, "Service steamdata title"), "Service steamdata title", "resolved local title beats known/cache")
-	check(names.rename(key, "Player name"), "rename saved")
-	check_equal(names.display(key, "Service steamdata title"), "Player name", "rename has highest precedence")
-	DirAccess.remove_absolute(settings)
