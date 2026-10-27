@@ -151,7 +151,6 @@ func render() -> void:
 	_load_check.draft_dirty = _order.dirty
 	_load_check.render()
 	model.file_conflicts.sync(model.selected, model.busy or model.game_root().is_empty(), _order.dirty)
-	_conflicts.render()
 	_focus_order()
 	if _waiting_for_order and not model.busy:
 		_waiting_for_order = false

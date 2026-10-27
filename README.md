@@ -205,9 +205,10 @@ The launcher never opens mod files or computes winners, digests or conflict tota
 
 Layer, winner/loser/either role, extension, path text, Only conflicts and Hide identical copies filters combine
 on the service. Apply filters (or press Enter in a text field) to restart paging. Filters persist per profile
-in a launcher-only user-data sidecar. Next/Previous use opaque service cursors, with at most 64 pages of
-history; refine filters or Refresh to start again. A stale cursor offers explicit Refresh and does not retry
-in a loop. Layer-list `+` wins, `−` loses and `only` flags display service counts, with full totals in tooltips,
+in a launcher-only user-data sidecar. Its filename is the SHA-256 of the profile ID, as for the modlist sidecar,
+so profile IDs never become paths. Next/Previous use opaque service cursors, with at most 64 pages of
+history; refine filters or Refresh to start again. A stale cursor restarts at page one once; a second rejection
+shows the service error and offers explicit Refresh. Layer-list `+` wins, `−` loses and `only` flags display service counts, with full totals in tooltips,
 including the fixed game layers. Disabled or unmanaged layers have no active-chain totals.
 
 Before an index exists, the tab offers Run load check. File requests pause during the existing load check,

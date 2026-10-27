@@ -81,3 +81,29 @@ func test_disconnect_clears_rows_and_no_profile_has_no_request() -> void:
 	check(files.rows.is_empty() and files.layers.is_empty(), "disconnected results not presented as current")
 	check_contains(files.note, "not connected", "disconnection explanation")
 	_finish_files()
+
+
+func test_unchanged_manager_renders_preserve_selection_and_candidate_details() -> void:
+	_open_files()
+	_sync_files()
+	_answer(_latest_id(), _file_page())
+	var screen: ManagerScreen = _files_screen()
+	var view: FileConflictsView = screen.get_node("%Conflicts") as FileConflictsView
+	var table: Tree = view.get_node("%ConflictRows") as Tree
+	var row: TreeItem = table.get_root().get_first_child()
+	row.select(0)
+	table.item_selected.emit()
+	var details: TextEdit = view.get_node("%ConflictDetails") as TextEdit
+	var expected: String = details.text
+	var changes: Array[bool] = []
+	files.changed.connect(func() -> void: changes.append(true))
+	for index: int in 5:
+		manager.changed.emit()
+	check(changes.is_empty(), "unchanged sync emits no signal")
+	check(is_instance_valid(row), "same table item retained")
+	check_equal(details.text, expected, "selected candidate text retained")
+	check_equal(table.get_selected(), row, "selection retained")
+	files.refresh()
+	check(not changes.is_empty(), "real state transition still emits")
+	screen.free()
+	_finish_files()

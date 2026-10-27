@@ -25,6 +25,7 @@ var _signature: String = ""
 var _blocked: bool = true
 var _request: int = -1
 var _queried: bool = false
+var _sent_cursor: String = ""
 var _history: Array[String] = [""]
 
 
@@ -45,6 +46,8 @@ func available() -> bool:
 
 
 func sync(profile: Dictionary, blocked: bool, dirty: bool) -> void:
+	var previous_note: String = note
+	var previously_blocked: bool = _blocked
 	var id: String = str(profile.get("id", ""))
 	var signature: String = id + JSON.stringify(profile.get("layers", []))
 	var now_blocked: bool = blocked or dirty or load_check.active or id.is_empty() or client.state != ModsServiceClient.State.READY
@@ -71,7 +74,8 @@ func sync(profile: Dictionary, blocked: bool, dirty: bool) -> void:
 	elif not _queried:
 		_query("")
 		return
-	changed.emit()
+	if invalidate or note != previous_note or _blocked != previously_blocked:
+		changed.emit()
 
 
 func apply_filters(value: Dictionary) -> void:
@@ -139,6 +143,7 @@ static func counts_text(totals: Dictionary) -> String:
 
 func _reset() -> void:
 	_request = -1 # The client may deliver abandoned requests; their ids cannot update this view.
+	_sent_cursor = ""
 	pending = false
 	_queried = false
 	ready = false
@@ -157,6 +162,7 @@ func _query(cursor: String) -> void:
 	var params: Dictionary = {"profile": profile_id, "limit": PAGE_SIZE, "filters": filters.duplicate(true)}
 	if not cursor.is_empty():
 		params["cursor"] = cursor
+	_sent_cursor = cursor
 	_queried = true
 	pending = true
 	note = "Loading file conflicts..."
@@ -195,9 +201,13 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 func _failed(id: int, method: String, code: String, message: String, _data: Dictionary) -> void:
 	if method != "files.page" or id != _request:
 		return
+	var restart: bool = code == "EAWR-MODS-SVC-0005" and not _sent_cursor.is_empty() and can_query()
 	_reset()
-	_queried = true # Recovery is explicit; never retry a stale cursor in a loop.
-	note = "File conflicts changed. Refresh to start again." if code == "EAWR-MODS-SVC-0005" else code + ": " + message
+	if restart:
+		_query("") # A rejected first page has no cursor, so a second rejection cannot loop.
+		return
+	_queried = true
+	note = code + ": " + message + (". Refresh to start again." if code == "EAWR-MODS-SVC-0005" else "")
 	changed.emit()
 
 

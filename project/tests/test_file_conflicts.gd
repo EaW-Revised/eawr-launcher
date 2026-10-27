@@ -123,7 +123,7 @@ func test_unsaved_order_blocks_requests_and_clears_flags() -> void:
 	_finish_files()
 
 
-func test_stale_cursor_error_is_explicit_and_does_not_poison_manager() -> void:
+func test_stale_cursor_restarts_once_and_second_error_does_not_poison_manager() -> void:
 	_open_files()
 	_sync_files()
 	_answer(_latest_id(), _file_page(true, "stale"))
@@ -132,8 +132,13 @@ func test_stale_cursor_error_is_explicit_and_does_not_poison_manager() -> void:
 	var count: int = transport.sent.size()
 	transport.replies.append(JSON.stringify({"id": failed, "error": {"code": "EAWR-MODS-SVC-0005", "message": "stale cursor"}}))
 	client.poll()
+	check_equal(transport.sent.size(), count + 1, "one automatic restart")
+	check(not ManagerState.object(transport.sent.back()["params"]).has("cursor"), "restart at page one")
+	transport.replies.append(JSON.stringify({"id": _latest_id(), "error": {"code": "EAWR-MODS-SVC-0005", "message": "rejected again"}}))
+	client.poll()
 	_sync_files()
-	check_equal(transport.sent.size(), count, "no automatic stale retry")
+	check_equal(transport.sent.size(), count + 1, "second rejection cannot loop")
+	check_contains(files.note, "rejected again", "second service error retained")
 	check_contains(files.note, "Refresh", "explicit recovery")
 	check(manager.banner.is_empty() and not manager.busy, "informational failure does not alter profile flow")
 	files.refresh()
