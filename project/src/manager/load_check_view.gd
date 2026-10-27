@@ -41,6 +41,9 @@ func bind(state: ManagerModel) -> void:
 func render() -> void:
 	if model == null:
 		return
+	if not model.download_note().is_empty() and _confirm.visible:
+		_confirm.hide()
+		check_model.decline_play()
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	visible = check_model.available()
 	_status.text = check_model.status()

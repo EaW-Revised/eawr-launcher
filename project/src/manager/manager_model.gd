@@ -1,8 +1,6 @@
 class_name ManagerModel
 extends ManagerState
 ## Presentation state over finished service rows. No discovery or dependency resolution here.
-
-var profile_lists: ManagerProfileLists = ManagerProfileLists.new()
 var _requests: Dictionary = {}
 var _creation_queue: Array[Dictionary] = []
 var _play_after_save: bool = false
@@ -18,6 +16,8 @@ func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	names = layer_names if layer_names != null else LayerNames.new()
 	order_check.labeler = label_for_key
 	load_check = LoadCheckModel.new(service)
+	load_check.play_blocker = download_note
+	workshop_watch = WorkshopWatchModel.new(self)
 	load_check.changed.connect(_load_check_changed)
 	load_check.finished.connect(_load_check_finished)
 	client.response_received.connect(_response)
@@ -111,6 +111,8 @@ func delete_profile() -> void:
 func save_launch(mode: String, render_thread: String, fps: int, play: bool = false, use_my_setting: bool = false) -> void:
 	if busy or selected.is_empty():
 		return
+	if play and refuse_download():
+		return
 	if play and not can_request_play():
 		if banner.is_empty():
 			show_error("This profile cannot play until the game and all its layers are available.")
@@ -129,21 +131,6 @@ func play_unchecked(profile: Dictionary) -> void:
 		return
 	_play_after_save = true
 	_save(profile)
-
-func can_play() -> bool:
-	return _play_available() and selected_launchable
-
-func can_request_play() -> bool:
-	return _play_available() and (selected_launchable or order_check.unchecked)
-
-func _play_available() -> bool:
-	return client.state == ModsServiceClient.State.READY and loaded and not busy \
-		and not selected.is_empty() and not game_root().is_empty() \
-		and selected_status == "ok" and not WorkshopCollectionProfile.incomplete(self)
-
-func game_root() -> String:
-	var root: Variant = game.get("root")
-	return root if root is String else ""
 
 func _state_changed(_state: ModsServiceClient.State) -> void:
 	changed.emit()
@@ -231,7 +218,7 @@ func _send(method: String, params: Dictionary = {}) -> void:
 		_failed(id, method, client.error_code, client.error_message)
 
 func _response(id: int, method: String, result: Dictionary) -> void:
-	if method == "files.page":
+	if not _requests.has(id):
 		return
 	var params: Dictionary = object(_requests.get(id))
 	_requests.erase(id)
@@ -269,7 +256,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 					select_profile(pick)
 		"profile.load":
 			if str(object(result.get("profile")).get("id", "")) != str(params.get("id", "")):
-				_failed(id, method, "Invalid profile", "The service returned a different profile than requested.")
+				_failed(-1, method, "Invalid profile", "The service returned a different profile than requested.")
 				return
 			selected = object(result.get("profile"))
 			selected_status = str(result.get("status", "unknown"))
@@ -292,7 +279,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				var diagnostics: PackedStringArray = PackedStringArray()
 				for row: Dictionary in rows(result.get("diagnostics")):
 					diagnostics.append("%s %s: %s" % [row.get("code", ""), label_for_key(str(row.get("key", ""))), row.get("message", "")])
-				_failed(id, method, "Chain not launchable", "\n".join(diagnostics))
+				_failed(-1, method, "Chain not launchable", "\n".join(diagnostics))
 			elif not _creation_queue.is_empty():
 				var profile: Dictionary = _new_profile(str(_creation_queue[0].get("name", "")))
 				profile["layers"] = rows(result.get("layers"))
@@ -309,7 +296,9 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			if _play_after_save:
 				_play_after_save = false
 				busy = false
-				if load_check.available():
+				if refuse_download():
+					pass
+				elif load_check.available():
 					load_check.prepare_play()
 				else:
 					play_requested.emit(selected, game_root())
@@ -352,7 +341,7 @@ func _create_next() -> void:
 		_resolve(leaf, [])
 
 func _failed(id: int, method: String, code: String, message: String, data: Dictionary = {}) -> void:
-	if method.begins_with("loadcheck.") or method == "files.page":
+	if id > 0 and not _requests.has(id):
 		return
 	_requests.erase(id)
 	if method in ["chain.resolve", "chain.check"]:
@@ -394,5 +383,17 @@ func _load_check_changed() -> void:
 	changed.emit()
 
 func _load_check_finished(launch: bool) -> void:
-	if launch and not selected.is_empty():
+	if launch and not selected.is_empty() and not refuse_download():
 		play_requested.emit(selected, game_root())
+
+func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], profile_result: Dictionary) -> void:
+	if banner == download_note():
+		banner = ""
+	records = found
+	discovery_warnings = warnings
+	busy = not selected.is_empty()
+	if not selected.is_empty():
+		layer_rows = rows(profile_result.get("rows"))
+		selected_status = str(profile_result.get("status", "unknown"))
+		_validate_profile(selected, false)
+	changed.emit()

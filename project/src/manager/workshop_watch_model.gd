@@ -1,0 +1,158 @@
+class_name WorkshopWatchModel
+extends RefCounted
+## Metadata polling and atomic background discovery; the service owns all Steam parsing and states.
+
+const INTERVAL: float = 3.0
+
+var _manager: WeakRef
+var manager: ManagerModel:
+	get:
+		var value: Variant = _manager.get_ref()
+		return value if value is ManagerModel else null
+var revision: String = ""
+var elapsed: float = INTERVAL
+var _request: int = -1
+var _refreshing: bool = false
+var _target_revision: String = ""
+var _profile: Dictionary = {}
+var _records: Array[Dictionary] = []
+var _warnings: Array[Dictionary] = []
+var _cursors: Dictionary = {}
+var _manifest_failures: int = 0
+var _manifest_note: String = ""
+var _validating: bool = false
+var _validation_note: String = ""
+var _validation_before: String = ""
+
+
+func _init(state: ManagerModel) -> void:
+	_manager = weakref(state)
+	manager.client.response_received.connect(_response)
+	manager.client.request_failed.connect(_failed)
+	manager.client.state_changed.connect(_state_changed)
+	manager.changed.connect(_manager_changed)
+
+
+func available() -> bool:
+	var protocol: Dictionary = ManagerState.object(manager.client.hello_result.get("protocol"))
+	return int(str(protocol.get("minor", 0))) >= 5 and manager.client.has_capability("mods.changes")
+
+
+func prime() -> void:
+	# Real startup queues this before game.find/discovery, closing the first-scan/baseline gap.
+	if available() and manager.client.state == ModsServiceClient.State.READY and _request < 1:
+		elapsed = 0.0
+		_send("mods.changes", {})
+
+
+func tick(delta: float, visible_or_focused: bool) -> void:
+	if not visible_or_focused:
+		elapsed = 0.0
+		return
+	if not available() or manager.client.state != ModsServiceClient.State.READY or not manager.loaded:
+		return
+	elapsed = minf(INTERVAL, elapsed + maxf(0.0, delta))
+	if elapsed < INTERVAL or manager.busy or _request > 0:
+		return
+	elapsed = 0.0
+	_send("mods.changes", {} if revision.is_empty() else {"previous": revision})
+
+
+func _send(method: String, params: Dictionary) -> void:
+	_request = manager.client.request(method, params)
+	if _request < 1:
+		_abandon()
+
+
+func _response(id: int, method: String, result: Dictionary) -> void:
+	if id != _request:
+		return
+	_request = -1
+	if method == "mods.changes":
+		if result.get("complete", false) != true:
+			return # Keep last revision and rows on an unavailable library.
+		var next_revision: String = str(result.get("revision", ""))
+		if next_revision.is_empty():
+			return
+		if result.get("changed", false) != true:
+			revision = next_revision
+			return
+		if manager.busy:
+			return # The old revision makes the next idle poll retry this change.
+		_refreshing = true
+		_target_revision = next_revision
+		_profile = manager.selected.duplicate(true)
+		_records.clear()
+		_warnings.clear()
+		_cursors.clear()
+		manager.busy = true
+		_send("mods.discover", {"walk_trees": false})
+		manager.changed.emit()
+	elif method == "mods.discover":
+		for warning: Dictionary in ManagerState.rows(result.get("warnings")):
+			if str(warning.get("code", "")) == "EAWR-MODS-0002":
+				_manifest_failures += 1
+				_abandon()
+				if _manifest_failures >= 3:
+					_manifest_note = "EAWR-MODS-0002: " + str(warning.get("message", "Steam's Workshop list could not be read."))
+					manager.show_error(_manifest_note)
+				return
+		_records.append_array(ManagerState.rows(result.get("records")))
+		_warnings.append_array(ManagerState.rows(result.get("warnings")))
+		if result.get("next_cursor") != null:
+			var cursor: String = str(result["next_cursor"])
+			if _cursors.has(cursor) or _cursors.size() >= 256:
+				_abandon()
+				return
+			_cursors[cursor] = true
+			_send(method, {"walk_trees": false, "cursor": cursor})
+		elif _profile.is_empty():
+			_publish({})
+		else:
+			_send("profile.load", {"id": str(_profile.get("id", ""))})
+	elif method == "profile.load":
+		if ManagerState.object(result.get("profile")) != _profile:
+			_abandon()
+			return
+		_publish(result)
+
+
+func _publish(profile_result: Dictionary) -> void:
+	if manager.selected != _profile:
+		_abandon()
+		return
+	revision = _target_revision
+	_refreshing = false
+	_manifest_failures = 0
+	if not _manifest_note.is_empty() and manager.banner == _manifest_note:
+		manager.banner = ""
+	_manifest_note = ""
+	if not _validation_note.is_empty() and manager.banner == _validation_note:
+		manager.banner = ""
+	_validation_before = manager.banner
+	_validating = not _profile.is_empty()
+	manager.workshop_refreshed(_records.duplicate(true), _warnings.duplicate(true), profile_result)
+
+
+func _manager_changed() -> void:
+	if _validating and not manager.busy:
+		_validating = false
+		_validation_note = manager.banner if manager.banner != _validation_before else ""
+
+
+func _abandon() -> void:
+	_request = -1
+	if _refreshing:
+		_refreshing = false
+		manager.busy = false
+		manager.changed.emit()
+
+
+func _failed(id: int, _method: String, _code: String, _message: String, _data: Dictionary) -> void:
+	if id == _request:
+		_abandon()
+
+
+func _state_changed(state: ModsServiceClient.State) -> void:
+	if state != ModsServiceClient.State.READY:
+		_abandon()

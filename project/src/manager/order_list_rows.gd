@@ -3,11 +3,13 @@ extends RefCounted
 ## Native row presentation; service records are indexed once for each render.
 
 var by_key: Dictionary = {}
+var missing: PackedStringArray = PackedStringArray()
 
 
 func render(editor: LoadOrderEditor) -> void:
 	by_key.clear()
-	for record: Dictionary in editor.model.records + editor.model.layer_rows:
+	missing.clear()
+	for record: Dictionary in editor.model.layer_rows + editor.model.records:
 		var key: String = str(record.get("key", ""))
 		var info: Dictionary = ManagerState.object(by_key.get(key))
 		info.merge(record, true)
@@ -49,7 +51,11 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_editable(1, editable)
 		row.set_checked(1, enabled)
 		row.set_text(2, editor.model.names.display(key, str(info.get("name", ""))))
-		row.set_text(3, "unmanaged, not loaded" if unmanaged else str(info.get("state", "unknown")))
+		var state: String = str(info.get("state", "missing" if editor.model.discovery_complete else "unknown"))
+		row.set_text(3, "unmanaged, not loaded" if unmanaged else _state_text(state))
+		if state == "missing" and not unmanaged and layers[index].get("collection_missing", false) != true:
+			missing.append(row.get_text(2))
+			row.set_tooltip_text(3, "%s is no longer installed. It stays in your order until you remove it." % row.get_text(2))
 		if layers[index].get("collection_missing", false) == true:
 			row.set_text(3, "Collection member: not installed / unknown")
 		if editor.model.workshop_updates.get(key, false) == true:
@@ -83,3 +89,15 @@ static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -
 		return
 	row.set_text(3, row.get_text(3) + " | " + FileConflictsModel.flags(totals))
 	row.set_tooltip_text(3, FileConflictsModel.counts_text(totals))
+
+
+static func _state_text(state: String) -> String:
+	if state == "downloading":
+		return "Steam is downloading"
+	if state == "needs-update":
+		return "Steam lists an update"
+	return state
+
+
+func missing_notice() -> String:
+	return "" if missing.is_empty() else "%s is no longer installed. The missing layer stays in your order until you remove it." % ", ".join(missing)

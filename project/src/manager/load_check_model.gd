@@ -8,6 +8,7 @@ signal finished(launch: bool)
 signal confirmation_requested()
 signal warnings_ready()
 
+var play_blocker: Callable = Callable()
 var client: ModsServiceClient
 var profile_id: String = ""
 var report: Dictionary = {}
@@ -80,6 +81,8 @@ func select_profile(id: String) -> void:
 
 
 func prepare_play() -> void:
+	if _download_blocked(false):
+		return
 	if active:
 		return
 	_play = true
@@ -126,6 +129,8 @@ func cancel() -> void:
 
 
 func confirm_play() -> void:
+	if _download_blocked():
+		return
 	if _play and not active and not _cancelled:
 		_play = false
 		_warning_wait = false
@@ -275,7 +280,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		stage = str(report.get("stage", ""))
 		if last_run.is_empty():
 			last_run = "cached"
-		if _play:
+		if _play and not _download_blocked():
 			if int(str(report.get("error_count", 0))) > 0 or report.get("ok", false) != true:
 				play_question = status() + "\nStage reached: " + stage + "\nPlay anyway?"
 				confirmation_requested.emit()
@@ -314,7 +319,7 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 	note = "cancelled" if code == "EAWR-MODS-SVC-0009" else (
 		"a load check is already running" if code == "EAWR-MODS-SVC-0010" else code + ": " + message)
 	groups = ManagerState.rows(data.get("diagnostics"))
-	if offer_override:
+	if offer_override and not _download_blocked():
 		play_question = "The load check could not run (%s). Play anyway?" % message
 		confirmation_requested.emit()
 	changed.emit()
@@ -325,3 +330,22 @@ func continue_after_warnings() -> void:
 		active = false
 		confirm_play()
 		changed.emit()
+
+
+func _download_blocked(include_report: bool = true) -> bool:
+	var message: String = ""
+	if play_blocker.is_valid():
+		message = str(play_blocker.call())
+	if include_report:
+		for group: Dictionary in groups:
+			if str(group.get("code", "")) == "EAWR-MODS-0010":
+				message = "Steam is downloading a profile layer. Wait for Steam to finish before Play."
+	if message.is_empty():
+		return false
+	_play = false
+	_warning_wait = false
+	play_question = ""
+	note = message
+	changed.emit()
+	finished.emit(false)
+	return true
