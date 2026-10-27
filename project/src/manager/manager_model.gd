@@ -231,6 +231,8 @@ func _send(method: String, params: Dictionary = {}) -> void:
 		_failed(id, method, client.error_code, client.error_message)
 
 func _response(id: int, method: String, result: Dictionary) -> void:
+	if method == "files.page":
+		return
 	var params: Dictionary = object(_requests.get(id))
 	_requests.erase(id)
 	match method:
@@ -350,7 +352,7 @@ func _create_next() -> void:
 		_resolve(leaf, [])
 
 func _failed(id: int, method: String, code: String, message: String, data: Dictionary = {}) -> void:
-	if method.begins_with("loadcheck."):
+	if method.begins_with("loadcheck.") or method == "files.page":
 		return
 	_requests.erase(id)
 	if method in ["chain.resolve", "chain.check"]:

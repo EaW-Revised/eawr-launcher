@@ -1,0 +1,7 @@
+{"dir":"meta","msg":{"draft":true,"protocol":"1.4","fixture":"synthetic files.page presentation; shape from game protocol1.4"}}
+{"dir":"c2s","msg":{"id":1,"method":"hello","params":{"client":"eawr-launcher","client_version":"0.1.7","protocol":{"major":1,"min_minor":1}}}}
+{"dir":"s2c","msg":{"id":1,"result":{"protocol":{"major":1,"minor":4},"service_version":"0.0.0","engine_build":"synthetic","game_release":"0.0.0","capabilities":["files.page","shutdown"]}}}
+{"dir":"c2s","msg":{"id":2,"method":"files.page","params":{"profile":"fixture","limit":100,"filters":{"layer":"","role":"either","type":"","path":"","conflicts_only":true,"hide_identical":false}}}}
+{"dir":"s2c","msg":{"id":2,"result":{"ready":false,"requires_loadcheck":true,"index_version":1,"chain_fingerprint":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","rows":[],"layers":[],"total":0,"next_cursor":null}}}
+{"dir":"c2s","msg":{"id":3,"method":"shutdown","params":{}}}
+{"dir":"s2c","msg":{"id":3,"result":{"shutdown":true}}}

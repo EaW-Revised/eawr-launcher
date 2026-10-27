@@ -110,10 +110,12 @@ There are no hosted CI workflows; the scripts run on our own machines.
 
 A transcript (`*.jsonl`) is a recorded session between a client and the service, one `{"dir", "msg"}` object
 per line. The game repository records them from the real service; this repository copies them into
-`project/tests/transcripts/` unchanged. The protocol 1.3 recordings (`hello`, `malformed`, `unknown_method`,
+`project/tests/transcripts/` unchanged. The protocol 1.4 recordings (`hello`, `malformed`, `unknown_method`,
 `model_methods`, five `chain_check_*` cases and eleven `loadcheck_*` cases) come from the game
 repository's contract suite. The unchanged `model_methods_1_2` recording is retained from the prior
 service for manager-order tests and explicit coverage of services without load check capabilities.
+The two `files_page_*` transcripts are explicitly marked synthetic draft presentation fixtures using the
+documented 1.4 result shape; they are not represented as recordings from the engine.
 Manager tests compose UI request sequences with unchanged recorded response objects and assert outgoing
 parameters through strict replay. Supplemental profile presentation tests use clearly marked synthetic
 responses; chain-check results come from the recordings. The hello recording predates the launcher's increased
@@ -193,3 +195,24 @@ Unknown and downloading members stay visible as disabled draft rows in the manag
 no paths or dependency chains are guessed. Play stays blocked while these unavailable members remain.
 Install them through Steam and import again, or remove those rows before playing. Collection order is player
 order and still goes through the service's order checks before Play.
+
+## File conflicts (0.1.7)
+
+With a protocol 1.4 service advertising `files.page`, the Conflicts tab shows a page of paths, each winning
+provider and its losing providers, source kind and identical-copy flag. Select a row for the service's
+candidate sizes, roles and SHA-256 values; sole providers correctly show that no digest was calculated.
+The launcher never opens mod files or computes winners, digests or conflict totals.
+
+Layer, winner/loser/either role, extension, path text, Only conflicts and Hide identical copies filters combine
+on the service. Apply filters (or press Enter in a text field) to restart paging. Filters persist per profile
+in a launcher-only user-data sidecar. Next/Previous use opaque service cursors, with at most 64 pages of
+history; refine filters or Refresh to start again. A stale cursor offers explicit Refresh and does not retry
+in a loop. Layer-list `+` wins, `−` loses and `only` flags display service counts, with full totals in tooltips,
+including the fixed game layers. Disabled or unmanaged layers have no active-chain totals.
+
+Before an index exists, the tab offers Run load check. File requests pause during the existing load check,
+profile work or unsaved order changes, and stale responses cannot replace the current profile/filter view.
+Completing a check, saving/reverting the order or refreshing the profile refreshes the index display. Older
+services show an Update the game message in this tab; the rest of the launcher retains its protocol minimum
+minor 1. This view is informational and does not edit or hide files. Large-file streaming hashes and cheaper
+service cache validation per page remain service follow-ups.

@@ -7,6 +7,7 @@ signal play_requested(profile: Dictionary, game_root: String)
 signal unchecked_play_requested(profile: Dictionary)
 
 var load_check: LoadCheckModel
+var file_conflicts: FileConflictsModel
 var client: ModsServiceClient
 var names: LayerNames
 var game: Dictionary = {}
