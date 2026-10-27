@@ -133,7 +133,9 @@ func render() -> void:
 			var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
 			if not flags.is_empty():
 				row.set_text(3, row.get_text(3) + " • " + " | ".join(flags))
-			row.set_tooltip_text(3, row.get_text(3) + "\nProfile load check: " + editor.model.load_check.status())
+			var counts: String = row.get_tooltip_text(3)
+			row.set_tooltip_text(3, row.get_text(3) + ("\n" + counts if not counts.is_empty() else "")
+				+ "\nProfile load check: " + editor.model.load_check.status())
 		row = row.get_next()
 	for name: String in ["ImportModlist", "ExportModlist"]:
 		(editor.get_node("%" + name) as Button).disabled = editor._tree.locked

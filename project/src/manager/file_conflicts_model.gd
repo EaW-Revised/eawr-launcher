@@ -128,17 +128,17 @@ func layer_totals(key: String) -> Dictionary:
 static func flags(totals: Dictionary) -> String:
 	var parts: PackedStringArray = PackedStringArray()
 	if int(str(totals.get("wins", 0))) > 0:
-		parts.append("+%s" % str(totals["wins"]))
+		parts.append("+%s" % int(str(totals["wins"])))
 	if int(str(totals.get("loses", 0))) > 0:
-		parts.append("−%s" % str(totals["loses"]))
+		parts.append("−%s" % int(str(totals["loses"])))
 	if int(str(totals.get("only", 0))) > 0:
-		parts.append("only %s" % str(totals["only"]))
+		parts.append("only %s" % int(str(totals["only"])))
 	return " ".join(parts)
 
 
 static func counts_text(totals: Dictionary) -> String:
 	return "Files: %s | Wins: %s | Loses: %s | Only: %s" % [
-		str(totals.get("files", 0)), str(totals.get("wins", 0)), str(totals.get("loses", 0)), str(totals.get("only", 0))]
+		int(str(totals.get("files", 0))), int(str(totals.get("wins", 0))), int(str(totals.get("loses", 0))), int(str(totals.get("only", 0)))]
 
 
 func _reset() -> void:
@@ -182,8 +182,8 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		return
 	ready = result.get("ready", false) == true
 	requires_loadcheck = result.get("requires_loadcheck", false) == true
-	rows = ManagerState.rows(result.get("rows")) if ready else []
-	layers = ManagerState.rows(result.get("layers")) if ready else []
+	rows = ManagerState.rows(result.get("rows") if ready else null)
+	layers = ManagerState.rows(result.get("layers") if ready else null)
 	total = int(str(result.get("total", 0))) if ready else 0
 	next_cursor = str(result["next_cursor"]) if ready and result.get("next_cursor") is String else ""
 	if not next_cursor.is_empty() and _history.slice(0, page + 1).has(next_cursor):
