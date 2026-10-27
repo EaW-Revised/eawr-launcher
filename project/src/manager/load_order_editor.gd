@@ -85,6 +85,8 @@ func render() -> void:
 		_note.text = "Collection draft has unavailable members. Install them in Steam and import again, or remove them before Play."
 	if not dirty and str(draft.get("order_source")) == "player" and not model.client.has_capability("chain.check"):
 		_note.text = "Order not checked by this EAWR version."
+	if not rows_view.missing.is_empty():
+		_note.text += "\n" + rows_view.missing_notice()
 	for node_name: String in ["AddLayer", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AddMenu"]:
 		_button(node_name).disabled = _tree.locked
 	_button("AddLayer").disabled = _tree.locked or _available.is_empty()

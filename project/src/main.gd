@@ -90,6 +90,8 @@ func _show_hello(result: Dictionary) -> void:
 	if _replaying and not _replay_has_manager:
 		return
 	if _client.has_capability("game.find"):
+		if not _replaying:
+			_model.workshop_watch.prime()
 		_model.begin(str(_launcher.options.get("--eawr-game-root", "")))
 	else:
 		_model.show_error("This EAWR service does not support manager screens yet.")

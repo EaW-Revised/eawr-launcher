@@ -222,8 +222,11 @@ service cache validation per page remain service follow-ups.
 
 With service protocol 1.5, the open manager checks Steam's local Workshop metadata every three seconds while its
 window is visible or focused. A new or changed item refreshes discovery automatically; the selected profile,
-selected layers and unsaved order remain in place. The service checks ACF size/mtime and immediate item folders,
+selected layers and unsaved order remain in place. A vanished draft layer stays marked missing with a visible notice
+until you remove it. The service checks ACF size/mtime and immediate item folders,
 not mod assets. An inaccessible Steam library leaves the previous rows in place until a later complete check.
+The first baseline is taken before initial discovery. A temporary malformed Workshop list keeps the last rows and
+revision for retry; after three failed polls its usual diagnostic is shown and clears after recovery.
 Older services keep the manual Refresh button without polling or an error.
 
 Layers say **Steam is downloading** while Steam has not finished an item, and **Steam lists an update** when

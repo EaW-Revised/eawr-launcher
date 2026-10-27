@@ -178,3 +178,64 @@ func test_change_answer_during_another_operation_waits_for_idle_poll() -> void:
 	_change()
 	_discovered()
 	_finish_watch()
+
+
+func test_startup_baseline_precedes_discovery_and_catches_change_during_initial_scan() -> void:
+	_open_watch()
+	manager.loaded = false
+	manager.busy = true
+	watch.prime()
+	check_equal(transport.sent.back()["method"], "mods.changes", "baseline can precede initial discovery")
+	_answer(_latest_id(), {"revision": "a".repeat(64), "changed": false, "complete": true})
+	# The initial discovery finishes with old rows while Steam completes a new item.
+	manager.loaded = true
+	manager.busy = false
+	_change()
+	_discovered()
+	check_equal(manager.records.size(), 3, "first following poll catches the new item")
+	_finish_watch()
+
+
+func test_transient_acf_keeps_old_rows_and_revision_with_note_only_after_three_polls() -> void:
+	_open_watch()
+	_baseline()
+	manager.records[0]["state"] = "downloading"
+	var before: Array[Dictionary] = manager.records.duplicate(true)
+	for attempt: int in 3:
+		_change()
+		_answer(_latest_id(), {"records": [_record("workshop:77")], "next_cursor": null,
+			"warnings": [{"code": "EAWR-MODS-0002", "message": "Synthetic unreadable Workshop list"}]})
+		check_equal(manager.records, before, "malformed ACF does not replace downloading with installed")
+		check_equal(watch.revision, "a".repeat(64), "next poll retries the same unconsumed revision")
+		check(not manager.can_request_play(), "download cannot bypass through a partial Steam write")
+		if attempt < 2:
+			check(manager.banner.is_empty(), "transient malformed write is silent")
+	check_contains(manager.banner, "EAWR-MODS-0002", "persistent failure has the usual note")
+	_change()
+	_discovered()
+	check(manager.banner.is_empty(), "recovery clears only the automatic error")
+	check(manager.can_request_play(), "complete recovery restores Play")
+	_finish_watch()
+
+
+func test_vanished_draft_layer_remains_missing_with_visible_notice() -> void:
+	_open_watch()
+	manager.records.append(_record("workshop:99"))
+	var screen: ManagerScreen = ManagerTestCase._screen(manager)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	editor.add_layer(_record("workshop:99"))
+	var draft: Dictionary = editor.draft.duplicate(true)
+	_baseline()
+	_change()
+	_answer(_latest_id(), {"records": [_record("workshop:77"), _record("workshop:88")], "warnings": [], "next_cursor": null})
+	_answer(_latest_id(), {"profile": manager.selected.duplicate(true), "status": "ok", "rows": manager.layer_rows.duplicate(true)})
+	check(manager.busy and not manager.can_request_play(), "saved-chain check still pending")
+	_answer(_latest_id(), {"launchable": true, "diagnostics": [], "rows": [], "edges": []})
+	check_equal(editor.draft, draft, "vanished layer is not silently removed")
+	check(editor.dirty, "unsaved order retained")
+	check_equal(editor._tree.get_root().get_child(2).get_text(3), "missing", "vanished row has a definite missing state")
+	check_contains((editor.get_node("%OrderNote") as Label).text, "workshop:99 is no longer installed", "visible notice names the vanished item")
+	screen.render()
+	check_equal(editor._tree.get_root().get_child(2).get_text(3), "missing", "missing state survives later renders")
+	screen.free()
+	_finish_watch()

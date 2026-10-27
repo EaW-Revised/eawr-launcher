@@ -391,7 +391,7 @@ func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], p
 		banner = ""
 	records = found
 	discovery_warnings = warnings
-	busy = false
+	busy = not selected.is_empty()
 	if not selected.is_empty():
 		layer_rows = rows(profile_result.get("rows"))
 		selected_status = str(profile_result.get("status", "unknown"))

@@ -18,6 +18,8 @@ var _profile: Dictionary = {}
 var _records: Array[Dictionary] = []
 var _warnings: Array[Dictionary] = []
 var _cursors: Dictionary = {}
+var _manifest_failures: int = 0
+var _manifest_note: String = ""
 
 
 func _init(state: ManagerModel) -> void:
@@ -30,6 +32,13 @@ func _init(state: ManagerModel) -> void:
 func available() -> bool:
 	var protocol: Dictionary = ManagerState.object(manager.client.hello_result.get("protocol"))
 	return int(str(protocol.get("minor", 0))) >= 5 and manager.client.has_capability("mods.changes")
+
+
+func prime() -> void:
+	# Real startup queues this before game.find/discovery, closing the first-scan/baseline gap.
+	if available() and manager.client.state == ModsServiceClient.State.READY and _request < 1:
+		elapsed = 0.0
+		_send("mods.changes", {})
 
 
 func tick(delta: float, visible_or_focused: bool) -> void:
@@ -76,6 +85,14 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		_send("mods.discover", {"walk_trees": false})
 		manager.changed.emit()
 	elif method == "mods.discover":
+		for warning: Dictionary in ManagerState.rows(result.get("warnings")):
+			if str(warning.get("code", "")) == "EAWR-MODS-0002":
+				_manifest_failures += 1
+				_abandon()
+				if _manifest_failures >= 3:
+					_manifest_note = "EAWR-MODS-0002: " + str(warning.get("message", "Steam's Workshop list could not be read."))
+					manager.show_error(_manifest_note)
+				return
 		_records.append_array(ManagerState.rows(result.get("records")))
 		_warnings.append_array(ManagerState.rows(result.get("warnings")))
 		if result.get("next_cursor") != null:
@@ -102,6 +119,10 @@ func _publish(profile_result: Dictionary) -> void:
 		return
 	revision = _target_revision
 	_refreshing = false
+	_manifest_failures = 0
+	if not _manifest_note.is_empty() and manager.banner == _manifest_note:
+		manager.banner = ""
+	_manifest_note = ""
 	manager.workshop_refreshed(_records.duplicate(true), _warnings.duplicate(true), profile_result)
 
 

@@ -47,6 +47,7 @@ func _discovered(state: String = "installed") -> void:
 		"warnings": [], "next_cursor": null})
 	_answer(_latest_id(), {"profile": manager.selected.duplicate(true), "status": "missing" if state == "downloading" else "ok",
 		"rows": [_record("workshop:77", state), _record("workshop:88")]})
+	check(manager.busy and not manager.can_request_play(), "Play waits for saved-chain revalidation")
 	_answer(_latest_id(), {"launchable": state != "downloading", "diagnostics": [], "edges": [], "rows": []})
 
 
