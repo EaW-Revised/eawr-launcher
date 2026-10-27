@@ -93,8 +93,10 @@ func _sync_controls() -> void:
 		_role.select(roles.find(str(files.filters.get("role", "either"))))
 		_type.text = str(files.filters.get("type", ""))
 		_path.text = str(files.filters.get("path", ""))
-		_only.set_pressed_no_signal(bool(files.filters.get("conflicts_only", true)))
-		_identical.set_pressed_no_signal(bool(files.filters.get("hide_identical", false)))
+		var only_conflicts: bool = files.filters.get("conflicts_only", true) == true
+		var hide_identical: bool = files.filters.get("hide_identical", false) == true
+		_only.set_pressed_no_signal(only_conflicts)
+		_identical.set_pressed_no_signal(hide_identical)
 		_layer_key = ""
 	var layer_key: String = files.profile_id + JSON.stringify(files.layers) + str(files.filters.get("layer", ""))
 	if layer_key == _layer_key:
