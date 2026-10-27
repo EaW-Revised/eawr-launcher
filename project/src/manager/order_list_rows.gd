@@ -54,13 +54,18 @@ func render(editor: LoadOrderEditor) -> void:
 			row.set_text(3, "Collection member: not installed / unknown")
 		if editor.model.workshop_updates.get(key, false) == true:
 			row.set_text(3, row.get_text(3) + " • Update available")
+		if enabled and not editor.dirty:
+			_file_flags(row, editor.model.file_conflicts, key)
 		row.set_text(4, str(info.get("version", "")))
 		row.set_text(5, str(info.get("updated", info.get("time_updated", ""))))
 		row.set_metadata(0, index)
 		if editor._selected_keys.has(key) or (editor._selected_keys.is_empty() and index == editor._selected):
 			row.select(0)
-	editor._row(root, "Forces of Corruption", "always last (fixed)", "base game")
-	editor._row(root, "Empire at War", "always last (fixed)", "base game")
+	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "always last (fixed)", "base game")
+	var base: TreeItem = editor._row(root, "Empire at War", "always last (fixed)", "base game")
+	if not editor.dirty:
+		_file_flags(expansion, editor.model.file_conflicts, "expansion")
+		_file_flags(base, editor.model.file_conflicts, "base")
 	editor._add.clear()
 	editor._available.clear()
 	for record: Dictionary in editor.model.records:
@@ -68,3 +73,13 @@ func render(editor: LoadOrderEditor) -> void:
 		if not present.has(key):
 			editor._available.append(record)
 			editor._add.add_item(editor.model.names.display(key, str(ManagerState.object(by_key.get(key)).get("name", ""))))
+
+
+static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -> void:
+	if files == null:
+		return
+	var totals: Dictionary = files.layer_totals(key)
+	if totals.is_empty():
+		return
+	row.set_text(3, row.get_text(3) + " | " + FileConflictsModel.flags(totals))
+	row.set_tooltip_text(3, FileConflictsModel.counts_text(totals))

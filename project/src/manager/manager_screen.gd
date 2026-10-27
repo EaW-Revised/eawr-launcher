@@ -14,6 +14,7 @@ var _checking: bool = false
 var _unchecked_profile: Dictionary = {}
 
 @onready var _load_check: LoadCheckView = %LoadCheck
+@onready var _conflicts: FileConflictsView = %Conflicts
 @onready var _game: Label = %Game
 @onready var _counts: Label = %Counts
 @onready var _banner: Label = %Banner
@@ -68,6 +69,10 @@ func bind(state: ManagerModel) -> void:
 	_suggested.item_edited.connect(_update_create)
 	_order.bind(model)
 	_load_check.bind(model)
+	if model.file_conflicts == null:
+		model.file_conflicts = FileConflictsModel.new(model.client, model.load_check)
+	_conflicts.bind(model)
+	model.file_conflicts.changed.connect(_order.render)
 	_order.draft_changed.connect(render)
 	_unsaved.add_button("Discard", false, "discard")
 	_unsaved.confirmed.connect(func() -> void: _continue_order(true))
@@ -145,6 +150,7 @@ func render() -> void:
 	_banner.visible = not model.banner.is_empty()
 	_load_check.draft_dirty = _order.dirty
 	_load_check.render()
+	model.file_conflicts.sync(model.selected, model.busy or model.game_root().is_empty(), _order.dirty)
 	_focus_order()
 	if _waiting_for_order and not model.busy:
 		_waiting_for_order = false
@@ -254,6 +260,8 @@ func _focus_order() -> void:
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator"]
 	for control_name: String in names:
+		if control_name == "Play" and _conflicts.is_visible_in_tree():
+			controls.append_array(_conflicts.focus_controls())
 		if control_name == "Play" and _load_check.is_visible_in_tree():
 			for button_name: String in ["RunLoadCheck", "CancelLoadCheck", "LoadCheckDetails"]:
 				var button: Button = _load_check.get_node("%" + button_name) as Button

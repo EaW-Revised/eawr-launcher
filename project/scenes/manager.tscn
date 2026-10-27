@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/manager/manager_screen.gd" id="1"]
 
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/manager/load_order_tree.gd" id="3"]
 
 [ext_resource type="PackedScene" path="res://scenes/load_check.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/file_conflicts.tscn" id="5"]
 
 [node name="Manager" type="VBoxContainer"]
 layout_mode = 2
@@ -368,9 +369,9 @@ dialog_close_on_escape = false
 exclusive = true
 size = Vector2i(560, 140)
 
-[node name="Conflicts" type="Label" parent="ProfilesAndPlay/Details"]
+[node name="Conflicts" parent="ProfilesAndPlay/Details" instance=ExtResource("5")]
+unique_name_in_owner = true
 layout_mode = 2
-text = "Conflicts — coming later"
 
 [node name="Files" type="Label" parent="ProfilesAndPlay/Details"]
 layout_mode = 2

@@ -1,0 +1,104 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/manager/file_conflicts_view.gd" id="1"]
+
+[node name="Conflicts" type="VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("1")
+
+[node name="ConflictStatus" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Filters" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="ConflictLayer" type="OptionButton" parent="Filters"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+clip_text = true
+fit_to_longest_item = false
+tooltip_text = "Layer supplying the winning or losing candidate"
+
+[node name="ConflictRole" type="OptionButton" parent="Filters"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Match this layer as winner, loser, or either"
+
+[node name="ConflictType" type="LineEdit" parent="Filters"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+placeholder_text = "Type (xml)"
+tooltip_text = "Extension, with or without the dot; empty means all types"
+
+[node name="ConflictPath" type="LineEdit" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Search path..."
+tooltip_text = "Path contains this text. Press Enter or Apply filters."
+
+[node name="Options" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="OnlyConflicts" type="CheckBox" parent="Options"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Only conflicts"
+button_pressed = true
+
+[node name="HideIdentical" type="CheckBox" parent="Options"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Hide identical copies"
+
+[node name="Actions" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="ApplyConflicts" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Apply filters"
+
+[node name="RefreshConflicts" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Refresh"
+
+[node name="ConflictsLoadCheck" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Run load check"
+
+[node name="ConflictRows" type="Tree" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+size_flags_vertical = 3
+hide_root = true
+column_titles_visible = true
+select_mode = 1
+
+[node name="ConflictDetails" type="TextEdit" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+editable = false
+wrap_mode = 1
+
+[node name="Paging" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="PreviousConflicts" type="Button" parent="Paging"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Previous"
+
+[node name="NextConflicts" type="Button" parent="Paging"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Next"
