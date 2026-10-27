@@ -76,15 +76,17 @@ func test_collection_url_off_gate_cancel_and_error() -> void:
 
 
 func test_order_missing_rows_service_save_and_sidecar() -> void:
-	var children: Array[Dictionary] = [{"publishedfileid": "333", "sortorder": 2}, {"publishedfileid": "111", "sortorder": 0}, {"publishedfileid": "222", "sortorder": 1}, {"publishedfileid": "111", "sortorder": 3}]
-	var records: Array[Dictionary] = [{"key": "workshop:111", "root": "<fixture>/installed", "state": "installed"}, {"key": "workshop:222", "root": "<fixture>/downloading", "state": "downloading"}]
+	var children: Array[Dictionary] = [{"publishedfileid": "333", "sortorder": 2}, {"publishedfileid": "111", "sortorder": 0}, {"publishedfileid": "222", "sortorder": 1}, {"publishedfileid": "111", "sortorder": 3}, {"publishedfileid": "444", "sortorder": 4}]
+	var records: Array[Dictionary] = [{"key": "workshop:111", "root": "<fixture>/installed", "state": "installed"}, {"key": "workshop:222", "root": "<fixture>/downloading", "state": "downloading"}, {"key": "workshop:444", "root": "<fixture>/outdated", "state": "needs-update"}]
 	var entries: Array[Dictionary] = WorkshopCollectionsView.draft_entries(children, records)
-	check_equal(entries.size(), 3, "duplicates do not produce duplicate service layers")
+	check_equal(entries.size(), 4, "duplicates do not produce duplicate service layers")
 	check_equal(entries[0]["key"], "workshop:111", "collection sort order retained")
 	check_equal(entries[1]["key"], "workshop:222", "downloading member retained in order")
 	check_equal(entries[2]["key"], "workshop:333", "unknown member retained in order")
 	check_equal(entries[1]["root"], "", "unfinished install has no guessed root")
 	check_equal(entries[2]["enabled"], false, "unknown member disabled")
+	check_equal(entries[3]["enabled"], true, "needs-update is installed and available")
+	check_equal(entries[3]["root"], records[2]["root"], "needs-update retains service root")
 	var model: CaptureModel = CaptureModel.new(ModsServiceClient.new(), LayerNames.new(SETTINGS))
 	model.profile_id_factory = func() -> String: return "collection-fixture"
 	model.profile_lists.state.directory = "user://collection-sidecar-" + str(Time.get_ticks_usec())
@@ -93,12 +95,12 @@ func test_order_missing_rows_service_save_and_sidecar() -> void:
 	var params: Dictionary = model.sent[0]["params"]
 	var profile: Dictionary = params["profile"]
 	var layers: Array[Dictionary] = ManagerState.rows(profile["layers"])
-	check_equal(layers.size(), 1, "only discovered installed roots sent to service")
+	check_equal(layers.size(), 2, "only discovered installed roots sent to service")
 	check_equal(layers[0]["root"], records[0]["root"], "root is exactly the service record")
 	model.profile_lists.saved(profile)
 	model.selected = profile
 	var restored: Dictionary = model.profile_lists.state.read(profile)
-	check_equal(ManagerState.rows(restored["layers"]).size(), 3, "unavailable rows survive saved profile reload")
+	check_equal(ManagerState.rows(restored["layers"]).size(), 4, "unavailable rows survive saved profile reload")
 	check(WorkshopCollectionProfile.incomplete(model), "incomplete collection blocks Play")
 	model.profile_lists.state.remove(str(profile["id"]))
 	check(not WorkshopCollectionProfile.incomplete(model), "removing unavailable entries clears draft block")

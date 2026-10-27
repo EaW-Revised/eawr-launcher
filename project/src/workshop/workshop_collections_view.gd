@@ -96,7 +96,7 @@ static func draft_entries(children: Array[Dictionary], records: Array[Dictionary
 		seen[id] = true
 		var key: String = "workshop:" + id
 		var record: Dictionary = ManagerState.object(installed.get(key))
-		var available: bool = str(record.get("state", "")) == "installed" and not str(record.get("root", "")).is_empty()
+		var available: bool = str(record.get("state", "")) in ["installed", "needs-update"] and not str(record.get("root", "")).is_empty()
 		entries.append({"key": key, "root": str(record.get("root", "")) if available else "",
 			"enabled": available, "unmanaged": not available, "collection_missing": not available})
 	return entries
