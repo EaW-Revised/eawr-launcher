@@ -1,7 +1,7 @@
 class_name LayerNames
 extends RefCounted
 ## One display-name rule for layers. Names stay local: only ids ever reach the service.
-## Order: player rename > modinfo name (service) > known-chains > cached Steam title (hook) > "Workshop item <id>".
+## Order: player rename > modinfo name > steamdata title (service) > known-chains > cached Steam title (hook) > "Workshop item <id>".
 
 const SETTINGS_PATH: String = "user://launcher-settings.json"
 const KNOWN_CHAINS_PATH: String = "res://data/known-chains.json"

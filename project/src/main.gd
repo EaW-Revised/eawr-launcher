@@ -4,6 +4,7 @@ extends Control
 ## Command-line arguments (before or after "--"):
 ##   --eawr-mods-service <exe>   path of eawr_mods_service; absent means the "service not found" state
 ##   --eawr-mods-replay <jsonl>  replay a transcript instead of starting the service (tests, demos)
+##   --user-data <folder>       forward this exact user-data folder to the service
 ##   --quit-after-frames <n>     quit with exit code 0 after n frames (headless smoke test)
 
 const WINDOW_TITLE: String = "EAWR Mods"
@@ -43,7 +44,7 @@ func _ready() -> void:
 		_replay_has_manager = replay.has_recorded_method("game.find")
 		_client.start(replay)
 	elif not service_path.is_empty():
-		_client.start(PipeTransport.new(service_path))
+		_client.start(PipeTransport.new(service_path, LauncherArguments.service_arguments(arguments)))
 	else:
 		_show("service not found", "Service not found",
 			"No EAWR mods service was given. Start EAWR Mods from EAWR so it can find the service.")
@@ -116,9 +117,4 @@ func _show(state_word: String, title: String, details: String) -> void:
 static func _parse_arguments() -> Dictionary:
 	var all_arguments: PackedStringArray = OS.get_cmdline_args()
 	all_arguments.append_array(OS.get_cmdline_user_args())
-	var parsed: Dictionary = {}
-	for index: int in all_arguments.size() - 1:
-		var key: String = all_arguments[index]
-		if key.begins_with("--eawr-") or key == "--quit-after-frames":
-			parsed[key] = all_arguments[index + 1]
-	return parsed
+	return LauncherArguments.parse(all_arguments)
