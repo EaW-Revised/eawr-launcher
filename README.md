@@ -245,3 +245,17 @@ paging model with independent cursors and filters in `user://launcher/file-contr
 A load check creates the file index. Save or revert an edited load order before inspecting it; the Files tab
 clears stale rows while the profile is busy or its load check runs. Services older than protocol 1.4 show an
 update note and receive no file-list request. The launcher reads finished service rows and does not scan assets.
+
+## Load-check time and restart state (0.1.10)
+
+With service protocol 1.6, completed load-check summaries and report details show the helper run time in
+milliseconds. Cached reports retain their run duration. The service persists each profile's completed
+fingerprint, so a restart still distinguishes **not run** from **out of date**; an out-of-date report is
+never reused for Play. Corrupt markers act as not run without an error. Older services keep the existing
+session-only state and omit run time; future unknown status values fall back to the available report.
+
+`--user-data <folder>` (or `--user-data=<folder>`) before or after `--` is forwarded to the service as an
+argument vector, preserving spaces and Unicode. With no explicit folder, the service keeps its default.
+A local layer rename takes precedence over the service's modinfo name, then its nested `steamdata.title`,
+reviewed known-chains names, cached Steam titles and finally the Workshop item id. Title fallback needs
+no Steam request. The launcher continues to accept protocol 1.x with min_minor 1.

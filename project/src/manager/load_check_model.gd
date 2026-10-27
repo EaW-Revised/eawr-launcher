@@ -28,6 +28,7 @@ var _cancelled: bool = false
 var _times: Dictionary = {}
 var _seen: Dictionary = {}
 var _cursors: Dictionary = {}
+var _result_state: String = ""
 
 
 func _init(service: ModsServiceClient) -> void:
@@ -48,6 +49,7 @@ func reset() -> void:
 	_seen.erase(profile_id)
 	_times.erase(profile_id)
 	profile_id = ""
+	_result_state = ""
 	report = {}
 	groups.clear()
 	stage = ""
@@ -69,6 +71,7 @@ func select_profile(id: String) -> void:
 	if id != profile_id:
 		_abandon_run()
 	profile_id = id
+	_result_state = ""
 	_cancelled = false
 	_play = false
 	_warning_wait = false
@@ -150,9 +153,11 @@ func status() -> String:
 		return "Load check: %s - %s %s/%s" % [note, stage, done, total]
 	if report.is_empty():
 		return "Load check: " + note
-	return "Load check: %s errors, %s warnings (%s)" % [
+	var duration: String = duration_text()
+	return "Load check: %s errors, %s warnings (%s)%s" % [
 		int(str(report.get("error_count", 0))), int(str(report.get("warning_count", 0))),
-		"cached" if last_run == "cached" else "last run " + last_run]
+		"cached" if last_run == "cached" else "last run " + last_run,
+		" — " + duration if not duration.is_empty() else ""]
 
 
 func _abandon_run() -> void:
@@ -176,7 +181,7 @@ func _abort_query() -> void:
 	_warning_wait = false
 	active = false
 	if report.is_empty():
-		note = "out of date" if _seen.has(profile_id) else "not run"
+		note = _empty_report_note()
 	changed.emit()
 	if was_play:
 		finished.emit(false)
@@ -248,30 +253,38 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		groups = ManagerState.rows(report.get("diagnostics"))
 	else:
 		var params: Dictionary = entry["params"]
+		var state: String = str(result.get("status", ""))
 		if not params.has("cursor"):
+			_result_state = state if ["current", "out_of_date", "not_run"].has(state) else ""
 			report = ManagerState.object(result.get("report"))
 			groups.clear()
-		groups.append_array(ManagerState.rows(ManagerState.object(result.get("report")).get("diagnostics")))
-		if result.get("next_cursor") != null:
-			var cursor: String = str(result["next_cursor"])
-			if _cursors.has(cursor):
-				active = false
-				_play = false
-				_warning_wait = false
-				report = {}
-				note = "The service repeated a load check page cursor."
-				changed.emit()
+		if ["out_of_date", "not_run"].has(state):
+			# Service status wins over a contradictory body, including later pages.
+			_result_state = state
+			report = {}
+			groups.clear()
+		else:
+			groups.append_array(ManagerState.rows(ManagerState.object(result.get("report")).get("diagnostics")))
+			if result.get("next_cursor") != null:
+				var cursor: String = str(result["next_cursor"])
+				if _cursors.has(cursor):
+					active = false
+					_play = false
+					_warning_wait = false
+					report = {}
+					note = "The service repeated a load check page cursor."
+					changed.emit()
+					return
+				_cursors[cursor] = true
+				_send(method, {"profile": profile_id, "cursor": cursor})
 				return
-			_cursors[cursor] = true
-			_send(method, {"profile": profile_id, "cursor": cursor})
-			return
 	active = false
 	if _cancelled:
 		note = "cancelled"
 		_play = false
 		_warning_wait = false
 	elif report.is_empty():
-		note = "out of date" if _seen.has(profile_id) else "not run"
+		note = _empty_report_note()
 		if _play:
 			run()
 			return
@@ -349,3 +362,26 @@ func _download_blocked(include_report: bool = true) -> bool:
 	changed.emit()
 	finished.emit(false)
 	return true
+
+
+func _empty_report_note() -> String:
+	if _result_state == "out_of_date":
+		return "out of date"
+	if _result_state == "not_run":
+		return "not run"
+	return "out of date" if _seen.has(profile_id) else "not run"
+
+
+func duration_text() -> String:
+	var value: Variant = report.get("elapsed_ms")
+	var milliseconds: float = 0.0
+	if value is float:
+		milliseconds = value
+	elif value is int:
+		var integer: int = value
+		milliseconds = float(integer)
+	else:
+		return ""
+	if not is_finite(milliseconds) or milliseconds < 0.0 or milliseconds > 9007199254740991.0 or floorf(milliseconds) != milliseconds:
+		return ""
+	return "%s ms" % int(milliseconds)

@@ -57,6 +57,9 @@ func render() -> void:
 	_code.text = str(check_model.report.get("content_code", ""))
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("Stage reached: " + check_model.stage)
+	var duration: String = check_model.duration_text()
+	if not duration.is_empty():
+		lines.append("Run time: " + duration)
 	lines.append("Space skirmish content code: for this game version. Multiplayer handshake remains authoritative.")
 	lines.append("Requirement checks:")
 	for requirement: Dictionary in ManagerState.rows(check_model.report.get("requirements")):
