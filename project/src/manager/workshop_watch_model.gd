@@ -7,7 +7,8 @@ const INTERVAL: float = 3.0
 var _manager: WeakRef
 var manager: ManagerModel:
 	get:
-		return _manager.get_ref() as ManagerModel
+		var value: Variant = _manager.get_ref()
+		return value if value is ManagerModel else null
 var revision: String = ""
 var elapsed: float = INTERVAL
 var _request: int = -1
