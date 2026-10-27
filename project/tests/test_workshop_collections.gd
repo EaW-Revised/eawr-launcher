@@ -119,9 +119,20 @@ func test_collection_transport_response_shape() -> void:
 	transport.free()
 
 
+func _embedded_screen(model: ManagerModel) -> ManagerScreen:
+	var viewport: SubViewport = SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	viewport.gui_embed_subwindows = true
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	tree.root.get_child(0).add_child(viewport)
+	var screen: ManagerScreen = _screen(model)
+	screen.reparent(viewport)
+	return screen
+
+
 func test_collection_dialog_preview_and_setting_gate() -> void:
 	var model: ManagerModel = _open([])
-	var screen: ManagerScreen = _screen(model)
+	var screen: ManagerScreen = _embedded_screen(model)
 	var fake: FakeTransport = FakeTransport.new()
 	var lookup: WorkshopLookup = _lookup(fake)
 	var view: WorkshopCollectionsView = WorkshopCollectionsView.new()
@@ -139,14 +150,14 @@ func test_collection_dialog_preview_and_setting_gate() -> void:
 	lookup.set_enabled(false)
 	check(dialog.get_ok_button().disabled, "off disables dialog confirmation")
 	check((screen.get_node("%ImportCollection") as Button).disabled, "off disables collection action")
-	screen.free()
+	screen.get_parent().free()
 	fake.free()
 	_finish(model)
 
 
 func test_unavailable_and_malformed_collections_show_clear_note() -> void:
 	var model: ManagerModel = _open([])
-	var screen: ManagerScreen = _screen(model)
+	var screen: ManagerScreen = _embedded_screen(model)
 	var fake: FakeTransport = FakeTransport.new()
 	var lookup: WorkshopLookup = _lookup(fake)
 	var view: WorkshopCollectionsView = WorkshopCollectionsView.new()
@@ -166,6 +177,6 @@ func test_unavailable_and_malformed_collections_show_clear_note() -> void:
 		check_contains(preview.text, "No profile was changed", "failure does not alter profiles")
 		check(dialog.get_ok_button().disabled, "bad collection cannot be saved")
 		check(not view._waiting, "bad reply clears pending state for retry")
-	screen.free()
+	screen.get_parent().free()
 	fake.free()
 	_finish(model)
