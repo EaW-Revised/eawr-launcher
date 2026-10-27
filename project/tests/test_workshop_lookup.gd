@@ -75,13 +75,14 @@ func test_cache_write_read_expiry_refresh_and_plain_title_order() -> void:
 	fake.free()
 
 
-func test_local_names_skip_request_and_off_ignores_late_reply() -> void:
+func test_local_names_fetch_update_times_and_off_ignores_late_reply() -> void:
 	var lookup: WorkshopLookup = _fresh()
 	var fake: FakeTransport = lookup._transport as FakeTransport
 	var names: LayerNames = _names_for_test()
 	var records: Array[Dictionary] = [{"key": "workshop:1770851727"}, {"key": "workshop:456", "name": "Modinfo"}, {"key": "mods:local"}]
 	lookup.lookup(records, names)
-	check(fake.requests.is_empty(), "known-chain, modinfo and local rows need no network")
+	check_equal(fake.requests[0], PackedStringArray(["1770851727", "456"]), "named Workshop rows also need update timestamps; local rows never reach transport")
+	fake.completed.emit(true, ManagerState.rows([]))
 	lookup.lookup(_rows(), names)
 	lookup.set_enabled(false)
 	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 1, "title": "Late"}]))

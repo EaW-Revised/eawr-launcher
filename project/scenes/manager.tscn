@@ -21,6 +21,11 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
+[node name="ImportCollection" type="Button" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Import Workshop collection"
+
 [node name="BrowseWorkshop" type="Button" parent="TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -466,3 +471,37 @@ text = "Add separator"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Remove separator"
+
+[node name="CollectionDialog" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Import Workshop collection"
+size = Vector2i(640, 480)
+ok_button_text = "Save profile draft"
+
+[node name="Content" type="VBoxContainer" parent="CollectionDialog"]
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 628.0
+offset_bottom = 420.0
+
+[node name="CollectionURL" type="LineEdit" parent="CollectionDialog/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Steam collection URL or id"
+
+[node name="FetchCollection" type="Button" parent="CollectionDialog/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Look up collection"
+
+[node name="CollectionName" type="LineEdit" parent="CollectionDialog/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Profile name"
+
+[node name="CollectionPreview" type="TextEdit" parent="CollectionDialog/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+editable = false
+wrap_mode = 1

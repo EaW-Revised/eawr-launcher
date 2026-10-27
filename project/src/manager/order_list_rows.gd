@@ -50,6 +50,10 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_checked(1, enabled)
 		row.set_text(2, editor.model.names.display(key, str(info.get("name", ""))))
 		row.set_text(3, "unmanaged, not loaded" if unmanaged else str(info.get("state", "unknown")))
+		if layers[index].get("collection_missing", false) == true:
+			row.set_text(3, "Collection member: not installed / unknown")
+		if editor.model.workshop_updates.get(key, false) == true:
+			row.set_text(3, row.get_text(3) + " • Update available")
 		row.set_text(4, str(info.get("version", "")))
 		row.set_text(5, str(info.get("updated", info.get("time_updated", ""))))
 		row.set_metadata(0, index)

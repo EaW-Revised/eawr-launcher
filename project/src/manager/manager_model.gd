@@ -139,7 +139,7 @@ func can_request_play() -> bool:
 func _play_available() -> bool:
 	return client.state == ModsServiceClient.State.READY and loaded and not busy \
 		and not selected.is_empty() and not game_root().is_empty() \
-		and selected_status == "ok"
+		and selected_status == "ok" and not WorkshopCollectionProfile.incomplete(self)
 
 func game_root() -> String:
 	var root: Variant = game.get("root")

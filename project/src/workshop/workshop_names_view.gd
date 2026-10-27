@@ -8,6 +8,7 @@ var _toggle: CheckBox
 var _note: AcceptDialog
 var _status: Label
 var _refresh: Button
+var _collections: WorkshopCollectionsView
 
 
 func bind(model: ManagerModel, screen: ManagerScreen, transport: WorkshopTransport = null, settings_path: String = LayerNames.SETTINGS_PATH, cache_path: String = WorkshopLookup.CACHE_PATH) -> void:
@@ -28,6 +29,9 @@ func bind(model: ManagerModel, screen: ManagerScreen, transport: WorkshopTranspo
 	_note.custom_action.connect(func(_action: String) -> void:
 		if _save(false, true):
 			_note.hide())
+	_collections = WorkshopCollectionsView.new()
+	add_child(_collections)
+	_collections.bind(model, screen, lookup)
 	lookup.changed.connect(_updated)
 	model.changed.connect(_discover)
 	_updated()
@@ -50,9 +54,20 @@ func _updated() -> void:
 	_refresh.disabled = not lookup.enabled
 	_status.text = "Names could not be looked up." if lookup.failed else ""
 	_model.names.cached_titles = lookup.titles()
+	_model.workshop_updates.clear()
+	for record: Dictionary in _model.records:
+		if lookup.update_available(record):
+			_model.workshop_updates[str(record.get("key", ""))] = true
 	_model.changed.emit()
 
 
 func _discover() -> void:
 	if _model.discovery_complete:
+		var updates: Dictionary = {}
+		for record: Dictionary in _model.records:
+			if lookup.update_available(record):
+				updates[str(record.get("key", ""))] = true
+		if updates != _model.workshop_updates:
+			_model.workshop_updates = updates
+			_model.changed.emit()
 		lookup.lookup(_model.records, _model.names)

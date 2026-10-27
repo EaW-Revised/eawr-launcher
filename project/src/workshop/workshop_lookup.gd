@@ -3,6 +3,7 @@ extends RefCounted
 ## Seven-day persisted titles remain usable offline, including stale entries after a failed refresh.
 
 signal changed()
+signal collection_ready(success: bool, children: Array[Dictionary])
 
 const CACHE_PATH: String = "user://mods/workshop-cache.json"
 const MAX_AGE: int = 7 * 24 * 60 * 60
@@ -15,6 +16,7 @@ var _cache_path: String
 var _cache: Dictionary = {}
 var _attempted: Dictionary = {}
 var _pending: PackedStringArray = []
+var _collection_id: String = ""
 var _transport: WorkshopTransport
 
 
@@ -27,6 +29,7 @@ func _init(transport: WorkshopTransport, settings_path: String = LayerNames.SETT
 	noted = settings.get("steam_name_note_seen", false) == true
 	_cache = _read(_cache_path)
 	_transport.completed.connect(_completed)
+	_transport.collection_completed.connect(_collection_completed)
 
 
 func titles() -> Dictionary:
@@ -51,13 +54,16 @@ func set_enabled(value: bool, acknowledge: bool = false) -> bool:
 		for id: String in _pending:
 			_attempted.erase(id)
 		_pending.clear()
+		if not _collection_id.is_empty():
+			_collection_id = ""
+			collection_ready.emit(false, ManagerState.rows([]))
 		failed = false
 	changed.emit()
 	return true
 
 
-func lookup(records: Array[Dictionary], names: LayerNames, refresh: bool = false) -> void:
-	if not enabled or not _pending.is_empty():
+func lookup(records: Array[Dictionary], _names: LayerNames, refresh: bool = false) -> void:
+	if not enabled or not _pending.is_empty() or not _collection_id.is_empty():
 		return
 	if refresh:
 		_attempted.clear()
@@ -67,7 +73,7 @@ func lookup(records: Array[Dictionary], names: LayerNames, refresh: bool = false
 	for record: Dictionary in records:
 		var key: String = str(record.get("key", ""))
 		var id: String = LayerNames.workshop_id(key)
-		if id.is_empty() or names.has_local_name(key, str(record.get("name", ""))) or _attempted.has(id) or ids.has(id):
+		if id.is_empty() or _attempted.has(id) or ids.has(id):
 			continue
 		var entry: Dictionary = ManagerState.object(_cache.get(id))
 		var fetched: int = int(str(entry.get("fetched_at", 0)))
@@ -123,3 +129,42 @@ static func _write(path: String, document: Dictionary) -> bool:
 	file.store_string(JSON.stringify(document, "\t"))
 	file.close()
 	return DirAccess.rename_absolute(path + ".tmp", path) == OK
+
+
+func update_available(record: Dictionary) -> bool:
+	var id: String = LayerNames.workshop_id(str(record.get("key", "")))
+	var local: int = int(str(ManagerState.object(record.get("fingerprint")).get("time_updated", 0)))
+	var remote: int = int(str(ManagerState.object(_cache.get(id)).get("time_updated", 0)))
+	return not id.is_empty() and local > 0 and remote > local
+
+
+func import_collection(value: String) -> bool:
+	var id: String = collection_id(value)
+	if not enabled or id.is_empty() or not _pending.is_empty() or not _collection_id.is_empty():
+		return false
+	_collection_id = id
+	_transport.request_collection(id)
+	return true
+
+
+static func collection_id(value: String) -> String:
+	var text: String = value.strip_edges()
+	var pattern: RegEx = RegEx.new()
+	pattern.compile("^(?:https://steamcommunity[.]com/(?:sharedfiles|workshop)/filedetails/\\?id=)?([0-9]+)(?:&[^\\s]*)?$")
+	var found: RegExMatch = pattern.search(text)
+	if found == null:
+		return ""
+	var id: String = found.get_string(1)
+	return id if id.length() <= 20 and not id.lstrip("0").is_empty() else ""
+
+
+func _collection_completed(success: bool, details: Array[Dictionary]) -> void:
+	if not enabled or _collection_id.is_empty():
+		return
+	var id: String = _collection_id
+	_collection_id = ""
+	for detail: Dictionary in details:
+		if success and str(detail.get("publishedfileid", "")) == id and int(str(detail.get("result", 0))) == 1 and detail.get("children") is Array:
+			collection_ready.emit(true, ManagerState.rows(detail["children"]))
+			return
+	collection_ready.emit(false, ManagerState.rows([]))

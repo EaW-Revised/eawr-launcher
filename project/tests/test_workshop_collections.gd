@@ -1,0 +1,117 @@
+extends ManagerTestCase
+## Synthetic transport and service intents only; no Steam or installed mod files.
+
+const SETTINGS: String = "user://test-collections-settings.json"
+const CACHE: String = "user://test-collections-cache.json"
+
+class FakeTransport extends WorkshopTransport:
+	var collections: PackedStringArray = []
+	var items: Array[PackedStringArray] = []
+	func request_collection(id: String) -> void:
+		collections.append(id)
+
+	func request(ids: PackedStringArray) -> void:
+		items.append(ids)
+
+	func cancel() -> void:
+		pass
+
+class CaptureModel extends ManagerModel:
+	var sent: Array[Dictionary] = []
+
+	func _send(method: String, params: Dictionary = {}) -> void:
+		sent.append({"method": method, "params": params})
+
+
+func _lookup(fake: FakeTransport) -> WorkshopLookup:
+	DirAccess.remove_absolute(SETTINGS)
+	DirAccess.remove_absolute(CACHE)
+	return WorkshopLookup.new(fake, SETTINGS, CACHE)
+
+
+func test_update_time_comparison_and_unknown_local_time() -> void:
+	var fake: FakeTransport = FakeTransport.new()
+	var lookup: WorkshopLookup = _lookup(fake)
+	var record: Dictionary = {"key": "workshop:123", "name": "Named locally", "fingerprint": {"time_updated": 100}}
+	lookup.lookup(ManagerState.rows([record]), LayerNames.new(SETTINGS))
+	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 1, "title": "Title", "time_updated": 101}]))
+	check(lookup.update_available(record), "newer cached Steam timestamp marks named layer")
+	record["fingerprint"] = {"time_updated": 101}
+	check(not lookup.update_available(record), "equal timestamp is current")
+	record["fingerprint"] = {"time_updated": 102}
+	check(not lookup.update_available(record), "newer local install is current")
+	record.erase("fingerprint")
+	check(not lookup.update_available(record), "missing install time never guesses an update")
+	var restart: WorkshopLookup = WorkshopLookup.new(fake, SETTINGS, CACHE)
+	check(restart.update_available({"key": "workshop:123", "fingerprint": {"time_updated": 100}}), "persisted metadata works offline")
+	fake.free()
+
+
+func test_collection_url_off_gate_cancel_and_error() -> void:
+	var fake: FakeTransport = FakeTransport.new()
+	var lookup: WorkshopLookup = _lookup(fake)
+	var replies: Array[Dictionary] = []
+	lookup.collection_ready.connect(func(success: bool, children: Array[Dictionary]) -> void:
+		replies.append({"success": success, "children": children}))
+	check_equal(WorkshopLookup.collection_id("https://steamcommunity.com/sharedfiles/filedetails/?id=123&x=y"), "123", "Steam URL accepted")
+	for value: String in ["", "0", "-1", "123/evil", "https://elsewhere.invalid/?id=123", "123456789012345678901"]:
+		check_equal(WorkshopLookup.collection_id(value), "", "invalid collection rejected")
+	lookup.set_enabled(false)
+	check(not lookup.import_collection("123"), "off blocks collection lookup")
+	check(fake.collections.is_empty(), "off sends nothing")
+	lookup.set_enabled(true)
+	check(lookup.import_collection("123"), "request accepted")
+	check(not lookup.import_collection("456"), "second request blocked while pending")
+	lookup.lookup(ManagerState.rows([{"key": "workshop:456"}]), LayerNames.new(SETTINGS))
+	check(fake.items.is_empty(), "item lookup cannot collide with collection transport")
+	lookup.set_enabled(false)
+	fake.collection_completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 1, "children": []}]))
+	check_equal(replies.size(), 1, "off cancels and ignores late result")
+	check_equal(replies[0]["success"], false, "cancel reported")
+	lookup.set_enabled(true)
+	lookup.import_collection("123")
+	fake.collection_completed.emit(false, ManagerState.rows([]))
+	check_equal(replies[-1]["success"], false, "network failure is recoverable")
+	fake.free()
+
+
+func test_order_missing_rows_service_save_and_sidecar() -> void:
+	var children: Array[Dictionary] = [{"publishedfileid": "333", "sortorder": 2}, {"publishedfileid": "111", "sortorder": 0}, {"publishedfileid": "222", "sortorder": 1}, {"publishedfileid": "111", "sortorder": 3}]
+	var records: Array[Dictionary] = [{"key": "workshop:111", "root": "<fixture>/installed", "state": "installed"}, {"key": "workshop:222", "root": "<fixture>/downloading", "state": "downloading"}]
+	var entries: Array[Dictionary] = WorkshopCollectionsView.draft_entries(children, records)
+	check_equal(entries.size(), 3, "duplicates do not produce duplicate service layers")
+	check_equal(entries[0]["key"], "workshop:111", "collection sort order retained")
+	check_equal(entries[1]["key"], "workshop:222", "downloading member retained in order")
+	check_equal(entries[2]["key"], "workshop:333", "unknown member retained in order")
+	check_equal(entries[1]["root"], "", "unfinished install has no guessed root")
+	check_equal(entries[2]["enabled"], false, "unknown member disabled")
+	var model: CaptureModel = CaptureModel.new(ModsServiceClient.new(), LayerNames.new(SETTINGS))
+	model.profile_id_factory = func() -> String: return "collection-fixture"
+	model.profile_lists.state.directory = "user://collection-sidecar-" + str(Time.get_ticks_usec())
+	WorkshopCollectionProfile.save(model, "My collection", entries)
+	check_equal(model.sent[0]["method"], "profile.save", "existing service save owns profile persistence")
+	var params: Dictionary = model.sent[0]["params"]
+	var profile: Dictionary = params["profile"]
+	var layers: Array[Dictionary] = ManagerState.rows(profile["layers"])
+	check_equal(layers.size(), 1, "only discovered installed roots sent to service")
+	check_equal(layers[0]["root"], records[0]["root"], "root is exactly the service record")
+	model.profile_lists.saved(profile)
+	model.selected = profile
+	var restored: Dictionary = model.profile_lists.state.read(profile)
+	check_equal(ManagerState.rows(restored["layers"]).size(), 3, "unavailable rows survive saved profile reload")
+	check(WorkshopCollectionProfile.incomplete(model), "incomplete collection blocks Play")
+	model.profile_lists.state.remove(str(profile["id"]))
+	check(not WorkshopCollectionProfile.incomplete(model), "removing unavailable entries clears draft block")
+
+
+func test_collection_transport_response_shape() -> void:
+	var transport: WorkshopTransport = WorkshopTransport.new()
+	var replies: Array[Dictionary] = []
+	transport.collection_completed.connect(func(success: bool, details: Array[Dictionary]) -> void:
+		replies.append({"success": success, "details": details}))
+	transport._kind = "collection"
+	transport._finished(0, 200, [], JSON.stringify({"response": {"collectiondetails": [{"publishedfileid": "123", "result": 1, "children": []}]}}).to_utf8_buffer())
+	check_equal(replies[0]["success"], true, "collection response is delivered separately from item metadata")
+	transport._finished(0, 200, [], "invalid".to_utf8_buffer())
+	check_equal(replies[-1]["success"], false, "malformed Steam response fails safely")
+	transport.free()
