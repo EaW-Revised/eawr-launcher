@@ -6,7 +6,9 @@ signal changed()
 signal play_requested(profile: Dictionary, game_root: String)
 signal unchecked_play_requested(profile: Dictionary)
 
+var profile_lists: ManagerProfileLists = ManagerProfileLists.new()
 var load_check: LoadCheckModel
+var workshop_watch: WorkshopWatchModel
 var file_conflicts: FileConflictsModel
 var client: ModsServiceClient
 var names: LayerNames
@@ -75,3 +77,41 @@ func reset_layer_name(key: String) -> void:
 	if not names.reset(key):
 		banner = "The layer name could not be reset in the launcher settings."
 	changed.emit()
+
+
+func can_play() -> bool:
+	return _play_available() and selected_launchable
+
+func can_request_play() -> bool:
+	return _play_available() and (selected_launchable or order_check.unchecked)
+
+func _play_available() -> bool:
+	return client.state == ModsServiceClient.State.READY and loaded and not busy \
+		and not selected.is_empty() and not game_root().is_empty() \
+		and selected_status == "ok" and download_note().is_empty() and not WorkshopCollectionProfile.incomplete(self)
+
+func game_root() -> String:
+	var root: Variant = game.get("root")
+	return root if root is String else ""
+
+
+func download_note() -> String:
+	for layer: Dictionary in rows(selected.get("layers")):
+		if layer.get("enabled", true) != true or layer.get("unmanaged", false) == true:
+			continue
+		var key: String = str(layer.get("key", ""))
+		for record: Dictionary in records + layer_rows:
+			if str(record.get("key", "")) == key:
+				if str(record.get("state", "")) == "downloading":
+					return "Steam is downloading %s. Wait for Steam to finish before Play." % label_for_key(key)
+				break
+	return ""
+
+
+func refuse_download() -> bool:
+	var message: String = download_note()
+	if message.is_empty():
+		return false
+	banner = message
+	changed.emit()
+	return true

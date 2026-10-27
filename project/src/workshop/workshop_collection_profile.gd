@@ -3,7 +3,7 @@ extends RefCounted
 ## Save installed roots through the service; retain unavailable rows in the existing manager sidecar.
 
 
-static func incomplete(model: ManagerModel) -> bool:
+static func incomplete(model: ManagerState) -> bool:
 	for entry: Dictionary in ManagerState.rows(model.profile_lists.state.read(model.selected).get("layers")):
 		if entry.get("collection_missing", false) == true:
 			return true

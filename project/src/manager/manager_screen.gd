@@ -118,8 +118,7 @@ func render() -> void:
 		" - Working..." if model.busy else ""]
 	if not model.discovery_complete:
 		_counts.text = "All installed: discovering..." if model.client.state == ModsServiceClient.State.READY else "All installed: unknown"
-	_banner.text = model.banner
-	_banner.visible = not model.banner.is_empty()
+	_render_banner()
 	_render_warnings()
 	_first.visible = model.loaded and model.first_run
 	_main.visible = model.loaded and not model.first_run
@@ -146,8 +145,7 @@ func render() -> void:
 	if model.load_check.active and not _checking:
 		(%Details as TabContainer).current_tab = 1
 	_checking = model.load_check.active
-	_banner.text = model.banner
-	_banner.visible = not model.banner.is_empty()
+	_render_banner()
 	_load_check.draft_dirty = _order.dirty
 	_load_check.render()
 	model.file_conflicts.sync(model.selected, model.busy or model.game_root().is_empty(), _order.dirty)
@@ -337,3 +335,14 @@ func _continue_order(save: bool) -> void:
 func _confirm_delete() -> void:
 	_delete.dialog_text = "Delete profile '%s'? Installed mods are kept." % str(model.selected.get("name", ""))
 	_delete.popup_centered()
+
+
+func _render_banner() -> void:
+	var downloading: String = model.download_note()
+	_banner.text = model.banner
+	if not downloading.is_empty():
+		if _banner.text != downloading:
+			_banner.text += ("\n" if not _banner.text.is_empty() else "") + downloading
+		_unchecked.hide()
+		_unchecked_profile = {}
+	_banner.visible = not _banner.text.is_empty()

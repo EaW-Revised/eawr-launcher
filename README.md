@@ -217,3 +217,16 @@ Completing a check, saving/reverting the order or refreshing the profile refresh
 services show an Update the game message in this tab; the rest of the launcher retains its protocol minimum
 minor 1. This view is informational and does not edit or hide files. Large-file streaming hashes and cheaper
 service cache validation per page remain service follow-ups.
+
+## Automatic Workshop refresh (0.1.8)
+
+With service protocol 1.5, the open manager checks Steam's local Workshop metadata every three seconds while its
+window is visible or focused. A new or changed item refreshes discovery automatically; the selected profile,
+selected layers and unsaved order remain in place. The service checks ACF size/mtime and immediate item folders,
+not mod assets. An inaccessible Steam library leaves the previous rows in place until a later complete check.
+Older services keep the manual Refresh button without polling or an error.
+
+Layers say **Steam is downloading** while Steam has not finished an item, and **Steam lists an update** when
+Steam reports a newer version that is not downloading. A profile containing a downloading item cannot Play;
+there is no Play anyway option for that state. Wait for Steam to finish. Steam remains the downloader, and these
+local checks work independently of the online Workshop title/collection setting.

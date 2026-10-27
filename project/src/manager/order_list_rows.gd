@@ -7,7 +7,7 @@ var by_key: Dictionary = {}
 
 func render(editor: LoadOrderEditor) -> void:
 	by_key.clear()
-	for record: Dictionary in editor.model.records + editor.model.layer_rows:
+	for record: Dictionary in editor.model.layer_rows + editor.model.records:
 		var key: String = str(record.get("key", ""))
 		var info: Dictionary = ManagerState.object(by_key.get(key))
 		info.merge(record, true)
@@ -49,7 +49,7 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_editable(1, editable)
 		row.set_checked(1, enabled)
 		row.set_text(2, editor.model.names.display(key, str(info.get("name", ""))))
-		row.set_text(3, "unmanaged, not loaded" if unmanaged else str(info.get("state", "unknown")))
+		row.set_text(3, "unmanaged, not loaded" if unmanaged else _state_text(str(info.get("state", "unknown"))))
 		if layers[index].get("collection_missing", false) == true:
 			row.set_text(3, "Collection member: not installed / unknown")
 		if editor.model.workshop_updates.get(key, false) == true:
@@ -83,3 +83,11 @@ static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -
 		return
 	row.set_text(3, row.get_text(3) + " | " + FileConflictsModel.flags(totals))
 	row.set_tooltip_text(3, FileConflictsModel.counts_text(totals))
+
+
+static func _state_text(state: String) -> String:
+	if state == "downloading":
+		return "Steam is downloading"
+	if state == "needs-update":
+		return "Steam lists an update"
+	return state

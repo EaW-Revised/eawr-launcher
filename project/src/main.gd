@@ -49,8 +49,10 @@ func _ready() -> void:
 			"No EAWR mods service was given. Start EAWR Mods from EAWR so it can find the service.")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_client.poll()
+	if not _replaying and _model != null:
+		_model.workshop_watch.tick(delta, get_window().visible or get_window().has_focus())
 	PipeTransport.reap_exited()
 	_frames += 1
 	if _quit_after_frames >= 0 and _frames >= _quit_after_frames:
@@ -94,6 +96,8 @@ func _show_hello(result: Dictionary) -> void:
 
 
 func _play(profile: Dictionary, game_root: String) -> void:
+	if _model.refuse_download():
+		return
 	if not _launcher.play(profile, game_root):
 		_model.show_error(_launcher.error_message)
 	elif _launcher.should_quit:
