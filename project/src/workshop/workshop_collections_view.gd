@@ -23,12 +23,7 @@ func bind(model: ManagerModel, screen: ManagerScreen, lookup: WorkshopLookup) ->
 	_preview = screen.get_node("%CollectionPreview") as TextEdit
 	_fetch = screen.get_node("%FetchCollection") as Button
 	_button = screen.get_node("%ImportCollection") as Button
-	_button.pressed.connect(func() -> void:
-		_entries.clear()
-		_name.text = "Workshop collection"
-		_preview.text = "Paste a collection URL or id. Members stay in collection order; unavailable members are kept as disabled draft rows."
-		_dialog.popup_centered()
-		_render())
+	_button.pressed.connect(func() -> void: screen._guard(_open))
 	_fetch.pressed.connect(_request)
 	_url.text_changed.connect(func(_text: String) -> void:
 		_entries.clear()
@@ -40,6 +35,14 @@ func bind(model: ManagerModel, screen: ManagerScreen, lookup: WorkshopLookup) ->
 	_lookup.collection_ready.connect(_received)
 	_lookup.changed.connect(_render)
 	_model.changed.connect(_render)
+	_render()
+
+
+func _open() -> void:
+	_entries.clear()
+	_name.text = "Workshop collection"
+	_preview.text = "Paste a collection URL or id. Members stay in collection order; unavailable members are kept as disabled draft rows."
+	_dialog.popup_centered()
 	_render()
 
 

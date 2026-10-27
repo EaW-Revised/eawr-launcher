@@ -115,3 +115,28 @@ func test_collection_transport_response_shape() -> void:
 	transport._finished(0, 200, [], "invalid".to_utf8_buffer())
 	check_equal(replies[-1]["success"], false, "malformed Steam response fails safely")
 	transport.free()
+
+
+func test_collection_dialog_preview_and_setting_gate() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	var fake: FakeTransport = FakeTransport.new()
+	var lookup: WorkshopLookup = _lookup(fake)
+	var view: WorkshopCollectionsView = WorkshopCollectionsView.new()
+	screen.add_child(view)
+	view.bind(model, screen, lookup)
+	(screen.get_node("%ImportCollection") as Button).pressed.emit()
+	var dialog: ConfirmationDialog = screen.get_node("%CollectionDialog") as ConfirmationDialog
+	check(dialog.visible, "collection import opens a preview dialog")
+	(screen.get_node("%CollectionURL") as LineEdit).text = "123"
+	(screen.get_node("%FetchCollection") as Button).pressed.emit()
+	check_equal(fake.collections, PackedStringArray(["123"]), "dialog uses shared transport seam")
+	fake.collection_completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 1, "children": [{"publishedfileid": "456", "sortorder": 0}]}]))
+	check_contains((screen.get_node("%CollectionPreview") as TextEdit).text, "not installed / unknown", "unknown member is listed explicitly")
+	check(not dialog.get_ok_button().disabled, "preview enables saving a draft with missing rows")
+	lookup.set_enabled(false)
+	check(dialog.get_ok_button().disabled, "off disables dialog confirmation")
+	check((screen.get_node("%ImportCollection") as Button).disabled, "off disables collection action")
+	screen.free()
+	fake.free()
+	_finish(model)
