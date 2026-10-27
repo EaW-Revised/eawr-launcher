@@ -259,3 +259,7 @@ argument vector, preserving spaces and Unicode. With no explicit folder, the ser
 A local layer rename takes precedence over the service's modinfo name, then its nested `steamdata.title`,
 reviewed known-chains names, cached Steam titles and finally the Workshop item id. Title fallback needs
 no Steam request. The launcher continues to accept protocol 1.x with min_minor 1.
+
+## 0.1.11
+
+Workshop titles: fixed the lookup request (format string).

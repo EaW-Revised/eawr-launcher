@@ -12,10 +12,14 @@ var _http: HTTPRequest
 
 
 func request(ids: PackedStringArray) -> void:
+	_send(ENDPOINT, _item_fields(ids), "items")
+
+
+static func _item_fields(ids: PackedStringArray) -> PackedStringArray:
 	var fields: PackedStringArray = ["itemcount=" + str(ids.size())]
 	for index: int in ids.size():
-		fields.append("publishedfileids%5B%d%5D=%s" % [index, ids[index].uri_encode()])
-	_send(ENDPOINT, fields, "items")
+		fields.append("publishedfileids%5B" + str(index) + "%5D=" + ids[index].uri_encode())
+	return fields
 
 
 func request_collection(id: String) -> void:

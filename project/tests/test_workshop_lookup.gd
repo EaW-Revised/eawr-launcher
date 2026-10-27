@@ -191,3 +191,8 @@ func test_off_at_view_startup_and_profile_switch_and_note_seen_on_second_bind() 
 			check_equal(fake.requests.size(), 0, "off blocks transport through profile switch callbacks")
 		screen.free()
 	_finish(model)
+
+
+func test_item_request_body_encodes_two_ids() -> void:
+	var fields: PackedStringArray = WorkshopTransport._item_fields(PackedStringArray(["123", "a b"]))
+	check_equal("&".join(fields), "itemcount=2&publishedfileids%5B0%5D=123&publishedfileids%5B1%5D=a%20b", "item request body")
