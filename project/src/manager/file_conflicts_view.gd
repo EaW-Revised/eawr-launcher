@@ -2,6 +2,8 @@ class_name FileConflictsView
 extends VBoxContainer
 ## Informational file table; filters and cursors are sent unchanged to the service.
 
+@export var contributions: bool = false
+
 var model: ManagerModel
 var files: FileConflictsModel
 var _controls_key: String = ""
@@ -26,7 +28,7 @@ var _row_items: Array[Dictionary] = []
 
 func bind(state: ManagerModel) -> void:
 	model = state
-	files = model.file_conflicts
+	files = model.file_contributions if contributions else model.file_conflicts
 	files.changed.connect(render)
 	_apply.pressed.connect(_apply_filters)
 	_type.text_submitted.connect(func(_value: String) -> void: _apply_filters())
@@ -39,9 +41,15 @@ func bind(state: ManagerModel) -> void:
 			model.load_check.run())
 	_table.columns = 4
 	var titles: Array[String] = ["Path", "Winner", "Losers / also in", "Identical"]
+	if contributions:
+		titles = ["Path", "Contribution", "Winner when overridden", "Source"]
+	_role.visible = not contributions
+	_only.visible = not contributions
+	_identical.visible = not contributions
+	_layer.tooltip_text = "Layer whose files are listed" if contributions else _layer.tooltip_text
 	for column: int in titles.size():
 		_table.set_column_title(column, titles[column])
-		_table.set_column_expand(column, column != 3)
+		_table.set_column_expand(column, column != 1 if contributions else column != 3)
 		_table.set_column_custom_minimum_width(column, 220 if column == 0 else 90)
 	_table.item_selected.connect(_show_details)
 	_role.add_item("Either")
@@ -75,6 +83,9 @@ func render() -> void:
 		row.set_metadata(0, index)
 		row.set_text(0, str(item.get("path", "")))
 		row.set_tooltip_text(0, str(item.get("path", "")))
+		if contributions:
+			_contribution_row(row, item)
+			continue
 		row.set_text(1, _candidate_label(ManagerState.object(item.get("winner"))))
 		var losers: PackedStringArray = PackedStringArray()
 		var candidates: Array[Dictionary] = ManagerState.rows(item.get("candidates"))
@@ -104,8 +115,9 @@ func _sync_controls() -> void:
 	_layer_key = layer_key
 	var selected: String = str(files.filters.get("layer", ""))
 	_layer.clear()
-	_layer.add_item("Any layer")
-	_layer.set_item_metadata(0, "")
+	if not contributions:
+		_layer.add_item("Any layer")
+		_layer.set_item_metadata(0, "")
 	var keys: PackedStringArray = PackedStringArray()
 	for info: Dictionary in files.layers:
 		keys.append(str(info.get("key", "")))
@@ -130,6 +142,20 @@ func _apply_filters() -> void:
 	files.apply_filters({"layer": str(_layer.get_item_metadata(_layer.selected)), "role": roles[_role.selected],
 		"type": _type.text.strip_edges(), "path": _path.text, "conflicts_only": _only.button_pressed,
 		"hide_identical": _identical.button_pressed})
+
+
+func _contribution_row(row: TreeItem, item: Dictionary) -> void:
+	var key: String = str(files.filters.get("layer", ""))
+	for candidate: Dictionary in ManagerState.rows(item.get("candidates")):
+		if str(candidate.get("layer", "")) != key:
+			continue
+		var role: String = str(candidate.get("role", ""))
+		row.set_text(1, role)
+		if role == "lose":
+			row.set_text(2, _candidate_label(ManagerState.object(item.get("winner"))))
+		row.set_text(3, _candidate_label(candidate))
+		row.set_tooltip_text(3, _candidate_label(candidate))
+		return
 
 
 func _layer_name(key: String) -> String:
@@ -164,6 +190,9 @@ func _show_details() -> void:
 
 func focus_controls() -> Array[Control]:
 	var controls: Array[Control] = [_layer, _role, _type, _path, _only, _identical, _apply, _refresh, _table, _details, _previous, _next]
+	if contributions:
+		for control: Control in [_role, _only, _identical]:
+			controls.erase(control)
 	if _run.visible:
 		controls.append(_run)
 	return controls

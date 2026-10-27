@@ -10,6 +10,7 @@ var profile_lists: ManagerProfileLists = ManagerProfileLists.new()
 var load_check: LoadCheckModel
 var workshop_watch: WorkshopWatchModel
 var file_conflicts: FileConflictsModel
+var file_contributions: FileConflictsModel
 var client: ModsServiceClient
 var names: LayerNames
 var game: Dictionary = {}
