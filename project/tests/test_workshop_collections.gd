@@ -140,3 +140,30 @@ func test_collection_dialog_preview_and_setting_gate() -> void:
 	screen.free()
 	fake.free()
 	_finish(model)
+
+
+func test_unavailable_and_malformed_collections_show_clear_note() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	var fake: FakeTransport = FakeTransport.new()
+	var lookup: WorkshopLookup = _lookup(fake)
+	var view: WorkshopCollectionsView = WorkshopCollectionsView.new()
+	screen.add_child(view)
+	view.bind(model, screen, lookup)
+	(screen.get_node("%ImportCollection") as Button).pressed.emit()
+	(screen.get_node("%CollectionURL") as LineEdit).text = "123"
+	var dialog: ConfirmationDialog = screen.get_node("%CollectionDialog") as ConfirmationDialog
+	var preview: TextEdit = screen.get_node("%CollectionPreview") as TextEdit
+	var replies: Array[Dictionary] = [
+		{"publishedfileid": "123", "result": 9, "children": []},
+		{"publishedfileid": "123", "result": 1, "children": {"not": "an array"}}]
+	for reply: Dictionary in replies:
+		(screen.get_node("%FetchCollection") as Button).pressed.emit()
+		fake.collection_completed.emit(true, ManagerState.rows([reply]))
+		check_contains(preview.text, "unavailable", "private or malformed collection has a clear failure note")
+		check_contains(preview.text, "No profile was changed", "failure does not alter profiles")
+		check(dialog.get_ok_button().disabled, "bad collection cannot be saved")
+		check(not view._waiting, "bad reply clears pending state for retry")
+	screen.free()
+	fake.free()
+	_finish(model)
