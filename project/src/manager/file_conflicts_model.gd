@@ -7,6 +7,7 @@ signal changed()
 const PAGE_SIZE: int = 100
 const MAX_PAGES: int = 64
 
+var contributions: bool = false
 var client: ModsServiceClient
 var load_check: LoadCheckModel
 var profile_id: String = ""
@@ -29,7 +30,11 @@ var _sent_cursor: String = ""
 var _history: Array[String] = [""]
 
 
-func _init(service: ModsServiceClient, check_model: LoadCheckModel) -> void:
+func _init(service: ModsServiceClient, check_model: LoadCheckModel, layer_files: bool = false) -> void:
+	contributions = layer_files
+	if contributions:
+		settings_directory = "user://launcher/file-contributions"
+	filters = _normalize({})
 	client = service
 	load_check = check_model
 	client.response_received.connect(_response)
@@ -55,18 +60,21 @@ func sync(profile: Dictionary, blocked: bool, dirty: bool) -> void:
 	if id != profile_id:
 		profile_id = id
 		filters = _read_filters()
+		if contributions and str(filters.get("layer", "")).is_empty():
+			var saved_layers: Array[Dictionary] = ManagerState.rows(profile.get("layers"))
+			filters["layer"] = str(saved_layers[0].get("key", "base")) if not saved_layers.is_empty() else "base"
 	if invalidate:
 		_signature = signature
 		_reset()
 	_blocked = now_blocked
 	if not available():
-		note = "Update the game to see file conflicts (requires service protocol 1.4)."
+		note = "Update the game to see %s (requires service protocol 1.4)." % _subject()
 	elif id.is_empty():
-		note = "Select a profile to inspect file conflicts."
+		note = "Select a profile to inspect %s." % _subject()
 	elif load_check.active:
-		note = "File conflicts will refresh when the load check finishes."
+		note = "Layer files will refresh when the load check finishes." if contributions else "File conflicts will refresh when the load check finishes."
 	elif dirty:
-		note = "Save or revert the load order to inspect its file conflicts."
+		note = "Save or revert the load order to inspect its %s." % _subject()
 	elif blocked:
 		note = "Waiting for the selected profile."
 	elif client.state != ModsServiceClient.State.READY:
@@ -79,7 +87,7 @@ func sync(profile: Dictionary, blocked: bool, dirty: bool) -> void:
 
 
 func apply_filters(value: Dictionary) -> void:
-	filters = _valid_filters(value)
+	filters = _normalize(value)
 	var warning: String = "" if _write_filters() == OK else "Filters could not be saved. "
 	_reset()
 	if can_query():
@@ -165,11 +173,11 @@ func _query(cursor: String) -> void:
 	_sent_cursor = cursor
 	_queried = true
 	pending = true
-	note = "Loading file conflicts..."
+	note = "Loading %s..." % _subject()
 	_request = client.request("files.page", params)
 	if _request < 0:
 		pending = false
-		note = "Could not request file conflicts."
+		note = "Could not request %s." % _subject()
 	changed.emit()
 
 
@@ -188,13 +196,13 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	next_cursor = str(result["next_cursor"]) if ready and result.get("next_cursor") is String else ""
 	if not next_cursor.is_empty() and _history.slice(0, page + 1).has(next_cursor):
 		next_cursor = ""
-		note = "The service repeated a page cursor. Refresh file conflicts to start again."
+		note = "The service repeated a page cursor. Refresh %s to start again." % _subject()
 	elif ready:
 		note = "%s matching paths — page %s" % [total, page + 1]
 		if page + 1 >= MAX_PAGES and not next_cursor.is_empty():
 			note += ". Refine the filters or refresh to start again."
 	else:
-		note = "Run the load check to see file conflicts."
+		note = "Run the load check to see %s." % _subject()
 	changed.emit()
 
 
@@ -224,17 +232,30 @@ static func _valid_filters(value: Dictionary) -> Dictionary:
 	return clean
 
 
+func _subject() -> String:
+	return "layer files" if contributions else "file conflicts"
+
+
+func _normalize(value: Dictionary) -> Dictionary:
+	var clean: Dictionary = _valid_filters(value)
+	if contributions:
+		clean["role"] = "either"
+		clean["conflicts_only"] = false
+		clean["hide_identical"] = false
+	return clean
+
+
 func _settings_path() -> String:
 	return settings_directory.path_join(profile_id.sha256_text() + ".json")
 
 
 func _read_filters() -> Dictionary:
 	if profile_id.is_empty() or not FileAccess.file_exists(_settings_path()):
-		return defaults()
+		return _normalize({})
 	var json: JSON = JSON.new()
 	if json.parse(FileAccess.get_file_as_string(_settings_path())) != OK or not json.data is Dictionary:
-		return defaults()
-	return _valid_filters(ManagerState.object(json.data))
+		return _normalize({})
+	return _normalize(ManagerState.object(json.data))
 
 
 func _write_filters() -> Error:

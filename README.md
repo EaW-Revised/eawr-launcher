@@ -152,7 +152,7 @@ or controller shoulders to move selected rows; Ctrl/Shift selects several rows. 
 keys and state. The context menu is available with right-click, Menu or Shift+F10. The compact toolbar and Add… popup keep the list tall; Save/Revert sit beside the filter.
 Renaming changes a manager display name only. Opening a folder never writes mod files from the manager.
 
-Details, Load check and Launch settings are tabs on the right. Conflicts and Files are explicitly marked coming later.
+Details, Load check, Launch settings, Conflicts and Files are tabs on the right.
 Run/cancel, advisory launch decisions and service capability checks retain their existing behavior.
 The native Tree draws visible rows without instantiating a scene or control for every mod.
 
@@ -233,3 +233,15 @@ Layers say **Steam is downloading** while Steam has not finished an item, and **
 Steam reports a newer version that is not downloading. A profile containing a downloading item cannot Play;
 there is no Play anyway option for that state. Wait for Steam to finish. Steam remains the downloader, and these
 local checks work independently of the online Workshop title/collection setting.
+
+## Layer files (0.1.9)
+
+The Files tab lists what a chosen saved layer contributes, including its unique files and overridden paths.
+Pick a layer, then use Apply filters to list its files; path and extension filters and Previous/Next paging
+work like the Conflicts tab. Each row shows the service-provided `win`, `lose` or `only` role and the winner
+when the selected layer loses. Selecting a path shows all candidates, sources, sizes and available hashes.
+The list uses `files.page` with that layer, `role=either` and `conflicts_only=false`; it reuses the Conflicts
+paging model with independent cursors and filters in `user://launcher/file-contributions/<sha256(profile-id)>.json`.
+A load check creates the file index. Save or revert an edited load order before inspecting it; the Files tab
+clears stale rows while the profile is busy or its load check runs. Services older than protocol 1.4 show an
+update note and receive no file-list request. The launcher reads finished service rows and does not scan assets.
