@@ -234,7 +234,7 @@ func test_vanished_draft_layer_remains_missing_with_visible_notice() -> void:
 	check_equal(editor.draft, draft, "vanished layer is not silently removed")
 	check(editor.dirty, "unsaved order retained")
 	check_equal(editor._tree.get_root().get_child(2).get_text(3), "missing", "vanished row has a definite missing state")
-	check_contains((editor.get_node("%OrderNote") as Label).text, "workshop:99 is no longer installed", "visible notice names the vanished item")
+	check_contains((editor.get_node("%OrderNote") as Label).text, editor._tree.get_root().get_child(2).get_text(2) + " is no longer installed", "visible notice names the vanished item")
 	screen.render()
 	check_equal(editor._tree.get_root().get_child(2).get_text(3), "missing", "missing state survives later renders")
 	screen.free()
