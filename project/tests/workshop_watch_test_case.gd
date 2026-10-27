@@ -11,7 +11,7 @@ func _open_watch(minor: int = 5, capable: bool = true) -> void:
 	gate = manager.load_check
 	watch = manager.workshop_watch
 	check(client.start(transport), "fake service starts")
-	var capabilities: Array[String] = ["mods.discover", "profile.load", "chain.check", "profile.save"]
+	var capabilities: Array[String] = ["mods.discover", "profile.load", "chain.check", "chain.resolve", "profile.save"]
 	if capable:
 		capabilities.append("mods.changes")
 	_answer(1, {"protocol": {"major": 1, "minor": minor}, "service_version": "0.0.0",
