@@ -239,3 +239,28 @@ func test_vanished_draft_layer_remains_missing_with_visible_notice() -> void:
 	check_equal(editor._tree.get_root().get_child(2).get_text(3), "missing", "missing state survives later renders")
 	screen.free()
 	_finish_watch()
+
+
+func test_automatic_chain_download_message_clears_when_steam_finishes() -> void:
+	_open_watch()
+	manager.selected["order_source"] = "metadata"
+	_baseline()
+	_change()
+	_answer(_latest_id(), {"records": [_record("workshop:77", "downloading"), _record("workshop:88")], "warnings": [], "next_cursor": null})
+	_answer(_latest_id(), {"profile": manager.selected.duplicate(true), "status": "missing", "rows": [_record("workshop:77", "downloading")]})
+	check_equal(transport.sent.back()["method"], "chain.resolve", "automatic profile uses service resolution")
+	_answer(_latest_id(), {"launchable": false, "diagnostics": [{"code": "EAWR-MODS-0010", "key": "workshop:77", "message": "Steam has not finished this layer"}]})
+	check_contains(manager.banner, "Steam has not finished", "automatic failure visible")
+	_change("c")
+	_discovered()
+	check(manager.banner.is_empty(), "successful automatic validation clears its prior download error")
+	check(manager.can_request_play(), "automatic profile can Play after Steam finishes")
+	# A later user message must not be confused with the last background validation note.
+	manager.banner = "Unrelated user error"
+	_change("d")
+	_discovered()
+	check_equal(manager.banner, "Unrelated user error", "unrelated error preserved")
+	_change("e")
+	_discovered()
+	check_equal(manager.banner, "Unrelated user error", "unchanged user error never becomes watcher-owned")
+	_finish_watch()

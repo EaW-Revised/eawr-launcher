@@ -20,6 +20,9 @@ var _warnings: Array[Dictionary] = []
 var _cursors: Dictionary = {}
 var _manifest_failures: int = 0
 var _manifest_note: String = ""
+var _validating: bool = false
+var _validation_note: String = ""
+var _validation_before: String = ""
 
 
 func _init(state: ManagerModel) -> void:
@@ -27,6 +30,7 @@ func _init(state: ManagerModel) -> void:
 	manager.client.response_received.connect(_response)
 	manager.client.request_failed.connect(_failed)
 	manager.client.state_changed.connect(_state_changed)
+	manager.changed.connect(_manager_changed)
 
 
 func available() -> bool:
@@ -123,7 +127,17 @@ func _publish(profile_result: Dictionary) -> void:
 	if not _manifest_note.is_empty() and manager.banner == _manifest_note:
 		manager.banner = ""
 	_manifest_note = ""
+	if not _validation_note.is_empty() and manager.banner == _validation_note:
+		manager.banner = ""
+	_validation_before = manager.banner
+	_validating = not _profile.is_empty()
 	manager.workshop_refreshed(_records.duplicate(true), _warnings.duplicate(true), profile_result)
+
+
+func _manager_changed() -> void:
+	if _validating and not manager.busy:
+		_validating = false
+		_validation_note = manager.banner if manager.banner != _validation_before else ""
 
 
 func _abandon() -> void:
