@@ -81,6 +81,8 @@ func render() -> void:
 	_tree.locked = model.busy or draft.is_empty()
 	rows_view.render(self)
 	_note.text = "Unsaved load order" if dirty else "Drag layers, Alt+Up/Down, or controller shoulders to reorder."
+	if WorkshopCollectionProfile.incomplete(model):
+		_note.text = "Collection draft has unavailable members. Install them in Steam and import again, or remove them before Play."
 	if not dirty and str(draft.get("order_source")) == "player" and not model.client.has_capability("chain.check"):
 		_note.text = "Order not checked by this EAWR version."
 	for node_name: String in ["AddLayer", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AddMenu"]:

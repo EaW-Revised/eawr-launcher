@@ -32,6 +32,7 @@ var discovery_complete: bool = false
 var profile_id_factory: Callable = Callable()
 var order_check: PlayerOrderCheck = PlayerOrderCheck.new()
 var unchecked_profiles: Dictionary = {}
+var workshop_updates: Dictionary = {}
 
 
 static func object(value: Variant) -> Dictionary:

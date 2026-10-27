@@ -176,3 +176,20 @@ rows are unticked and marked "unmanaged, not loaded". Separators belong exclusiv
 service profile saves carry `separators: []`. Copy carries the reconciled sidecar after the service confirms
 the new profile. Stable separator IDs keep collapse state attached to its group when other groups are removed;
 legacy index-based state migrates on load. A corrupt sidecar produces a banner and is preserved as `.bad`.
+
+## Workshop collections and updates (0.1.6)
+
+The layer state shows **Update available** when cached Steam `time_updated` is newer than the service's
+installed Workshop timestamp. Unknown install times do not produce a badge. Refresh Steam names also
+refreshes update timestamps for locally named mods. Cached results remain usable offline.
+
+Use **Import Workshop collection** to paste a Steam collection URL or id, preview its members in collection
+order, name it and save a profile draft. The existing Steam lookup setting controls both item and collection
+requests; turning it off cancels pending requests and sends no new requests. Collections use the keyless
+Steam endpoint; no credentials, subscriptions or downloads are performed.
+
+Only installed roots returned by the EAWR service enter the saved profile, through `profile.save`.
+Unknown and downloading members stay visible as disabled draft rows in the manager's existing list sidecar;
+no paths or dependency chains are guessed. Play stays blocked while these unavailable members remain.
+Install them through Steam and import again, or remove those rows before playing. Collection order is player
+order and still goes through the service's order checks before Play.
