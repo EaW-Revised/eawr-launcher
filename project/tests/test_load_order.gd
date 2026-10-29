@@ -218,14 +218,18 @@ func test_builtin_row_switch_and_old_service() -> void:
 	capabilities.append("settings.set_builtin_layer")
 	hello_result["capabilities"] = capabilities
 	_draft_protocol = "1.8"
+	_draft_responses[42] = {"id": 42, "result": {"key": "builtin:revised"}}
+	_draft_responses[41] = {"id": 41, "error": {"code": "EAWR-MODS-SVC-0001", "message": "write failed"}}
 	var plan: Array[Dictionary] = []
 	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": false}, 16)
+	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": true}, 41)
+	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": true}, 42)
 	var model: ManagerModel = _open(plan, true)
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
-	var row: TreeItem = tree.get_root().get_child(tree.get_root().get_child_count() - 1)
-	check_equal(row.get_text(2), "Revised", "built-in row follows base")
+	var row: TreeItem = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
+	check_equal(row.get_text(2), "Revised", "built-in row precedes fixed bases")
 	check_contains(row.get_text(3), "Revised data folder is missing", "missing note shown")
 	check(row.is_checked(1) and row.is_editable(1), "built-in enabled switch")
 	row.select(0)
@@ -237,18 +241,31 @@ func test_builtin_row_switch_and_old_service() -> void:
 	check_equal(row.get_tooltip_text(1), "Applies on the next game start", "switch explains timing")
 	model.game_profile = "another-profile"
 	editor.render()
-	row = tree.get_root().get_child(tree.get_root().get_child_count() - 1)
+	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
 	check(not row.is_editable(1), "switch locked while any game starts or runs")
 	model.set_builtin_layer(false)
 	check(not model.busy, "running game blocks switch request")
 	model.game_profile = ""
 	editor.render()
-	row = tree.get_root().get_child(tree.get_root().get_child_count() - 1)
+	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
 	row.set_checked(1, false)
 	editor._toggle_row(row)
 	_pump(model)
 	check(not editor.dirty, "switch does not dirty order")
-	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 1).is_checked(1), "service result updates switch")
+	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1), "service result updates switch")
+	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
+	row.set_checked(1, true)
+	editor._toggle_row(row)
+	_pump(model)
+	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1), "failure restores service state")
+	check_contains(model.banner, "write failed", "toggle failure is visible")
+	check(not editor.dirty, "failed switch does not dirty order")
+	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
+	row.set_checked(1, true)
+	editor._toggle_row(row)
+	_pump(model)
+	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1), "invalid result preserves confirmed state")
+	check_contains(model.banner, "Invalid response", "missing enabled is an error")
 	screen.free()
 	_finish(model)
 

@@ -55,6 +55,7 @@ func skip() -> void:
 	_skipped = true
 	first_run = false
 	changed.emit()
+
 func create(items: Array[Dictionary]) -> void:
 	if busy or items.is_empty():
 		return
@@ -64,6 +65,7 @@ func create(items: Array[Dictionary]) -> void:
 	_creation_queue = items.duplicate(true)
 	_create_next()
 	changed.emit()
+
 func select_profile(id: String) -> void:
 	if busy:
 		return
@@ -83,6 +85,7 @@ func set_builtin_layer(enabled: bool) -> void:
 	busy = true
 	_send("settings.set_builtin_layer", {"key": "builtin:revised", "enabled": enabled})
 	changed.emit()
+
 func copy_profile(name: String) -> void:
 	if busy or selected.is_empty():
 		return
@@ -91,12 +94,14 @@ func copy_profile(name: String) -> void:
 	copy["name"] = name
 	profile_lists.prepare_copy(selected, str(copy["id"]))
 	_save(copy)
+
 func rename_profile(name: String) -> void:
 	if busy or selected_locked() or selected.is_empty() or name.strip_edges().is_empty():
 		return
 	var copy: Dictionary = selected.duplicate(true)
 	copy["name"] = name.strip_edges()
 	_save(copy)
+
 func delete_profile() -> void:
 	if busy or selected_locked() or selected.is_empty():
 		return
@@ -104,6 +109,7 @@ func delete_profile() -> void:
 	busy = true
 	_send("profile.delete", {"id": str(selected.get("id", ""))})
 	changed.emit()
+
 func save_launch(mode: String, render_thread: String, fps: int, play: bool = false, use_my_setting: bool = false) -> void:
 	if play and not game_profile.is_empty():
 		show_error("A game is already starting or running.")
@@ -124,18 +130,23 @@ func save_launch(mode: String, render_thread: String, fps: int, play: bool = fal
 		return
 	_play_after_save = play
 	_save(copy)
+
 func play_unchecked(profile: Dictionary) -> void:
 	if not can_request_play() or not order_check.unchecked or profile.get("id") != selected.get("id") or profile.get("layers") != selected.get("layers"):
 		return
 	_play_after_save = true
 	_save(profile)
+
 func _state_changed(_state: ModsServiceClient.State) -> void:
 	changed.emit()
+
 func _reported(code: String, message: String) -> void:
 	show_error("%s: %s" % [code, message])
+
 func show_error(message: String) -> void:
 	banner = message
 	changed.emit()
+
 func _save(profile: Dictionary) -> void:
 	profile_lists.prepare_save(profile)
 	profile["separators"] = []
@@ -143,9 +154,11 @@ func _save(profile: Dictionary) -> void:
 	busy = true
 	_validate_profile(profile, true)
 	changed.emit()
+
 func save_order(profile: Dictionary) -> void:
 	if not busy and not selected_locked() and not selected.is_empty():
 		_save(profile)
+
 func accept_order_warnings() -> void:
 	if busy or selected_locked() or not order_check.can_accept():
 		return
@@ -153,6 +166,7 @@ func accept_order_warnings() -> void:
 	busy = true
 	_validate_profile(_validation_profile, _save_after_resolve)
 	changed.emit()
+
 func _validate_profile(profile: Dictionary, save: bool) -> void:
 	order_check.unchecked = str(profile.get("order_source")) == "player" and not client.has_capability("chain.check")
 	unchecked_profiles[str(profile.get("id", ""))] = order_check.unchecked
@@ -183,8 +197,10 @@ func _validate_profile(profile: Dictionary, save: bool) -> void:
 	_save_after_resolve = save
 	# Do not turn saved order into player edges: those override the service's mod metadata.
 	_resolve(str(layers[0]["key"]), [])
+
 func _resolve(leaf: String, edges: Array[Dictionary]) -> void:
 	_with_hints("chain.resolve", {"leaf": leaf, "edges": edges})
+
 func _with_hints(method: String, params: Dictionary) -> void:
 	var hints: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/known-chains.json"))
 	if not hints is Dictionary:
@@ -192,6 +208,7 @@ func _with_hints(method: String, params: Dictionary) -> void:
 		return
 	params["known_chains"] = object(hints)
 	_send(method, params)
+
 func _send(method: String, params: Dictionary = {}) -> void:
 	if client.state != ModsServiceClient.State.READY:
 		_failed(-1, method, "Not connected", "The EAWR service is not connected.")
@@ -204,6 +221,7 @@ func _send(method: String, params: Dictionary = {}) -> void:
 		_requests[id] = params
 	else:
 		_failed(id, method, client.error_code, client.error_message)
+
 func _response(id: int, method: String, result: Dictionary) -> void:
 	if not _requests.has(id):
 		return
@@ -297,9 +315,12 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				profiles.clear()
 				_send("profile.list")
 		"settings.set_builtin_layer":
+			if result.get("key") != "builtin:revised" or not result.get("enabled") is bool:
+				_failed(-1, method, "Invalid response", "The service did not return the built-in setting.")
+				return
 			for row: Dictionary in layer_rows:
 				if row.get("key") == result.get("key"):
-					row["enabled"] = result.get("enabled", true)
+					row["enabled"] = result["enabled"]
 			busy = false
 		"profile.delete":
 			if profile_lists.state.remove(str(params.get("id", ""))) != OK:
@@ -318,6 +339,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	if not list_warning.is_empty():
 		banner = list_warning
 	changed.emit()
+
 func _create_next() -> void:
 	if _creation_queue.is_empty():
 		_skipped = true
@@ -330,10 +352,15 @@ func _create_next() -> void:
 		_send("profile.save", {"profile": _new_profile(str(item.get("name", "Unmodded FoC")))})
 	else:
 		_resolve(leaf, [])
+
 func _failed(id: int, method: String, code: String, message: String, data: Dictionary = {}) -> void:
 	if id > 0 and not _requests.has(id):
 		return
 	_requests.erase(id)
+	if method == "settings.set_builtin_layer":
+		busy = false
+		show_error("%s - %s: %s" % [method, code, message])
+		return
 	if method in ["chain.resolve", "chain.check"]:
 		selected_launchable = false
 		order_check.reset()
@@ -358,19 +385,7 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 		error = _pending_error + " | " + error
 		_pending_error = ""
 	show_error(error)
-func _new_id() -> String:
-	if profile_id_factory.is_valid():
-		var id: String = profile_id_factory.call()
-		return id
-	return "profile-" + Crypto.new().generate_random_bytes(16).hex_encode()
-func _new_profile(name: String) -> Dictionary:
-	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
-	return {"id": _new_id(), "name": name, "layers": []}
-func _load_check_changed() -> void:
-	changed.emit()
-func _load_check_finished(launch: bool) -> void:
-	if launch and not selected.is_empty() and not refuse_download():
-		play_requested.emit(selected, game_root())
+
 func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], profile_result: Dictionary) -> void:
 	if banner == download_note():
 		banner = ""

@@ -123,3 +123,22 @@ func refuse_download() -> bool:
 	banner = message
 	changed.emit()
 	return true
+
+
+func _new_id() -> String:
+	if profile_id_factory.is_valid():
+		var id: String = profile_id_factory.call()
+		return id
+	return "profile-" + Crypto.new().generate_random_bytes(16).hex_encode()
+
+func _new_profile(name: String) -> Dictionary:
+	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
+	return {"id": _new_id(), "name": name, "layers": []}
+
+
+func _load_check_changed() -> void:
+	changed.emit()
+
+func _load_check_finished(launch: bool) -> void:
+	if launch and not selected.is_empty() and not refuse_download():
+		play_requested.emit(selected, game_root())

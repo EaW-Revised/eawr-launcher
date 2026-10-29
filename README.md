@@ -271,4 +271,4 @@ The Check panel shows the last game-written load notes when the service supports
 
 ## Built-in Revised layer
 
-With a protocol 1.8 service, every profile shows the built-in Revised layer after the base game. Its Enabled checkbox changes the shared setting; the fixed row is not saved in the profile or added to its load order. If its data folder is missing, the row displays the service note.
+With a protocol 1.8 service, every profile shows the built-in Revised layer above the base game. Its Enabled checkbox changes the shared setting; the fixed row is not saved in the profile or added to its load order. If its data folder is missing, the row displays the service note.

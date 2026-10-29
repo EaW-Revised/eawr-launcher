@@ -67,8 +67,6 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_metadata(0, index)
 		if editor._selected_keys.has(key) or (editor._selected_keys.is_empty() and index == editor._selected):
 			row.select(0)
-	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "always last (fixed)", "base game")
-	var base: TreeItem = editor._row(root, "Empire at War", "always last (fixed)", "base game")
 	for info: Dictionary in editor.model.layer_rows:
 		if info.get("key") == "builtin:revised" and info.get("kind") == "builtin" and editor.model.client.has_capability("settings.set_builtin_layer") and ModsServiceClient._protocol_of(editor.model.client.hello_result).y >= 8:
 			var builtin: TreeItem = editor._row(root, str(info.get("name", "Revised")), "built-in", "")
@@ -76,12 +74,14 @@ func render(editor: LoadOrderEditor) -> void:
 			builtin.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
 			var builtin_enabled: bool = info.get("enabled", true) == true
 			builtin.set_checked(1, builtin_enabled)
-			builtin.set_editable(1, not editor.model.busy and editor.model.game_profile.is_empty())
+			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty())
 			builtin.set_tooltip_text(1, "Applies on the next game start")
 			if info.get("state") == "missing":
 				builtin.set_text(3, "built-in • " + str(info.get("note", "")))
 				builtin.set_custom_color(3, editor.get_theme_color("font_disabled_color", "Label"))
 			break
+	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "always last (fixed)", "base game")
+	var base: TreeItem = editor._row(root, "Empire at War", "always last (fixed)", "base game")
 	if not editor.dirty:
 		_file_flags(expansion, editor.model.file_conflicts, "expansion")
 		_file_flags(base, editor.model.file_conflicts, "base")

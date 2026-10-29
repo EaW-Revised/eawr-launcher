@@ -313,7 +313,7 @@ func _toggle_enabled() -> void:
 
 
 func _toggle_row(row: TreeItem) -> void:
-	if row != null and row.get_metadata(0) == "builtin:revised":
+	if not _tree.locked and row != null and row.get_metadata(0) == "builtin:revised":
 		model.set_builtin_layer(row.is_checked(1))
 		return
 	if _tree.locked or row == null or not row.get_metadata(0) is int:
