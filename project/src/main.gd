@@ -118,7 +118,9 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		return
 	if not _launcher.play(profile, game_root):
 		_model.show_error(_launcher.error_message)
-	elif not _launcher.should_quit:
+		return
+	_model.names.remember_launched_profile(str(profile.get("id", "")))
+	if not _launcher.should_quit:
 		_model.game_profile = _launcher.locked_profile()
 		_model.changed.emit()
 	else:

@@ -123,3 +123,63 @@ func test_batch_creation_serializes_saves_and_reads_profile_pages() -> void:
 	check_equal(str(model.selected.get("id")), "second", "last saved profile selected")
 	check(model.can_play(), "unmodded profile ready after batch")
 	_finish(model)
+
+
+func test_last_launched_profile_selection_and_fallback() -> void:
+	for scenario: Dictionary in [
+		{"settings": "", "pick": "fixture"},
+		{"settings": "{broken", "pick": "fixture"},
+		{"settings": '{"last_launched_profile":"deleted"}', "pick": "fixture"},
+		{"settings": '{"last_launched_profile":"second"}', "pick": "second"}]:
+		_draft_responses.clear()
+		var second: Dictionary = _profile()
+		second["id"] = "second"
+		second["name"] = "Renamed profile"
+		second["layers"] = []
+		_draft_responses[6] = {"id": 6, "result": {"profiles": [
+			{"id": "fixture", "name": "Fixture"}, {"id": "second", "name": "Renamed profile"}], "next_cursor": null}}
+		_draft_responses[18] = {"id": 18, "result": {"profile": second, "rows": [], "status": "ok"}}
+		var boot: Array[Dictionary] = []
+		_discovery(boot)
+		_add(boot, "profile.list", {}, 6)
+		if scenario["pick"] == "second":
+			_add(boot, "profile.load", {"id": "second"}, 18)
+		else:
+			_add(boot, "profile.load", {"id": "fixture"}, 7)
+			_add(boot, "chain.resolve", _resolve_params(), 4)
+		var model: ManagerModel = _open([], false, false, 4, boot, str(scenario["settings"]))
+		check_equal(str(model.selected.get("id")), str(scenario["pick"]), "saved ID or first profile selected")
+		_finish(model)
+	DirAccess.remove_absolute(NAMES_PATH)
+
+
+func test_last_launched_profile_settings_preserve_other_values() -> void:
+	DirAccess.remove_absolute(NAMES_PATH)
+	var names: LayerNames = LayerNames.new(NAMES_PATH)
+	check(names.rename("workshop:42", "Mine"), "existing setting saved")
+	check(names.remember_launched_profile("second"), "launch ID saved")
+	var restarted: LayerNames = LayerNames.new(NAMES_PATH)
+	check_equal(restarted.last_launched_profile(), "second", "launch ID survives restart")
+	check_equal(restarted.rename_of("workshop:42"), "Mine", "other settings preserved")
+	DirAccess.remove_absolute(NAMES_PATH)
+
+
+func test_accepted_stay_open_launch_remembers_profile() -> void:
+	DirAccess.remove_absolute(NAMES_PATH)
+	var action: String = "user://test-last-profile-action.json"
+	var state: String = "user://test-last-profile-state.json"
+	DirAccess.remove_absolute(action)
+	DirAccess.remove_absolute(state)
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(), LayerNames.new(NAMES_PATH))
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": action, "--eawr-launch-loop-stay-open": state})
+	var main_script: GDScript = load("res://src/main.gd")
+	var main: Control = main_script.new()
+	main.set("_model", model)
+	main.set("_launcher", launcher)
+	main.call("_play", {"id": "second"}, "")
+	check_equal(LayerNames.new(NAMES_PATH).last_launched_profile(), "second", "accepted handoff persists ID")
+	main.call("_play", {"id": "rejected"}, "")
+	check_equal(LayerNames.new(NAMES_PATH).last_launched_profile(), "second", "rejected handoff does not replace ID")
+	main.free()
+	DirAccess.remove_absolute(action)
+	DirAccess.remove_absolute(NAMES_PATH)

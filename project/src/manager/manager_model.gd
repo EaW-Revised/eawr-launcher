@@ -13,6 +13,7 @@ var _save_after_resolve: bool = false
 func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client = service
 	names = layer_names if layer_names != null else LayerNames.new()
+	_preferred_id = names.last_launched_profile()
 	order_check.labeler = label_for_key
 	load_check = LoadCheckModel.new(service)
 	load_check.play_blocker = download_note
