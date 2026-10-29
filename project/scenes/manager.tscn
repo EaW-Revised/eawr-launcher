@@ -94,6 +94,12 @@ unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3
 
+[node name="ClearStaleState" type="Button" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Clear stale state (only if the game crashed)"
+visible = false
+
 [node name="Warnings" type="Label" parent="."]
 unique_name_in_owner = true
 layout_mode = 2

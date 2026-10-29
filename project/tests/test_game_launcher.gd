@@ -53,7 +53,6 @@ func test_stay_open_pending_running_and_result() -> void:
 	old.store_string("old")
 	old.close()
 	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": path, "--eawr-launch-loop-stay-open": state_path})
-	launcher.process_alive = func(pid: int) -> bool: return pid == 123
 	check(launcher.play({"id": "profile-a"}, ""), "stay-open request succeeds")
 	check(not launcher.should_quit, "manager stays open")
 	check(not FileAccess.file_exists(result_path), "old result removed")
@@ -67,6 +66,11 @@ func test_stay_open_pending_running_and_result() -> void:
 	state.close()
 	launcher.poll()
 	check_equal(launcher.running_profile, "profile-a", "live running state observed")
+	var other: FileAccess = FileAccess.open(result_path, FileAccess.WRITE)
+	other.store_string(JSON.stringify({"profile": "other", "status": "finished", "exit_code": 0}))
+	other.close()
+	launcher.poll()
+	check_equal(launcher.locked_profile(), "profile-a", "different profile result cannot release lock")
 	DirAccess.remove_absolute(state_path)
 	var result: FileAccess = FileAccess.open(result_path, FileAccess.WRITE)
 	result.store_string(JSON.stringify({"profile": "profile-a", "status": "failed", "exit_code": 7}))
@@ -78,13 +82,15 @@ func test_stay_open_pending_running_and_result() -> void:
 	DirAccess.remove_absolute(path)
 
 
-func test_stale_running_state_is_ignored() -> void:
+func test_clear_stale_running_state() -> void:
 	var state_path: String = "user://game-running.json"
 	var state: FileAccess = FileAccess.open(state_path, FileAccess.WRITE)
 	state.store_string(JSON.stringify({"profile": "stale", "pid": 123}))
 	state.close()
 	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop-stay-open": state_path})
-	launcher.process_alive = func(_pid: int) -> bool: return false
 	launcher.poll()
-	check_equal(launcher.locked_profile(), "", "dead process does not lock profile")
-	DirAccess.remove_absolute(state_path)
+	check_equal(launcher.locked_profile(), "stale", "running state locks until cleared")
+	check(launcher.clear_stale_state(), "stale state can be cleared")
+	check(not FileAccess.file_exists(state_path), "state file removed")
+	check_equal(launcher.locked_profile(), "", "clear releases lock")
+	check(not launcher.clear_stale_state(), "missing state cannot be cleared")

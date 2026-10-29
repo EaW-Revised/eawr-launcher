@@ -3,6 +3,7 @@ extends RefCounted
 ## Shared typed presentation state; ManagerModel owns request sequencing.
 
 signal changed()
+signal clear_stale_requested()
 signal play_requested(profile: Dictionary, game_root: String)
 signal unchecked_play_requested(profile: Dictionary)
 
@@ -23,6 +24,7 @@ var selected_launchable: bool = false
 var layer_rows: Array[Dictionary] = []
 var banner: String = ""
 var game_profile: String = ""
+var can_clear_game_state: bool = false
 
 func selected_locked() -> bool:
 	return not game_profile.is_empty() and str(selected.get("id", "")) == game_profile

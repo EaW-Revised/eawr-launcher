@@ -7,7 +7,14 @@ var error_message: String = ""
 var should_quit: bool = false
 var pending_profile: String = ""
 var running_profile: String = ""
-var process_alive: Callable = OS.is_process_running
+func clear_stale_state() -> bool:
+	var state_path: String = str(options.get("--eawr-launch-loop-stay-open", ""))
+	if state_path.is_empty() or not FileAccess.file_exists(state_path) or DirAccess.remove_absolute(state_path) != OK:
+		error_message = "Could not clear the running game state."
+		return false
+	pending_profile = ""
+	running_profile = ""
+	return true
 
 
 func poll() -> void:
@@ -22,8 +29,7 @@ func poll() -> void:
 				error_message = "The game could not be launched (exit code %s)." % str(result.get("exit_code", 0))
 			pending_profile = ""
 	var state: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(state_path))) if FileAccess.file_exists(state_path) else {}
-	var pid: int = int(str(state.get("pid", 0)))
-	running_profile = str(state.get("profile", "")) if pid > 0 and process_alive.call(pid) else ""
+	running_profile = str(state.get("profile", ""))
 
 
 func locked_profile() -> String:

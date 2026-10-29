@@ -63,6 +63,7 @@ func bind(state: ManagerModel) -> void:
 	_delete.confirmed.connect(model.delete_profile)
 	_dialog.confirmed.connect(_confirm_edit)
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
+	_button("ClearStaleState").pressed.connect(func() -> void: model.clear_stale_requested.emit())
 	_button("Play").pressed.connect(func() -> void: _save_launch(true))
 	_use_my_fps.toggled.connect(func(use_my_setting: bool) -> void:
 		_fps.editable = not _mode.disabled and not use_my_setting)
@@ -258,7 +259,7 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ProfilePicker", "BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
 		"Rename", "Delete", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "SteamNames", "RefreshSteamNames", "Play"]
@@ -357,3 +358,4 @@ func _render_banner() -> void:
 		_unchecked.hide()
 		_unchecked_profile = {}
 	_banner.visible = not _banner.text.is_empty()
+	_button("ClearStaleState").visible = model.can_clear_game_state

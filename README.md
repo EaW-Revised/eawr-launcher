@@ -265,4 +265,4 @@ no Steam request. The launcher continues to accept protocol 1.x with min_minor 1
 
 Workshop titles: fixed the lookup request (format string).
 
-When started by an EAWR version that supports stay-open launches, EAWR Mods remains open while the game runs. The running profile is locked against edits and another launch waits until the game finishes; other profiles can still be managed. Older EAWR versions use the original exit-and-launch handoff.
+When started by an EAWR version that supports stay-open launches, EAWR Mods remains open while the game runs. The running profile is locked against edits and another launch is disabled until the game finishes; other profiles can still be managed. If the game or launcher crashes and leaves a running banner behind, use Clear stale state only after confirming the game has stopped. Older EAWR versions use the original exit-and-launch handoff.
