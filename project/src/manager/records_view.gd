@@ -114,6 +114,8 @@ func _render_tags() -> void:
 			var column: int = columns.find(_occurrence(authored)) + 2
 			var prefix: String = "> " if authored.get("winner", false) == true else ""
 			row.set_text(column, prefix + _nodes_text(authored.get("values")))
+			if authored.get("winner", false) == true:
+				row.set_custom_font(column, _tags.get_theme_font("bold_font", "RichTextLabel"))
 		row.set_text(columns.size() + 2, _effective_text(tag.get("effective")))
 		var how: String = str(tag.get("how", ""))
 		row.set_text(columns.size() + 3, how.to_upper())
@@ -151,12 +153,15 @@ func _visible_occurrence(authored: Dictionary, detail: Dictionary) -> bool:
 
 static func _occurrence(authored: Dictionary) -> String:
 	var source: Dictionary = ManagerState.object(authored.get("source"))
-	return "%s / %s #%s/%s" % [str(source.get("layer_id", "")), str(authored.get("object_id", "")), str(authored.get("registry_order", 0)), str(authored.get("definition_order", 0))]
+	return "%s / %s #%s/%s — %s:%s (%s)" % [str(source.get("layer_id", "")), str(authored.get("object_id", "")), str(authored.get("registry_order", 0)), str(authored.get("definition_order", 0)), str(source.get("logical_path", "")), str(source.get("line", 0)), str(source.get("source_id", ""))]
 
 
 static func _node_text(node: Dictionary) -> String:
 	var raw: String = str(node.get("raw_text", ""))
-	return "(empty)" if raw.is_empty() else raw
+	var text: String = "(empty)" if raw.is_empty() else raw
+	for attribute: Dictionary in ManagerState.rows(node.get("attributes")):
+		text += " [%s=%s]" % [str(attribute.get("name", "")), str(attribute.get("value", ""))]
+	return text
 
 
 static func _nodes_text(value: Variant) -> String:
