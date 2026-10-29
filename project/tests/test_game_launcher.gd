@@ -41,3 +41,56 @@ func test_semicolon_in_root_refuses_direct_launch() -> void:
 	check(not launcher.play(profile, "game"), "refused before process creation")
 	check_contains(launcher.error_message, "contains ';'", "clear root delimiter error")
 	check(not launcher.should_quit, "manager stays open on rejected roots")
+
+
+func test_stay_open_pending_running_and_result() -> void:
+	var path: String = "user://test-stay-action.json"
+	var state_path: String = "user://game-running.json"
+	var result_path: String = "user://launch-result.json"
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(state_path)
+	var old: FileAccess = FileAccess.open(result_path, FileAccess.WRITE)
+	old.store_string("old")
+	old.close()
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": path, "--eawr-launch-loop-stay-open": state_path})
+	check(launcher.play({"id": "profile-a"}, ""), "stay-open request succeeds")
+	check(not launcher.should_quit, "manager stays open")
+	check(not FileAccess.file_exists(result_path), "old result removed")
+	var action: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(path)))
+	check_equal(action.get("stay_open"), true, "stay-open flag submitted")
+	launcher.poll()
+	check_equal(launcher.locked_profile(), "profile-a", "pending remains locked without state")
+	check(not launcher.play({"id": "profile-b"}, ""), "second launch blocked")
+	var state: FileAccess = FileAccess.open(state_path, FileAccess.WRITE)
+	state.store_string(JSON.stringify({"profile": "profile-a", "pid": 123}))
+	state.close()
+	launcher.poll()
+	check_equal(launcher.running_profile, "profile-a", "live running state observed")
+	var other: FileAccess = FileAccess.open(result_path, FileAccess.WRITE)
+	other.store_string(JSON.stringify({"profile": "other", "status": "finished", "exit_code": 0}))
+	other.close()
+	launcher.poll()
+	check_equal(launcher.locked_profile(), "profile-a", "different profile result cannot release lock")
+	DirAccess.remove_absolute(state_path)
+	var result: FileAccess = FileAccess.open(result_path, FileAccess.WRITE)
+	result.store_string(JSON.stringify({"profile": "profile-a", "status": "failed", "exit_code": 7}))
+	result.close()
+	launcher.poll()
+	check_equal(launcher.locked_profile(), "", "result releases pending lock")
+	check_contains(launcher.error_message, "7", "failure shown")
+	DirAccess.remove_absolute(result_path)
+	DirAccess.remove_absolute(path)
+
+
+func test_clear_stale_running_state() -> void:
+	var state_path: String = "user://game-running.json"
+	var state: FileAccess = FileAccess.open(state_path, FileAccess.WRITE)
+	state.store_string(JSON.stringify({"profile": "stale", "pid": 123}))
+	state.close()
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop-stay-open": state_path})
+	launcher.poll()
+	check_equal(launcher.locked_profile(), "stale", "running state locks until cleared")
+	check(launcher.clear_stale_state(), "stale state can be cleared")
+	check(not FileAccess.file_exists(state_path), "state file removed")
+	check_equal(launcher.locked_profile(), "", "clear releases lock")
+	check(not launcher.clear_stale_state(), "missing state cannot be cleared")

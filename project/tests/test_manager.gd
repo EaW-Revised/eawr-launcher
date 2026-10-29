@@ -235,3 +235,26 @@ func test_first_run_focus_and_main_focus_order() -> void:
 			check_equal(control.get_node(control.focus_next), next, "focus after " + names[index])
 		screen.free()
 		_finish(model)
+
+
+func test_running_profile_blocks_edits_and_launch() -> void:
+	var model: ManagerModel = _open([], true)
+	model.game_profile = "fixture"
+	var original: Dictionary = model.selected.duplicate(true)
+	var screen: ManagerScreen = _screen(model)
+	check((screen.get_node("%Play") as Button).disabled, "play disabled")
+	check((screen.get_node("%Rename") as Button).disabled, "rename disabled")
+	check((screen.get_node("%Delete") as Button).disabled, "delete disabled")
+	check((screen.get_node("%SaveLaunch") as Button).disabled, "launch settings disabled")
+	check((screen.get_node("%Layers") as LoadOrderTree).locked, "load order locked")
+	model.rename_profile("changed")
+	model.delete_profile()
+	model.save_launch("front-end", "safe", 30)
+	model.save_order(original)
+	check_equal(model.selected, original, "locked profile unchanged")
+	check_equal(model.client.pending_count(), 0, "no edits sent")
+	model.game_profile = "another-profile"
+	model.save_launch("front-end", "safe", 30, true)
+	check_contains(model.banner, "already starting or running", "second launch explains game lock")
+	screen.free()
+	_finish(model)

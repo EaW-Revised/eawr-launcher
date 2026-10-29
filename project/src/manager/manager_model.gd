@@ -10,7 +10,6 @@ var _batch_saved: int = 0
 var _pending_error: String = ""
 var _validation_profile: Dictionary = {}
 var _save_after_resolve: bool = false
-
 func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client = service
 	names = layer_names if layer_names != null else LayerNames.new()
@@ -24,7 +23,6 @@ func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client.request_failed.connect(_failed)
 	client.service_reported.connect(_reported)
 	client.state_changed.connect(_state_changed)
-
 func begin(hint: String = "") -> void:
 	banner = ""
 	busy = true
@@ -32,7 +30,6 @@ func begin(hint: String = "") -> void:
 	game_checked = false
 	discovery_complete = false
 	_send("game.find", {} if hint.is_empty() else {"hint": hint})
-
 func refresh() -> void:
 	if busy:
 		return
@@ -43,7 +40,6 @@ func refresh() -> void:
 	discovery_warnings.clear()
 	_send("mods.discover")
 	changed.emit()
-
 func suggestions() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	for record: Dictionary in records:
@@ -54,7 +50,6 @@ func suggestions() -> Array[Dictionary]:
 			items.append({"name": service_name, "label": names.display(key, service_name), "leaf": key})
 	items.append({"name": "Unmodded FoC", "label": "Unmodded FoC", "leaf": ""})
 	return items
-
 func skip() -> void:
 	_skipped = true
 	first_run = false
@@ -94,14 +89,14 @@ func copy_profile(name: String) -> void:
 	_save(copy)
 
 func rename_profile(name: String) -> void:
-	if busy or selected.is_empty() or name.strip_edges().is_empty():
+	if busy or selected_locked() or selected.is_empty() or name.strip_edges().is_empty():
 		return
 	var copy: Dictionary = selected.duplicate(true)
 	copy["name"] = name.strip_edges()
 	_save(copy)
 
 func delete_profile() -> void:
-	if busy or selected.is_empty():
+	if busy or selected_locked() or selected.is_empty():
 		return
 	banner = ""
 	busy = true
@@ -109,7 +104,10 @@ func delete_profile() -> void:
 	changed.emit()
 
 func save_launch(mode: String, render_thread: String, fps: int, play: bool = false, use_my_setting: bool = false) -> void:
-	if busy or selected.is_empty():
+	if play and not game_profile.is_empty():
+		show_error("A game is already starting or running.")
+		return
+	if busy or selected_locked() or selected.is_empty():
 		return
 	if play and refuse_download():
 		return
@@ -151,11 +149,11 @@ func _save(profile: Dictionary) -> void:
 	changed.emit()
 
 func save_order(profile: Dictionary) -> void:
-	if not busy and not selected.is_empty():
+	if not busy and not selected_locked() and not selected.is_empty():
 		_save(profile)
 
 func accept_order_warnings() -> void:
-	if busy or not order_check.can_accept():
+	if busy or selected_locked() or not order_check.can_accept():
 		return
 	order_check.accept()
 	busy = true

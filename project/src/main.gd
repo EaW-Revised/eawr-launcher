@@ -12,6 +12,7 @@ const WINDOW_TITLE: String = "EAWR Mods"
 var _client: ModsServiceClient = ModsServiceClient.new()
 var _quit_after_frames: int = -1
 var _frames: int = 0
+var _launch_poll_time: float = 1.0
 var _replaying: bool = false
 var _replay_has_manager: bool = true
 var _model: ManagerModel = null
@@ -34,6 +35,7 @@ func _ready() -> void:
 		add_child(workshop)
 		workshop.bind(_model, _manager)
 	_model.play_requested.connect(_play)
+	_model.clear_stale_requested.connect(_clear_stale_state)
 	_quit_after_frames = int(str(arguments.get("--quit-after-frames", "-1")))
 	_client.state_changed.connect(_on_state_changed)
 	var replay_path: String = str(arguments.get("--eawr-mods-replay", ""))
@@ -52,6 +54,19 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_client.poll()
+	_launch_poll_time += delta
+	if _launcher != null and _model != null and _launch_poll_time >= 1.0:
+		_launch_poll_time = 0.0
+		_launcher.poll()
+		var locked: String = _launcher.locked_profile()
+		var can_clear: bool = not _launcher.running_profile.is_empty()
+		if _model.game_profile != locked or _model.can_clear_game_state != can_clear:
+			_model.game_profile = locked
+			_model.can_clear_game_state = can_clear
+			_model.changed.emit()
+		if not _launcher.error_message.is_empty():
+			_model.show_error(_launcher.error_message)
+			_launcher.error_message = ""
 	if not _replaying and _model != null:
 		_model.workshop_watch.tick(delta, get_window().visible or get_window().has_focus())
 	PipeTransport.reap_exited()
@@ -103,9 +118,22 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		return
 	if not _launcher.play(profile, game_root):
 		_model.show_error(_launcher.error_message)
-	elif _launcher.should_quit:
+	elif not _launcher.should_quit:
+		_model.game_profile = _launcher.locked_profile()
+		_model.changed.emit()
+	else:
 		_client.shutdown()
 		get_tree().quit(0)
+
+
+func _clear_stale_state() -> void:
+	if not _launcher.clear_stale_state():
+		_model.show_error(_launcher.error_message)
+		_launcher.error_message = ""
+	else:
+		_model.game_profile = ""
+		_model.can_clear_game_state = false
+		_model.changed.emit()
 
 
 func _show(state_word: String, title: String, details: String) -> void:
