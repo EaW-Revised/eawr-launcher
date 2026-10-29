@@ -78,7 +78,7 @@ func render() -> void:
 		_selected_separator = ""
 		_selected_keys.clear()
 	_rendering = true
-	_tree.locked = model.busy or draft.is_empty()
+	_tree.locked = model.busy or model.selected_locked() or draft.is_empty()
 	rows_view.render(self)
 	_note.text = "Unsaved load order" if dirty else "Drag layers, Alt+Up/Down, or controller shoulders to reorder."
 	if WorkshopCollectionProfile.incomplete(model):
@@ -95,7 +95,7 @@ func render() -> void:
 	_add.disabled = _tree.locked
 	_label.editable = not _tree.locked
 	_button("AcceptOrderWarnings").visible = model.order_check.can_accept()
-	_button("AcceptOrderWarnings").disabled = model.busy
+	_button("AcceptOrderWarnings").disabled = model.busy or model.selected_locked()
 	extras.render()
 	_rendering = false
 	_selection_changed()

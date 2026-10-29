@@ -5,6 +5,30 @@ extends RefCounted
 var options: Dictionary = {}
 var error_message: String = ""
 var should_quit: bool = false
+var pending_profile: String = ""
+var running_profile: String = ""
+var process_alive: Callable = OS.is_process_running
+
+
+func poll() -> void:
+	var state_path: String = str(options.get("--eawr-launch-loop-stay-open", ""))
+	if state_path.is_empty():
+		return
+	var result_path: String = state_path.get_base_dir().path_join("launch-result.json")
+	if not pending_profile.is_empty() and FileAccess.file_exists(result_path):
+		var result: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(result_path)))
+		if str(result.get("profile", "")) == pending_profile and str(result.get("status", "")) in ["finished", "failed"]:
+			if str(result["status"]) == "failed":
+				error_message = "The game could not be launched (exit code %s)." % str(result.get("exit_code", 0))
+			pending_profile = ""
+	var state: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(state_path))) if FileAccess.file_exists(state_path) else {}
+	var pid: int = int(str(state.get("pid", 0)))
+	running_profile = str(state.get("profile", "")) if pid > 0 and process_alive.call(pid) else ""
+
+
+func locked_profile() -> String:
+	return pending_profile if not pending_profile.is_empty() else running_profile
+
 
 
 func _init(arguments: Dictionary = {}) -> void:
@@ -37,6 +61,10 @@ func play(profile: Dictionary, game_root: String) -> bool:
 	should_quit = false
 	var next_action: String = str(options.get("--eawr-launch-loop", ""))
 	if not next_action.is_empty():
+		poll()
+		if not locked_profile().is_empty():
+			error_message = "A game is already starting or running."
+			return false
 		return _write_action(next_action, str(profile.get("id", "")))
 	var executable: String = str(options.get("--eawr-godot", ""))
 	if executable.is_empty() or str(options.get("--eawr-game-project", "")).is_empty():
@@ -53,18 +81,30 @@ func play(profile: Dictionary, game_root: String) -> bool:
 
 func _write_action(path: String, profile_id: String) -> bool:
 	# The caller supplies the launcher's user-data path; no game or mod files are opened.
+	var stay_open: bool = not str(options.get("--eawr-launch-loop-stay-open", "")).is_empty()
+	if stay_open:
+		var result_path: String = str(options["--eawr-launch-loop-stay-open"]).get_base_dir().path_join("launch-result.json")
+		if FileAccess.file_exists(result_path) and DirAccess.remove_absolute(result_path) != OK:
+			error_message = "Could not clear the previous launch result."
+			return false
+		pending_profile = profile_id
 	var temporary: String = path + ".tmp"
 	var file: FileAccess = FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
+		pending_profile = ""
 		error_message = "Could not write the launch request."
 		return false
-	file.store_string(JSON.stringify({"action": "launch-profile", "profile": profile_id}))
+	var action: Dictionary = {"action": "launch-profile", "profile": profile_id}
+	if stay_open:
+		action["stay_open"] = true
+	file.store_string(JSON.stringify(action))
 	file.flush()
 	var write_error: Error = file.get_error()
 	file.close()
 	if write_error != OK or DirAccess.rename_absolute(temporary, path) != OK:
+		pending_profile = ""
 		error_message = "Could not commit the launch request."
 		DirAccess.remove_absolute(temporary)
 		return false
-	should_quit = true
+	should_quit = not stay_open
 	return true

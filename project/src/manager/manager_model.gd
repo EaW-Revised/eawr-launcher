@@ -94,14 +94,14 @@ func copy_profile(name: String) -> void:
 	_save(copy)
 
 func rename_profile(name: String) -> void:
-	if busy or selected.is_empty() or name.strip_edges().is_empty():
+	if busy or selected_locked() or selected.is_empty() or name.strip_edges().is_empty():
 		return
 	var copy: Dictionary = selected.duplicate(true)
 	copy["name"] = name.strip_edges()
 	_save(copy)
 
 func delete_profile() -> void:
-	if busy or selected.is_empty():
+	if busy or selected_locked() or selected.is_empty():
 		return
 	banner = ""
 	busy = true
@@ -109,7 +109,7 @@ func delete_profile() -> void:
 	changed.emit()
 
 func save_launch(mode: String, render_thread: String, fps: int, play: bool = false, use_my_setting: bool = false) -> void:
-	if busy or selected.is_empty():
+	if busy or selected_locked() or selected.is_empty():
 		return
 	if play and refuse_download():
 		return
@@ -151,11 +151,11 @@ func _save(profile: Dictionary) -> void:
 	changed.emit()
 
 func save_order(profile: Dictionary) -> void:
-	if not busy and not selected.is_empty():
+	if not busy and not selected_locked() and not selected.is_empty():
 		_save(profile)
 
 func accept_order_warnings() -> void:
-	if busy or not order_check.can_accept():
+	if busy or selected_locked() or not order_check.can_accept():
 		return
 	order_check.accept()
 	busy = true

@@ -134,7 +134,7 @@ func render() -> void:
 		_render_profiles()
 	for button_name: String in ["Copy", "Rename", "Delete"]:
 		var button: Button = get_node("%" + button_name) as Button
-		button.disabled = model.busy or model.selected.is_empty()
+		button.disabled = model.busy or model.selected.is_empty() or (button_name != "Copy" and model.selected_locked())
 	_button("New").disabled = model.busy or model.game_root().is_empty()
 	_update_create()
 	_picker.disabled = model.busy
@@ -142,8 +142,8 @@ func render() -> void:
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Skip").disabled = model.busy
 	_button("Play").disabled = not model.can_request_play() or _order.dirty
-	_button("SaveLaunch").disabled = model.busy or model.selected.is_empty() or _order.dirty
-	_mode.disabled = model.busy or model.selected.is_empty()
+	_button("SaveLaunch").disabled = model.busy or model.selected_locked() or model.selected.is_empty() or _order.dirty
+	_mode.disabled = model.busy or model.selected_locked() or model.selected.is_empty()
 	_render.disabled = _mode.disabled
 	_use_my_fps.disabled = _mode.disabled
 	_fps.editable = not _mode.disabled and not _use_my_fps.button_pressed
@@ -349,6 +349,8 @@ func _confirm_delete() -> void:
 func _render_banner() -> void:
 	var downloading: String = model.download_note()
 	_banner.text = model.banner
+	if not model.game_profile.is_empty():
+		_banner.text += ("\n" if not _banner.text.is_empty() else "") + "Game starting or running: " + model.game_profile
 	if not downloading.is_empty():
 		if _banner.text != downloading:
 			_banner.text += ("\n" if not _banner.text.is_empty() else "") + downloading

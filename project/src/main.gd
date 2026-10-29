@@ -52,6 +52,15 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_client.poll()
+	if _launcher != null and _model != null:
+		_launcher.poll()
+		var locked: String = _launcher.locked_profile()
+		if _model.game_profile != locked:
+			_model.game_profile = locked
+			_model.changed.emit()
+		if not _launcher.error_message.is_empty():
+			_model.show_error(_launcher.error_message)
+			_launcher.error_message = ""
 	if not _replaying and _model != null:
 		_model.workshop_watch.tick(delta, get_window().visible or get_window().has_focus())
 	PipeTransport.reap_exited()
@@ -103,7 +112,10 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		return
 	if not _launcher.play(profile, game_root):
 		_model.show_error(_launcher.error_message)
-	elif _launcher.should_quit:
+	elif not _launcher.should_quit:
+		_model.game_profile = _launcher.locked_profile()
+		_model.changed.emit()
+	else:
 		_client.shutdown()
 		get_tree().quit(0)
 

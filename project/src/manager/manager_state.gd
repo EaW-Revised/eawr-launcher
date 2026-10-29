@@ -22,6 +22,11 @@ var selected_status: String = "unknown"
 var selected_launchable: bool = false
 var layer_rows: Array[Dictionary] = []
 var banner: String = ""
+var game_profile: String = ""
+
+func selected_locked() -> bool:
+	return not game_profile.is_empty() and str(selected.get("id", "")) == game_profile
+
 var first_run: bool = false
 var _busy: bool = false
 var busy: bool:
@@ -87,7 +92,7 @@ func can_request_play() -> bool:
 	return _play_available() and (selected_launchable or order_check.unchecked)
 
 func _play_available() -> bool:
-	return client.state == ModsServiceClient.State.READY and loaded and not busy \
+	return client.state == ModsServiceClient.State.READY and loaded and not busy and game_profile.is_empty() \
 		and not selected.is_empty() and not game_root().is_empty() \
 		and selected_status == "ok" and download_note().is_empty() and not WorkshopCollectionProfile.incomplete(self)
 
