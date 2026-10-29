@@ -35,6 +35,26 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Skip and Play"
 
+[node name="LoadNotes" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="LoadNotesTitle" type="Label" parent="LoadNotes"]
+layout_mode = 2
+text = "Last game load notes"
+
+[node name="LoadNotesBanner" type="Label" parent="LoadNotes"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="LoadNotesText" type="TextEdit" parent="LoadNotes"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+editable = false
+wrap_mode = 1
+
 [node name="LoadCheckDialog" type="AcceptDialog" parent="."]
 unique_name_in_owner = true
 title = "Load check details"

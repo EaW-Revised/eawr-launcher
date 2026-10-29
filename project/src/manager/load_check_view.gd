@@ -15,6 +15,9 @@ var draft_dirty: bool = false
 @onready var _text: TextEdit = %LoadCheckText
 @onready var _code: LineEdit = %ContentCode
 @onready var _timer: Timer = %WarningTimer
+@onready var _notes: VBoxContainer = %LoadNotes
+@onready var _notes_banner: Label = %LoadNotesBanner
+@onready var _notes_text: TextEdit = %LoadNotesText
 @onready var _confirm: ConfirmationDialog = %LoadCheckPlayDialog
 
 
@@ -49,6 +52,7 @@ func render() -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	visible = check_model.available()
 	_status.text = check_model.status()
+	_render_notes()
 	_run.disabled = model.busy or model.selected.is_empty() or draft_dirty
 	_cancel.disabled = not check_model.active
 	_skip.disabled = not check_model.can_skip_play()
@@ -78,3 +82,25 @@ func render() -> void:
 	var text: String = "\n".join(lines)
 	if _text.text != text:
 		_text.text = text
+
+
+func _render_notes() -> void:
+	var notes: LoadNotesModel = check_model.load_notes
+	_notes.visible = notes.available() and (not notes.report.is_empty() or not notes.banner.is_empty())
+	_notes_banner.text = notes.banner if not notes.banner.is_empty() else notes.verification
+	_notes_banner.visible = not _notes_banner.text.is_empty()
+	_notes_text.visible = not notes.report.is_empty()
+	var lines: PackedStringArray = PackedStringArray()
+	if notes.report.get("truncated", false) == true:
+		lines.append("Some notes or fields were truncated.")
+	for group: Dictionary in ManagerState.rows(notes.report.get("groups")):
+		var layer: Dictionary = ManagerState.object(group.get("layer"))
+		lines.append("%s — %s%s" % [str(layer.get("mod_id", "Stock")), str(group.get("file", "")),
+			" (truncated)" if group.get("truncated", false) == true else ""])
+		for row: Dictionary in ManagerState.rows(group.get("notes")):
+			lines.append("  %s [%s] %s: %s" % [row.get("code", ""), row.get("class", ""),
+				row.get("action", ""), row.get("message", "")])
+			lines.append("    %s / %s, line %s | authored: %s | effective: %s | retail: %s | phase: %s" % [
+				row.get("object", ""), row.get("tag", ""), row.get("line", ""), row.get("authored_value", ""),
+				row.get("effective_value", ""), row.get("retail", ""), row.get("phase", "")])
+	_notes_text.text = "\n".join(lines)
