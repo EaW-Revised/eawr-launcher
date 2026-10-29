@@ -69,6 +69,19 @@ func render(editor: LoadOrderEditor) -> void:
 			row.select(0)
 	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "always last (fixed)", "base game")
 	var base: TreeItem = editor._row(root, "Empire at War", "always last (fixed)", "base game")
+	for info: Dictionary in editor.model.layer_rows:
+		if info.get("key") == "builtin:revised" and info.get("kind") == "builtin" and editor.model.client.has_capability("settings.set_builtin_layer") and ModsServiceClient._protocol_of(editor.model.client.hello_result).y >= 8:
+			var builtin: TreeItem = editor._row(root, str(info.get("name", "Revised")), "built-in", "")
+			builtin.set_metadata(0, "builtin:revised")
+			builtin.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
+			var builtin_enabled: bool = info.get("enabled", true) == true
+			builtin.set_checked(1, builtin_enabled)
+			builtin.set_editable(1, not editor.model.busy)
+			builtin.set_tooltip_text(1, "Enabled")
+			if info.get("state") == "missing":
+				builtin.set_text(3, "built-in • " + str(info.get("note", "")))
+				builtin.set_custom_color(3, editor.get_theme_color("font_disabled_color", "Label"))
+			break
 	if not editor.dirty:
 		_file_flags(expansion, editor.model.file_conflicts, "expansion")
 		_file_flags(base, editor.model.file_conflicts, "base")
@@ -76,7 +89,7 @@ func render(editor: LoadOrderEditor) -> void:
 	editor._available.clear()
 	for record: Dictionary in editor.model.records:
 		var key: String = str(record.get("key", ""))
-		if not present.has(key):
+		if not present.has(key) and str(record.get("kind", "")) != "builtin" and key != "builtin:revised":
 			editor._available.append(record)
 			editor._add.add_item(editor.model.names.display(key, str(ManagerState.object(by_key.get(key)).get("name", ""))))
 
