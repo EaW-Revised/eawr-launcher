@@ -79,12 +79,6 @@ func select_profile(id: String) -> void:
 	layer_rows.clear()
 	_send("profile.load", {"id": id})
 	changed.emit()
-func set_builtin_layer(enabled: bool) -> void:
-	if busy or not game_profile.is_empty() or not client.has_capability("settings.set_builtin_layer"):
-		return
-	busy = true
-	_send("settings.set_builtin_layer", {"key": "builtin:revised", "enabled": enabled})
-	changed.emit()
 
 func copy_profile(name: String) -> void:
 	if busy or selected.is_empty():
@@ -314,14 +308,6 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			else:
 				profiles.clear()
 				_send("profile.list")
-		"settings.set_builtin_layer":
-			if result.get("key") != "builtin:revised" or not result.get("enabled") is bool:
-				_failed(-1, method, "Invalid response", "The service did not return the built-in setting.")
-				return
-			for row: Dictionary in layer_rows:
-				if row.get("key") == result.get("key"):
-					row["enabled"] = result["enabled"]
-			busy = false
 		"profile.delete":
 			if profile_lists.state.remove(str(params.get("id", ""))) != OK:
 				_pending_error = "Profile deleted; manager list sidecar could not be removed."
@@ -357,10 +343,6 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 	if id > 0 and not _requests.has(id):
 		return
 	_requests.erase(id)
-	if method == "settings.set_builtin_layer":
-		busy = false
-		show_error("%s - %s: %s" % [method, code, message])
-		return
 	if method in ["chain.resolve", "chain.check"]:
 		selected_launchable = false
 		order_check.reset()
@@ -385,6 +367,23 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 		error = _pending_error + " | " + error
 		_pending_error = ""
 	show_error(error)
+
+func _new_id() -> String:
+	if profile_id_factory.is_valid():
+		var id: String = profile_id_factory.call()
+		return id
+	return "profile-" + Crypto.new().generate_random_bytes(16).hex_encode()
+
+func _new_profile(name: String) -> Dictionary:
+	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
+	return {"id": _new_id(), "name": name, "layers": []}
+
+func _load_check_changed() -> void:
+	changed.emit()
+
+func _load_check_finished(launch: bool) -> void:
+	if launch and not selected.is_empty() and not refuse_download():
+		play_requested.emit(selected, game_root())
 
 func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], profile_result: Dictionary) -> void:
 	if banner == download_note():

@@ -243,13 +243,19 @@ func test_builtin_row_switch_and_old_service() -> void:
 	editor.render()
 	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
 	check(not row.is_editable(1), "switch locked while any game starts or runs")
-	model.set_builtin_layer(false)
-	check(not model.busy, "running game blocks switch request")
+	row.set_checked(1, false)
+	editor._toggle_row(row)
+	check_equal(editor._builtin_request, -1, "running game blocks switch request")
 	model.game_profile = ""
 	editor.render()
 	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
+	editor._tree.locked = true
 	row.set_checked(1, false)
 	editor._toggle_row(row)
+	check_equal(editor._builtin_request, -1, "locked tree ignores checkbox action")
+	editor._tree.locked = false
+	editor._toggle_row(row)
+	check(tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1) == false, "pending switch holds requested value")
 	_pump(model)
 	check(not editor.dirty, "switch does not dirty order")
 	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1), "service result updates switch")
@@ -280,6 +286,7 @@ func test_old_service_hides_builtin_row() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
-	check_equal(tree.get_root().get_child(tree.get_root().get_child_count() - 1).get_text(2), "Empire at War", "old service hides row")
+	for index: int in tree.get_root().get_child_count():
+		check(tree.get_root().get_child(index).get_text(2) != "Revised", "old service hides row")
 	screen.free()
 	_finish(model)

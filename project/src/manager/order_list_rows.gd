@@ -72,9 +72,9 @@ func render(editor: LoadOrderEditor) -> void:
 			var builtin: TreeItem = editor._row(root, str(info.get("name", "Revised")), "built-in", "")
 			builtin.set_metadata(0, "builtin:revised")
 			builtin.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
-			var builtin_enabled: bool = info.get("enabled", true) == true
+			var builtin_enabled: bool = editor._builtin_pending if editor._builtin_request >= 0 else info.get("enabled") == true
 			builtin.set_checked(1, builtin_enabled)
-			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty())
+			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
 			builtin.set_tooltip_text(1, "Applies on the next game start")
 			if info.get("state") == "missing":
 				builtin.set_text(3, "built-in • " + str(info.get("note", "")))
