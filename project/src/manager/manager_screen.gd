@@ -201,7 +201,7 @@ func _render_profiles() -> void:
 		_launch_profile_id = selected_id
 		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
 		_mode.select(0)
-		_render.select(1 if str(launch.get("render_thread")) == "separate" else 0)
+		_render.select(0 if str(launch.get("render_thread", "separate")) == "safe" else 1)
 		_use_my_fps.set_pressed_no_signal(launch.get("frame_rate_limit") == null)
 		if launch.get("frame_rate_limit") != null:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
@@ -270,7 +270,7 @@ func _focus_order() -> void:
 		if control_name == "Play" and _conflicts.is_visible_in_tree():
 			controls.append_array(_conflicts.focus_controls())
 		if control_name == "Play" and _load_check.is_visible_in_tree():
-			for button_name: String in ["RunLoadCheck", "CancelLoadCheck", "LoadCheckDetails"]:
+			for button_name: String in ["RunLoadCheck", "CancelLoadCheck", "SkipLoadCheck", "LoadCheckDetails"]:
 				var button: Button = _load_check.get_node("%" + button_name) as Button
 				if not button.disabled:
 					controls.append(button)

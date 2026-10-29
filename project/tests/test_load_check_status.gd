@@ -52,6 +52,43 @@ func test_persisted_stale_state_runs_load_check_before_play() -> void:
 	client.shutdown()
 
 
+func test_skip_play_cancels_running_check_and_ignores_late_result() -> void:
+	_open()
+	gate.select_profile("fixture")
+	_cached(null)
+	var launches: Array[bool] = []
+	gate.finished.connect(func(play: bool) -> void: launches.append(play))
+	gate.prepare_play()
+	_cached(null)
+	var run_id: int = _latest_id()
+	check(gate.can_skip_play(), "skip offered during Play check")
+	gate.skip_play()
+	check_equal(transport.sent.back()["method"], "loadcheck.cancel", "running helper cancelled")
+	check_equal(launches, [true], "skip launches once")
+	_answer(run_id, {"report": _report()})
+	check_equal(launches, [true], "late result cannot launch again")
+	check(not gate.active and not gate.can_skip_play(), "skip releases check")
+	client.shutdown()
+
+
+func test_skip_respects_download_blocker_and_manual_checks() -> void:
+	_open()
+	gate.select_profile("fixture")
+	_cached(null)
+	gate.run()
+	var run_id: int = _latest_id()
+	check(not gate.can_skip_play(), "manual check cannot initiate Play")
+	gate.cancel()
+	_answer(run_id, {})
+	gate.prepare_play()
+	gate.play_blocker = func() -> String: return "Steam download in progress"
+	var launches: Array[bool] = []
+	gate.finished.connect(func(play: bool) -> void: launches.append(play))
+	gate.skip_play()
+	check(not launches.has(true), "skip cannot bypass a download")
+	client.shutdown()
+
+
 func test_report_duration_is_optional_and_requires_nonnegative_integer_ms() -> void:
 	_open()
 	gate.report = _report()

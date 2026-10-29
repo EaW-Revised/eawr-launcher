@@ -141,7 +141,8 @@ copyable details with grouped diagnostics, requirements and a space skirmish con
 current game version. PLAY asks the service whether its cached report still matches the chain and
 runs a fresh check when needed; load errors or an internal check failure offer **Play anyway**
 (with Return to manager focused by default), warnings continue, and Cancel returns
-to the manager. Protocol 1.2 services keep the existing launch flow without load check controls.
+to the manager. During a Play check, **Skip and Play** cancels the check and launches without its
+result; a Steam download still blocks Play. Protocol 1.2 services keep the existing launch flow without load check controls.
 
 
 ### Two-pane manager and modlist.txt
