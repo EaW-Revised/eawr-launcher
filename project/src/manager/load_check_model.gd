@@ -131,6 +131,19 @@ func cancel() -> void:
 	changed.emit()
 
 
+func can_skip_play() -> bool:
+	return _play and active and not _cancelled
+
+func skip_play() -> void:
+	if not can_skip_play() or _download_blocked():
+		return
+	_abandon_run()
+	_play = false
+	_warning_wait = false
+	note = "skipped for Play"
+	changed.emit()
+	finished.emit(true)
+
 func confirm_play() -> void:
 	if _download_blocked():
 		return
@@ -138,7 +151,6 @@ func confirm_play() -> void:
 		_play = false
 		_warning_wait = false
 		finished.emit(true)
-
 
 func decline_play() -> void:
 	_play = false

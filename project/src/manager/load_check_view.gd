@@ -9,6 +9,7 @@ var draft_dirty: bool = false
 @onready var _status: Label = %LoadCheckStatus
 @onready var _run: Button = %RunLoadCheck
 @onready var _cancel: Button = %CancelLoadCheck
+@onready var _skip: Button = %SkipLoadCheck
 @onready var _details: Button = %LoadCheckDetails
 @onready var _dialog: AcceptDialog = %LoadCheckDialog
 @onready var _text: TextEdit = %LoadCheckText
@@ -22,6 +23,7 @@ func bind(state: ManagerModel) -> void:
 	check_model = model.load_check
 	_run.pressed.connect(check_model.run)
 	_cancel.pressed.connect(check_model.cancel)
+	_skip.pressed.connect(check_model.skip_play)
 	_details.pressed.connect(func() -> void:
 		_dialog.popup_centered()
 		_text.grab_focus())
@@ -49,6 +51,7 @@ func render() -> void:
 	_status.text = check_model.status()
 	_run.disabled = model.busy or model.selected.is_empty() or draft_dirty
 	_cancel.disabled = not check_model.active
+	_skip.disabled = not check_model.can_skip_play()
 	if focused == _run and check_model.active:
 		_cancel.grab_focus()
 	elif focused == _cancel and not check_model.active and not _run.disabled:

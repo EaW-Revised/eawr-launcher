@@ -45,6 +45,22 @@ func test_profile_rows_keep_saved_provenance_and_fixed_bases() -> void:
 	_finish(model)
 
 
+func test_missing_render_thread_defaults_to_separate_and_safe_is_preserved() -> void:
+	for setting: String in ["missing", "safe", "separate"]:
+		var model: ManagerModel = _open([], true)
+		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
+		if setting == "missing":
+			launch.erase("render_thread")
+		else:
+			launch["render_thread"] = setting
+		model.selected["launch"] = launch
+		var screen: ManagerScreen = _screen(model)
+		var render: OptionButton = screen.get_node("%RenderThread") as OptionButton
+		check_equal(render.selected, 0 if setting == "safe" else 1, "render setting " + setting)
+		screen.free()
+		_finish(model)
+
+
 func test_save_launch_revalidates_and_sends_null_default() -> void:
 	var profile: Dictionary = _profile()
 	var plan: Array[Dictionary] = []
