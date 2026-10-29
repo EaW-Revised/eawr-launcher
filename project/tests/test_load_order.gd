@@ -204,3 +204,89 @@ func test_revert_revalidates_saved_profile_after_draft_veto() -> void:
 	check(not model.order_check.can_accept(), "old draft warnings no longer actionable")
 	screen.free()
 	_finish(model)
+
+
+func test_builtin_row_switch_and_old_service() -> void:
+	# Use untouched responses from the service recording for hello, profile.load and toggle.
+	for line: String in FileAccess.get_file_as_string("res://tests/transcripts/model_methods_1_8.jsonl").split("\n", false):
+		var entry: Dictionary = ManagerModel.object(JSON.parse_string(line))
+		var message: Dictionary = ManagerModel.object(entry.get("msg"))
+		if entry.get("dir") == "s2c" and int(str(message.get("id", -1))) in [1, 7, 16]:
+			_draft_responses[int(str(message["id"]))] = message
+	var hello_result: Dictionary = ManagerModel.object(_draft_responses[1]["result"])
+	var capabilities: Array = ["game.find", "mods.discover", "profile.list", "profile.load", "profile.save", "profile.delete", "chain.resolve", "chain.check", "shutdown"]
+	capabilities.append("settings.set_builtin_layer")
+	hello_result["capabilities"] = capabilities
+	_draft_protocol = "1.8"
+	_draft_responses[42] = {"id": 42, "result": {"key": "builtin:revised"}}
+	_draft_responses[41] = {"id": 41, "error": {"code": "EAWR-MODS-SVC-0001", "message": "write failed"}}
+	var plan: Array[Dictionary] = []
+	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": false}, 16)
+	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": true}, 41)
+	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": true}, 42)
+	var model: ManagerModel = _open(plan, true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	var row: TreeItem = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
+	check_equal(row.get_text(2), "Revised", "built-in row precedes fixed bases")
+	check_contains(row.get_text(3), "Revised data folder is missing", "missing note shown")
+	check(row.is_checked(1) and row.is_editable(1), "built-in enabled switch")
+	row.select(0)
+	editor._selection_changed()
+	check((screen.get_node("%RemoveLayer") as Button).disabled, "built-in cannot be removed")
+	check((screen.get_node("%RenameLayer") as Button).disabled, "built-in cannot be renamed")
+	check((screen.get_node("%MoveUp") as Button).disabled, "built-in cannot be reordered")
+	check(not editor._available.any(func(record: Dictionary) -> bool: return record.get("key") == "builtin:revised"), "built-in is not addable")
+	check_equal(row.get_tooltip_text(1), "Applies on the next game start", "switch explains timing")
+	model.game_profile = "another-profile"
+	editor.render()
+	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
+	check(not row.is_editable(1), "switch locked while any game starts or runs")
+	row.set_checked(1, false)
+	editor._toggle_row(row)
+	check_equal(editor._builtin_request, -1, "running game blocks switch request")
+	model.game_profile = ""
+	editor.render()
+	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
+	editor._tree.locked = true
+	row.set_checked(1, false)
+	editor._toggle_row(row)
+	check_equal(editor._builtin_request, -1, "locked tree ignores checkbox action")
+	editor._tree.locked = false
+	editor._toggle_row(row)
+	check(tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1) == false, "pending switch holds requested value")
+	_pump(model)
+	check(not editor.dirty, "switch does not dirty order")
+	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1), "service result updates switch")
+	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
+	row.set_checked(1, true)
+	editor._toggle_row(row)
+	_pump(model)
+	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1), "failure restores service state")
+	check_contains(model.banner, "write failed", "toggle failure is visible")
+	check(not editor.dirty, "failed switch does not dirty order")
+	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
+	row.set_checked(1, true)
+	editor._toggle_row(row)
+	_pump(model)
+	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1), "invalid result preserves confirmed state")
+	check_contains(model.banner, "Invalid response", "missing enabled is an error")
+	screen.free()
+	_finish(model)
+
+
+func test_old_service_hides_builtin_row() -> void:
+	var loaded: Dictionary = _response(7)
+	var result: Dictionary = ManagerModel.object(loaded["result"])
+	var service_rows: Array[Dictionary] = ManagerModel.rows(result.get("rows"))
+	service_rows.append({"key": "builtin:revised", "kind": "builtin", "name": "Revised"})
+	result["rows"] = service_rows
+	_draft_responses[7] = loaded
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	for index: int in tree.get_root().get_child_count():
+		check(tree.get_root().get_child(index).get_text(2) != "Revised", "old service hides row")
+	screen.free()
+	_finish(model)

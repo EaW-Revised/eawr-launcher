@@ -18,6 +18,8 @@ var extras: OrderListTools
 var list_state: ManagerListState = ManagerListState.new()
 var _pending_save: Dictionary = {}
 var _available: Array[Dictionary] = []
+var _builtin_request: int = -1
+var _builtin_pending: bool = false
 
 @onready var _tree: LoadOrderTree = %Layers
 @onready var _add: OptionButton = %AddLayerChoice
@@ -31,6 +33,7 @@ func bind(state: ManagerModel) -> void:
 	model = state
 	list_state = model.profile_lists.state
 	model.client.response_received.connect(saved_response)
+	model.client.request_failed.connect(_builtin_failed)
 	extras = OrderListTools.new(self)
 	_tree.columns = 6
 	var titles: Array[String] = ["#", "On", "Name", "Flags / state", "Version", "Updated"]
@@ -309,7 +312,19 @@ func move_selected(destination: int) -> void:
 
 
 func _toggle_enabled() -> void:
-	var row: TreeItem = _tree.get_edited()
+	_toggle_row(_tree.get_edited())
+
+
+func _toggle_row(row: TreeItem) -> void:
+	if not _tree.locked and row != null and row.get_metadata(0) == "builtin:revised":
+		if model.game_profile.is_empty() and _builtin_request < 0:
+			_builtin_pending = row.is_checked(1)
+			_builtin_request = model.client.request("settings.set_builtin_layer", {"key": "builtin:revised", "enabled": _builtin_pending})
+			if _builtin_request < 0:
+				model.show_error("Could not change the built-in layer setting.")
+			else:
+				render()
+		return
 	if _tree.locked or row == null or not row.get_metadata(0) is int:
 		return
 	var layers: Array[Dictionary] = ManagerState.rows(draft.get("layers"))
@@ -331,6 +346,16 @@ func save_order() -> void:
 
 
 func saved_response(_id: int, method: String, result: Dictionary) -> void:
+	if _id == _builtin_request and method == "settings.set_builtin_layer":
+		_builtin_request = -1
+		if result.get("key") != "builtin:revised" or not result.get("enabled") is bool:
+			model.show_error("Invalid response: the service did not return the built-in setting.")
+			return
+		for row: Dictionary in model.layer_rows:
+			if row.get("key") == "builtin:revised":
+				row["enabled"] = result["enabled"]
+		model.changed.emit()
+		return
 	if method != "profile.save" or _pending_save.is_empty():
 		return
 	var profile: Dictionary = ManagerState.object(result.get("profile"))
@@ -349,3 +374,9 @@ func saved_response(_id: int, method: String, result: Dictionary) -> void:
 		render()
 		draft_changed.emit()
 	_pending_save = {}
+
+
+func _builtin_failed(id: int, method: String, code: String, message: String, _data: Dictionary) -> void:
+	if id == _builtin_request and method == "settings.set_builtin_layer":
+		_builtin_request = -1
+		model.show_error("%s - %s: %s" % [method, code, message])

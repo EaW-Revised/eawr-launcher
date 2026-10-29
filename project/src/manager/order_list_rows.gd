@@ -67,6 +67,19 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_metadata(0, index)
 		if editor._selected_keys.has(key) or (editor._selected_keys.is_empty() and index == editor._selected):
 			row.select(0)
+	for info: Dictionary in editor.model.layer_rows:
+		if info.get("key") == "builtin:revised" and info.get("kind") == "builtin" and editor.model.client.has_capability("settings.set_builtin_layer") and ModsServiceClient._protocol_of(editor.model.client.hello_result).y >= 8:
+			var builtin: TreeItem = editor._row(root, str(info.get("name", "Revised")), "built-in", "")
+			builtin.set_metadata(0, "builtin:revised")
+			builtin.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
+			var builtin_enabled: bool = editor._builtin_pending if editor._builtin_request >= 0 else info.get("enabled") == true
+			builtin.set_checked(1, builtin_enabled)
+			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
+			builtin.set_tooltip_text(1, "Applies on the next game start")
+			if info.get("state") == "missing":
+				builtin.set_text(3, "built-in • " + str(info.get("note", "")))
+				builtin.set_custom_color(3, editor.get_theme_color("font_disabled_color", "Label"))
+			break
 	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "always last (fixed)", "base game")
 	var base: TreeItem = editor._row(root, "Empire at War", "always last (fixed)", "base game")
 	if not editor.dirty:
@@ -76,7 +89,7 @@ func render(editor: LoadOrderEditor) -> void:
 	editor._available.clear()
 	for record: Dictionary in editor.model.records:
 		var key: String = str(record.get("key", ""))
-		if not present.has(key):
+		if not present.has(key) and str(record.get("kind", "")) != "builtin" and key != "builtin:revised":
 			editor._available.append(record)
 			editor._add.add_item(editor.model.names.display(key, str(ManagerState.object(by_key.get(key)).get("name", ""))))
 

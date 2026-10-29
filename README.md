@@ -268,3 +268,7 @@ Workshop titles: fixed the lookup request (format string).
 When started by an EAWR version that supports stay-open launches, EAWR Mods remains open while the game runs. The running profile is locked against edits and another launch is disabled until the game finishes; other profiles can still be managed. If the game or launcher crashes and leaves a running banner behind, use Clear stale state only after confirming the game has stopped. Older EAWR versions use the original exit-and-launch handoff.
 
 The Check panel shows the last game-written load notes when the service supports them. Notes with an unavailable chain identity are marked unverified, and notes from a different chain are marked out of date.
+
+## Built-in Revised layer
+
+With a protocol 1.8 service, every profile shows the built-in Revised layer above the base game. Its Enabled checkbox changes the shared setting; the fixed row is not saved in the profile or added to its load order. If its data folder is missing, the row displays the service note.
