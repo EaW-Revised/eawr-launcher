@@ -284,3 +284,5 @@ Versions: the window title and header show the launcher version, read from `conf
 The Safe render thread option is labelled unsupported and selecting it shows a warning.
 
 When this PC reports fewer than 8 hardware threads (`OS.get_processor_count()`, the stated minimum is 4 cores / 8 threads), a one-line notice appears above the profile: "Below the minimum of 8 hardware threads (4 cores / 8 threads): unsupported, stick to the base game". It never blocks Play. The Launch tab checkbox "Warn when this PC has fewer than 8 hardware threads" (on by default, saved as `warn_low_thread_count` in `launcher-settings.json`, one setting for every profile) hides it.
+
+Records are available for saved profiles when the game service supports protocol 1.9. The Records tab pages service-provided objects and displays their tag definitions and classifications; source XML viewing is planned.

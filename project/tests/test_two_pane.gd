@@ -73,7 +73,7 @@ func test_panes_tabs_filter_import_and_priority() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
-	check_equal(tabs.get_tab_count(), 5, "Details, Load check, Launch, Conflicts and Files")
+	check_equal(tabs.get_tab_count(), 6, "Details, Load check, Launch, Conflicts, Files and Records")
 	check_equal(tabs.get_tab_title(0), "Details", "first tab details")
 	check_equal(tabs.get_tab_title(1), "Load check", "diagnostic controls moved to tab")
 	for index: int in tabs.get_tab_count():
