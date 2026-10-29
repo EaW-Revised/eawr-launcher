@@ -23,7 +23,7 @@ func _assert_blocked(model: ManagerModel, response_id: int) -> void:
 	screen.free()
 
 
-func _open(after: Array[Dictionary], existing: bool = false, missing: bool = false, resolution: int = 4, bootstrap: Array[Dictionary] = []) -> ManagerModel:
+func _open(after: Array[Dictionary], existing: bool = false, missing: bool = false, resolution: int = 4, bootstrap: Array[Dictionary] = [], settings: String = "") -> ManagerModel:
 	var plan: Array[Dictionary] = []
 	_add(plan, "hello", {"client": "eawr-launcher", "client_version": "ignored", "protocol": {"major": 1, "min_minor": 1}}, 1)
 	_add(plan, "game.find", {}, 13 if missing else 2)
@@ -45,6 +45,10 @@ func _open(after: Array[Dictionary], existing: bool = false, missing: bool = fal
 	_transport = ReplayTransport.new(lines)
 	var client: ModsServiceClient = ModsServiceClient.new()
 	DirAccess.remove_absolute(NAMES_PATH)
+	if not settings.is_empty():
+		var file: FileAccess = FileAccess.open(NAMES_PATH, FileAccess.WRITE)
+		file.store_string(settings)
+		file.close()
 	var model: ManagerModel = ManagerModel.new(client, LayerNames.new(NAMES_PATH))
 	model.profile_lists.state.directory = "user://test-manager-lists-" + Crypto.new().generate_random_bytes(8).hex_encode()
 	model.profile_id_factory = func() -> String: return "fixture"

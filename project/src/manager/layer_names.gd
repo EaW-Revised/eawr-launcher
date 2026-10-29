@@ -20,6 +20,17 @@ func _init(settings_path: String = SETTINGS_PATH, known_path: String = KNOWN_CHA
 	_load_renames()
 
 
+func last_launched_profile() -> String:
+	var value: Variant = _document().get("last_launched_profile")
+	return value if value is String else ""
+
+
+func remember_launched_profile(id: String) -> bool:
+	var document: Dictionary = _document()
+	document["last_launched_profile"] = id
+	return _write_document(document)
+
+
 func display(key: String, service_name: String = "") -> String:
 	var renamed: String = str(_renames.get(key, ""))
 	if not renamed.is_empty():
@@ -114,8 +125,10 @@ func _load_known(path: String) -> void:
 func _document() -> Dictionary:
 	if not FileAccess.file_exists(_path):
 		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_path))
-	return parsed if parsed is Dictionary else {}
+	var json: JSON = JSON.new()
+	if json.parse(FileAccess.get_file_as_string(_path)) != OK or not json.data is Dictionary:
+		return {}
+	return json.data
 
 
 func _load_renames() -> void:
@@ -130,9 +143,13 @@ func _load_renames() -> void:
 
 func _save() -> bool:
 	var document: Dictionary = _document()
+	document["layer_names"] = _renames
+	return _write_document(document)
+
+
+func _write_document(document: Dictionary) -> bool:
 	document["format"] = "eawr-launcher-settings"
 	document["version"] = 1
-	document["layer_names"] = _renames
 	var temp: String = _path + ".tmp"
 	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
