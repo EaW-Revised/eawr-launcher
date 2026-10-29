@@ -78,7 +78,7 @@ func select_profile(id: String) -> void:
 	_send("profile.load", {"id": id})
 	changed.emit()
 func set_builtin_layer(enabled: bool) -> void:
-	if busy or not client.has_capability("settings.set_builtin_layer"):
+	if busy or not game_profile.is_empty() or not client.has_capability("settings.set_builtin_layer"):
 		return
 	busy = true
 	_send("settings.set_builtin_layer", {"key": "builtin:revised", "enabled": enabled})

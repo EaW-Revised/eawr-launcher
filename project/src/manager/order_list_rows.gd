@@ -76,8 +76,8 @@ func render(editor: LoadOrderEditor) -> void:
 			builtin.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
 			var builtin_enabled: bool = info.get("enabled", true) == true
 			builtin.set_checked(1, builtin_enabled)
-			builtin.set_editable(1, not editor.model.busy)
-			builtin.set_tooltip_text(1, "Enabled")
+			builtin.set_editable(1, not editor.model.busy and editor.model.game_profile.is_empty())
+			builtin.set_tooltip_text(1, "Applies on the next game start")
 			if info.get("state") == "missing":
 				builtin.set_text(3, "built-in • " + str(info.get("note", "")))
 				builtin.set_custom_color(3, editor.get_theme_color("font_disabled_color", "Label"))

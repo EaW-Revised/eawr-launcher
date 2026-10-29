@@ -234,6 +234,16 @@ func test_builtin_row_switch_and_old_service() -> void:
 	check((screen.get_node("%RenameLayer") as Button).disabled, "built-in cannot be renamed")
 	check((screen.get_node("%MoveUp") as Button).disabled, "built-in cannot be reordered")
 	check(not editor._available.any(func(record: Dictionary) -> bool: return record.get("key") == "builtin:revised"), "built-in is not addable")
+	check_equal(row.get_tooltip_text(1), "Applies on the next game start", "switch explains timing")
+	model.game_profile = "another-profile"
+	editor.render()
+	row = tree.get_root().get_child(tree.get_root().get_child_count() - 1)
+	check(not row.is_editable(1), "switch locked while any game starts or runs")
+	model.set_builtin_layer(false)
+	check(not model.busy, "running game blocks switch request")
+	model.game_profile = ""
+	editor.render()
+	row = tree.get_root().get_child(tree.get_root().get_child_count() - 1)
 	row.set_checked(1, false)
 	editor._toggle_row(row)
 	_pump(model)
