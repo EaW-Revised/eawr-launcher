@@ -207,22 +207,19 @@ func test_revert_revalidates_saved_profile_after_draft_veto() -> void:
 
 
 func test_builtin_row_switch_and_old_service() -> void:
-	var hello: Dictionary = _response(1)
-	var hello_result: Dictionary = ManagerModel.object(hello["result"])
-	hello_result["protocol"] = {"major": 1, "minor": 8}
-	var capabilities: Array = hello_result["capabilities"]
+	# Use untouched responses from the service recording for hello, profile.load and toggle.
+	for line: String in FileAccess.get_file_as_string("res://tests/transcripts/model_methods_1_8.jsonl").split("\n", false):
+		var entry: Dictionary = ManagerModel.object(JSON.parse_string(line))
+		var message: Dictionary = ManagerModel.object(entry.get("msg"))
+		if entry.get("dir") == "s2c" and int(str(message.get("id", -1))) in [1, 7, 16]:
+			_draft_responses[int(str(message["id"]))] = message
+	var hello_result: Dictionary = ManagerModel.object(_draft_responses[1]["result"])
+	var capabilities: Array = ["game.find", "mods.discover", "profile.list", "profile.load", "profile.save", "profile.delete", "chain.resolve", "chain.check", "shutdown"]
 	capabilities.append("settings.set_builtin_layer")
-	_draft_responses[1] = hello
+	hello_result["capabilities"] = capabilities
 	_draft_protocol = "1.8"
-	var loaded: Dictionary = _response(7)
-	var result: Dictionary = ManagerModel.object(loaded["result"])
-	var service_rows: Array[Dictionary] = ManagerModel.rows(result.get("rows"))
-	service_rows.append({"key": "builtin:revised", "kind": "builtin", "name": "Revised", "enabled": true, "root": null, "why": "builtin", "state": "missing", "note": "Revised data folder is missing"})
-	result["rows"] = service_rows
-	_draft_responses[7] = loaded
-	_draft_responses[40] = {"id": 40, "result": {"key": "builtin:revised", "enabled": false}}
 	var plan: Array[Dictionary] = []
-	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": false}, 40)
+	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": false}, 16)
 	var model: ManagerModel = _open(plan, true)
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
