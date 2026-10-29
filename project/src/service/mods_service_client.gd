@@ -59,6 +59,13 @@ func request(method: String, params: Dictionary = {}, timeout: int = 0) -> int:
 	return _send(method, params, timeout if timeout != 0 else timeout_msec)
 
 
+## Reads the last game-written notes for a saved profile when supported.
+func read_load_notes(profile: String) -> int:
+	if not has_capability("loadnotes.read") or profile.is_empty():
+		return -1
+	return request("loadnotes.read", {"profile": profile})
+
+
 ## Reads what the service sent, dispatches it and expires overdue requests.
 func poll() -> void:
 	if _transport == null or not (state == State.CONNECTING or state == State.READY):

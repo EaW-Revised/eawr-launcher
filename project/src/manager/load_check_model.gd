@@ -10,6 +10,7 @@ signal warnings_ready()
 
 var play_blocker: Callable = Callable()
 var client: ModsServiceClient
+var load_notes: LoadNotesModel
 var profile_id: String = ""
 var report: Dictionary = {}
 var groups: Array[Dictionary] = []
@@ -30,17 +31,16 @@ var _seen: Dictionary = {}
 var _cursors: Dictionary = {}
 var _result_state: String = ""
 
-
 func _init(service: ModsServiceClient) -> void:
 	client = service
+	load_notes = LoadNotesModel.new(service)
+	load_notes.changed.connect(changed.emit)
 	client.response_received.connect(_response)
 	client.request_failed.connect(_failed)
 	client.event_received.connect(_event)
 
-
 func available() -> bool:
 	return client.has_capability("loadcheck.start")
-
 
 func reset() -> void:
 	_abandon_run()
@@ -49,6 +49,7 @@ func reset() -> void:
 	_seen.erase(profile_id)
 	_times.erase(profile_id)
 	profile_id = ""
+	load_notes.select_profile("")
 	_result_state = ""
 	report = {}
 	groups.clear()
@@ -64,13 +65,13 @@ func reset() -> void:
 	_cancelled = false
 	changed.emit()
 
-
 func select_profile(id: String) -> void:
 	if id == profile_id and _request > 0:
 		return # Revert or Save of the same profile does not interrupt its running check.
 	if id != profile_id:
 		_abandon_run()
 	profile_id = id
+	load_notes.select_profile(id)
 	_result_state = ""
 	_cancelled = false
 	_play = false
@@ -82,7 +83,6 @@ func select_profile(id: String) -> void:
 	if available():
 		_query(false)
 
-
 func prepare_play() -> void:
 	if _download_blocked(false):
 		return
@@ -92,7 +92,6 @@ func prepare_play() -> void:
 	_warning_wait = false
 	_cancelled = false
 	_query(true)
-
 
 func run() -> void:
 	if active or not available() or profile_id.is_empty():
