@@ -33,7 +33,8 @@ func remember_launched_profile(id: String) -> bool:
 
 ## Per-launcher (not per-profile) setting; a missing or malformed value means ON.
 func check_mods_before_playing() -> bool:
-	return _document().get("check_mods_before_playing", true) != false
+	var value: Variant = _document().get("check_mods_before_playing", true)
+	return value if value is bool else true
 
 
 func set_check_mods_before_playing(value: bool) -> bool:
