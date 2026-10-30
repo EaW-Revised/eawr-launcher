@@ -1,0 +1,145 @@
+extends LoadCheckTestCase
+## The per-launcher "Check mods before playing" setting (default on).
+
+const SETTINGS: String = "user://test-check-before-play.json"
+
+
+func _clean() -> void:
+	DirAccess.remove_absolute(SETTINGS)
+
+
+func _model(order_source: String = "chain") -> ManagerModel:
+	_clean()
+	_open()
+	var model: ManagerModel = ManagerModel.new(client, LayerNames.new(SETTINGS))
+	model.selected = {"id": "fixture", "layers": [], "order_source": order_source}
+	model.game = {"root": "synthetic-game"}
+	model.loaded = true
+	model.selected_status = "ok"
+	model.selected_launchable = true
+	model.load_check.profile_id = "fixture"
+	return model
+
+
+func _methods() -> Array[String]:
+	var methods: Array[String] = []
+	for message: Dictionary in transport.sent:
+		methods.append(str(message.get("method", "")))
+	return methods
+
+
+func test_default_is_on_and_toggle_persists_across_restart() -> void:
+	_clean()
+	var names: LayerNames = LayerNames.new(SETTINGS)
+	check(names.check_mods_before_playing(), "default on")
+	check(names.set_check_mods_before_playing(false), "off saved")
+	check(not LayerNames.new(SETTINGS).check_mods_before_playing(), "off survives restart")
+	check(names.set_check_mods_before_playing(true), "on saved")
+	check(LayerNames.new(SETTINGS).check_mods_before_playing(), "on survives restart")
+	var file: FileAccess = FileAccess.open(SETTINGS, FileAccess.WRITE)
+	file.store_string("{\"check_mods_before_playing\": \"nope\"}")
+	file.close()
+	check(LayerNames.new(SETTINGS).check_mods_before_playing(), "malformed value means on")
+	_clean()
+
+
+func test_setting_keeps_other_launcher_settings() -> void:
+	_clean()
+	var names: LayerNames = LayerNames.new(SETTINGS)
+	check(names.remember_launched_profile("p1"), "profile remembered")
+	check(names.set_check_mods_before_playing(false), "off saved")
+	check_equal(LayerNames.new(SETTINGS).last_launched_profile(), "p1", "other settings kept")
+	_clean()
+
+
+func test_on_runs_the_load_check_before_launching() -> void:
+	var model: ManagerModel = _model()
+	var launches: Array[bool] = []
+	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
+	model.save_launch("front-end", "safe", 120, true)
+	_answer(_latest_id(), {"profile": model.selected})
+	check_equal(transport.sent.back()["method"], "loadcheck.result", "check requested")
+	check(launches.is_empty(), "no launch before the check")
+	check(model.load_check.active, "check running")
+	model.load_check.decline_play()
+	client.shutdown()
+	_clean()
+
+
+func test_off_launches_without_a_check_request() -> void:
+	var model: ManagerModel = _model()
+	check(model.names.set_check_mods_before_playing(false), "off saved")
+	var launches: Array[bool] = []
+	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
+	model.save_launch("front-end", "safe", 120, true)
+	_answer(_latest_id(), {"profile": model.selected})
+	check_equal(launches, [true], "Play launches directly")
+	check(not _methods().any(func(method: String) -> bool: return method.begins_with("loadcheck.")), "no check request: %s" % [_methods()])
+	check(not model.load_check.active, "no check running")
+	client.shutdown()
+	_clean()
+
+
+func test_skip_and_play_still_works_when_on() -> void:
+	var model: ManagerModel = _model()
+	var launches: Array[bool] = []
+	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
+	model.save_launch("front-end", "safe", 120, true)
+	_answer(_latest_id(), {"profile": model.selected})
+	_cached(null)
+	check(model.load_check.can_skip_play(), "skip offered while checking")
+	model.load_check.skip_play()
+	check_equal(launches, [true], "skip launches")
+	client.shutdown()
+	_clean()
+
+
+func test_unchecked_order_confirmation_follows_the_setting() -> void:
+	var model: ManagerModel = _model("player")
+	model.order_check.unchecked = true
+	var asked: Array[bool] = []
+	var launches: Array[bool] = []
+	model.unchecked_play_requested.connect(func(_profile: Dictionary) -> void: asked.append(true))
+	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
+	model.save_launch("front-end", "safe", 120, true)
+	check_equal(asked, [true], "on: unchecked order asks first")
+	check_equal(_methods().count("profile.save"), 0, "on: nothing saved before the answer")
+	model.names.set_check_mods_before_playing(false)
+	model.save_launch("front-end", "safe", 120, true)
+	check_equal(asked, [true], "off: no unchecked confirmation")
+	check_equal(transport.sent.back()["method"], "profile.save", "off: goes straight to save")
+	_answer(_latest_id(), {"profile": model.selected})
+	check_equal(launches, [true], "off: launches")
+	client.shutdown()
+	_clean()
+
+
+func test_options_checkbox_reflects_and_saves_the_setting() -> void:
+	var model: ManagerModel = _model()
+	model.names.set_check_mods_before_playing(false)
+	var scene: PackedScene = load("res://scenes/manager.tscn")
+	var screen: ManagerScreen = scene.instantiate() as ManagerScreen
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	tree.root.get_child(0).add_child(screen)
+	screen.bind(model)
+	var box: CheckBox = screen.get_node("%CheckBeforePlay") as CheckBox
+	check_equal(box.text, "Check mods before playing", "label")
+	check(not box.button_pressed, "reflects stored off")
+	box.button_pressed = true
+	check(LayerNames.new(SETTINGS).check_mods_before_playing(), "toggle on persisted")
+	box.button_pressed = false
+	check(not LayerNames.new(SETTINGS).check_mods_before_playing(), "toggle off persisted")
+	screen.free()
+	client.shutdown()
+	_clean()
+
+
+func test_off_selecting_a_profile_only_reads_the_cached_result() -> void:
+	var model: ManagerModel = _model()
+	model.names.set_check_mods_before_playing(false)
+	var before: int = transport.sent.size()
+	model.load_check.select_profile("other")
+	var methods: Array[String] = _methods().slice(before)
+	check_equal(methods, ["loadcheck.result"], "only the read-only cached lookup, never loadcheck.start")
+	client.shutdown()
+	_clean()

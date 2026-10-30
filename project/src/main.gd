@@ -7,8 +7,6 @@ extends Control
 ##   --user-data <folder>       forward this exact user-data folder to the service
 ##   --quit-after-frames <n>     quit with exit code 0 after n frames (headless smoke test)
 
-const WINDOW_TITLE: String = "EAWR Mods"
-
 var _client: ModsServiceClient = ModsServiceClient.new()
 var _quit_after_frames: int = -1
 var _frames: int = 0
@@ -24,7 +22,8 @@ var _launcher: GameLauncher = null
 
 
 func _ready() -> void:
-	get_window().title = WINDOW_TITLE
+	get_window().title = AboutText.title()
+	(%TitleLabel as Label).text = AboutText.title()
 	var arguments: Dictionary = _parse_arguments()
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
@@ -97,11 +96,7 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 
 
 func _show_hello(result: Dictionary) -> void:
-	var protocol_value: Variant = result.get("protocol", {})
-	var protocol: Dictionary = protocol_value if protocol_value is Dictionary else {}
-	var details: String = "Service %s, engine build %s, game release %s, protocol %s.%s" % [
-		str(result.get("service_version", "?")), str(result.get("engine_build", "?")),
-		str(result.get("game_release", "?")), str(protocol.get("major", "?")), str(protocol.get("minor", "?"))]
+	var details: String = AboutText.details(result)
 	_show("ready", "Connected to the EAWR mods service", details)
 	if _replaying and not _replay_has_manager:
 		return

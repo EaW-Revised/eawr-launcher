@@ -272,3 +272,9 @@ The Check panel shows the last game-written load notes when the service supports
 ## Built-in Revised layer
 
 With a protocol 1.8 service, every profile shows the built-in Revised layer above the base game. Its Enabled checkbox changes the shared setting; the fixed row is not saved in the profile or added to its load order. If its data folder is missing, the row displays the service note.
+
+## 0.1.14
+
+**Check mods before playing** (Launch tab, on by default) is a per-launcher setting stored in `launcher-settings.json` beside the other launcher settings, not in a profile. When it is on, Play runs the load check first, as before, and the Skip and Play button on the Check panel still works. When it is off, Play saves the profile and starts the game directly: Play does not run or wait for a check (selecting a profile still reads the service's cached check result for the Check tab status, which is read-only) and there is no "this order was not checked, play anyway?" question. The Check panel can still be run by hand.
+
+Versions: the window title and header show the launcher version, read from `config/version` in `project.godot` (one source, also sent to the service as `client_version`). The line below the header shows what the service reports in hello: the game build (`engine_build`, as the game reports it), the service version, the protocol, and the game release only when it differs from the service version. Today the service fills `game_release` from its own version, so it is hidden rather than shown as a game version. The launcher cannot read the Revised layer manifest; the built-in Revised row shows a version in its Version column only when the service sends one in the row's `version` field.

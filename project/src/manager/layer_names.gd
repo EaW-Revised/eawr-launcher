@@ -31,6 +31,18 @@ func remember_launched_profile(id: String) -> bool:
 	return _write_document(document)
 
 
+## Per-launcher (not per-profile) setting; a missing or malformed value means ON.
+func check_mods_before_playing() -> bool:
+	var value: Variant = _document().get("check_mods_before_playing", true)
+	return value if value is bool else true
+
+
+func set_check_mods_before_playing(value: bool) -> bool:
+	var document: Dictionary = _document()
+	document["check_mods_before_playing"] = value
+	return _write_document(document)
+
+
 func display(key: String, service_name: String = "") -> String:
 	var renamed: String = str(_renames.get(key, ""))
 	if not renamed.is_empty():

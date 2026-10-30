@@ -119,7 +119,7 @@ func save_launch(mode: String, render_thread: String, fps: int, play: bool = fal
 	var copy: Dictionary = selected.duplicate(true)
 	copy["launch"] = {"mode": mode, "render_thread": render_thread, "frame_rate_limit": null if use_my_setting else fps}
 	_play_after_save = false
-	if play and order_check.unchecked:
+	if play and order_check.unchecked and names.check_mods_before_playing():
 		unchecked_play_requested.emit(copy)
 		return
 	_play_after_save = play
@@ -297,7 +297,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				busy = false
 				if refuse_download():
 					pass
-				elif load_check.available():
+				elif load_check.available() and names.check_mods_before_playing():
 					load_check.prepare_play()
 				else:
 					play_requested.emit(selected, game_root())
