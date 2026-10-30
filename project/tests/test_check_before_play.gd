@@ -132,3 +132,14 @@ func test_options_checkbox_reflects_and_saves_the_setting() -> void:
 	screen.free()
 	client.shutdown()
 	_clean()
+
+
+func test_off_selecting_a_profile_only_reads_the_cached_result() -> void:
+	var model: ManagerModel = _model()
+	model.names.set_check_mods_before_playing(false)
+	var before: int = transport.sent.size()
+	model.load_check.select_profile("other")
+	var methods: Array[String] = _methods().slice(before)
+	check_equal(methods, ["loadcheck.result"], "only the read-only cached lookup, never loadcheck.start")
+	client.shutdown()
+	_clean()

@@ -27,6 +27,12 @@ func test_game_release_shown_when_it_differs_and_missing_is_unknown() -> void:
 	var hello: Dictionary = _hello()
 	hello["game_release"] = "0.3.2f"
 	check_contains(AboutText.details(hello), "Game release 0.3.2f", "distinct game release shown")
+	var old: Dictionary = _hello()
+	old.erase("game_release")
+	check(not AboutText.details(old).contains("Game release"), "older service without game_release shows no unknown release")
+	check_equal(AboutText.version_cell(null), "", "null version is empty")
+	check_equal(AboutText.version_cell("1.2"), "1.2", "version text kept")
+	check_equal(AboutText.version_cell(null), AboutText.version_cell(""), "missing and empty alike")
 	var text: String = AboutText.details({})
 	check_contains(text, "Game build unknown", "missing build is unknown, not invented")
 	check_contains(text, "Protocol unknown.unknown", "missing protocol")

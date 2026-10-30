@@ -62,7 +62,7 @@ func render(editor: LoadOrderEditor) -> void:
 			row.set_text(3, row.get_text(3) + " • Update available")
 		if enabled and not editor.dirty:
 			_file_flags(row, editor.model.file_conflicts, key)
-		row.set_text(4, str(info.get("version", "")))
+		row.set_text(4, AboutText.version_cell(info.get("version")))
 		row.set_text(5, str(info.get("updated", info.get("time_updated", ""))))
 		row.set_metadata(0, index)
 		if editor._selected_keys.has(key) or (editor._selected_keys.is_empty() and index == editor._selected):
@@ -76,7 +76,7 @@ func render(editor: LoadOrderEditor) -> void:
 			builtin.set_checked(1, builtin_enabled)
 			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
 			# Only what the service reports; the launcher cannot read the layer manifest itself.
-			builtin.set_text(4, str(info.get("version", "")))
+			builtin.set_text(4, AboutText.version_cell(info.get("version")))
 			builtin.set_tooltip_text(1, "Applies on the next game start")
 			if info.get("state") == "missing":
 				builtin.set_text(3, "built-in • " + str(info.get("note", "")))
