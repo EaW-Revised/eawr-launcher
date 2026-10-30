@@ -75,6 +75,8 @@ func render(editor: LoadOrderEditor) -> void:
 			var builtin_enabled: bool = editor._builtin_pending if editor._builtin_request >= 0 else info.get("enabled") == true
 			builtin.set_checked(1, builtin_enabled)
 			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
+			# Only what the service reports; the launcher cannot read the layer manifest itself.
+			builtin.set_text(4, str(info.get("version", "")))
 			builtin.set_tooltip_text(1, "Applies on the next game start")
 			if info.get("state") == "missing":
 				builtin.set_text(3, "built-in • " + str(info.get("note", "")))

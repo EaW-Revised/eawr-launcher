@@ -352,6 +352,13 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Save launch settings"
 
+[node name="CheckBeforePlay" type="CheckBox" parent="ProfilesAndPlay/Details/Launch"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Check mods before playing"
+tooltip_text = "On: Play runs the load check first. Off: Play starts the game directly. This applies to every profile."
+button_pressed = true
+
 [node name="SteamNames" type="CheckBox" parent="ProfilesAndPlay/Details/Launch"]
 unique_name_in_owner = true
 layout_mode = 2

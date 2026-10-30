@@ -65,6 +65,12 @@ func bind(state: ManagerModel) -> void:
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
 	_button("ClearStaleState").pressed.connect(func() -> void: model.clear_stale_requested.emit())
 	_button("Play").pressed.connect(func() -> void: _save_launch(true))
+	var check_before_play: CheckBox = %CheckBeforePlay
+	check_before_play.set_pressed_no_signal(model.names.check_mods_before_playing())
+	check_before_play.toggled.connect(func(value: bool) -> void:
+		if not model.names.set_check_mods_before_playing(value):
+			check_before_play.set_pressed_no_signal(model.names.check_mods_before_playing())
+			model.show_error("The Check mods before playing setting could not be saved in the launcher settings."))
 	_use_my_fps.toggled.connect(func(use_my_setting: bool) -> void:
 		_fps.editable = not _mode.disabled and not use_my_setting)
 	_suggested.set_column_title(0, "Suggested profile")
@@ -262,7 +268,7 @@ func _focus_order() -> void:
 	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
 		"Rename", "Delete", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
-		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "SteamNames", "RefreshSteamNames", "Play"]
+		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "CheckBeforePlay", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator"]
 	for control_name: String in names:
