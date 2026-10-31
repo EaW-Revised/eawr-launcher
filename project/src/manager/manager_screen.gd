@@ -13,6 +13,8 @@ var _pending_action: Callable = Callable()
 var _waiting_for_order: bool = false
 var _checking: bool = false
 var _unchecked_profile: Dictionary = {}
+## Hardware threads of this PC; tests inject a value instead of reading the real one.
+var processor_count: int = OS.get_processor_count()
 
 @onready var _load_check: LoadCheckView = %LoadCheck
 @onready var _conflicts: FileConflictsView = %Conflicts
@@ -31,6 +33,7 @@ var _unchecked_profile: Dictionary = {}
 @onready var _mode: OptionButton = %Mode
 @onready var _render: OptionButton = %RenderThread
 @onready var _render_warning: Label = %RenderWarning
+@onready var _thread_warning: Label = %ThreadWarning
 @onready var _fps: SpinBox = %FPS
 @onready var _use_my_fps: CheckBox = %UseMyFPS
 @onready var _dialog: ConfirmationDialog = %ProfileDialog
@@ -67,6 +70,13 @@ func bind(state: ManagerModel) -> void:
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
 	_button("ClearStaleState").pressed.connect(func() -> void: model.clear_stale_requested.emit())
 	_button("Play").pressed.connect(func() -> void: _save_launch(true))
+	var thread_option: CheckBox = %ThreadWarningOption
+	thread_option.set_pressed_no_signal(model.names.thread_warning_enabled())
+	thread_option.toggled.connect(func(value: bool) -> void:
+		if not model.names.set_thread_warning_enabled(value):
+			thread_option.set_pressed_no_signal(model.names.thread_warning_enabled())
+			model.show_error("The hardware thread warning setting could not be saved in the launcher settings.")
+		_update_thread_warning())
 	var check_before_play: CheckBox = %CheckBeforePlay
 	check_before_play.set_pressed_no_signal(model.names.check_mods_before_playing())
 	check_before_play.toggled.connect(func(value: bool) -> void:
@@ -109,6 +119,7 @@ func bind(state: ManagerModel) -> void:
 func render() -> void:
 	if model == null:
 		return
+	_update_thread_warning()
 	_game.text = "Forces of Corruption: " + ("found (%s)" % str(model.game.get("kind", "other"))
 		if not model.game_root().is_empty() else "not found")
 	if not model.game_checked:
@@ -217,6 +228,11 @@ func _render_profiles() -> void:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
 
 
+func _update_thread_warning() -> void:
+	## Non-blocking notice only; Play is never gated on it.
+	_thread_warning.visible = processor_count < 8 and model.names.thread_warning_enabled()
+
+
 func _update_render_warning() -> void:
 	## Safe is unsupported but still selectable: warn, never refuse.
 	_render_warning.visible = _render.selected == 0
@@ -276,7 +292,7 @@ func _focus_order() -> void:
 	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
 		"Rename", "Delete", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
-		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "CheckBeforePlay", "SteamNames", "RefreshSteamNames", "Play"]
+		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "Mode", "RenderThread", "UseMyFPS", "FPS", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator"]
 	for control_name: String in names:

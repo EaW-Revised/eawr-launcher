@@ -70,6 +70,13 @@ custom_minimum_size = Vector2(90, 36)
 layout_mode = 2
 text = "PLAY"
 
+[node name="ThreadWarning" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Below the minimum of 8 hardware threads (4 cores / 8 threads): unsupported, stick to the base game"
+autowrap_mode = 3
+
 [node name="Installed" type="HBoxContainer" parent="."]
 layout_mode = 2
 
@@ -364,6 +371,13 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Check mods before playing"
 tooltip_text = "On: Play runs the load check first. Off: Play starts the game directly. This applies to every profile."
+button_pressed = true
+
+[node name="ThreadWarningOption" type="CheckBox" parent="ProfilesAndPlay/Details/Launch"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Warn when this PC has fewer than 8 hardware threads"
+tooltip_text = "Shows a one-line notice above the profile; it never blocks Play. This applies to every profile."
 button_pressed = true
 
 [node name="SteamNames" type="CheckBox" parent="ProfilesAndPlay/Details/Launch"]
