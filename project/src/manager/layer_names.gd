@@ -43,6 +43,17 @@ func set_check_mods_before_playing(value: bool) -> bool:
 	return _write_document(document)
 
 
+## Per-launcher; a missing or malformed value means shown.
+func thread_warning_enabled() -> bool:
+	return _document().get("warn_low_thread_count", true) != false
+
+
+func set_thread_warning_enabled(value: bool) -> bool:
+	var document: Dictionary = _document()
+	document["warn_low_thread_count"] = value
+	return _write_document(document)
+
+
 func display(key: String, service_name: String = "") -> String:
 	var renamed: String = str(_renames.get(key, ""))
 	if not renamed.is_empty():
