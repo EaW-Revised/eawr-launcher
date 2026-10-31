@@ -57,6 +57,15 @@ func test_missing_render_thread_defaults_to_separate_and_safe_is_preserved() -> 
 		var screen: ManagerScreen = _screen(model)
 		var render: OptionButton = screen.get_node("%RenderThread") as OptionButton
 		check_equal(render.selected, 0 if setting == "safe" else 1, "render setting " + setting)
+		var warning: Label = screen.get_node("%RenderWarning") as Label
+		check_equal(warning.visible, setting == "safe", "safe warning visibility " + setting)
+		check_contains(render.get_item_text(0), "Safe (unsupported", "safe label says unsupported")
+		render.select(0)
+		render.item_selected.emit(0)
+		check_equal(warning.visible, true, "warning shows when Safe is picked")
+		render.select(1)
+		render.item_selected.emit(1)
+		check_equal(warning.visible, false, "warning hides for Separate")
 		screen.free()
 		_finish(model)
 

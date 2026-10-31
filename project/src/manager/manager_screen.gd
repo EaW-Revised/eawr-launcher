@@ -30,6 +30,7 @@ var _unchecked_profile: Dictionary = {}
 @onready var _heading: Label = %ProfileName
 @onready var _mode: OptionButton = %Mode
 @onready var _render: OptionButton = %RenderThread
+@onready var _render_warning: Label = %RenderWarning
 @onready var _fps: SpinBox = %FPS
 @onready var _use_my_fps: CheckBox = %UseMyFPS
 @onready var _dialog: ConfirmationDialog = %ProfileDialog
@@ -47,6 +48,7 @@ func bind(state: ManagerModel) -> void:
 		(%AddPopup as PopupPanel).popup_centered()
 		_focus_order())
 	(%AddPopup as PopupPanel).popup_hide.connect(_focus_order)
+	_render.item_selected.connect(func(_index: int) -> void: _update_render_warning())
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
 	_button("Create").pressed.connect(_create_selected)
 	_button("Skip").pressed.connect(model.skip)
@@ -209,9 +211,15 @@ func _render_profiles() -> void:
 		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
 		_mode.select(0)
 		_render.select(0 if str(launch.get("render_thread", "separate")) == "safe" else 1)
+		_update_render_warning()
 		_use_my_fps.set_pressed_no_signal(launch.get("frame_rate_limit") == null)
 		if launch.get("frame_rate_limit") != null:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
+
+
+func _update_render_warning() -> void:
+	## Safe is unsupported but still selectable: warn, never refuse.
+	_render_warning.visible = _render.selected == 0
 
 
 func _browse_workshop() -> void:
