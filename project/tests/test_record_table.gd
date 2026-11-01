@@ -18,9 +18,13 @@ func test_recorded_transcript_columns_dropped_empty() -> void:
 		elif result.has("rows") and result.has("layers"):
 			index_pages.append(result)
 	check(index_pages.size() >= 3 and details.has("A") and details.has("Removed"), "recorded index and detail answers present")
-	var order: Array[String] = []
-	for layer: Dictionary in ManagerState.rows(index_pages[0].get("layers")):
-		order.push_front(str(layer.get("key")))
+	_open_files(9)
+	client.hello_result = {"protocol": {"major": 1, "minor": 9}, "capabilities": CAPABILITIES}
+	var records: RecordsModel = RecordsModel.new(client)
+	records.sync(manager.selected, false)
+	records.refresh()
+	_answer(_latest_id(), index_pages[0])
+	var order: Array[String] = records.layer_order
 	check_equal(order, ["base", "expansion", "mods:parent", "mods:leaf"] as Array[String], "layers lowest priority first")
 	var detail_a: Dictionary = details["A"]
 	var detail_removed: Dictionary = details["Removed"]
@@ -44,6 +48,7 @@ func test_recorded_transcript_columns_dropped_empty() -> void:
 	check_equal(cells[removed.how_column()], "[-] DROPPED", "dropped has a text cue")
 	check_equal(cells[removed.how_column() - 1], "(dropped)", "dropped effective cell")
 	check_equal(cells[1], "removed", "vanilla value kept")
+	_finish_files()
 
 
 func test_duplicates_in_one_layer_and_nested_rows_line_up() -> void:
@@ -130,3 +135,32 @@ func _row(table: RecordTable, tag: String) -> Dictionary:
 		if cells[0] == tag:
 			return row
 	return {"cells": PackedStringArray()}
+
+
+func test_tab_hidden_without_protocol_1_9_and_shown_with_it() -> void:
+	_open_files(8)
+	var screen: ManagerScreen = _files_screen()
+	var view: RecordsView = screen.get_node("%Records") as RecordsView
+	var tabs: TabContainer = view.get_parent() as TabContainer
+	view.sync(false)
+	check(tabs.is_tab_hidden(view.get_index()), "older service: Records tab hidden")
+	check_equal(view.records.note, "Save the profile and select it to inspect records.", "no error shown")
+	client.hello_result = {"protocol": {"major": 1, "minor": 9}, "capabilities": CAPABILITIES}
+	view.sync(false)
+	check(not tabs.is_tab_hidden(view.get_index()), "protocol 1.9: Records tab shown")
+	screen.free()
+	_finish_files()
+
+
+func test_repeated_cursor_is_reported_and_stops_paging() -> void:
+	_open_files(9)
+	client.hello_result = {"protocol": {"major": 1, "minor": 9}, "capabilities": CAPABILITIES}
+	var records: RecordsModel = RecordsModel.new(client)
+	records.sync(manager.selected, false)
+	records.refresh()
+	_answer(_latest_id(), {"chain_fingerprint": "f", "layers": [], "counts": {}, "total": 5, "rows": [], "next_cursor": "c1"})
+	records.next_page()
+	_answer(_latest_id(), {"chain_fingerprint": "f", "layers": [], "counts": {}, "total": 5, "rows": [], "next_cursor": "c1"})
+	check_contains(records.note, "repeated page cursor", "service fault is shown")
+	check(records.next_cursor.is_empty(), "paging stops")
+	_finish_files()

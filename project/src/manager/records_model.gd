@@ -10,7 +10,6 @@ var profile_id: String = ""
 var rows: Array[Dictionary] = []
 var counts: Dictionary = {}
 var total: int = 0
-var fingerprint: String = ""
 ## Layer keys, lowest priority (base) first, as the service lists them in the index.
 var layer_order: Array[String] = []
 ## 0..1 while the service builds the index; -1 when no build runs.
@@ -94,8 +93,8 @@ func select_record(row: Dictionary) -> void:
 	if _blocked or pending or not available():
 		return
 	detail.clear()
-	_detail_request = client.request("records.get", {"profile": profile_id, "id": str(row.get("id", "")), "category": str(row.get("category", ""))})
-	note = "Loading record..."
+	_detail_request = client.request("records.get", {"profile": profile_id, "id": str(row.get("id", "")), "category": str(row.get("category", ""))}, -1)
+	note = "Loading record..." if _detail_request >= 0 else "Could not request record."
 	changed.emit()
 
 
@@ -140,13 +139,14 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		progress = -1.0
 		rows = ManagerState.rows(result.get("rows"))
 		total = int(str(result.get("total", 0)))
-		fingerprint = str(result.get("chain_fingerprint", ""))
 		_set_layers(result.get("layers"))
 		counts = ManagerState.object(result.get("counts"))
 		next_cursor = str(result["next_cursor"]) if result.get("next_cursor") is String else ""
-		if _history.has(next_cursor):
-			next_cursor = ""
 		note = "%s records — page %s" % [str(result.get("total", 0)), page + 1]
+		if _history.has(next_cursor):
+			# Opaque cursors never repeat; if one does the service is faulty, so say so.
+			next_cursor = ""
+			note += " — service error: repeated page cursor, paging stopped"
 		changed.emit()
 	elif method == "records.get" and id == _detail_request:
 		_detail_request = -1

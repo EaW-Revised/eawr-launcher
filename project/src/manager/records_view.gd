@@ -7,7 +7,6 @@ var records: RecordsModel
 var _started: bool = false
 var _profile: String = ""
 var _items: Array[Dictionary] = []
-var table_model: RecordTable
 
 const HOW_COLORS: Dictionary = {
 	"own": Color(0.5, 0.9, 0.5), "overridden": Color(1.0, 0.7, 0.4), "inherited": Color(0.6, 0.8, 1.0),
@@ -108,7 +107,6 @@ func _render_tags() -> void:
 	_variant.text = "Show variant chain: " + " > ".join(_chain(detail))
 	_variant.visible = not detail.is_empty()
 	var table: RecordTable = RecordTable.build(detail, records.layer_order, _variant.button_pressed)
-	table_model = table
 	_tags.columns = table.width()
 	for i: int in table.width():
 		_tags.set_column_title(i, table.titles[i])
