@@ -186,7 +186,7 @@ func test_typing_is_debounced_and_escape_clears() -> void:
 func _index_id_before_cancel() -> int:
 	for i: int in range(transport.sent.size() - 1, -1, -1):
 		if str(transport.sent[i]["method"]) == "records.cancel":
-			return int(ManagerState.object(transport.sent[i]["params"]).get("request"))
+			return int(str(ManagerState.object(transport.sent[i]["params"]).get("request")).to_float())
 	return -1
 
 
