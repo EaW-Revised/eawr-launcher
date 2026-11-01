@@ -75,18 +75,14 @@ func bind(state: ManagerModel) -> void:
 	TreeCopy.attach(_tags)
 	_objects.item_selected.connect(_selected)
 	popout = RecordsPopOut.new(self, manager.names)
-	_pop_out.pressed.connect(_toggle_pop_out)
+	_pop_out.pressed.connect(popout.toggle)
+	popout.state_changed.connect(func() -> void: _pop_out.text = "Dock" if popout.is_popped() else "Pop out")
 	(%ShowProblems as Button).pressed.connect(func() -> void: _problems_dialog.popup_centered())
 	var saved: Variant = manager.names.ui_value("split:records")
 	if saved is float or saved is int:
 		_split.split_offset = int(str(saved))
-	_split.dragged.connect(func(offset: int) -> void: manager.names.set_ui_value("split:records", offset))
+	_split.drag_ended.connect(func() -> void: manager.names.set_ui_value("split:records", _split.split_offset))
 	render()
-
-
-func _toggle_pop_out() -> void:
-	popout.toggle()
-	_pop_out.text = "Dock" if popout.is_popped() else "Pop out"
 
 
 func sync(blocked: bool) -> void:

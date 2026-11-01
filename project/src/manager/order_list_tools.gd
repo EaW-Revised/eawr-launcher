@@ -131,6 +131,9 @@ func render() -> void:
 			var key: String = str(layers[index].get("key", ""))
 			row.set_tooltip_text(2, row.get_text(2) + "
 " + key)
+			for plain: int in [4, 5]:
+				if row.get_tooltip_text(plain).is_empty():
+					row.set_tooltip_text(plain, row.get_text(plain))
 			var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
 			if not flags.is_empty():
 				row.set_text(3, row.get_text(3) + " • " + " | ".join(flags))

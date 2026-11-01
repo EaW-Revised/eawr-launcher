@@ -11,6 +11,7 @@ var window: Window
 var window_parent: Node
 ## True while the view is being moved between tab and window (tab bookkeeping must not run then).
 var moving: bool = false
+signal state_changed()
 var _home: Node
 var _index: int = 0
 
@@ -51,6 +52,7 @@ func pop_out() -> void:
 		if window != null:
 			WindowMemory.save(window, settings, KEY))
 	window.show()
+	state_changed.emit()
 
 
 func dock() -> void:
@@ -64,5 +66,6 @@ func dock() -> void:
 	host.move_child(view, mini(_index, host.get_child_count() - 1))
 	window.queue_free()
 	window = null
+	state_changed.emit()
 	if host is TabContainer:
 		(host as TabContainer).current_tab = view.get_index()

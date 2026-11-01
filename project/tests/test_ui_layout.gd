@@ -186,11 +186,13 @@ func test_no_label_or_button_clips_without_a_tooltip_or_wrap() -> void:
 func _audit(node: Node, offenders: PackedStringArray) -> void:
 	if node is Label:
 		var label: Label = node
-		if label.clip_text and not label is MiddleLabel and label.tooltip_text.is_empty():
+		var cuts: bool = label.clip_text or label.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING
+		if cuts and not label is MiddleLabel and label.tooltip_text.is_empty():
 			offenders.append(str(label.get_path()))
-	elif node is Button and not node is OptionButton:
+	elif node is Button:
 		var button: Button = node
-		if button.clip_text and button.tooltip_text.is_empty():
+		var cuts_button: bool = button.clip_text or button.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING
+		if cuts_button and not button is MiddleOptionButton and button.tooltip_text.is_empty():
 			offenders.append(str(button.get_path()))
 	for child: Node in node.get_children():
 		_audit(child, offenders)

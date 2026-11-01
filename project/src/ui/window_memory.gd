@@ -11,7 +11,9 @@ static func restore(window: Window, store: LayerNames, key: String, fallback: Ve
 		var width: int = clampi(int(str(rect.get("w", fallback.x))), 400, 8000)
 		var height: int = clampi(int(str(rect.get("h", fallback.y))), 300, 8000)
 		window.size = Vector2i(width, height)
-		window.position = Vector2i(int(str(rect.get("x", 40))), int(str(rect.get("y", 40))))
+		var area: Vector2i = window.get_tree().root.size if window.get_tree() != null else Vector2i(1280, 720)
+		window.position = Vector2i(clampi(int(str(rect.get("x", 40))), 0, maxi(area.x - 120, 0)),
+			clampi(int(str(rect.get("y", 40))), 0, maxi(area.y - 80, 0)))
 
 
 static func save(window: Window, store: LayerNames, key: String) -> void:
