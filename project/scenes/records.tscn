@@ -1,0 +1,71 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/manager/records_view.gd" id="1"]
+
+[node name="Records" type="VBoxContainer"]
+layout_mode = 2
+script = ExtResource("1")
+
+[node name="RecordsStatus" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RecordsProgress" type="ProgressBar" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="RecordsCounts" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RecordFilters" type="HBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RecordObjects" type="Tree" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+size_flags_vertical = 3
+hide_root = true
+column_titles_visible = true
+
+[node name="Actions" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="RefreshRecords" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Refresh"
+
+[node name="CancelRecords" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cancel"
+
+[node name="PreviousRecords" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Previous"
+
+[node name="NextRecords" type="Button" parent="Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Next"
+
+[node name="RecordVariant" type="CheckBox" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RecordTags" type="Tree" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 180)
+layout_mode = 2
+size_flags_vertical = 3
+hide_root = true
+column_titles_visible = true
+
+[node name="Source" type="Label" parent="."]
+layout_mode = 2
+text = "Source XML: planned (source.get is not available yet)"

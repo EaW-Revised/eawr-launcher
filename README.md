@@ -284,3 +284,14 @@ Versions: the window title and header show the launcher version, read from `conf
 The Safe render thread option is labelled unsupported and selecting it shows a warning.
 
 When this PC reports fewer than 8 hardware threads (`OS.get_processor_count()`, the stated minimum is 4 cores / 8 threads), a one-line notice appears above the profile: "Below the minimum of 8 hardware threads (4 cores / 8 threads): unsupported, stick to the base game". It never blocks Play. The Launch tab checkbox "Warn when this PC has fewer than 8 hardware threads" (on by default, saved as `warn_low_thread_count` in `launcher-settings.json`, one setting for every profile) hides it.
+
+## 0.1.16
+
+**Records tab** (protocol 1.9 or newer; an older service simply hides the tab, no error). It lists the profile's objects a page at a time (100 per page, opaque service cursors, Previous/Next) with object id, type, category and the layers that define it, and shows the classification totals the service counted (own, overridden, inherited, merged, added, dropped). While the service builds the index the tab shows a progress bar and a Cancel button. Selecting an object loads its per-tag table:
+
+- columns: Tag, Vanilla (effective), one column per layer that authors the tag (raw value, lowest priority on the left), Effective, and How. Rows with sub-tags expand; sub-tags of the same name line up across columns.
+- a winning definition is marked `>`; duplicate definitions in one layer stay visible as `#1 ... | #2 ...`; an authored empty value reads `(empty)`; a tag the chain removed reads `[-] DROPPED` with a tinted row and `(dropped)` as its effective value.
+- How is shown as text with a marker (`[=] OWN`, `[~] OVERRIDDEN`, `[^] INHERITED`, `[&] MERGED`, `[+] ADDED`, `[-] DROPPED`) in addition to its colour. The launcher shows what the service classified and never computes it.
+- "Show variant chain" splits every layer column into one sub-column per type of the object's variant chain (`layer / type`); inherited effective values say `(from <type>)`.
+
+Source XML viewing is planned (waiting for `source.get`); search and filters are the next step and have a reserved strip above the list. Tests use the game repo's recorded `records.jsonl` session, copied unchanged.

@@ -96,6 +96,7 @@ func bind(state: ManagerModel) -> void:
 		model.file_contributions = FileConflictsModel.new(model.client, model.load_check, true)
 	_conflicts.bind(model)
 	_files.bind(model)
+	(%Records as RecordsView).bind(model)
 	model.file_conflicts.changed.connect(_order.render)
 	_order.draft_changed.connect(render)
 	_unsaved.add_button("Discard", false, "discard")
@@ -176,6 +177,7 @@ func render() -> void:
 	model.file_conflicts.sync(model.selected, model.busy or model.game_root().is_empty(), _order.dirty)
 	_files_started = _files_started or _files.is_visible_in_tree()
 	model.file_contributions.sync(model.selected, model.busy or model.game_root().is_empty() or not _files_started, _order.dirty)
+	(%Records as RecordsView).sync(model.busy or model.game_root().is_empty() or _order.dirty or model.load_check.active)
 	_focus_order()
 	if _waiting_for_order and not model.busy:
 		_waiting_for_order = false
@@ -296,6 +298,8 @@ func _focus_order() -> void:
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator"]
 	for control_name: String in names:
+		if control_name == "Play" and (%Records as RecordsView).is_visible_in_tree():
+			controls.append_array((%Records as RecordsView).focus_controls())
 		if control_name == "Play" and _files.is_visible_in_tree():
 			controls.append_array(_files.focus_controls())
 		if control_name == "Play" and _conflicts.is_visible_in_tree():
