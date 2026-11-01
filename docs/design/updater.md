@@ -1,0 +1,236 @@
+# Over-the-air updates (OTA) for the launcher
+
+Status: design note for the first implementation (owner request 2026-11-01). Supersedes nothing in the game repository
+design `docs/design/launcher-updater.md` (a longer, signature-based study); this note narrows it to what we build first and
+keeps the choice that is still open (section 9) explicitly open.
+
+## 1. Goal and boundaries
+
+The launcher can check for a newer release, show what changes, download it after the player agrees, verify it and switch to
+it, and can go back to the previous version. It is a **consumer** of releases and never publishes anything.
+
+- Update source: **GitHub Releases of the public repository** `EaW-Revised/EaW-Revised`, read over HTTPS, no token, no login.
+- Releases stay unsigned (owner 2026-10-16); integrity comes from hashes (section 9 is the open question about how far).
+- Default **off** until the owner turns it on (setting `updates/enabled`, default `false`; section 10). Off means no network
+  request of any kind from the updater, not even a check.
+- No elevation, no telemetry, no background download, no edits to mod roots, Workshop copies or the Steam game folder.
+- GPL boundary: the updater is launcher-repo GDScript. Patterns from Velopack (MIT) and MO2 (GPL-3.0-or-later) are
+  references; any copied code is listed in `THIRD_PARTY_NOTICES.md`. No Pascal.
+
+## 2. What updates
+
+One release carries one Windows player zip (`eaw-revised-<version>-windows-x64-player.zip`, one top-level folder, see
+`tools/release/package_release.py` in the game repo). Inside it live four **components**; the manifest tags every file with one:
+
+| Component | Files | Notes |
+|---|---|---|
+| `game` | `EAWR.exe`, the Godot runtime, viewer project, GDExtension, docs | the build; carries the build id |
+| `launcher` | `launcher/` (this repository's project zip, pinned by version and digest) | replaced by the helper (section 6) |
+| `service` | `eawr_mods_service` and its libraries | always replaced together with `launcher`; the pair is tested together |
+| `layers` | `Revised/Data` (the bundled `builtin:revised` layer) | travels with the build it was made for |
+
+Components are a reporting and verification unit ("launcher 0.1.17 -> 0.1.18, game build abc -> def"). They are **not
+installed independently**: a version is one complete folder, so launcher, service and game can never be mixed (the README
+already pins them in pairs). A release that changes only the launcher still ships the whole folder; per-file hashes let the
+client reuse every unchanged file from the current version instead of re-extracting it (section 5).
+
+External mods and Workshop items are never touched. A mod layer a player added is only a path in a profile.
+
+## 3. Release feed and channels
+
+Request `GET https://api.github.com/repos/EaW-Revised/EaW-Revised/releases?per_page=30` (one page; a second page only if
+needed to find a stable). Published releases are visible without a token; drafts are not. Rules:
+
+- Serial, infrequent: at most one automatic check per 12 h, always on an explicit button press. Cache the `ETag`; send
+  `If-None-Match`. On 403/429 honour `Retry-After` / `x-ratelimit-reset` and back off. Bounded response size (2 MiB).
+- **Channels**: `stable` = releases with `prerelease == false`; `preview` = both (the newest of either). Default `stable`.
+  Setting `updates/channel`. Draft releases are never listed. Order candidates by parsed semantic version of the tag
+  (`v0.3.1` -> 0.3.1; suffix `-preview.N` sorts before the plain release), never by API order.
+- A candidate must offer exactly one asset named `update-manifest.json` and exactly one Windows player zip that the manifest
+  names. Anything else: "no update available" with a diagnostic, never a guess.
+- Release notes (the release body) are shown as plain text; no HTML or links are executed.
+
+### Manifest (`update-manifest.json`, schema 1, new release asset)
+
+```json
+{
+  "schema": 1,
+  "project": "eaw-revised",
+  "tag": "v0.3.2",
+  "version": "0.3.2",
+  "channel": "stable",
+  "build_id": "<engine build identity>",
+  "min_updater": 1,
+  "archive": {"name": "eaw-revised-0.3.2-windows-x64-player.zip", "size": 113190745, "sha256": "<hex>"},
+  "files": [
+    {"path": "EAWR.exe", "size": 123, "sha256": "<hex>", "component": "game"},
+    {"path": "launcher/project.godot", "size": 45, "sha256": "<hex>", "component": "launcher"}
+  ],
+  "notes": "plain text"
+}
+```
+
+- **Per-file sha256** for every file in the folder (the same data as the folder's `SHA256SUMS`, plus size and component). The
+  manifest also states the whole-archive hash and size.
+- Strict parsing: unknown schema rejected; duplicate JSON keys rejected; `path` must be relative, forward-slash, no `..`,
+  no drive, no empty segment, no alternate stream, unique case-insensitively; sizes are non-negative integers under limits
+  (file count <= 20 000, expanded bytes <= 4 GiB, manifest <= 2 MiB); hashes are 64 lowercase hex characters;
+  `tag`/`channel` must agree with the listing entry it came from; `build_id` is an opaque validated name.
+- The release packager must produce this file (a change in the game repository, `tools/release/package_release.py`; not part
+  of this work). Until it exists, a release without it is not updatable and the player sees "download manually".
+- Asset URLs are taken from the listing's `browser_download_url`, HTTPS only, at most five redirects, host allowlist
+  `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`; any other host fails closed.
+
+## 4. Download and resume
+
+- Starts only after the player clicks **Download** (sees version, build id, size, notes). Free space is checked first:
+  `archive size + expanded size + current version size` must fit with 10 % margin, else a clear message, nothing written.
+- The archive goes to `<updates>/staging/<version>.part` through Godot `HTTPRequest` with `download_file`. A sidecar
+  `<version>.part.json` records the URL, expected size, sha256 and ETag/`Last-Modified` of the asset.
+- **Resume**: when a `.part` exists and its sidecar still matches the manifest, request `Range: bytes=<have>-`. Accept only a
+  `206` whose `Content-Range` starts at `<have>` and whose total equals the manifest size; a `200` (server ignored the range),
+  a mismatch, or a part larger than expected deletes the part and restarts from zero. The whole archive is hashed at the end;
+  a wrong hash deletes it and reports corruption (no retry loop; the player presses Download again).
+- Cancel keeps the part. Closing the launcher keeps it. A part older than 14 days or for another version is deleted.
+- Transient failures (timeout, reset, 5xx): up to 3 automatic retries with backoff 2/8/30 s, each resuming.
+
+## 5. Verify and stage (per-file)
+
+1. Archive size and sha256 equal the manifest. Hash is computed from the bytes on disk after the transfer.
+2. Extract into a **new** directory `<updates>/versions/<version>.new/` (same filesystem as the final place). Entries not in
+   the manifest, or whose path fails the same path rules, abort the extraction (zip slip, absolute, `..`, links, case
+   collisions). Bounded count and expanded bytes.
+3. Hash **every extracted file** and compare with the manifest (`sha256` and `size`); any difference or any missing/extra
+   file aborts and deletes the staging folder. This is what per-file hashes buy: the final tree is proven file by file, not
+   only through the zip.
+4. Rename `.new` to `versions/<version>/` and write `versions/<version>/.verified` (manifest hash, time). Only a folder with
+   that marker can ever be selected.
+
+(Reuse of unchanged files from the current version by hard link or copy is a later optimisation; correctness never depends on
+it, and the first implementation extracts everything.)
+
+## 6. Atomic swap, rollback, and replacing the running launcher
+
+### Layout
+
+```
+<install root>/                 (user-selected writable folder, e.g. the folder holding the portable player)
+  updates/
+    current.json                {"version", "build_id", "path":"versions/0.3.2"}      <- the pointer
+    previous.json               same shape, N-1
+    state.json                  journal + highest accepted version per channel
+    staging/                    *.part, *.part.json
+    versions/<version>/         complete verified player folders
+    helper/                     copy of the helper script (section 6.3)
+  user data stays where it is today (Godot user:// and the game's user-data), NOT under versions/
+```
+
+### 6.1 Why not rename directories
+
+Velopack's Windows apply does two renames (current -> old, new -> current) and a restore if the second fails; the restore can
+itself fail and leave the app in a broken state. We do not swap directories at all: every version already sits in its own
+folder, and **switching = replacing one small pointer file**.
+
+### 6.2 Pointer swap
+
+1. Write `current.json.tmp` in the same directory, flush, then replace `current.json` (rename over; on Windows
+   `MoveFileEx(REPLACE_EXISTING)` through Godot `DirAccess.rename`, which replaces on Windows and POSIX). Before replacing,
+   copy the old `current.json` to `previous.json` the same way.
+2. A journal entry in `state.json` (`{"op":"switch","from","to","phase"}`) is written before and cleared after. On every start
+   the updater reads `current.json`; if it is missing, unreadable, or points at a folder without `.verified`, it uses
+   `previous.json`, then the newest verified folder, and shows "the update did not complete; you are on version X".
+   A half-written pointer is impossible to select: reading validates JSON, version name and `.verified`.
+3. Nothing is deleted during the switch. After the new version has started and the player confirms it works (or after one
+   clean start), cleanup removes versions older than N-1, only inside `updates/versions/`, only folders the updater created,
+   never while a game or manager instance may use them (see 6.4).
+
+**Rollback** = swap the two pointers (`previous` becomes `current`, the failed one becomes `previous`) with the same primitive.
+It is offered after a failed start (the new version did not reach "ready" within 60 s, or crashed on the first run: a
+`pending-confirm` flag in `state.json` that the new launcher clears when its main screen is ready) and as a button
+(**Go back to version X**) as long as N-1 exists. Rollback never lowers the "highest accepted version" watermark, so a rolled-back
+version is not offered again automatically (the player can re-select it).
+
+Crash points are the testable set: after download, after extraction, after `.verified`, after writing `current.json.tmp`, after
+the rename, before/after journal clear. At each one the old version must still be selectable.
+
+### 6.3 Replacing the running launcher (helper/wait pattern)
+
+The launcher is a Godot project that the game's runtime starts with `--path launcher`; with the pointer scheme the *running*
+process never has to overwrite itself. What needs a helper is **starting the new version after the old one exits** (and any
+file the old one still holds open). MO2's `selfupdater.cpp` has no helper or wait (it runs an installer and quits); the
+pattern comes from Velopack's `start_windows_impl.rs` (stub waits for the parent, then runs the new build) and is reimplemented.
+
+1. The launcher writes the pointer swap (6.2), copies `helper/apply_update.gd` out of the project into `updates/helper/`
+   (a copy, so it does not depend on the folder being replaced), and starts the helper: the same Godot runtime,
+   `--headless --script <helper copy> -- --wait-pid <launcher pid> --start <command>`, no console window.
+2. The launcher quits. The helper polls `OS.is_process_running(pid)` (up to 30 s), then verifies the target version has
+   `.verified`, then starts the new launcher (`EAWR Mods` entry or `godot --path versions/<v>/launcher ...` with the same
+   arguments) and exits. If the wait times out or the start fails, the helper restores `previous.json` and starts the old
+   launcher (the folder was never changed).
+3. The helper is a plain text script in the old and new versions; its source is covered by the per-file hashes of the version
+   that shipped it. It runs with the user's rights; it contains no download or network code.
+
+### 6.4 Running processes
+
+Activation (the pointer swap plus relaunch) is refused while `game-running.json` / `launch-result.json` show a pending or
+running game, or when those files are unreadable. The player is asked to close the game first. A download may continue while
+the game runs; only activation waits. Cleanup of old folders also waits.
+
+### 6.5 Profile layer roots
+
+Profiles store absolute layer roots; a bundled `Revised/Data` root points into one version's folder. The engine re-resolves a
+missing bundled root by key (existing behaviour of `builtin:revised`); retaining N-1 means the old root still exists after an
+update, so an old profile keeps working on the old layer until the game re-resolves it. A version-aware remap in the engine is
+a game-repository dependency tracked outside this note; the launcher never rewrites profile files (the service does).
+
+## 7. Offline, proxy and failure behaviour
+
+- Offline, DNS failure, timeout, TLS error, rate limit, missing manifest: one calm status line ("Could not check for updates:
+  reason"), the manager and Play keep working, the next automatic check waits for the backoff. Never a modal, never blocking.
+- Proxy: Godot `HTTPRequest` honours the system proxy settings it can read; the launcher adds the optional setting
+  `updates/proxy` (`host:port`, HTTP proxy, no credentials stored). No proxy autodiscovery beyond what the engine does.
+- A failed or aborted update never changes the selected version. Disabling updates stops all requests and cancels an in-flight
+  one at once.
+- The check sends no identifying data (no user id, no mod names, no paths); only the ordinary request, a fixed `User-Agent`
+  (`eawr-launcher/<version>`) and the cache validator.
+
+## 8. Tests (no real network)
+
+A local fake release server (`tools/fake_release_server.py`, Python standard library) serves a GitHub-shaped `/releases` listing,
+a manifest and a zip built from a synthetic tree by the test; modes: ranges honoured, ranges ignored (200), truncated body, wrong
+hash, a flipped byte in one file, extra file, zip slip entry, 404, 403 with `Retry-After`, redirect to an unlisted host, slow
+response. GDScript unit tests cover the manifest/version/feed/pointer logic on temporary folders; a headless integration run
+drives the real client against the fake server. No test touches the internet; the repo has no CI workflows.
+
+## 9. Open owner question: manifest integrity
+
+**Question for the owner.** The manifest and the archive travel over HTTPS from GitHub. Do we (A) trust **HTTPS plus the hash
+manifest** (hashes inside a manifest hosted next to the archive: protects against corruption and a bad mirror/CDN edge, but not
+against someone who can edit the release assets, e.g. a stolen GitHub account), or (B) require a **signed manifest** (a detached
+signature the launcher checks against a public key built into it: also protects against a stolen account, costs a private key
+that only the owner holds, a signing step in every release, a rotation plan, and a verifier in the launcher)?
+
+This note does not choose. The first implementation is **A** and is built so that B is an additive step: the verifier is one
+function applied to the manifest bytes before parsing, absent today. Releases remain unsigned binaries either way (owner
+2026-10-16). See `docs/design/launcher-updater.md` in the game repository for the full B design (minisign, key custody,
+rotation, sequence watermark).
+
+## 10. Settings and UI
+
+Settings in the shared `launcher-settings.json` (`user://`), all under an `updates` object: `enabled` (default `false`),
+`channel` (`stable`|`preview`, default `stable`), `check_on_start` (default `true` once enabled), `proxy` (default empty),
+`last_check`, `etag`, `highest_version` per channel. With `enabled` false the Updates tab shows one line and a switch; nothing
+else runs. When enabled: **Check now**, current/candidate version and build id, notes, **Download**, progress with Cancel,
+**Install and restart**, **Go back to version X**. Texts are plain; status uses text, keyboard and controller focus follow layout.
+
+## 11. Delivery
+
+1. This note (PR 1, draft).
+2. Client behind the setting, off by default: version/feed/manifest/download/stage/pointer/helper and the Updates tab (PR 2).
+3. Fake release server and tests (PR 3, may be folded into PR 2 if small).
+
+## 12. References checked
+
+Velopack `apply_windows_impl.rs` and `start_windows_impl.rs` (MIT): two-rename swap with restore, parent-wait stub.
+MO2 `selfupdater.cpp` (GPL-3.0-or-later): downloads an installer, runs it, quits; no helper. GitHub REST Releases and rate-limit
+documentation. Nothing from these is copied in this change.
