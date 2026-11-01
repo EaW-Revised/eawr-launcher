@@ -174,6 +174,8 @@ func test_typing_is_debounced_and_escape_clears() -> void:
 	focus.keycode = KEY_F
 	focus.ctrl_pressed = true
 	focus.pressed = true
+	(view.get_parent() as TabContainer).current_tab = view.get_index()
+	check(view.is_visible_in_tree(), "Records tab is showing")
 	(view.get_node("%TagSearch") as LineEdit).grab_focus()
 	check(not search.has_focus(), "object search not focused before Ctrl+F")
 	view._unhandled_key_input(focus)
