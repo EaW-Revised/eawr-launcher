@@ -46,7 +46,7 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 		headers.append("Range: bytes=%d-" % have)
 	var next: String = part_path + ".next"
 	DirAccess.remove_absolute(next)
-	var answer: Dictionary = await _fetch(url, headers, next, expected_size - have + 1)
+	var answer: Dictionary = await _fetch(url, headers, next, expected_size + 1)
 	var status: int = UpdateData.integer(answer["status"])
 	if status != 0 and status != 200 and status != 206:
 		DirAccess.remove_absolute(next)
@@ -54,6 +54,10 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 			DirAccess.remove_absolute(part_path)
 		return answer
 	answer["resumed"] = have > 0
+	if _size_of(next) == 0:
+		# Nothing arrived (refused, unreachable, an empty answer): the partial file stays as it was.
+		DirAccess.remove_absolute(next)
+		return answer
 	return _merge(answer, part_path, next, have, expected_size)
 
 
@@ -108,7 +112,7 @@ func _fetch(first_url: String, request_headers: PackedStringArray, file_path: St
 	var url: String = first_url
 	for hop: int in UpdateRules.MAX_REDIRECTS + 1:
 		if not UpdateRules.url_allowed(url, allow_loopback):
-			return _fail(0, "the address is not an allowed update host")
+			return _refuse("the address is not an allowed update host")
 		var answer: Dictionary = await _once(url, request_headers, file_path, max_bytes)
 		var status: int = UpdateData.integer(answer["status"])
 		if not REDIRECT_CODES.has(status):
@@ -119,6 +123,8 @@ func _fetch(first_url: String, request_headers: PackedStringArray, file_path: St
 
 func _once(url: String, request_headers: PackedStringArray, file_path: String, max_bytes: int) -> Dictionary:
 	var parts: Dictionary = UpdateRules.split_url(url)
+	if parts.is_empty():
+		return _refuse("the address is not valid")
 	var client: HTTPClient = HTTPClient.new()
 	client.read_chunk_size = CHUNK
 	_apply_proxy(client)
@@ -201,6 +207,13 @@ func _apply_proxy(client: HTTPClient) -> void:
 		return
 	client.set_http_proxy(proxy.substr(0, colon), int(proxy.substr(colon + 1)))
 	client.set_https_proxy(proxy.substr(0, colon), int(proxy.substr(colon + 1)))
+
+
+## A policy refusal (host not allowed, bad address): never retried.
+static func _refuse(message: String) -> Dictionary:
+	var answer: Dictionary = _fail(0, message)
+	answer["refused"] = true
+	return answer
 
 
 static func _fail(status: int, message: String) -> Dictionary:

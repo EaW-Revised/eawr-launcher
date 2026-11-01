@@ -73,6 +73,12 @@ SCENARIOS: dict[str, Scenario] = {
         "the stable channel must not offer a pre-release")),
     "preview_channel_offers_preview": ("preview_only", "full", "preview", lambda r, q: _expect(
         ok(r, "fetch") and installed(r), "the preview channel installs a pre-release")),
+    "stale_unverified_folder_replaced": ("ok", "stale", "stable", lambda r, q: _expect(
+        ok(r, "fetch") and installed(r), "an unverified leftover folder of the same version is replaced")),
+    "part_survives_unreachable_and_refusal_is_final": ("ok", "unreachable", "stable", lambda r, q: _expect(
+        not r["unreachable"]["ok"] and not r["refused"]["ok"] and r["refused"].get("refused") is True
+        and r["part_size"] == 10 and q == [],
+        "a failed connection keeps the partial file and a refused host is flagged non-retryable")),
     "disabled_makes_no_request": ("ok", "disabled", "stable", lambda r, q: _expect(
         not ok(r, "check") and q == [] and untouched(r), "with updates off the client must send nothing")),
     "second_check_uses_etag": ("ok", "twice", "stable", lambda r, q: _expect(

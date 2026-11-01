@@ -58,30 +58,42 @@ static func url_allowed(url: String, allow_loopback: bool = false) -> bool:
 
 
 static func host_of(url: String) -> String:
-	var rest: String = url.substr(url.find("://") + 3) if url.contains("://") else ""
+	return UpdateData.text(split_url(url).get("host"))
+
+
+## {"scheme", "host", "port", "path"} of an http(s) URL, or {} when it is not a plain one. The authority ends at the
+## first "/", "?" or "#"; user info ("@"), backslashes and spaces are refused. The allowlist and the connection both use
+## this one reading, so they can never disagree about the host. The path keeps its query and loses the fragment.
+static func split_url(url: String) -> Dictionary:
+	var marker: int = url.find("://")
+	if marker <= 0:
+		return {}
+	var scheme: String = url.substr(0, marker)
+	if scheme != "http" and scheme != "https":
+		return {}
+	var rest: String = url.substr(marker + 3)
 	var end: int = rest.length()
 	for stop: String in ["/", "?", "#"]:
 		var at: int = rest.find(stop)
 		if at >= 0:
 			end = mini(end, at)
 	var authority: String = rest.substr(0, end)
-	if authority.contains("@"):
-		return ""
-	var colon: int = authority.rfind(":")
-	return (authority.substr(0, colon) if colon >= 0 else authority).to_lower()
-
-
-## {"scheme", "host", "port", "path"} of an http(s) URL; the path keeps its query.
-static func split_url(url: String) -> Dictionary:
-	var scheme: String = url.substr(0, url.find("://"))
-	var rest: String = url.substr(url.find("://") + 3)
-	var slash: int = rest.find("/")
-	var authority: String = rest if slash < 0 else rest.substr(0, slash)
-	var path: String = "/" if slash < 0 else rest.substr(slash)
+	if authority.is_empty() or authority.contains("@") or authority.contains("\\") or authority.contains(" "):
+		return {}
+	var path: String = rest.substr(end)
+	if path.contains("#"):
+		path = path.substr(0, path.find("#"))
+	if not path.begins_with("/"):
+		path = "/" + path
 	var port: int = 443 if scheme == "https" else 80
-	var colon: int = authority.rfind(":")
 	var host: String = authority
+	var colon: int = authority.rfind(":")
 	if colon >= 0:
 		host = authority.substr(0, colon)
-		port = int(authority.substr(colon + 1))
-	return {"scheme": scheme, "host": host, "port": port, "path": path}
+		var port_text: String = authority.substr(colon + 1)
+		if not port_text.is_valid_int() or int(port_text) < 1 or int(port_text) > 65535:
+			return {}
+		port = int(port_text)
+	if host.is_empty():
+		return {}
+	return {"scheme": scheme, "host": host.to_lower(), "port": port, "path": path}

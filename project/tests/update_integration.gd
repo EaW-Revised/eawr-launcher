@@ -23,6 +23,20 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 
+## A part file must survive a connection that cannot be made, and a refused address must not be retried.
+func _unreachable(download: UpdateDownload, store: UpdateStore) -> void:
+	DirAccess.make_dir_recursive_absolute(store.staging_dir())
+	var part: String = store.staging_dir().path_join("x.zip.part")
+	var file: FileAccess = FileAccess.open(part, FileAccess.WRITE)
+	file.store_string("0123456789")
+	file.close()
+	var sha: String = "a".repeat(64)
+	UpdateJsonFile.write(part + ".json", {"sha256": sha, "size": 100})
+	_result["unreachable"] = await download.download_archive("http://127.0.0.1:1/x.zip", part, 100, sha)
+	_result["refused"] = await download.download_archive("https://evil.example/x.zip", part, 100, sha)
+	_result["part_size"] = FileAccess.open(part, FileAccess.READ).get_length() if FileAccess.file_exists(part) else -1
+
+
 func _run(server: String, flow: String, channel: String) -> void:
 	var work: String = UpdateFixture.temp_dir("integration-" + flow)
 	var settings: UpdateSettings = UpdateSettings.new(work.path_join("settings.json"))
@@ -38,6 +52,15 @@ func _run(server: String, flow: String, channel: String) -> void:
 	client.installed_version = "0.3.1"
 	client.retry_delays = [0.05, 0.05, 0.05]
 	add_child(client)
+	if flow == "stale":
+		# A crash between the rename and the marker left an unverified folder of the version we are about to stage.
+		DirAccess.make_dir_recursive_absolute(store.version_dir("0.3.2"))
+		var leftover: FileAccess = FileAccess.open(store.version_dir("0.3.2").path_join("junk.txt"), FileAccess.WRITE)
+		leftover.store_string("left over")
+		leftover.close()
+	if flow == "unreachable":
+		await _unreachable(download, store)
+		return
 	_result["check"] = await client.check(true)
 	if UpdateData.flag(UpdateData.dict(_result["check"]).get("update")):
 		_result["fetch"] = await client.fetch_and_stage()

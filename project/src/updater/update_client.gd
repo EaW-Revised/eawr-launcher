@@ -122,6 +122,8 @@ func fetch_and_stage() -> Dictionary:
 	var staged: Dictionary = UpdateStage.extract_and_verify(part, manifest, folder + ".new")
 	if not staged["ok"]:
 		return _fail(str(staged["error"]))
+	# A crash between the rename and the marker leaves a folder without ".verified": it is never selectable, replace it.
+	UpdateStore.remove_tree(folder)
 	if DirAccess.rename_absolute(folder + ".new", folder) != OK or not store.mark_verified(version, _manifest_sha256):
 		UpdateStore.remove_tree(folder + ".new")
 		return _fail("The new version could not be put in place.")
@@ -153,6 +155,8 @@ func _download_with_retries(url: String, part: String, size: int, sha256: String
 		last = await download.download_archive(url, part, size, sha256)
 		if last["ok"]:
 			return last
+		if UpdateData.flag(last.get("refused")):
+			break
 		var status: int = UpdateData.integer(last["status"])
 		if status >= 400 and status < 500 and status != 408 and status != 429 and status != 416:
 			break

@@ -131,8 +131,11 @@ func test_cleanup_keeps_current_and_previous_only() -> void:
 	DirAccess.make_dir_recursive_absolute(store.versions_dir().path_join("0.3.3.new"))
 	store.activate("0.3.1", "b1")
 	store.activate("0.3.2", "b2")
-	var removed: PackedStringArray = store.cleanup()
+	DirAccess.make_dir_recursive_absolute(store.version_dir("0.2.9"))
+	store.mark_verified("0.2.9", "m")
+	var removed: PackedStringArray = store.cleanup(PackedStringArray(["0.2.9"]))
 	check(removed.has("0.3.0") and removed.has("0.3.3.new"), "old and half-extracted folders removed")
+	check(store.is_verified("0.2.9"), "an explicitly kept (running) version stays")
 	check(store.is_verified("0.3.1") and store.is_verified("0.3.2"), "current and N-1 kept")
 	check(FileAccess.file_exists(store.root.path_join("current.json")), "pointers untouched")
 

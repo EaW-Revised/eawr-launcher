@@ -59,6 +59,8 @@ func set_installed(version: String, player_root: String) -> void:
 	var running: String = client.store.running_version(player_root)
 	if not running.is_empty():
 		client.store.confirm(running)
+		# The confirmed version is running: everything except it, the selected version and N-1 can go.
+		client.store.cleanup(PackedStringArray([running]))
 	elif client.settings.enabled():
 		var selected: Dictionary = client.store.read_pointer("current.json")
 		if not selected.is_empty() and client.store.pending_confirm() == str(selected["version"]) \
