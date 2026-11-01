@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/manager/manager_screen.gd" id="1"]
 
@@ -9,6 +9,8 @@
 [ext_resource type="PackedScene" path="res://scenes/file_conflicts.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/file_contributions.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/records.tscn" id="7"]
+[ext_resource type="Script" path="res://src/ui/middle_option_button.gd" id="8"]
+
 
 [node name="Manager" type="VBoxContainer"]
 layout_mode = 2
@@ -16,13 +18,14 @@ size_flags_vertical = 3
 script = ExtResource("1")
 theme_override_constants/separation = 4
 
-[node name="TopBar" type="HBoxContainer" parent="."]
+[node name="TopBar" type="HFlowContainer" parent="."]
 layout_mode = 2
 
 [node name="ProfilePicker" type="OptionButton" parent="TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+script = ExtResource("8")
 
 [node name="ImportCollection" type="Button" parent="TopBar"]
 unique_name_in_owner = true
@@ -85,7 +88,7 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-clip_text = true
+autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
 text = "Forces of Corruption: finding installation…"
 
@@ -93,14 +96,26 @@ text = "Forces of Corruption: finding installation…"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-clip_text = true
+autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
 text = "All installed: discovering…"
 
-[node name="Banner" type="Label" parent="."]
+[node name="BannerRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Banner" type="Label" parent="BannerRow"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 autowrap_mode = 3
+
+[node name="CopyBanner" type="Button" parent="BannerRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 0
+text = "Copy"
+tooltip_text = "Copy the message above (and the service line) to the clipboard"
 
 [node name="ClearStaleState" type="Button" parent="."]
 unique_name_in_owner = true
@@ -254,8 +269,7 @@ hide_folding = true
 [node name="OrderNote" type="Label" parent="ProfilesAndPlay/LoadOrder"]
 unique_name_in_owner = true
 layout_mode = 2
-clip_text = true
-text_overrun_behavior = 3
+autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
 
 [node name="SaveOrderActions" type="VBoxContainer" parent="ProfilesAndPlay/LoadOrder"]
@@ -273,7 +287,7 @@ layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.85
-custom_minimum_size = Vector2(430, 0)
+custom_minimum_size = Vector2(330, 0)
 
 [node name="Details" type="VBoxContainer" parent="ProfilesAndPlay/Details"]
 layout_mode = 2
@@ -299,6 +313,7 @@ layout_mode = 2
 [node name="ProfileName" type="Label" parent="ProfilesAndPlay/Details/Launch"]
 unique_name_in_owner = true
 layout_mode = 2
+autowrap_mode = 3
 theme_override_font_sizes/font_size = 24
 text = "Select a profile"
 
@@ -428,6 +443,7 @@ unique_name_in_owner = true
 placeholder_text = "Profile name"
 
 [node name="Leaf" type="OptionButton" parent="ProfileDialog/Form"]
+script = ExtResource("8")
 unique_name_in_owner = true
 
 [node name="LayerNameDialog" type="ConfirmationDialog" parent="."]

@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/manager/records_view.gd" id="1"]
+[ext_resource type="Script" path="res://src/ui/middle_option_button.gd" id="midopt"]
 
 [node name="Records" type="VBoxContainer"]
 layout_mode = 2
@@ -9,6 +10,7 @@ script = ExtResource("1")
 [node name="RecordsStatus" type="Label" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
+autowrap_mode = 3
 
 [node name="RecordsProgress" type="ProgressBar" parent="."]
 unique_name_in_owner = true
@@ -18,15 +20,16 @@ layout_mode = 2
 [node name="RecordsCounts" type="Label" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
+autowrap_mode = 3
 
-[node name="RecordFilters" type="HBoxContainer" parent="."]
+[node name="RecordFilters" type="HFlowContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
 
 [node name="ObjectSearch" type="LineEdit" parent="RecordFilters"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(230, 0)
 layout_mode = 2
-size_flags_horizontal = 3
 tooltip_text = "Object id contains this text (case-insensitive). Ctrl+F focuses, Esc clears."
 accessibility_name = "Search by object id"
 placeholder_text = "Search object id (Ctrl+F)"
@@ -34,8 +37,8 @@ clear_button_enabled = true
 
 [node name="TagSearch" type="LineEdit" parent="RecordFilters"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 0)
 layout_mode = 2
-size_flags_horizontal = 3
 tooltip_text = "Tag name contains this text (case-insensitive)"
 accessibility_name = "Search by tag name"
 placeholder_text = "Search tag name"
@@ -43,7 +46,9 @@ clear_button_enabled = true
 
 [node name="LayerFilter" type="OptionButton" parent="RecordFilters"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(175, 0)
 layout_mode = 2
+script = ExtResource("midopt")
 tooltip_text = "Only tags this layer authored with a value that differs from vanilla"
 accessibility_name = "Changed by layer"
 
@@ -78,49 +83,98 @@ unique_name_in_owner = true
 layout_mode = 2
 accessibility_name = "Matching objects"
 
-[node name="RecordObjects" type="Tree" parent="."]
+[node name="ProblemsRow" type="HBoxContainer" parent="."]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 140)
+visible = false
+layout_mode = 2
+
+[node name="ProblemsLabel" type="Label" parent="ProblemsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
+theme_override_colors/font_color = Color(1, 0.7, 0.4, 1)
+
+[node name="ShowProblems" type="Button" parent="ProblemsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Show list"
+tooltip_text = "List the objects the service flagged, with its message (copyable)"
+
+[node name="RecordsSplit" type="VSplitContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ObjectsPane" type="VBoxContainer" parent="RecordsSplit"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RecordObjects" type="Tree" parent="RecordsSplit/ObjectsPane"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 100)
 layout_mode = 2
 size_flags_vertical = 3
 hide_root = true
 column_titles_visible = true
 
-[node name="Actions" type="HBoxContainer" parent="."]
+[node name="Actions" type="HBoxContainer" parent="RecordsSplit/ObjectsPane"]
 layout_mode = 2
 
-[node name="RefreshRecords" type="Button" parent="Actions"]
+[node name="RefreshRecords" type="Button" parent="RecordsSplit/ObjectsPane/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Refresh"
 
-[node name="CancelRecords" type="Button" parent="Actions"]
+[node name="CancelRecords" type="Button" parent="RecordsSplit/ObjectsPane/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Cancel"
 
-[node name="PreviousRecords" type="Button" parent="Actions"]
+[node name="PreviousRecords" type="Button" parent="RecordsSplit/ObjectsPane/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Previous"
 
-[node name="NextRecords" type="Button" parent="Actions"]
+[node name="NextRecords" type="Button" parent="RecordsSplit/ObjectsPane/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Next"
 
-[node name="RecordVariant" type="CheckBox" parent="."]
+[node name="PopOutRecords" type="Button" parent="RecordsSplit/ObjectsPane/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Pop out"
+tooltip_text = "Move the Records pane into its own resizable window (click again to dock it back)"
+
+[node name="TagsPane" type="VBoxContainer" parent="RecordsSplit"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="RecordVariant" type="CheckBox" parent="RecordsSplit/TagsPane"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="RecordTags" type="Tree" parent="."]
+[node name="RecordTags" type="Tree" parent="RecordsSplit/TagsPane"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 180)
+custom_minimum_size = Vector2(0, 100)
 layout_mode = 2
 size_flags_vertical = 3
 hide_root = true
 column_titles_visible = true
 
-[node name="Source" type="Label" parent="."]
+[node name="Source" type="Label" parent="RecordsSplit/TagsPane"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "Source XML: planned (source.get is not available yet)"
+autowrap_mode = 3
+
+[node name="ProblemsDialog" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "Objects with problems"
+size = Vector2i(640, 360)
+
+[node name="ProblemsText" type="TextEdit" parent="ProblemsDialog"]
+unique_name_in_owner = true
+editable = false
+wrap_mode = 1

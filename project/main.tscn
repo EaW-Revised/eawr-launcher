@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/manager.tscn" id="2_manager"]
+[ext_resource type="Script" path="res://src/ui/middle_label.gd" id="3_middle"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -41,6 +42,8 @@ text = "EAWR Mods"
 [node name="StatusLabel" type="Label" parent="Margin/Column/Header"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("3_middle")
 text = "Starting..."
 
 [node name="DetailsLabel" type="Label" parent="Margin/Column"]

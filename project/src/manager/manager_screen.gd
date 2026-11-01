@@ -26,7 +26,7 @@ var processor_count: int = OS.get_processor_count()
 @onready var _first: VBoxContainer = %FirstRun
 @onready var _main: HBoxContainer = %ProfilesAndPlay
 @onready var _suggested: Tree = %Suggested
-@onready var _picker: OptionButton = %ProfilePicker
+@onready var _picker: MiddleOptionButton = %ProfilePicker
 @onready var _profiles: ItemList = %Profiles
 @onready var _order: LoadOrderEditor = %LoadOrder
 @onready var _heading: Label = %ProfileName
@@ -57,6 +57,7 @@ func bind(state: ManagerModel) -> void:
 	_button("Skip").pressed.connect(model.skip)
 	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
 	_button("BrowseWorkshop").pressed.connect(_browse_workshop)
+	_button("CopyBanner").pressed.connect(copy_banner)
 	_picker.item_selected.connect(func(index: int) -> void: _profiles.item_selected.emit(index))
 	_profiles.item_selected.connect(func(index: int) -> void:
 		var id: String = str(model.profiles[index].get("id", ""))
@@ -216,7 +217,9 @@ func _render_profiles() -> void:
 		if str(profile.get("id", "")) == selected_id:
 			_profiles.select(index)
 			_picker.select(index)
+	_picker.refit()
 	_heading.text = str(model.selected.get("name", "Select or create a profile"))
+	_heading.tooltip_text = _heading.text
 	_order.render()
 	# Changes to counts, errors or the same profile must not discard the editor's draft.
 	if not selected_id.is_empty() and selected_id != _launch_profile_id:
@@ -381,15 +384,10 @@ func _confirm_delete() -> void:
 	_delete.popup_centered()
 
 
+func copy_banner() -> void:
+	ManagerBanner.copy(_banner, _game)
+
+
 func _render_banner() -> void:
-	var downloading: String = model.download_note()
-	_banner.text = model.banner
-	if not model.game_profile.is_empty():
-		_banner.text += ("\n" if not _banner.text.is_empty() else "") + "Game starting or running: " + model.game_profile
-	if not downloading.is_empty():
-		if _banner.text != downloading:
-			_banner.text += ("\n" if not _banner.text.is_empty() else "") + downloading
-		_unchecked.hide()
-		_unchecked_profile = {}
-	_banner.visible = not _banner.text.is_empty()
-	_button("ClearStaleState").visible = model.can_clear_game_state
+	ManagerBanner.render(model, _banner, _unchecked, _button("CopyBanner"), _button("ClearStaleState"))
+	_unchecked_profile = {} if not model.download_note().is_empty() else _unchecked_profile

@@ -154,6 +154,21 @@ func cancel() -> void:
 		changed.emit()
 
 
+## The service's per-object problem (protocol 1.11 `diagnostic`: {code, message}); empty when the object is fine.
+static func diagnostic_of(row: Dictionary) -> Dictionary:
+	var value: Variant = row.get("diagnostic")
+	return ManagerState.object(value)
+
+
+## Rows of the shown page that carry a diagnostic.
+func flagged_rows() -> Array[Dictionary]:
+	var flagged: Array[Dictionary] = []
+	for row: Dictionary in rows:
+		if not diagnostic_of(row).is_empty():
+			flagged.append(row)
+	return flagged
+
+
 static func row_key(row: Dictionary) -> String:
 	return "%s|%s" % [str(row.get("id", "")), str(row.get("category", ""))]
 
