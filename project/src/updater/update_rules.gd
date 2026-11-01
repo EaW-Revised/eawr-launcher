@@ -1,0 +1,99 @@
+class_name UpdateRules
+extends RefCounted
+## Shared safety rules of the updater: relative file paths, version folder names, download hosts.
+
+const HOSTS: PackedStringArray = ["api.github.com", "github.com", "objects.githubusercontent.com",
+	"release-assets.githubusercontent.com"]
+const MAX_REDIRECTS: int = 5
+const NAME_LENGTH: int = 64
+
+
+## A path inside a player folder: relative, forward slashes, no empty / "." / ".." segment, no drive,
+## no stream marker, no control characters or Windows-forbidden characters.
+static func is_safe_relative(path: String) -> bool:
+	if path.is_empty() or path.length() > 260 or path.begins_with("/") or path.contains("\\") or path.contains(":"):
+		return false
+	for segment: String in path.split("/"):
+		if segment.is_empty() or segment == "." or segment == ".." or segment.ends_with(".") or segment.ends_with(" "):
+			return false
+		for index: int in segment.length():
+			var code: int = segment.unicode_at(index)
+			if code < 32 or '<>"|?*'.contains(segment[index]):
+				return false
+	return true
+
+
+## A single folder name that is safe to join to a directory: letters, digits, dot, dash, underscore.
+static func is_safe_name(name: String) -> bool:
+	if name.is_empty() or name.length() > NAME_LENGTH or name.begins_with(".") or name.ends_with("."):
+		return false
+	for index: int in name.length():
+		var code: int = name.unicode_at(index)
+		var ok: bool = (code >= 48 and code <= 57) or (code >= 65 and code <= 90) or (code >= 97 and code <= 122) \
+			or code == 45 or code == 46 or code == 95
+		if not ok:
+			return false
+	return true
+
+
+static func is_sha256(text: String) -> bool:
+	if text.length() != 64:
+		return false
+	for index: int in 64:
+		var code: int = text.unicode_at(index)
+		if not ((code >= 48 and code <= 57) or (code >= 97 and code <= 102)):
+			return false
+	return true
+
+
+## "https://host/path" with an allowed host. allow_loopback additionally accepts http://127.0.0.1[:port]
+## (set only by tests against the local fake release server, never by a setting).
+static func url_allowed(url: String, allow_loopback: bool = false) -> bool:
+	var host: String = host_of(url)
+	if host.is_empty():
+		return false
+	if url.begins_with("https://"):
+		return HOSTS.has(host)
+	return allow_loopback and url.begins_with("http://") and host == "127.0.0.1"
+
+
+static func host_of(url: String) -> String:
+	return UpdateData.text(split_url(url).get("host"))
+
+
+## {"scheme", "host", "port", "path"} of an http(s) URL, or {} when it is not a plain one. The authority ends at the
+## first "/", "?" or "#"; user info ("@"), backslashes and spaces are refused. The allowlist and the connection both use
+## this one reading, so they can never disagree about the host. The path keeps its query and loses the fragment.
+static func split_url(url: String) -> Dictionary:
+	var marker: int = url.find("://")
+	if marker <= 0:
+		return {}
+	var scheme: String = url.substr(0, marker)
+	if scheme != "http" and scheme != "https":
+		return {}
+	var rest: String = url.substr(marker + 3)
+	var end: int = rest.length()
+	for stop: String in ["/", "?", "#"]:
+		var at: int = rest.find(stop)
+		if at >= 0:
+			end = mini(end, at)
+	var authority: String = rest.substr(0, end)
+	if authority.is_empty() or authority.contains("@") or authority.contains("\\") or authority.contains(" "):
+		return {}
+	var path: String = rest.substr(end)
+	if path.contains("#"):
+		path = path.substr(0, path.find("#"))
+	if not path.begins_with("/"):
+		path = "/" + path
+	var port: int = 443 if scheme == "https" else 80
+	var host: String = authority
+	var colon: int = authority.rfind(":")
+	if colon >= 0:
+		host = authority.substr(0, colon)
+		var port_text: String = authority.substr(colon + 1)
+		if not port_text.is_valid_int() or int(port_text) < 1 or int(port_text) > 65535:
+			return {}
+		port = int(port_text)
+	if host.is_empty():
+		return {}
+	return {"scheme": scheme, "host": host.to_lower(), "port": port, "path": path}

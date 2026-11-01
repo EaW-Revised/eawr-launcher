@@ -33,11 +33,12 @@ GD_MAX_LINES = 400
 PY_MAX_LINES = 600
 
 # Process boundaries: service pipes and the game's direct-launch fallback.
-PROCESS_ALLOWED = {"project/src/service/pipe_transport.gd", "project/src/manager/game_launcher.gd"}
+PROCESS_ALLOWED = {"project/src/service/pipe_transport.gd", "project/src/manager/game_launcher.gd",
+                   "project/src/updater/update_apply.gd", "project/src/updater/apply_update_helper.gd"}
 PROCESS_PATTERN = re.compile(r"\bOS\s*\.\s*(execute\w*|create_process|create_instance|kill)\b")
 
-# Network access is reserved for the future Workshop (W2) code.
-NETWORK_ALLOWED_PREFIX = "project/src/workshop/"
+# Network access is reserved for the Workshop (W2) code and the opt-in updater.
+NETWORK_ALLOWED_PREFIXES = ("project/src/workshop/", "project/src/updater/update_download.gd")
 NETWORK_CLASSES = (
     "HTTPRequest", "HTTPClient", "StreamPeerTCP", "TCPServer", "PacketPeerUDP", "UDPServer",
     "StreamPeerTLS", "DTLSServer", "PacketPeerDTLS", "WebSocketPeer", "WebSocketMultiplayerPeer",
@@ -138,10 +139,10 @@ def check_text(rel: str, text: str, findings: list[str]) -> None:
         code = line.split("#", 1)[0] if rel.endswith(".gd") else line
         if rel.endswith(".gd") and rel not in PROCESS_ALLOWED and PROCESS_PATTERN.search(code):
             findings.append(f"{rel}:{number}: processes may only be started in {', '.join(sorted(PROCESS_ALLOWED))}")
-        if rel.endswith((".gd", ".tscn")) and not rel.startswith(NETWORK_ALLOWED_PREFIX):
+        if rel.endswith((".gd", ".tscn")) and not rel.startswith(NETWORK_ALLOWED_PREFIXES):
             match = NETWORK_PATTERN.search(code)
             if match:
-                findings.append(f"{rel}:{number}: network class {match.group(1)} outside {NETWORK_ALLOWED_PREFIX}")
+                findings.append(f"{rel}:{number}: network class {match.group(1)} outside {' or '.join(NETWORK_ALLOWED_PREFIXES)}")
 
 
 def split_parameters(text: str) -> list[str]:

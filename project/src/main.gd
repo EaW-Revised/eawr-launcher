@@ -15,6 +15,7 @@ var _replaying: bool = false
 var _replay_has_manager: bool = true
 var _model: ManagerModel = null
 var _launcher: GameLauncher = null
+var _updates: UpdatesPanel = null
 
 @onready var _status_label: Label = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
@@ -33,6 +34,7 @@ func _ready() -> void:
 		var workshop: WorkshopNamesView = WorkshopNamesView.new()
 		add_child(workshop)
 		workshop.bind(_model, _manager)
+	_add_updates_panel()
 	_model.play_requested.connect(_play)
 	_model.clear_stale_requested.connect(_clear_stale_state)
 	_quit_after_frames = int(str(arguments.get("--quit-after-frames", "-1")))
@@ -96,6 +98,7 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 
 
 func _show_hello(result: Dictionary) -> void:
+	_updates.set_installed(str(result.get("game_release", "")), _player_root())
 	var details: String = AboutText.details(result)
 	_show("ready", "Connected to the EAWR mods service", details)
 	if _replaying and not _replay_has_manager:
@@ -106,6 +109,45 @@ func _show_hello(result: Dictionary) -> void:
 		_model.begin(str(_launcher.options.get("--eawr-game-root", "")))
 	else:
 		_model.show_error("This EAWR service does not support manager screens yet.")
+
+
+func _add_updates_panel() -> void:
+	var root: String = ProjectSettings.globalize_path("user://updates")
+	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(), UpdateStore.new(root), UpdateDownload.new())
+	_updates = UpdatesPanel.new(client)
+	_updates.activation_blocker = _update_blocker
+	_updates.restart_requested.connect(_restart_into)
+	$Margin/Column.add_child(_updates)
+	$Margin/Column.move_child(_updates, 2)
+
+
+## "" when the version may be switched now, else the reason.
+func _update_blocker() -> String:
+	if _launcher != null and not _launcher.locked_profile().is_empty():
+		return "Close the game before installing the update."
+	return ""
+
+
+func _player_root() -> String:
+	return ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
+
+
+func _restart_into(version: String) -> void:
+	var store: UpdateStore = _updates.client.store
+	var old_root: String = _player_root()
+	var new_root: String = store.version_dir(version)
+	var godot: String = OS.get_executable_path()
+	var old_arguments: PackedStringArray = OS.get_cmdline_args()
+	old_arguments.append("--")
+	old_arguments.append_array(OS.get_cmdline_user_args())
+	var new_arguments: PackedStringArray = UpdateApply.relaunch_arguments(old_arguments, old_root, new_root)
+	var new_godot: String = UpdateApply.remap_arguments(PackedStringArray([godot]), old_root, new_root)[0]
+	var helper: PackedStringArray = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_godot, new_arguments, old_arguments)
+	if UpdateApply.start_helper(store.root, godot, helper) <= 0:
+		_updates.show_message("The update could not be started; nothing was changed.")
+		return
+	_client.shutdown()
+	get_tree().quit(0)
 
 
 func _play(profile: Dictionary, game_root: String) -> void:
