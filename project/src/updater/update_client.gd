@@ -27,6 +27,11 @@ func _init(update_settings: UpdateSettings, update_store: UpdateStore, update_do
 	download = update_download
 
 
+func _ready() -> void:
+	if download.get_parent() == null:
+		add_child(download)
+
+
 ## Looks for a newer release of the chosen channel. `manual` skips the 12 hour spacing of automatic checks.
 func check(manual: bool, now: int = 0) -> Dictionary:
 	if not settings.enabled():
@@ -100,8 +105,16 @@ func fetch_and_stage() -> Dictionary:
 	if not got["ok"]:
 		return got
 	var checked: Dictionary = UpdateStage.check_archive(part, manifest)
+	if not checked["ok"] and UpdateData.flag(got.get("resumed")):
+		# A resumed file that fails its hash may have joined wrong pieces: start once from zero.
+		DirAccess.remove_absolute(part)
+		got = await _download_with_retries(url, part, UpdateData.integer(archive["size"]), str(archive["sha256"]))
+		if not got["ok"]:
+			return got
+		checked = UpdateStage.check_archive(part, manifest)
 	if not checked["ok"]:
 		DirAccess.remove_absolute(part)
+		DirAccess.remove_absolute(part + ".json")
 		return _fail(str(checked["error"]))
 	_say("Verifying files...")
 	var folder: String = store.version_dir(version)

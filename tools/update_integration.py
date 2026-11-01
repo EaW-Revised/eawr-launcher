@@ -1,0 +1,148 @@
+"""Updater integration scenarios: the real GDScript client against the local fake release server.
+
+Used by tools/run_tests.py. Each scenario starts tools/fake_release_server.py in a named mode (a thread in this
+process, 127.0.0.1 only), runs project/tests/update_integration.tscn headless once, and checks both what the client
+reported and which requests the server saw. No real network is used.
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Callable
+
+import fake_release_server as fake
+
+
+def ok(value: dict, key: str) -> bool:
+    return bool(value.get(key, {}).get("ok"))
+
+
+def installed(result: dict, version: str = "0.3.2") -> bool:
+    return result["versions"] == [version] and result["current"].get("version") == version
+
+
+def untouched(result: dict) -> bool:
+    return result["versions"] == [] and result["current"] == {}
+
+
+def archive_requests(requests: list[dict]) -> list[dict]:
+    return [r for r in requests if r["path"].endswith(fake.ARCHIVE)]
+
+
+# name -> (server mode, flow, channel, check(result, requests) -> failure text or "")
+Scenario = tuple[str, str, str, Callable[[dict, list[dict]], str]]
+
+
+def _expect(condition: bool, text: str) -> str:
+    return "" if condition else text
+
+
+SCENARIOS: dict[str, Scenario] = {
+    "happy_path": ("ok", "full", "stable", lambda r, q: _expect(
+        ok(r, "check") and ok(r, "fetch") and ok(r, "activate") and installed(r)
+        and all(x["user_agent"].startswith("eawr-launcher/") for x in q) and r["staging"] == [],
+        "check, download, stage and activate should all succeed and leave no staging files")),
+    "resume_after_broken_transfer": ("truncate_once", "full", "stable", lambda r, q: _expect(
+        ok(r, "fetch") and installed(r) and any(x["range"] for x in archive_requests(q)),
+        "a broken transfer should be resumed with a Range request and finish")),
+    "range_ignored_restarts": ("ignore_range", "full", "stable", lambda r, q: _expect(
+        ok(r, "fetch") and installed(r) and any(x["range"] for x in archive_requests(q)),
+        "a server that ignores Range must still end with a verified install")),
+    "corrupt_archive_refused": ("corrupt_archive", "full", "stable", lambda r, q: _expect(
+        not ok(r, "fetch") and untouched(r) and "activate" not in r,
+        "an archive that does not match the manifest hash must install nothing")),
+    "flipped_file_refused": ("flipped_file", "full", "stable", lambda r, q: _expect(
+        not ok(r, "fetch") and untouched(r) and "activate" not in r,
+        "one file that differs from its per-file hash must install nothing")),
+    "unlisted_file_refused": ("extra_file", "full", "stable", lambda r, q: _expect(
+        not ok(r, "fetch") and untouched(r), "a file the manifest does not list must be refused")),
+    "zip_slip_refused": ("zip_slip", "full", "stable", lambda r, q: _expect(
+        not ok(r, "fetch") and untouched(r), "an entry that escapes the folder must be refused")),
+    "missing_archive_no_retry_storm": ("archive_404", "full", "stable", lambda r, q: _expect(
+        not ok(r, "fetch") and untouched(r) and len(archive_requests(q)) == 1,
+        "a 404 on the archive fails once, without retries")),
+    "rate_limited_listing": ("listing_403", "full", "stable", lambda r, q: _expect(
+        not ok(r, "check") and "120" in r["check"]["error"] and untouched(r),
+        "a 403 with Retry-After is reported with the wait and installs nothing")),
+    "foreign_redirect_refused": ("redirect_foreign", "full", "stable", lambda r, q: _expect(
+        not ok(r, "fetch") and untouched(r), "a redirect to a host that is not allowed must fail closed")),
+    "allowed_redirect_followed": ("redirect_ok", "full", "stable", lambda r, q: _expect(
+        ok(r, "fetch") and installed(r), "a redirect inside the allowlist is followed")),
+    "stable_ignores_preview": ("preview_only", "full", "stable", lambda r, q: _expect(
+        ok(r, "check") and not r["check"].get("update") and untouched(r),
+        "the stable channel must not offer a pre-release")),
+    "preview_channel_offers_preview": ("preview_only", "full", "preview", lambda r, q: _expect(
+        ok(r, "fetch") and installed(r), "the preview channel installs a pre-release")),
+    "disabled_makes_no_request": ("ok", "disabled", "stable", lambda r, q: _expect(
+        not ok(r, "check") and q == [] and untouched(r), "with updates off the client must send nothing")),
+    "second_check_uses_etag": ("ok", "twice", "stable", lambda r, q: _expect(
+        ok(r, "check2") and not r["check2"].get("update") and any(x["if_none_match"] for x in q),
+        "a second check is conditional (If-None-Match) and offers nothing already installed")),
+}
+
+
+def run_all(godot: str, project, run_godot, results) -> None:
+    for name, (mode, flow, channel, check) in SCENARIOS.items():
+        server, _thread = fake.start(mode)
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}"
+            code, output = run_godot(godot, project, ["res://tests/update_integration.tscn", "--",
+                                                       f"--server={url}", f"--flow={flow}", f"--channel={channel}"])
+            match = re.search(r"^INTEGRATION-RESULT (.*)$", output, re.MULTILINE)
+            if code != 0 or not match:
+                results.add(f"update_integration::{name}", False, f"exit {code}, no result line: {output[-300:]}")
+                continue
+            failure = check(json.loads(match.group(1)), list(server.requests))
+            if failure:
+                failure += ' | ' + ' / '.join(l for l in output.splitlines() if 'UPDATE-DEBUG' in l) + f" | result {match.group(1)[:700]} | requests {[(r['path'][-30:], r['range']) for r in server.requests]}"
+            results.add(f"update_integration::{name}", failure == "", failure)
+        finally:
+            server.shutdown()
+            server.server_close()
+
+
+def _wait_for(path, seconds: float = 15.0) -> bool:
+    import time
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if path.exists():
+            return True
+        time.sleep(0.2)
+    return path.exists()
+
+
+def run_helper_tests(godot: str, project, run_godot, results) -> None:
+    """The restart helper (project/src/updater/apply_update_helper.gd) with a stand-in program for the launcher."""
+    import sys
+    import tempfile
+    from pathlib import Path
+    for name in ("starts_the_new_launcher", "restores_the_pointer_when_the_new_one_cannot_start"):
+        work = Path(tempfile.mkdtemp(prefix="eawr-helper-"))
+        try:
+            root = work / "updates"
+            (root / "versions" / "0.3.1").mkdir(parents=True)
+            (root / "versions" / "0.3.2").mkdir(parents=True)
+            for version in ("0.3.1", "0.3.2"):
+                (root / "versions" / version / ".verified").write_text("{}", encoding="utf-8")
+            (root / "current.json").write_text('{"version": "0.3.2"}', encoding="utf-8")
+            (root / "previous.json").write_text('{"version": "0.3.1"}', encoding="utf-8")
+            new_marker, old_marker = work / "new.txt", work / "old.txt"
+            writer = lambda marker: ["-c", f"open({str(marker)!r}, 'w').write('x')"]  # noqa: E731
+            broken = name.startswith("restores")
+            command = ["--script", "res://src/updater/apply_update_helper.gd", "--", "--root", str(root),
+                       "--wait-pid", "0", "--exe", str(work / "missing.exe") if broken else sys.executable]
+            for argument in ([] if broken else writer(new_marker)):
+                command += ["--arg", argument]
+            command += ["--old-exe", sys.executable]
+            for argument in writer(old_marker):
+                command += ["--old-arg", argument]
+            code, output = run_godot(godot, project, command)
+            if broken:
+                restored = '"0.3.1"' in (root / "current.json").read_text(encoding="utf-8")
+                passed = code == 0 and restored and _wait_for(old_marker) and not new_marker.exists()
+            else:
+                passed = code == 0 and _wait_for(new_marker) and not old_marker.exists()
+            results.add(f"update_helper::{name}", passed, f"exit {code}: {output[-300:]}")
+        finally:
+            import shutil
+            shutil.rmtree(work, ignore_errors=True)

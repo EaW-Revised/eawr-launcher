@@ -32,6 +32,7 @@ TIMEOUT_SECONDS = 300
 
 sys.path.insert(0, str(ROOT / "tools"))
 import release  # noqa: E402
+import update_integration  # noqa: E402
 
 
 class Results:
@@ -184,6 +185,8 @@ def main() -> int:
     if not arguments.filter:
         typing_gate(arguments.godot, results)
         smoke_tests(arguments.godot, results)
+        update_integration.run_all(arguments.godot, PROJECT, run_godot, results)
+        update_integration.run_helper_tests(arguments.godot, PROJECT, run_godot, results)
     summary = results.summary()
     print("SUMMARY " + json.dumps(summary, sort_keys=True))
     return 0 if summary["failed"] == 0 and summary["total"] > 0 else 1

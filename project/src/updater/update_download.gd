@@ -14,15 +14,15 @@ var allow_loopback: bool = false
 var proxy: String = ""
 var timeout_seconds: float = 30.0
 
-var _active: HTTPRequest = null
+var _cancelled: bool = false
 
 
 func cancel() -> void:
-	if _active != null:
-		_active.cancel_request()
+	_cancelled = true
 
 
 func get_bytes(url: String, request_headers: PackedStringArray, max_bytes: int) -> Dictionary:
+	_cancelled = false
 	return await _fetch(url, request_headers, "", max_bytes)
 
 
@@ -30,6 +30,7 @@ func get_bytes(url: String, request_headers: PackedStringArray, max_bytes: int) 
 ## expected_sha256 describe the archive from the manifest; a part from another archive is discarded.
 func download_archive(url: String, part_path: String, expected_size: int, expected_sha256: String) -> Dictionary:
 	var sidecar: String = part_path + ".json"
+	_cancelled = false
 	var known: Dictionary = UpdateJsonFile.read(sidecar)
 	if known.get("sha256") != expected_sha256 or UpdateData.integer(known.get("size", -1)) != expected_size:
 		DirAccess.remove_absolute(part_path)
@@ -46,31 +47,39 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 	var next: String = part_path + ".next"
 	DirAccess.remove_absolute(next)
 	var answer: Dictionary = await _fetch(url, headers, next, expected_size - have + 1)
-	if not answer["ok"] and UpdateData.integer(answer["status"]) != 206:
+	var status: int = UpdateData.integer(answer["status"])
+	if status != 0 and status != 200 and status != 206:
 		DirAccess.remove_absolute(next)
-		if UpdateData.integer(answer["status"]) == 416:
+		if status == 416:
 			DirAccess.remove_absolute(part_path)
 		return answer
+	answer["resumed"] = have > 0
 	return _merge(answer, part_path, next, have, expected_size)
 
 
+## Keeps whatever arrived (even from a transfer that broke half way) so the next attempt resumes from it.
+## The final SHA-256 check is what proves the bytes (the client restarts once from zero if a resumed file fails
+## it); a header that contradicts the request discards them.
 func _merge(answer: Dictionary, part_path: String, next: String, have: int, expected_size: int) -> Dictionary:
 	var status: int = UpdateData.integer(answer["status"])
-	var ok: bool = false
+	if status == 0:
+		# The transfer broke before an answer was reported: treat what arrived as the answer we asked for.
+		status = 206 if have > 0 else 200
+	var kept: bool = false
 	if status == 206 and have > 0:
 		var range_text: String = str(UpdateData.dict(answer["headers"]).get("content-range", ""))
-		ok = range_text.begins_with("bytes %d-" % have) and range_text.ends_with("/%d" % expected_size) \
-			and _append(part_path, next)
+		var fits: bool = range_text.is_empty() or (range_text.begins_with("bytes %d-" % have) and range_text.ends_with("/%d" % expected_size))
+		kept = fits and have + _size_of(next) <= expected_size and _append(part_path, next)
 	elif status == 200:
-		ok = _size_of(next) == expected_size and DirAccess.rename_absolute(next, part_path) == OK
+		kept = _size_of(next) <= expected_size and DirAccess.rename_absolute(next, part_path) == OK
 	DirAccess.remove_absolute(next)
-	if not ok:
+	if not kept:
 		DirAccess.remove_absolute(part_path)
 		answer["ok"] = false
 		answer["error"] = "the server answer did not fit the download (it will start again)"
 		return answer
 	answer["ok"] = _size_of(part_path) == expected_size
-	if not answer["ok"]:
+	if not UpdateData.flag(answer["ok"]):
 		answer["error"] = "the download is incomplete"
 	return answer
 
@@ -109,50 +118,89 @@ func _fetch(first_url: String, request_headers: PackedStringArray, file_path: St
 
 
 func _once(url: String, request_headers: PackedStringArray, file_path: String, max_bytes: int) -> Dictionary:
-	var http: HTTPRequest = HTTPRequest.new()
-	http.max_redirects = 0
-	http.timeout = timeout_seconds
-	http.body_size_limit = max_bytes
-	if not file_path.is_empty():
-		http.download_file = file_path
-	_apply_proxy(http)
-	add_child(http)
-	_active = http
+	var parts: Dictionary = UpdateRules.split_url(url)
+	var client: HTTPClient = HTTPClient.new()
+	client.read_chunk_size = CHUNK
+	_apply_proxy(client)
+	var secure: bool = UpdateData.text(parts["scheme"]) == "https"
+	var started: Error = client.connect_to_host(UpdateData.text(parts["host"]), UpdateData.integer(parts["port"]),
+		TLSOptions.client() if secure else null)
+	if started != OK:
+		return _fail(0, "the connection could not start")
+	if not await _wait_while(client, [HTTPClient.STATUS_RESOLVING, HTTPClient.STATUS_CONNECTING]) \
+			or client.get_status() != HTTPClient.STATUS_CONNECTED:
+		client.close()
+		return _fail(0, "could not connect")
 	var all_headers: PackedStringArray = request_headers.duplicate()
 	all_headers.append("User-Agent: eawr-launcher/" + ServiceProtocol.client_version())
 	all_headers.append("Accept-Encoding: identity")
-	var started: Error = http.request(url, all_headers)
-	if started != OK:
-		_active = null
-		http.queue_free()
-		return _fail(0, "the request could not start")
-	var finished: Array = await http.request_completed
-	_active = null
-	http.queue_free()
-	var result: int = UpdateData.integer(finished[0])
-	var status: int = UpdateData.integer(finished[1])
+	all_headers.append("Host: " + UpdateData.text(parts["host"]))
+	if client.request(HTTPClient.METHOD_GET, UpdateData.text(parts["path"]), all_headers) != OK \
+			or not await _wait_while(client, [HTTPClient.STATUS_REQUESTING]) or not client.has_response():
+		client.close()
+		return _fail(0, "no answer")
+	var status: int = client.get_response_code()
 	var headers: Dictionary = {}
-	for line: String in UpdateData.strings(finished[2]):
-		var colon: int = line.find(":")
-		if colon > 0:
-			headers[line.substr(0, colon).strip_edges().to_lower()] = line.substr(colon + 1).strip_edges()
-	var ok: bool = result == HTTPRequest.RESULT_SUCCESS and status >= 200 and status < 300
-	var error: String = "" if ok or REDIRECT_CODES.has(status) else _describe(result, status)
-	return {"ok": ok, "status": status, "headers": headers, "body": finished[3], "error": error}
+	var received: Dictionary = client.get_response_headers_as_dictionary()
+	for name: Variant in received:
+		headers[str(name).to_lower()] = str(received[name])
+	var body: PackedByteArray = PackedByteArray()
+	var complete: bool = await _read_body(client, status, file_path, max_bytes, body)
+	client.close()
+	var ok: bool = complete and status >= 200 and status < 300
+	var error: String = ""
+	if not ok and not REDIRECT_CODES.has(status):
+		error = "the server answered %d" % status if complete else "the transfer broke off"
+	return {"ok": ok, "status": status if complete or status != 0 else 0, "headers": headers, "body": body, "error": error,
+		"complete": complete}
 
 
-func _apply_proxy(http: HTTPRequest) -> void:
+## Reads the body into `body`, or appends it to file_path while it arrives (so a broken transfer keeps its part).
+## False when the transfer ended early, was cancelled, timed out or went past max_bytes.
+func _read_body(client: HTTPClient, status: int, file_path: String, max_bytes: int, body: PackedByteArray) -> bool:
+	var file: FileAccess = null
+	if not file_path.is_empty() and status >= 200 and status < 300:
+		file = FileAccess.open(file_path, FileAccess.WRITE)
+		if file == null:
+			return false
+	var total: int = 0
+	var idle_since: int = Time.get_ticks_msec()
+	while client.get_status() == HTTPClient.STATUS_BODY:
+		client.poll()
+		var chunk: PackedByteArray = client.read_response_body_chunk()
+		if chunk.size() > 0:
+			idle_since = Time.get_ticks_msec()
+			total += chunk.size()
+			if total > max_bytes:
+				return false
+			if file != null:
+				file.store_buffer(chunk)
+				file.flush()
+			elif file_path.is_empty():
+				body.append_array(chunk)
+		else:
+			if _cancelled or float(Time.get_ticks_msec() - idle_since) > timeout_seconds * 1000.0:
+				return false
+			await get_tree().process_frame
+	return client.get_status() == HTTPClient.STATUS_CONNECTED or client.get_status() == HTTPClient.STATUS_DISCONNECTED
+
+
+func _wait_while(client: HTTPClient, states: Array[int]) -> bool:
+	var started: int = Time.get_ticks_msec()
+	while states.has(client.get_status()):
+		client.poll()
+		if _cancelled or float(Time.get_ticks_msec() - started) > timeout_seconds * 1000.0:
+			return false
+		await get_tree().process_frame
+	return true
+
+
+func _apply_proxy(client: HTTPClient) -> void:
 	var colon: int = proxy.rfind(":")
 	if colon <= 0 or not proxy.substr(colon + 1).is_valid_int():
 		return
-	http.set_http_proxy(proxy.substr(0, colon), int(proxy.substr(colon + 1)))
-	http.set_https_proxy(proxy.substr(0, colon), int(proxy.substr(colon + 1)))
-
-
-static func _describe(result: int, status: int) -> String:
-	if result != HTTPRequest.RESULT_SUCCESS:
-		return "network error %d" % result
-	return "the server answered %d" % status
+	client.set_http_proxy(proxy.substr(0, colon), int(proxy.substr(colon + 1)))
+	client.set_https_proxy(proxy.substr(0, colon), int(proxy.substr(colon + 1)))
 
 
 static func _fail(status: int, message: String) -> Dictionary:

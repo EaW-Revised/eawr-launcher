@@ -69,3 +69,19 @@ static func host_of(url: String) -> String:
 		return ""
 	var colon: int = authority.rfind(":")
 	return (authority.substr(0, colon) if colon >= 0 else authority).to_lower()
+
+
+## {"scheme", "host", "port", "path"} of an http(s) URL; the path keeps its query.
+static func split_url(url: String) -> Dictionary:
+	var scheme: String = url.substr(0, url.find("://"))
+	var rest: String = url.substr(url.find("://") + 3)
+	var slash: int = rest.find("/")
+	var authority: String = rest if slash < 0 else rest.substr(0, slash)
+	var path: String = "/" if slash < 0 else rest.substr(slash)
+	var port: int = 443 if scheme == "https" else 80
+	var colon: int = authority.rfind(":")
+	var host: String = authority
+	if colon >= 0:
+		host = authority.substr(0, colon)
+		port = int(authority.substr(colon + 1))
+	return {"scheme": scheme, "host": host, "port": port, "path": path}
