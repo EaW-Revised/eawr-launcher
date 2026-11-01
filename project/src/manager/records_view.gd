@@ -23,6 +23,16 @@ const HOW_COLORS: Dictionary = {
 @onready var _refresh: Button = %RefreshRecords
 @onready var _progress: ProgressBar = %RecordsProgress
 @onready var _variant: CheckBox = %RecordVariant
+@onready var _matches: Label = %RecordsMatches
+@onready var _object_search: LineEdit = %ObjectSearch
+@onready var _tag_search: LineEdit = %TagSearch
+@onready var _layer_filter: OptionButton = %LayerFilter
+@onready var _same_tag: CheckBox = %SameTagFilter
+@onready var _dropped: CheckBox = %DroppedFilter
+@onready var _clear: Button = %ClearFilters
+@onready var _delay: Timer = %FilterDelay
+var _restoring: bool = false
+var _layer_items: Array[String] = []
 
 
 func bind(state: ManagerModel) -> void:
@@ -34,6 +44,17 @@ func bind(state: ManagerModel) -> void:
 	_cancel.pressed.connect(records.cancel)
 	_previous.pressed.connect(records.previous_page)
 	_next.pressed.connect(records.next_page)
+	_object_search.text_changed.connect(func(_text: String) -> void: _delay.start())
+	_tag_search.text_changed.connect(func(_text: String) -> void: _delay.start())
+	_object_search.text_submitted.connect(func(_text: String) -> void: _apply_filters())
+	_tag_search.text_submitted.connect(func(_text: String) -> void: _apply_filters())
+	_object_search.gui_input.connect(_search_key)
+	_tag_search.gui_input.connect(_search_key)
+	_delay.timeout.connect(_apply_filters)
+	_layer_filter.item_selected.connect(func(_index: int) -> void: _apply_filters())
+	_same_tag.toggled.connect(func(_on: bool) -> void: _apply_filters())
+	_dropped.toggled.connect(func(_on: bool) -> void: _apply_filters())
+	_clear.pressed.connect(clear_filters)
 	_objects.columns = 4
 	var titles: Array[String] = ["Object", "Type", "Category", "Defining layers"]
 	for i: int in 4:
@@ -47,6 +68,7 @@ func sync(blocked: bool) -> void:
 	if profile != _profile:
 		_profile = profile
 		_started = false
+		_reset_inputs()
 	if blocked:
 		_started = false
 	var supported: bool = records.available()
@@ -69,6 +91,9 @@ func render() -> void:
 	_previous.disabled = records.pending or records.page == 0
 	_next.disabled = records.pending or records.next_cursor.is_empty()
 	_refresh.disabled = records.pending
+	_clear.disabled = not records.filters_active() and not _inputs_dirty()
+	_update_layers()
+	_matches.text = _matches_text()
 	_items = records.rows
 	_objects.clear()
 	var root: TreeItem = _objects.create_item()
@@ -81,6 +106,10 @@ func render() -> void:
 		item.set_text(2, str(data.get("category", "")))
 		var layers: Array = data.get("layers", []) if data.get("layers") is Array else []
 		item.set_text(3, ", ".join(PackedStringArray(layers.map(func(v: Variant) -> String: return str(v)))) if not layers.is_empty() else "(none: removed)")
+		if RecordsModel.row_key(data) == records.selected_key:
+			_restoring = true
+			item.select(0)
+			_restoring = false
 	_render_tags()
 
 
@@ -94,6 +123,8 @@ func _counts_text() -> String:
 
 
 func _selected() -> void:
+	if _restoring:
+		return
 	var item: TreeItem = _objects.get_selected()
 	if item != null:
 		var index: int = int(str(item.get_metadata(0)))
@@ -152,4 +183,74 @@ func _chain(detail: Dictionary) -> Array[String]:
 
 
 func focus_controls() -> Array[Control]:
-	return [_refresh, _cancel, _previous, _next, _objects, _variant, _tags]
+	return [_object_search, _tag_search, _layer_filter, _same_tag, _dropped, _clear, _refresh, _cancel, _previous, _next, _objects, _variant, _tags]
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if (key != null and key.pressed and not key.echo and key.keycode == KEY_F and key.is_command_or_control_pressed()
+			and is_visible_in_tree() and _object_search.is_visible_in_tree()):
+		_object_search.grab_focus()
+		_object_search.select_all()
+		get_viewport().set_input_as_handled()
+
+
+func _search_key(event: InputEvent) -> void:
+	var key: InputEventKey = event as InputEventKey
+	if key != null and key.pressed and key.keycode == KEY_ESCAPE:
+		clear_filters()
+		get_viewport().set_input_as_handled()
+
+
+## Sends the current inputs to the model; a pending debounce is dropped.
+func _apply_filters() -> void:
+	_delay.stop()
+	var layer: String = ""
+	if _layer_filter.selected > 0:
+		layer = _layer_filter.get_item_text(_layer_filter.selected)
+	records.set_filters({"object": _object_search.text, "tag": _tag_search.text, "changed_by_layer": layer,
+		"several_mods_same_tag": _same_tag.button_pressed, "dropped": _dropped.button_pressed})
+
+
+func clear_filters() -> void:
+	_reset_inputs()
+	records.clear_filters()
+	render()
+
+
+func _reset_inputs() -> void:
+	_delay.stop()
+	_object_search.text = ""
+	_tag_search.text = ""
+	_layer_filter.selected = 0
+	_same_tag.set_pressed_no_signal(false)
+	_dropped.set_pressed_no_signal(false)
+
+
+func _inputs_dirty() -> bool:
+	return (not _object_search.text.is_empty() or not _tag_search.text.is_empty() or _layer_filter.selected > 0
+			or _same_tag.button_pressed or _dropped.button_pressed)
+
+
+## Keeps the "changed by layer" pick-list in step with the chain's layers (lowest priority first).
+func _update_layers() -> void:
+	if records.layer_order == _layer_items:
+		return
+	var wanted: String = str(records.filters.get("changed_by_layer", ""))
+	_layer_items.assign(records.layer_order)
+	_layer_filter.clear()
+	_layer_filter.add_item("(any layer)")
+	for key: String in _layer_items:
+		_layer_filter.add_item(key)
+		if key == wanted:
+			_layer_filter.selected = _layer_filter.item_count - 1
+
+
+func _matches_text() -> String:
+	if records.pending or not records.available():
+		return records.matches_text()
+	if records.rows.is_empty() and records.total == 0 and records.unfiltered_total >= 0:
+		if records.filters_active():
+			return "No objects match the current filters. Use Clear filters to see all %d." % records.unfiltered_total
+		return "This profile has no records."
+	return records.matches_text()
