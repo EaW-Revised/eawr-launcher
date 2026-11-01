@@ -34,7 +34,7 @@ func test_profile_rows_keep_saved_provenance_and_fixed_bases() -> void:
 	var layers: Tree = screen.get_node("%Layers") as Tree
 	var root: TreeItem = layers.get_root()
 	check_equal(root.get_child_count(), 3, "one saved layer and two fixed bases")
-	check_equal(root.get_child(0).get_tooltip_text(2), "mods:Leaf", "layer identity remains accessible")
+	check_contains(root.get_child(0).get_tooltip_text(2), "mods:Leaf", "layer identity remains accessible")
 	check_equal(root.get_child(1).get_text(2), "Forces of Corruption", "fixed FoC")
 	check_equal(root.get_child(2).get_text(2), "Empire at War", "fixed EaW")
 	var fps: SpinBox = screen.get_node("%FPS") as SpinBox

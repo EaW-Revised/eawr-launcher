@@ -1,0 +1,205 @@
+extends FileConflictsTestCase
+## Owner UI feedback 0.1.18: remembered column widths, wrapping filter strip, middle ellipsis,
+## copyable text, pop-out Records window, splitter memory, per-object problems (protocol 1.11 draft).
+
+const CAPABILITIES: Array[String] = ["records.index", "records.get", "records.cancel"]
+
+
+func _settings() -> LayerNames:
+	var path: String = "user://test-ui-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode()
+	return LayerNames.new(path)
+
+
+func _drop(names: LayerNames) -> void:
+	DirAccess.remove_absolute(names._path)
+
+
+func test_middle_ellipsis_keeps_the_end() -> void:
+	var font: Font = ThemeDB.fallback_font
+	var path: String = "workshop:1234567890/Some Very Long Mod Folder Name/Data/XML/GameObjectFiles.xml"
+	check_equal(TextFit.middle(path, font, 16, 10000.0), path, "fits: unchanged")
+	var cut: String = TextFit.middle(path, font, 16, 200.0)
+	check_contains(cut, "…", "cut shows an ellipsis")
+	check(cut.ends_with(".xml"), "distinguishing end kept: " + cut)
+	check(font.get_string_size(cut, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x <= 200.0, "result fits the width")
+	check(cut.begins_with("workshop"), "start kept too")
+
+
+func test_middle_label_and_option_button_show_full_text_on_hover() -> void:
+	var label: MiddleLabel = MiddleLabel.new()
+	label.size = Vector2(120, 24)
+	label.full_text = "EAWR launcher service C-LONG-IDENTIFIER-ENDING-IN-7712"
+	check_contains(label.text, "…", "label is shortened")
+	check_equal(label.tooltip_text, label.full_text, "tooltip holds the whole text")
+	label.size = Vector2(2000, 24)
+	label._refit()
+	check_equal(label.text, label.full_text, "wide label shows everything")
+	check_equal(label.tooltip_text, "", "no tooltip when nothing is cut")
+	label.free()
+	var option: MiddleOptionButton = MiddleOptionButton.new()
+	option.add_item("French Fried Taters EAW Remake + Clone Wars Hybrid: Extended Edition")
+	option.size = Vector2(160, 30)
+	option.refit()
+	check_contains(option.text, "…", "option face is shortened")
+	check_equal(option.get_item_text(0), "French Fried Taters EAW Remake + Clone Wars Hybrid: Extended Edition", "list keeps the full item")
+	check_contains(option.tooltip_text, "Extended Edition", "tooltip full")
+	option.free()
+
+
+func test_column_widths_are_remembered() -> void:
+	var names: LayerNames = _settings()
+	var tree: Tree = Tree.new()
+	tree.columns = 3
+	var titles: PackedStringArray = PackedStringArray(["Name", "State", "Version"])
+	for i: int in 3:
+		tree.set_column_title(i, titles[i])
+	var memory: ColumnMemory = ColumnMemory.attach(tree, names, "t", titles, 0, PackedInt32Array([200, 100, 60]))
+	check(tree.is_column_expanding(0), "flex column takes the free space")
+	check(not tree.is_column_expanding(1), "other columns are fixed")
+	tree.set_column_custom_minimum_width(1, 180)
+	tree.size = Vector2(900, 200)
+	check(memory.save(), "saved")
+	var again: Tree = Tree.new()
+	again.columns = 3
+	for i: int in 3:
+		again.set_column_title(i, titles[i])
+	ColumnMemory.attach(again, LayerNames.new(names._path), "t", titles, 0, PackedInt32Array([200, 100, 60]))
+	check_equal(memory_width(again, 1), 180, "width restored by title")
+	check_equal(memory_width(again, 2), 60, "untouched column keeps its default")
+	tree.free()
+	again.free()
+	_drop(names)
+
+
+func memory_width(tree: Tree, column: int) -> int:
+	return int(tree.get_column_width(column))
+
+
+func test_tree_copy_row_text() -> void:
+	var tree: Tree = Tree.new()
+	tree.columns = 2
+	var root: TreeItem = tree.create_item()
+	var item: TreeItem = tree.create_item(root)
+	item.set_text(0, "Object_A")
+	item.set_text(1, "SpaceUnit")
+	check_equal(TreeCopy.row_text(tree, item), "Object_A\tSpaceUnit", "row text is tab separated")
+	tree.free()
+
+
+func test_pop_out_window_round_trip_and_memory() -> void:
+	_open_files()
+	client.hello_result = {"protocol": {"major": 1, "minor": 11}, "capabilities": CAPABILITIES}
+	var screen: ManagerScreen = _files_screen()
+	var view: RecordsView = screen.get_node("%Records") as RecordsView
+	var tabs: TabContainer = view.get_parent() as TabContainer
+	var names: LayerNames = _settings()
+	view.popout.settings = names
+	view.popout.pop_out()
+	check(view.popout.is_popped(), "popped out")
+	check(view.get_parent() is Window, "records live in a window")
+	view.popout.window.size = Vector2i(900, 500)
+	view.popout.dock()
+	check(not view.popout.is_popped(), "docked again")
+	check(view.get_parent() == tabs, "back in the tab container")
+	var saved: Variant = names.ui_value(RecordsPopOut.KEY)
+	check_equal(ManagerState.object(saved).get("w"), 900.0, "size remembered")
+	view.popout.pop_out()
+	check_equal(view.popout.window.size, Vector2i(900, 500), "size restored on the next pop-out")
+	view.popout.dock()
+	screen.free()
+	_drop(names)
+	_finish_files()
+
+
+func test_filter_strip_wraps_and_never_clips_placeholders() -> void:
+	_open_files()
+	client.hello_result = {"protocol": {"major": 1, "minor": 11}, "capabilities": CAPABILITIES}
+	var screen: ManagerScreen = _files_screen()
+	var view: RecordsView = screen.get_node("%Records") as RecordsView
+	var strip: Control = view.get_node("%RecordFilters") as Control
+	check(strip is HFlowContainer, "filter strip wraps")
+	var font: Font = strip.get_theme_font("font", "LineEdit")
+	for node_name: String in ["ObjectSearch", "TagSearch"]:
+		var edit: LineEdit = view.get_node("%" + node_name) as LineEdit
+		var needed: float = font.get_string_size(edit.placeholder_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		check(edit.custom_minimum_size.x >= needed, "%s minimum width holds its placeholder (%d >= %d)" % [node_name, edit.custom_minimum_size.x, needed])
+	screen.free()
+	_finish_files()
+
+
+func test_flagged_objects_show_a_problem_count_list_and_marks() -> void:
+	_open_files(11)
+	client.hello_result = {"protocol": {"major": 1, "minor": 11}, "capabilities": CAPABILITIES}
+	var screen: ManagerScreen = _files_screen()
+	var view: RecordsView = screen.get_node("%Records") as RecordsView
+	var entries: Array[Dictionary] = _entries("records_flagged_draft")
+	var answer: Dictionary = ManagerState.object(ManagerState.object(entries[2].get("msg")).get("result"))
+	view.records.sync(manager.selected, false)
+	view.records.refresh()
+	_answer(_latest_id(), answer)
+	view.render()
+	check_equal(view.records.flagged_rows().size(), 2, "two flagged rows")
+	var row: Control = view.get_node("%ProblemsRow") as Control
+	check(row.visible, "problem row shown")
+	check_contains((view.get_node("%ProblemsLabel") as Label).text, "2 objects have problems", "count text")
+	var list: String = (view.get_node("%ProblemsText") as TextEdit).text
+	check_contains(list, "Loop_A", "list names the object")
+	check_contains(list, "Variant cycle", "list carries the service message")
+	var objects: Tree = view.get_node("%RecordObjects") as Tree
+	check_equal(objects.get_root().get_child(1).get_text(0), "! Loop_A", "flagged row is marked")
+	check_contains(objects.get_root().get_child(1).get_tooltip_text(0), "EAWR-DATA-0001", "tooltip carries the code")
+	check_equal(objects.get_root().get_child(0).get_text(0), "Good_Unit", "healthy row unchanged")
+	view.records.detail = ManagerState.object(ManagerState.object(entries[4].get("msg")).get("result"))
+	view.render()
+	check_contains((view.get_node("%Source") as Label).text, "Variant cycle", "detail shows the problem")
+	screen.free()
+	_finish_files()
+
+
+func test_banner_wraps_and_has_a_copy_button() -> void:
+	_open_files()
+	var screen: ManagerScreen = _files_screen()
+	manager.show_error("EAWR-MODS-SVC-0011: the registry changed while the request ran, a very long line " + "x".repeat(300))
+	screen.render()
+	var banner: Label = screen.get_node("%Banner") as Label
+	check(banner.autowrap_mode != TextServer.AUTOWRAP_OFF, "banner wraps")
+	var copy: Button = screen.get_node("%CopyBanner") as Button
+	check(copy.visible, "copy button follows the banner")
+	if DisplayServer.get_name() != "headless":
+		copy.pressed.emit()
+		check_contains(DisplayServer.clipboard_get(), "EAWR-MODS-SVC-0011", "banner text copied")
+	screen.free()
+	_finish_files()
+
+
+func test_no_label_or_button_clips_without_a_tooltip_or_wrap() -> void:
+	_open_files()
+	var screen: ManagerScreen = _files_screen()
+	var offenders: PackedStringArray = PackedStringArray()
+	_audit(screen, offenders)
+	check_equal(offenders, PackedStringArray(), "every clipped Label/Button wraps, ellipsises with a tooltip, or is a MiddleLabel")
+	screen.free()
+	_finish_files()
+
+
+func _audit(node: Node, offenders: PackedStringArray) -> void:
+	if node is Label:
+		var label: Label = node
+		if label.clip_text and not label is MiddleLabel and label.tooltip_text.is_empty():
+			offenders.append(str(label.get_path()))
+	elif node is Button and not node is OptionButton:
+		var button: Button = node
+		if button.clip_text and button.tooltip_text.is_empty():
+			offenders.append(str(button.get_path()))
+	for child: Node in node.get_children():
+		_audit(child, offenders)
+
+
+func _entries(name: String) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for line: String in FileAccess.get_file_as_string("res://tests/transcripts/%s.jsonl" % name).split("\n", false):
+		var parsed: Variant = JSON.parse_string(line)
+		if parsed is Dictionary:
+			var entry: Dictionary = parsed
+			entries.append(entry)
+	return entries

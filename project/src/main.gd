@@ -17,7 +17,7 @@ var _model: ManagerModel = null
 var _launcher: GameLauncher = null
 var _updates: UpdatesPanel = null
 
-@onready var _status_label: Label = %StatusLabel
+@onready var _status_label: MiddleLabel = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
 @onready var _manager: ManagerScreen = %Manager
 
@@ -176,7 +176,7 @@ func _clear_stale_state() -> void:
 
 
 func _show(state_word: String, title: String, details: String) -> void:
-	_status_label.text = title
+	_status_label.full_text = title
 	_details_label.text = details
 	print("eawr-mods: state=%s %s" % [state_word, details])
 

@@ -33,7 +33,7 @@ func _capture() -> void:
 		"order_source": "player", "separators": [{"before": 0, "label": "Fleet changes"}, {"before": 5, "label": "Campaign"}],
 		"launch": {"mode": "front-end", "render_thread": "safe", "frame_rate_limit": null}}
 	model.profiles = [{"id": "synthetic-capture", "name": "Synthetic preview", "status": "ok"}]
-	(main.get_node("%StatusLabel") as Label).text = "Offline synthetic preview"
+	(main.get_node("%StatusLabel") as MiddleLabel).full_text = "Offline synthetic preview"
 	(main.get_node("%DetailsLabel") as Label).hide()
 	manager.render()
 	(manager.get_node("%Layers") as Tree).get_root().get_child(1).select(0)

@@ -31,6 +31,17 @@ const HOW_COLORS: Dictionary = {
 @onready var _dropped: CheckBox = %DroppedFilter
 @onready var _clear: Button = %ClearFilters
 @onready var _delay: Timer = %FilterDelay
+@onready var _split: VSplitContainer = %RecordsSplit
+@onready var _pop_out: Button = %PopOutRecords
+@onready var _problems_row: HBoxContainer = %ProblemsRow
+@onready var _problems_label: Label = %ProblemsLabel
+@onready var _problems_dialog: AcceptDialog = %ProblemsDialog
+@onready var _problems_text: TextEdit = %ProblemsText
+@onready var _source: Label = %Source
+var popout: RecordsPopOut
+var _memory_objects: ColumnMemory
+var _memory_tags: ColumnMemory
+var _problems: Array[Dictionary] = []
 var _restoring: bool = false
 var _layer_items: Array[String] = []
 
@@ -56,11 +67,26 @@ func bind(state: ManagerModel) -> void:
 	_dropped.toggled.connect(func(_on: bool) -> void: _apply_filters())
 	_clear.pressed.connect(clear_filters)
 	_objects.columns = 4
-	var titles: Array[String] = ["Object", "Type", "Category", "Defining layers"]
+	var titles: PackedStringArray = PackedStringArray(["Object", "Type", "Category", "Defining layers"])
 	for i: int in 4:
 		_objects.set_column_title(i, titles[i])
+	_memory_objects = ColumnMemory.attach(_objects, manager.names, "records_objects", titles, 3, PackedInt32Array([220, 130, 110, 300]))
+	TreeCopy.attach(_objects)
+	TreeCopy.attach(_tags)
 	_objects.item_selected.connect(_selected)
+	popout = RecordsPopOut.new(self, manager.names)
+	_pop_out.pressed.connect(_toggle_pop_out)
+	(%ShowProblems as Button).pressed.connect(func() -> void: _problems_dialog.popup_centered())
+	var saved: Variant = manager.names.ui_value("split:records")
+	if saved is float or saved is int:
+		_split.split_offset = int(saved)
+	_split.dragged.connect(func(offset: int) -> void: manager.names.set_ui_value("split:records", offset))
 	render()
+
+
+func _toggle_pop_out() -> void:
+	popout.toggle()
+	_pop_out.text = "Dock" if popout.is_popped() else "Pop out"
 
 
 func sync(blocked: bool) -> void:
@@ -73,7 +99,8 @@ func sync(blocked: bool) -> void:
 		_started = false
 	var supported: bool = records.available()
 	var tabs: TabContainer = get_parent() as TabContainer
-	tabs.set_tab_hidden(get_index(), not supported)
+	if tabs != null:
+		tabs.set_tab_hidden(get_index(), not supported)
 	records.sync(manager.selected, blocked)
 	if supported and not blocked and not profile.is_empty() and is_visible_in_tree() and not _started:
 		_started = true
@@ -106,11 +133,37 @@ func render() -> void:
 		item.set_text(2, str(data.get("category", "")))
 		var layers: Array = data.get("layers", []) if data.get("layers") is Array else []
 		item.set_text(3, ", ".join(PackedStringArray(layers.map(func(v: Variant) -> String: return str(v)))) if not layers.is_empty() else "(none: removed)")
+		var problem: Dictionary = RecordsModel.diagnostic_of(data)
+		if not problem.is_empty():
+			item.set_text(0, "! " + item.get_text(0))
+			for column: int in 4:
+				item.set_custom_color(column, Color(1.0, 0.7, 0.4))
+		for column: int in 4:
+			item.set_tooltip_text(column, item.get_text(column) if problem.is_empty()
+				else "%s
+%s: %s" % [item.get_text(column), str(problem.get("code", "")), str(problem.get("message", ""))])
 		if RecordsModel.row_key(data) == records.selected_key:
 			_restoring = true
 			item.select(0)
 			_restoring = false
+	_render_problems()
 	_render_tags()
+
+
+## "N objects have problems" for the shown page, with the service's own message per object.
+func _render_problems() -> void:
+	_problems = records.flagged_rows()
+	_problems_row.visible = not _problems.is_empty()
+	if _problems.is_empty():
+		return
+	_problems_label.text = ("1 object has problems" if _problems.size() == 1 else "%d objects have problems" % _problems.size()) 		+ " on this page (the service could not resolve %s)." % ("it" if _problems.size() == 1 else "them")
+	var lines: PackedStringArray = PackedStringArray()
+	for row: Dictionary in _problems:
+		var problem: Dictionary = RecordsModel.diagnostic_of(row)
+		lines.append("%s (%s): %s - %s" % [str(row.get("id", "")), str(row.get("category", "")),
+			str(problem.get("code", "")), str(problem.get("message", ""))])
+	_problems_text.text = "
+".join(lines)
 
 
 func _counts_text() -> String:
@@ -141,7 +194,16 @@ func _render_tags() -> void:
 	_tags.columns = table.width()
 	for i: int in table.width():
 		_tags.set_column_title(i, table.titles[i])
-		_tags.set_column_expand(i, true)
+	var defaults: PackedInt32Array = PackedInt32Array()
+	for i: int in table.width():
+		defaults.append(150 if i != table.width() - 1 else 130)
+	if _memory_tags == null:
+		_memory_tags = ColumnMemory.attach(_tags, manager.names, "records_tags", table.titles, mini(table.width() - 2, 1), defaults)
+	else:
+		_memory_tags.configure(table.titles, defaults)
+	var problem: Dictionary = RecordsModel.diagnostic_of(records.detail)
+	_source.text = ("Problem: %s - %s" % [str(problem.get("code", "")), str(problem.get("message", ""))]
+		if not problem.is_empty() else "Source XML: planned (source.get is not available yet)")
 	var root: TreeItem = _tags.create_item()
 	for row: Dictionary in table.rows:
 		_add_row(root, row, table, true)
@@ -153,6 +215,7 @@ func _add_row(parent: TreeItem, row: Dictionary, table: RecordTable, top: bool) 
 	for i: int in cells.size():
 		item.set_text(i, cells[i])
 		item.set_tooltip_text(i, cells[i])
+		item.set_autowrap_mode(i, TextServer.AUTOWRAP_WORD_SMART)
 	var how: String = str(row.get("how", ""))
 	if how == "dropped":
 		for i: int in cells.size():
@@ -183,7 +246,7 @@ func _chain(detail: Dictionary) -> Array[String]:
 
 
 func focus_controls() -> Array[Control]:
-	return [_object_search, _tag_search, _layer_filter, _same_tag, _dropped, _clear, _refresh, _cancel, _previous, _next, _objects, _variant, _tags]
+	return [_object_search, _tag_search, _layer_filter, _same_tag, _dropped, _clear, _refresh, _cancel, _previous, _next, _objects, _variant, _tags, _pop_out]
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

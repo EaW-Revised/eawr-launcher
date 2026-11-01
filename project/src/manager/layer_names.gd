@@ -54,6 +54,20 @@ func set_thread_warning_enabled(value: bool) -> bool:
 	return _write_document(document)
 
 
+## Window layout memory (column widths, split offsets, pop-out window rectangle), one JSON value per key.
+func ui_value(key: String) -> Variant:
+	var table: Variant = _document().get("ui")
+	return (table as Dictionary).get(key) if table is Dictionary else null
+
+
+func set_ui_value(key: String, value: Variant) -> bool:
+	var document: Dictionary = _document()
+	var table: Dictionary = document["ui"] if document.get("ui") is Dictionary else {}
+	table[key] = value
+	document["ui"] = table
+	return _write_document(document)
+
+
 func display(key: String, service_name: String = "") -> String:
 	var renamed: String = str(_renames.get(key, ""))
 	if not renamed.is_empty():

@@ -1,0 +1,5 @@
+{"dir":"meta","msg":{"draft":true,"protocol":"1.11"}}
+{"dir":"c2s","msg":{"id":10,"method":"records.index","params":{"profile":"fixture","limit":100,"cursor":null}}}
+{"dir":"s2c","msg":{"id":10,"result":{"chain_fingerprint":"fixture","layers":[{"key":"base","kind":"base","priority":1},{"key":"mods:a","kind":"mod","priority":0}],"counts":{"own":1},"total":3,"rows":[{"id":"Good_Unit","type":"SpaceUnit","category":"game_objects","layers":["base"]},{"id":"Loop_A","type":"SpaceUnit","category":"game_objects","layers":["mods:a"],"diagnostic":{"code":"EAWR-DATA-0001","message":"Variant cycle: Loop_A -> Loop_B -> Loop_A"}},{"id":"Orphan","type":"SpaceUnit","category":"game_objects","layers":["mods:a"],"diagnostic":{"code":"EAWR-DATA-0002","message":"Variant base Missing_Base was not found"}}],"next_cursor":null}}}
+{"dir":"c2s","msg":{"id":11,"method":"records.get","params":{"profile":"fixture","id":"Loop_A","category":"game_objects"}}}
+{"dir":"s2c","msg":{"id":11,"result":{"id":"Loop_A","category":"game_objects","variant_chain":["Loop_A"],"tags":[],"diagnostic":{"code":"EAWR-DATA-0001","message":"Variant cycle: Loop_A -> Loop_B -> Loop_A"}}}}

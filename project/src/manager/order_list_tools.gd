@@ -129,7 +129,8 @@ func render() -> void:
 		if row.get_metadata(0) is int:
 			var index: int = int(str(row.get_metadata(0)))
 			var key: String = str(layers[index].get("key", ""))
-			row.set_tooltip_text(2, key)
+			row.set_tooltip_text(2, row.get_text(2) + "
+" + key)
 			var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
 			if not flags.is_empty():
 				row.set_text(3, row.get_text(3) + " • " + " | ".join(flags))

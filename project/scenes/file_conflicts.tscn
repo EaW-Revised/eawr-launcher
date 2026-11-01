@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/manager/file_conflicts_view.gd" id="1"]
+[ext_resource type="Script" path="res://src/ui/middle_option_button.gd" id="midopt"]
 
 [node name="Conflicts" type="VBoxContainer"]
 layout_mode = 2
@@ -17,6 +18,7 @@ layout_mode = 2
 
 [node name="ConflictLayer" type="OptionButton" parent="Filters"]
 unique_name_in_owner = true
+script = ExtResource("midopt")
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 size_flags_horizontal = 3

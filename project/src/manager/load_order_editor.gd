@@ -20,6 +20,7 @@ var _pending_save: Dictionary = {}
 var _available: Array[Dictionary] = []
 var _builtin_request: int = -1
 var _builtin_pending: bool = false
+var columns_memory: ColumnMemory
 
 @onready var _tree: LoadOrderTree = %Layers
 @onready var _add: OptionButton = %AddLayerChoice
@@ -37,11 +38,10 @@ func bind(state: ManagerModel) -> void:
 	extras = OrderListTools.new(self)
 	_tree.columns = 6
 	var titles: Array[String] = ["#", "On", "Name", "Flags / state", "Version", "Updated"]
-	var widths: PackedInt32Array = PackedInt32Array([48, 36, 150, 120, 60, 60])
+	var widths: PackedInt32Array = PackedInt32Array([48, 36, 260, 150, 70, 90])
 	for column: int in 6:
 		_tree.set_column_title(column, titles[column])
-		_tree.set_column_expand(column, column == 2 or column == 3)
-		_tree.set_column_custom_minimum_width(column, widths[column])
+	columns_memory = ColumnMemory.attach(_tree, model.names, "layers", PackedStringArray(titles), 2, widths)
 	_tree.item_edited.connect(_toggle_enabled)
 	_tree.item_selected.connect(_selection_changed)
 	_tree.multi_selected.connect(func(_item: TreeItem, _column: int, _selected_now: bool) -> void: _selection_changed())
