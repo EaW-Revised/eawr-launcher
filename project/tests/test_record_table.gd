@@ -22,18 +22,24 @@ func test_recorded_transcript_columns_dropped_empty() -> void:
 	for layer: Dictionary in ManagerState.rows(index_pages[0].get("layers")):
 		order.push_front(str(layer.get("key")))
 	check_equal(order, ["base", "expansion", "mods:parent", "mods:leaf"] as Array[String], "layers lowest priority first")
-	var a: RecordTable = RecordTable.build(details["A"], order, false)
+	var detail_a: Dictionary = details["A"]
+	var detail_removed: Dictionary = details["Removed"]
+	var a: RecordTable = RecordTable.build(detail_a, order, false)
 	check_equal(a.titles[0], "Tag", "tag column")
 	check_equal(a.titles[1], "Vanilla (effective)", "vanilla column")
 	check_equal(a.titles[a.width() - 2], "Effective", "effective column")
 	check_equal(a.titles[a.how_column()], "How", "how column")
-	check(a.titles.has("mods:leaf") and not a.titles.has("expansion"), "collapsed shows the current type only")
-	var expanded: RecordTable = RecordTable.build(details["A"], order, true)
+	check(a.titles.has("mods:leaf") and a.titles.has("expansion"), "one column per layer that touches the object")
+	for title: String in a.titles:
+		check(not title.contains(" / "), "collapsed has no per-type sub-column: " + title)
+	var speed: PackedStringArray = _row(a, "Speed")["cells"]
+	check(speed[a.titles.find("mods:leaf")].contains("#1") and speed[a.titles.find("mods:leaf")].contains("#2"), "duplicates in one layer both shown")
+	var expanded: RecordTable = RecordTable.build(detail_a, order, true)
 	check(expanded.width() > a.width(), "variant chain adds per-type sub-columns")
-	check(expanded.titles.has("expansion / Base"), "sub-column named layer / type")
+	check(expanded.titles.has("mods:leaf / Base") and expanded.titles.has("mods:leaf / A"), "sub-column named layer / type")
 	var empty_cells: PackedStringArray = _row(a, "Empty")["cells"]
 	check(empty_cells.has("> (empty)"), "authored empty value explicit, winner marked")
-	var removed: RecordTable = RecordTable.build(details["Removed"], order, false)
+	var removed: RecordTable = RecordTable.build(detail_removed, order, false)
 	var cells: PackedStringArray = _row(removed, "Old")["cells"]
 	check_equal(cells[removed.how_column()], "[-] DROPPED", "dropped has a text cue")
 	check_equal(cells[removed.how_column() - 1], "(dropped)", "dropped effective cell")

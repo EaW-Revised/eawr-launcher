@@ -111,7 +111,7 @@ func _tag_row(tag: Dictionary, record_id: String) -> Dictionary:
 	var sub: Array[Dictionary] = []
 	cells[0] = str(tag.get("tag", ""))
 	cells[1] = _effective_text(tag.get("vanilla"), record_id)
-	sub.append({"col": 1, "nodes": _effective_nodes(tag.get("vanilla"))})
+	sub.append({"col": 1, "nodes": _children_of(_effective_nodes(tag.get("vanilla")))})
 	for index: int in authored_keys.size():
 		var occurrences: Array[Dictionary] = []
 		for authored: Dictionary in ManagerState.rows(tag.get("authored")):
@@ -125,14 +125,22 @@ func _tag_row(tag: Dictionary, record_id: String) -> Dictionary:
 		var nodes: Array[Dictionary] = []
 		for occurrence: Dictionary in occurrences:
 			nodes.append_array(ManagerState.rows(occurrence.get("values")))
-		sub.append({"col": index + 2, "nodes": nodes})
+		sub.append({"col": index + 2, "nodes": _children_of(nodes)})
 	var effective: Variant = tag.get("effective")
 	cells[effective_column] = _effective_text(effective, record_id)
 	if how == "dropped" and cells[effective_column].is_empty():
 		cells[effective_column] = DROPPED_TEXT
-	sub.append({"col": effective_column, "nodes": _effective_nodes(effective)})
+	sub.append({"col": effective_column, "nodes": _children_of(_effective_nodes(effective))})
 	cells[effective_column + 1] = how_text(how)
 	return {"cells": cells, "how": how, "children": _merge(sub)}
+
+
+## The tag's own value nodes are the row itself; their sub-tags become the nested rows.
+static func _children_of(nodes: Array[Dictionary]) -> Array[Dictionary]:
+	var children: Array[Dictionary] = []
+	for node: Dictionary in nodes:
+		children.append_array(ManagerState.rows(node.get("children")))
+	return children
 
 
 static func _authored_text(occurrences: Array[Dictionary]) -> String:
