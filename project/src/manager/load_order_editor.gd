@@ -38,7 +38,7 @@ func bind(state: ManagerModel) -> void:
 	extras = OrderListTools.new(self)
 	_tree.columns = 6
 	var titles: Array[String] = ["#", "On", "Name", "Flags / state", "Version", "Updated"]
-	var widths: PackedInt32Array = PackedInt32Array([48, 36, 260, 150, 70, 90])
+	var widths: PackedInt32Array = PackedInt32Array([40, 32, 120, 110, 56, 64])
 	for column: int in 6:
 		_tree.set_column_title(column, titles[column])
 	columns_memory = ColumnMemory.attach(_tree, model.names, "layers", PackedStringArray(titles), 2, widths)

@@ -7,7 +7,6 @@ extends OptionButton
 func _init() -> void:
 	clip_text = true
 	fit_to_longest_item = false
-	custom_minimum_size.x = 120.0
 	resized.connect(refit)
 	item_selected.connect(func(_index: int) -> void: refit())
 

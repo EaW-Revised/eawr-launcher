@@ -94,6 +94,7 @@ func test_pop_out_window_round_trip_and_memory() -> void:
 	var tabs: TabContainer = view.get_parent() as TabContainer
 	var names: LayerNames = _settings()
 	view.popout.settings = names
+	view.popout.window_parent = screen
 	view.popout.pop_out()
 	check(view.popout.is_popped(), "popped out")
 	check(view.get_parent() is Window, "records live in a window")

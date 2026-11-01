@@ -46,7 +46,7 @@ clear_button_enabled = true
 
 [node name="LayerFilter" type="OptionButton" parent="RecordFilters"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 0)
+custom_minimum_size = Vector2(175, 0)
 layout_mode = 2
 script = ExtResource("midopt")
 tooltip_text = "Only tags this layer authored with a value that differs from vanilla"

@@ -11,7 +11,6 @@ var full_text: String = "":
 
 func _init() -> void:
 	clip_text = true
-	custom_minimum_size.x = 24.0
 	resized.connect(_refit)
 
 

@@ -18,7 +18,7 @@ size_flags_vertical = 3
 script = ExtResource("1")
 theme_override_constants/separation = 4
 
-[node name="TopBar" type="HBoxContainer" parent="."]
+[node name="TopBar" type="HFlowContainer" parent="."]
 layout_mode = 2
 
 [node name="ProfilePicker" type="OptionButton" parent="TopBar"]
@@ -287,7 +287,7 @@ layout_mode = 2
 unique_name_in_owner = true
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.85
-custom_minimum_size = Vector2(430, 0)
+custom_minimum_size = Vector2(330, 0)
 
 [node name="Details" type="VBoxContainer" parent="ProfilesAndPlay/Details"]
 layout_mode = 2

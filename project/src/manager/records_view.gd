@@ -70,7 +70,7 @@ func bind(state: ManagerModel) -> void:
 	var titles: PackedStringArray = PackedStringArray(["Object", "Type", "Category", "Defining layers"])
 	for i: int in 4:
 		_objects.set_column_title(i, titles[i])
-	_memory_objects = ColumnMemory.attach(_objects, manager.names, "records_objects", titles, 3, PackedInt32Array([220, 130, 110, 300]))
+	_memory_objects = ColumnMemory.attach(_objects, manager.names, "records_objects", titles, 3, PackedInt32Array([150, 90, 100, 200]))
 	TreeCopy.attach(_objects)
 	TreeCopy.attach(_tags)
 	_objects.item_selected.connect(_selected)
@@ -79,7 +79,7 @@ func bind(state: ManagerModel) -> void:
 	(%ShowProblems as Button).pressed.connect(func() -> void: _problems_dialog.popup_centered())
 	var saved: Variant = manager.names.ui_value("split:records")
 	if saved is float or saved is int:
-		_split.split_offset = int(saved)
+		_split.split_offset = int(str(saved))
 	_split.dragged.connect(func(offset: int) -> void: manager.names.set_ui_value("split:records", offset))
 	render()
 
@@ -99,7 +99,7 @@ func sync(blocked: bool) -> void:
 		_started = false
 	var supported: bool = records.available()
 	var tabs: TabContainer = get_parent() as TabContainer
-	if tabs != null:
+	if tabs != null and not (popout != null and popout.moving) and get_index() < tabs.get_tab_count():
 		tabs.set_tab_hidden(get_index(), not supported)
 	records.sync(manager.selected, blocked)
 	if supported and not blocked and not profile.is_empty() and is_visible_in_tree() and not _started:

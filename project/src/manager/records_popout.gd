@@ -7,6 +7,10 @@ const KEY: String = "window:records"
 var view: Control
 var settings: LayerNames
 var window: Window
+## Where the window node lives; the scene root when null (tests pass their own node).
+var window_parent: Node
+## True while the view is being moved between tab and window (tab bookkeeping must not run then).
+var moving: bool = false
 var _home: Node
 var _index: int = 0
 
@@ -37,11 +41,15 @@ func pop_out() -> void:
 	window.min_size = Vector2i(560, 360)
 	window.wrap_controls = false
 	window.close_requested.connect(dock)
-	window.size_changed.connect(func() -> void: WindowMemory.save(window, settings, KEY))
-	_home.get_tree().root.add_child(window)
+	(window_parent if window_parent != null else _home.get_tree().root).add_child(window)
+	moving = true
 	view.reparent(window, false)
+	moving = false
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	WindowMemory.restore(window, settings, KEY, Vector2i(1000, 640))
+	window.size_changed.connect(func() -> void:
+		if window != null:
+			WindowMemory.save(window, settings, KEY))
 	window.show()
 
 
@@ -50,7 +58,9 @@ func dock() -> void:
 		return
 	WindowMemory.save(window, settings, KEY)
 	var host: Node = _home
+	moving = true
 	view.reparent(host, false)
+	moving = false
 	host.move_child(view, mini(_index, host.get_child_count() - 1))
 	window.queue_free()
 	window = null

@@ -57,7 +57,7 @@ func set_thread_warning_enabled(value: bool) -> bool:
 ## Window layout memory (column widths, split offsets, pop-out window rectangle), one JSON value per key.
 func ui_value(key: String) -> Variant:
 	var table: Variant = _document().get("ui")
-	return (table as Dictionary).get(key) if table is Dictionary else null
+	return ManagerState.object(table).get(key)
 
 
 func set_ui_value(key: String, value: Variant) -> bool:
