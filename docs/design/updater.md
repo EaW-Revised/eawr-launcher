@@ -1,6 +1,6 @@
 # Over-the-air updates (OTA) for the launcher
 
-Status: design note for the first implementation (owner request 2026-11-01). Supersedes nothing in the game repository
+Status: design note for the first implementation (owner request 2026-11-01; integrity decided A). Supersedes nothing in the game repository
 design `docs/design/launcher-updater.md` (a longer, signature-based study); this note narrows it to what we build first and
 keeps the choice that is still open (section 9) explicitly open.
 
@@ -66,12 +66,15 @@ needed to find a stable). Published releases are visible without a token; drafts
     {"path": "EAWR.exe", "size": 123, "sha256": "<hex>", "component": "game"},
     {"path": "launcher/project.godot", "size": 45, "sha256": "<hex>", "component": "launcher"}
   ],
+  "signature": "",
   "notes": "plain text"
 }
 ```
 
 - **Per-file sha256** for every file in the folder (the same data as the folder's `SHA256SUMS`, plus size and component). The
   manifest also states the whole-archive hash and size.
+- `signature` is a **reserved slot**, always the empty string today; a manifest with any other value is refused until a
+  verifier exists (section 9). Adding signing later keeps schema 1.
 - Strict parsing: unknown schema rejected; duplicate JSON keys rejected; `path` must be relative, forward-slash, no `..`,
   no drive, no empty segment, no alternate stream, unique case-insensitively; sizes are non-negative integers under limits
   (file count <= 20 000, expanded bytes <= 4 GiB, manifest <= 2 MiB); hashes are 64 lowercase hex characters;
@@ -85,7 +88,7 @@ needed to find a stable). Published releases are visible without a token; drafts
 
 - Starts only after the player clicks **Download** (sees version, build id, size, notes). Free space is checked first:
   `archive size + expanded size + current version size` must fit with 10 % margin, else a clear message, nothing written.
-- The archive goes to `<updates>/staging/<version>.part` through Godot `HTTPRequest` with `download_file`. A sidecar
+- The archive goes to `<updates>/staging/<version>.part` through Godot `HTTPClient`, written to disk as it arrives (so a broken transfer keeps its part). A sidecar
   `<version>.part.json` records the URL, expected size, sha256 and ETag/`Last-Modified` of the asset.
 - **Resume**: when a `.part` exists and its sidecar still matches the manifest, request `Range: bytes=<have>-`. Accept only a
   `206` whose `Content-Range` starts at `<have>` and whose total equals the manifest size; a `200` (server ignored the range),
@@ -187,8 +190,8 @@ a game-repository dependency tracked outside this note; the launcher never rewri
 
 - Offline, DNS failure, timeout, TLS error, rate limit, missing manifest: one calm status line ("Could not check for updates:
   reason"), the manager and Play keep working, the next automatic check waits for the backoff. Never a modal, never blocking.
-- Proxy: Godot `HTTPRequest` honours the system proxy settings it can read; the launcher adds the optional setting
-  `updates/proxy` (`host:port`, HTTP proxy, no credentials stored). No proxy autodiscovery beyond what the engine does.
+- Proxy: the optional setting `updates/proxy` (`host:port`, HTTP proxy, no credentials stored) is applied to every
+  updater transfer. No proxy autodiscovery.
 - A failed or aborted update never changes the selected version. Disabling updates stops all requests and cancels an in-flight
   one at once.
 - The check sends no identifying data (no user id, no mod names, no paths); only the ordinary request, a fixed `User-Agent`
@@ -202,18 +205,18 @@ hash, a flipped byte in one file, extra file, zip slip entry, 404, 403 with `Ret
 response. GDScript unit tests cover the manifest/version/feed/pointer logic on temporary folders; a headless integration run
 drives the real client against the fake server. No test touches the internet; the repo has no CI workflows.
 
-## 9. Open owner question: manifest integrity
+## 9. Manifest integrity: decided A (HTTPS + per-file hashes), B stays open as an additive step
 
-**Question for the owner.** The manifest and the archive travel over HTTPS from GitHub. Do we (A) trust **HTTPS plus the hash
-manifest** (hashes inside a manifest hosted next to the archive: protects against corruption and a bad mirror/CDN edge, but not
-against someone who can edit the release assets, e.g. a stolen GitHub account), or (B) require a **signed manifest** (a detached
-signature the launcher checks against a public key built into it: also protects against a stolen account, costs a private key
-that only the owner holds, a signing step in every release, a rotation plan, and a verifier in the launcher)?
+Chief decision 2026-11-01: the manifest and archive come over HTTPS from GitHub and are checked against the hashes in the
+manifest (whole archive and every file); there is no signing key and no signature check. This protects against corruption
+and a bad CDN edge, not against someone who can edit the release assets (for example a stolen GitHub account). Releases
+remain unsigned binaries (owner 2026-10-16).
 
-This note does not choose. The first implementation is **A** and is built so that B is an additive step: the verifier is one
-function applied to the manifest bytes before parsing, absent today. Releases remain unsigned binaries either way (owner
-2026-10-16). See `docs/design/launcher-updater.md` in the game repository for the full B design (minisign, key custody,
-rotation, sequence watermark).
+Option B (a detached signature over the manifest checked against a public key built into the launcher) is not built. The
+format is ready for it: `schema` is versioned and the manifest carries a reserved empty `signature` field; a launcher
+that sees a non-empty value refuses the manifest, so an old launcher can never mistake a signed manifest for a plain
+one. The verifier would be one function applied to the manifest bytes before parsing. See `docs/design/launcher-updater.md`
+in the game repository for the full B design (minisign, key custody, rotation, sequence watermark).
 
 ## 10. Settings and UI
 
@@ -223,13 +226,26 @@ Settings in the shared `launcher-settings.json` (`user://`), all under an `updat
 else runs. When enabled: **Check now**, current/candidate version and build id, notes, **Download**, progress with Cancel,
 **Install and restart**, **Go back to version X**. Texts are plain; status uses text, keyboard and controller focus follow layout.
 
-## 11. Delivery
+## 11. First-install baseline and known limits of the first implementation
+
+- The launcher a player starts today lives in a portable player folder, not under `updates/versions/`. The first update
+  therefore creates the first managed version; the original portable folder is never modified and is not a rollback target
+  (use it directly to go back past the first update). **Go back** works between managed versions.
+- Starting the managed version needs the portable launcher once more: at start it sees `current.json` points at a managed
+  version it is not running and hands over through the same helper (at most twice until the managed version confirms it
+  reached its main screen). A dedicated native bootstrap that always starts the selected version is separate, later work.
+- Arguments the old launcher was started with are carried over; those pointing inside the old player folder are rewritten
+  into the new version folder, others (for example the Steam game folder) are left alone.
+- Engine-side remap of profile layer roots (6.5) and release-packager output of `update-manifest.json` are game-repository
+  work, scheduled by the chief.
+
+## 12. Delivery
 
 1. This note (PR 1, draft).
 2. Client behind the setting, off by default: version/feed/manifest/download/stage/pointer/helper and the Updates tab (PR 2).
 3. Fake release server and tests (PR 3, may be folded into PR 2 if small).
 
-## 12. References checked
+## 13. References checked
 
 Velopack `apply_windows_impl.rs` and `start_windows_impl.rs` (MIT): two-rename swap with restore, parent-wait stub.
 MO2 `selfupdater.cpp` (GPL-3.0-or-later): downloads an installer, runs it, quits; no helper. GitHub REST Releases and rate-limit
