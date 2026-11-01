@@ -285,6 +285,10 @@ The Safe render thread option is labelled unsupported and selecting it shows a w
 
 When this PC reports fewer than 8 hardware threads (`OS.get_processor_count()`, the stated minimum is 4 cores / 8 threads), a one-line notice appears above the profile: "Below the minimum of 8 hardware threads (4 cores / 8 threads): unsupported, stick to the base game". It never blocks Play. The Launch tab checkbox "Warn when this PC has fewer than 8 hardware threads" (on by default, saved as `warn_low_thread_count` in `launcher-settings.json`, one setting for every profile) hides it.
 
+## 0.1.17
+
+**Record search.** The filter strip above the Records list maps to the service's `records.index` filters: object id and tag name (case-insensitive substrings, as the service defines them), *changed by layer* (pick-list of the chain's layers), *several mods, same tag* and *dropped only*. Typing is debounced (0.3 s, Enter applies at once); toggles and the layer pick apply immediately. The service runs one records request at a time, so a new filter first cancels the running index request with `records.cancel`, waits for its answer (the cancelled answer `EAWR-MODS-SVC-0009` is not shown) and then sends only the newest filter; the same wait applies to a running `records.get`. A filter change returns to the first page; paging keeps the filter. The strip shows `N of M objects`, the classification counts follow the filter, and an empty result says so. The selected object stays selected (its table is kept, no new request) while it is on the new result page. **Ctrl+F** focuses the object search, **Esc** in a search box or **Clear filters** clears everything. Tests: filter requests and answers are checked against the filter sessions in the recorded `records.jsonl`; request ordering, cancel and selection use a controlled fake service (the recording has no filter-plus-cancel exchange).
+
 ## 0.1.16
 
 **Records tab** (protocol 1.9 or newer; an older service simply hides the tab, no error). It lists the profile's objects a page at a time (100 per page, opaque service cursors, Previous/Next) with object id, type, category and the layers that define it, and shows the classification totals the service counted (own, overridden, inherited, merged, added, dropped). While the service builds the index the tab shows a progress bar and a Cancel button. Selecting an object loads its per-tag table:
@@ -294,4 +298,4 @@ When this PC reports fewer than 8 hardware threads (`OS.get_processor_count()`, 
 - How is shown as text with a marker (`[=] OWN`, `[~] OVERRIDDEN`, `[^] INHERITED`, `[&] MERGED`, `[+] ADDED`, `[-] DROPPED`) in addition to its colour. The launcher shows what the service classified and never computes it.
 - "Show variant chain" splits every layer column into one sub-column per type of the object's variant chain (`layer / type`); inherited effective values say `(from <type>)`.
 
-Source XML viewing is planned (waiting for `source.get`); search and filters are the next step and have a reserved strip above the list. Tests use the game repo's recorded `records.jsonl` session, copied unchanged.
+Source XML viewing is planned (waiting for `source.get`). Tests use the game repo's recorded `records.jsonl` session, copied unchanged.

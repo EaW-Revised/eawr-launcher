@@ -23,6 +23,61 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="ObjectSearch" type="LineEdit" parent="RecordFilters"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Object id contains this text (case-insensitive). Ctrl+F focuses, Esc clears."
+accessibility_name = "Search by object id"
+placeholder_text = "Search object id (Ctrl+F)"
+clear_button_enabled = true
+
+[node name="TagSearch" type="LineEdit" parent="RecordFilters"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Tag name contains this text (case-insensitive)"
+accessibility_name = "Search by tag name"
+placeholder_text = "Search tag name"
+clear_button_enabled = true
+
+[node name="LayerFilter" type="OptionButton" parent="RecordFilters"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Only tags this layer authored with a value that differs from vanilla"
+accessibility_name = "Changed by layer"
+
+[node name="SameTagFilter" type="CheckBox" parent="RecordFilters"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Two or more mods author the same tag"
+accessibility_name = "Several mods, same tag"
+text = "Several mods, same tag"
+
+[node name="DroppedFilter" type="CheckBox" parent="RecordFilters"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Only tags that end up dropped"
+accessibility_name = "Dropped only"
+text = "Dropped only"
+
+[node name="ClearFilters" type="Button" parent="RecordFilters"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Clear all filters (Esc in a search box clears them too)"
+accessibility_name = "Clear all filters"
+text = "Clear filters"
+
+[node name="FilterDelay" type="Timer" parent="."]
+unique_name_in_owner = true
+wait_time = 0.3
+one_shot = true
+
+[node name="RecordsMatches" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+accessibility_name = "Matching objects"
+
 [node name="RecordObjects" type="Tree" parent="."]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 140)
