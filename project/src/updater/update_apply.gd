@@ -1,0 +1,61 @@
+class_name UpdateApply
+extends RefCounted
+## Hands the restart to the helper: copy it out of the folder that will be replaced, start it with no console
+## window, then the caller quits. The helper waits for this process, then starts the new launcher.
+
+const HELPER_SOURCE: String = "res://src/updater/apply_update_helper.gd"
+
+
+## Arguments that name a file or folder under old_root are rewritten to the same place under new_root
+## (the service, the game project and the like all live inside the version folder).
+static func remap_arguments(arguments: PackedStringArray, old_root: String, new_root: String) -> PackedStringArray:
+	var mapped: PackedStringArray = PackedStringArray()
+	var old_base: String = old_root.replace("\\", "/").trim_suffix("/")
+	for argument: String in arguments:
+		var normal: String = argument.replace("\\", "/")
+		if not old_base.is_empty() and (normal == old_base or normal.begins_with(old_base + "/")):
+			mapped.append(new_root.trim_suffix("/") + normal.substr(old_base.length()))
+		else:
+			mapped.append(argument)
+	return mapped
+
+
+## The new launcher's arguments: "--path <new>/launcher" replaces the old --path, every path under old_root moves
+## to new_root. `arguments` is the old process's engine arguments, then "--", then its user arguments.
+static func relaunch_arguments(arguments: PackedStringArray, old_root: String, new_root: String) -> PackedStringArray:
+	var kept: PackedStringArray = PackedStringArray()
+	var skip: bool = false
+	for argument: String in arguments:
+		if skip:
+			skip = false
+		elif argument == "--path":
+			skip = true
+		else:
+			kept.append(argument)
+	var result: PackedStringArray = PackedStringArray(["--path", new_root.trim_suffix("/") + "/launcher"])
+	result.append_array(remap_arguments(kept, old_root, new_root))
+	return result
+
+
+## The helper's command line (after the script path). `launcher_arguments` are the new launcher's arguments.
+static func helper_arguments(root: String, parent_pid: int, godot: String, launcher_arguments: PackedStringArray,
+		old_launcher_arguments: PackedStringArray) -> PackedStringArray:
+	var result: PackedStringArray = PackedStringArray(["--", "--root", root, "--wait-pid", str(parent_pid), "--exe", godot])
+	for argument: String in launcher_arguments:
+		result.append_array(["--arg", argument])
+	result.append_array(["--old-exe", godot])
+	for argument: String in old_launcher_arguments:
+		result.append_array(["--old-arg", argument])
+	return result
+
+
+## Copies the helper into `root/helper/` and starts it. Returns the helper's process id (> 0) or -1.
+static func start_helper(root: String, godot: String, helper_args: PackedStringArray) -> int:
+	var folder: String = root.path_join("helper")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var copy: String = folder.path_join("apply_update_helper.gd")
+	if DirAccess.copy_absolute(ProjectSettings.globalize_path(HELPER_SOURCE), copy) != OK:
+		return -1
+	var command: PackedStringArray = PackedStringArray(["--headless", "--script", copy])
+	command.append_array(helper_args)
+	return OS.create_process(godot, command, false)
