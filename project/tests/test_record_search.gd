@@ -165,10 +165,29 @@ func test_typing_is_debounced_and_escape_clears() -> void:
 	escape.pressed = true
 	view._search_key(escape)
 	check_equal(search.text, "", "Escape empties the search box")
-	check(not ManagerState.object(transport.sent.back()["params"]).has("filters") or str(transport.sent.back()["method"]) == "records.cancel", "Escape clears the filter")
+	check_equal(str(transport.sent.back()["method"]), "records.cancel", "Escape cancels the running filtered request")
+	transport.replies.append(JSON.stringify({"id": _index_id_before_cancel(), "error": {"code": "EAWR-MODS-SVC-0009", "message": "cancelled"}}))
+	client.poll()
+	check_equal(str(transport.sent.back()["method"]), "records.index", "the unfiltered request follows")
+	check(not ManagerState.object(transport.sent.back()["params"]).has("filters"), "Escape sends no filters")
+	var focus: InputEventKey = InputEventKey.new()
+	focus.keycode = KEY_F
+	focus.ctrl_pressed = true
+	focus.pressed = true
+	(view.get_node("%TagSearch") as LineEdit).grab_focus()
+	check(not search.has_focus(), "object search not focused before Ctrl+F")
+	view._unhandled_key_input(focus)
+	check(search.has_focus(), "Ctrl+F focuses the object search")
 	check_equal(search.accessibility_name, "Search by object id", "accessible label")
 	screen.free()
 	_finish_files()
+
+
+func _index_id_before_cancel() -> int:
+	for i: int in range(transport.sent.size() - 1, -1, -1):
+		if str(transport.sent[i]["method"]) == "records.cancel":
+			return int(ManagerState.object(transport.sent[i]["params"]).get("request"))
+	return -1
 
 
 func _records() -> RecordsModel:

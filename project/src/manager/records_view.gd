@@ -188,7 +188,8 @@ func focus_controls() -> Array[Control]:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key: InputEventKey = event as InputEventKey
-	if key != null and key.pressed and not key.echo and key.keycode == KEY_F and key.is_command_or_control_pressed() 			and is_visible_in_tree() and _object_search.is_visible_in_tree():
+	if (key != null and key.pressed and not key.echo and key.keycode == KEY_F and key.is_command_or_control_pressed()
+			and is_visible_in_tree() and _object_search.is_visible_in_tree()):
 		_object_search.grab_focus()
 		_object_search.select_all()
 		get_viewport().set_input_as_handled()
@@ -227,7 +228,8 @@ func _reset_inputs() -> void:
 
 
 func _inputs_dirty() -> bool:
-	return not _object_search.text.is_empty() or not _tag_search.text.is_empty() or _layer_filter.selected > 0 		or _same_tag.button_pressed or _dropped.button_pressed
+	return (not _object_search.text.is_empty() or not _tag_search.text.is_empty() or _layer_filter.selected > 0
+			or _same_tag.button_pressed or _dropped.button_pressed)
 
 
 ## Keeps the "changed by layer" pick-list in step with the chain's layers (lowest priority first).
@@ -248,5 +250,7 @@ func _matches_text() -> String:
 	if records.pending or not records.available():
 		return records.matches_text()
 	if records.rows.is_empty() and records.total == 0 and records.unfiltered_total >= 0:
-		return "No objects match the current filters. Use Clear filters to see all %d." % records.unfiltered_total 			if records.filters_active() else "This profile has no records."
+		if records.filters_active():
+			return "No objects match the current filters. Use Clear filters to see all %d." % records.unfiltered_total
+		return "This profile has no records."
 	return records.matches_text()
