@@ -7,6 +7,12 @@ var records: RecordsModel
 var _started: bool = false
 var _profile: String = ""
 var _items: Array[Dictionary] = []
+var table_model: RecordTable
+
+const HOW_COLORS: Dictionary = {
+	"own": Color(0.5, 0.9, 0.5), "overridden": Color(1.0, 0.7, 0.4), "inherited": Color(0.6, 0.8, 1.0),
+	"merged": Color(0.8, 0.7, 1.0), "added": Color(0.4, 1.0, 0.8), "dropped": Color(1.0, 0.4, 0.4),
+}
 
 @onready var _status: Label = %RecordsStatus
 @onready var _counts: Label = %RecordsCounts
@@ -16,6 +22,7 @@ var _items: Array[Dictionary] = []
 @onready var _next: Button = %NextRecords
 @onready var _cancel: Button = %CancelRecords
 @onready var _refresh: Button = %RefreshRecords
+@onready var _progress: ProgressBar = %RecordsProgress
 @onready var _variant: CheckBox = %RecordVariant
 
 
@@ -56,7 +63,9 @@ func render() -> void:
 	if records == null:
 		return
 	_status.text = records.note
-	_counts.text = "Classifications: " + JSON.stringify(records.counts)
+	_counts.text = _counts_text()
+	_progress.visible = records.pending
+	_progress.value = maxf(records.progress, 0.0) * 100.0
 	_cancel.disabled = not records.pending
 	_previous.disabled = records.pending or records.page == 0
 	_next.disabled = records.pending or records.next_cursor.is_empty()
@@ -71,8 +80,18 @@ func render() -> void:
 		item.set_text(0, str(data.get("id", "")))
 		item.set_text(1, str(data.get("type", "")))
 		item.set_text(2, str(data.get("category", "")))
-		item.set_text(3, str(data.get("layers", [])))
+		var layers: Array = data.get("layers", []) if data.get("layers") is Array else []
+		item.set_text(3, ", ".join(PackedStringArray(layers.map(func(v: Variant) -> String: return str(v)))) if not layers.is_empty() else "(none: removed)")
 	_render_tags()
+
+
+func _counts_text() -> String:
+	if records.counts.is_empty():
+		return ""
+	var parts: PackedStringArray = PackedStringArray()
+	for how: String in ["own", "overridden", "inherited", "merged", "added", "dropped"]:
+		parts.append("%s %s" % [RecordTable.how_text(how), str(records.counts.get(how, 0))])
+	return "Tag rows of matching records: " + " · ".join(parts)
 
 
 func _selected() -> void:
@@ -86,96 +105,52 @@ func _selected() -> void:
 func _render_tags() -> void:
 	_tags.clear()
 	var detail: Dictionary = records.detail
-	_variant.text = "Show variant chain: " + str(detail.get("variant_chain", []))
-	var tags: Array[Dictionary] = ManagerState.rows(detail.get("tags"))
-	var columns: Array[String] = []
-	for tag: Dictionary in tags:
-		for authored: Dictionary in ManagerState.rows(tag.get("authored")):
-			if not _visible_occurrence(authored, detail):
-				continue
-			var key: String = _occurrence(authored)
-			if not columns.has(key):
-				columns.append(key)
-	_tags.columns = columns.size() + 4
-	_tags.set_column_title(0, "Tag")
-	_tags.set_column_title(1, "Vanilla (effective)")
-	for i: int in columns.size():
-		_tags.set_column_title(i + 2, columns[i])
-	_tags.set_column_title(columns.size() + 2, "Effective")
-	_tags.set_column_title(columns.size() + 3, "How")
+	_variant.text = "Show variant chain: " + " > ".join(_chain(detail))
+	_variant.visible = not detail.is_empty()
+	var table: RecordTable = RecordTable.build(detail, records.layer_order, _variant.button_pressed)
+	table_model = table
+	_tags.columns = table.width()
+	for i: int in table.width():
+		_tags.set_column_title(i, table.titles[i])
+		_tags.set_column_expand(i, true)
 	var root: TreeItem = _tags.create_item()
-	for tag: Dictionary in tags:
-		var row: TreeItem = _tags.create_item(root)
-		row.set_text(0, str(tag.get("tag", "")))
-		row.set_text(1, _effective_text(tag.get("vanilla")))
-		for authored: Dictionary in ManagerState.rows(tag.get("authored")):
-			if not _visible_occurrence(authored, detail):
-				continue
-			var column: int = columns.find(_occurrence(authored)) + 2
-			var prefix: String = "> " if authored.get("winner", false) == true else ""
-			row.set_text(column, prefix + _nodes_text(authored.get("values")))
-			if authored.get("winner", false) == true:
-				row.set_custom_font(column, _tags.get_theme_font("bold_font", "RichTextLabel"))
-		row.set_text(columns.size() + 2, _effective_text(tag.get("effective")))
-		var how: String = str(tag.get("how", ""))
-		row.set_text(columns.size() + 3, how.to_upper())
-		var colors: Dictionary = {"own": Color(0.5, 0.9, 0.5), "overridden": Color(1.0, 0.7, 0.4), "inherited": Color(0.6, 0.8, 1.0), "merged": Color(0.8, 0.7, 1.0), "added": Color(0.4, 1.0, 0.8), "dropped": Color(1.0, 0.4, 0.4)}
-		if colors.has(how):
-			var color: Color = colors[how]
-			row.set_custom_color(columns.size() + 3, color)
-		_add_children(row, tag, columns)
-		row.collapsed = true
+	for row: Dictionary in table.rows:
+		_add_row(root, row, table, true)
 
 
-func _add_children(parent: TreeItem, tag: Dictionary, columns: Array[String]) -> void:
-	for entry: Dictionary in ManagerState.rows(tag.get("vanilla")):
-		_add_nodes(parent, ManagerState.rows(ManagerState.object(entry.get("node")).get("children")), 1)
-	for entry: Dictionary in ManagerState.rows(tag.get("effective")):
-		_add_nodes(parent, ManagerState.rows(ManagerState.object(entry.get("node")).get("children")), columns.size() + 2)
-	for authored: Dictionary in ManagerState.rows(tag.get("authored")):
-		if not _visible_occurrence(authored, records.detail):
-			continue
-		for node: Dictionary in ManagerState.rows(authored.get("values")):
-			_add_nodes(parent, ManagerState.rows(node.get("children")), columns.find(_occurrence(authored)) + 2)
+func _add_row(parent: TreeItem, row: Dictionary, table: RecordTable, top: bool) -> void:
+	var item: TreeItem = _tags.create_item(parent)
+	var cells: PackedStringArray = row["cells"]
+	for i: int in cells.size():
+		item.set_text(i, cells[i])
+		item.set_tooltip_text(i, cells[i])
+	var how: String = str(row.get("how", ""))
+	if how == "dropped":
+		for i: int in cells.size():
+			item.set_custom_bg_color(i, Color(0.35, 0.08, 0.08))
+	if HOW_COLORS.has(how):
+		var color: Color = HOW_COLORS[how]
+		item.set_custom_color(table.how_column(), color)
+	var children: Array[Dictionary] = []
+	var children_value: Variant = row.get("children")
+	if children_value is Array:
+		for child: Variant in children_value:
+			if child is Dictionary:
+				var child_row: Dictionary = child
+				children.append(child_row)
+	for child_row: Dictionary in children:
+		_add_row(item, child_row, table, false)
+	item.collapsed = top or not children.is_empty()
 
 
-func _add_nodes(parent: TreeItem, nodes: Array[Dictionary], column: int) -> void:
-	for node: Dictionary in nodes:
-		var row: TreeItem = _tags.create_item(parent)
-		row.set_text(0, str(node.get("name", "")))
-		row.set_text(column, _node_text(node))
-		_add_nodes(row, ManagerState.rows(node.get("children")), column)
-
-
-func _visible_occurrence(authored: Dictionary, detail: Dictionary) -> bool:
-	return _variant.button_pressed or str(authored.get("object_id", "")) == str(detail.get("id", ""))
-
-
-static func _occurrence(authored: Dictionary) -> String:
-	var source: Dictionary = ManagerState.object(authored.get("source"))
-	return "%s / %s #%s/%s — %s:%s (%s)" % [str(source.get("layer_id", "")), str(authored.get("object_id", "")), str(authored.get("registry_order", 0)), str(authored.get("definition_order", 0)), str(source.get("logical_path", "")), str(source.get("line", 0)), str(source.get("source_id", ""))]
-
-
-static func _node_text(node: Dictionary) -> String:
-	var raw: String = str(node.get("raw_text", ""))
-	var text: String = "(empty)" if raw.is_empty() else raw
-	for attribute: Dictionary in ManagerState.rows(node.get("attributes")):
-		text += " [%s=%s]" % [str(attribute.get("name", "")), str(attribute.get("value", ""))]
-	return text
-
-
-static func _nodes_text(value: Variant) -> String:
-	var values: PackedStringArray = []
-	for node: Dictionary in ManagerState.rows(value):
-		values.append(_node_text(node))
-	return "; ".join(values)
-
-
-static func _effective_text(value: Variant) -> String:
-	var values: PackedStringArray = []
-	for entry: Dictionary in ManagerState.rows(value):
-		values.append(_node_text(ManagerState.object(entry.get("node"))))
-	return "; ".join(values)
+func _chain(detail: Dictionary) -> Array[String]:
+	var chain: Array[String] = []
+	var value: Variant = detail.get("variant_chain")
+	if value is Array:
+		var entries: Array = value
+		for entry: Variant in entries:
+			chain.append(str(entry))
+	return chain
 
 
 func focus_controls() -> Array[Control]:

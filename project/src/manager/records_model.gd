@@ -9,6 +9,12 @@ var client: ModsServiceClient
 var profile_id: String = ""
 var rows: Array[Dictionary] = []
 var counts: Dictionary = {}
+var total: int = 0
+var fingerprint: String = ""
+## Layer keys, lowest priority (base) first, as the service lists them in the index.
+var layer_order: Array[String] = []
+## 0..1 while the service builds the index; -1 when no build runs.
+var progress: float = -1.0
 var detail: Dictionary = {}
 var note: String = "Select a profile."
 var pending: bool = false
@@ -47,6 +53,9 @@ func sync(profile: Dictionary, blocked: bool) -> void:
 		rows.clear()
 		detail.clear()
 		counts.clear()
+		layer_order.clear()
+		total = 0
+		progress = -1.0
 		page = 0
 		next_cursor = ""
 		_history = [""]
@@ -107,6 +116,7 @@ func _query(cursor: String) -> void:
 	detail.clear()
 	rows.clear()
 	pending = true
+	progress = 0.0
 	note = "Building record index..."
 	_index_request = client.request("records.index", params, -1)
 	if _index_request < 0:
@@ -117,6 +127,8 @@ func _query(cursor: String) -> void:
 
 func _event(id: int, name: String, data: Dictionary) -> void:
 	if id == _index_request and name == "records.progress":
+		var whole: float = float(str(data.get("total", 0)))
+		progress = clampf(float(str(data.get("done", 0))) / whole, 0.0, 1.0) if whole > 0.0 else 0.0
 		note = "%s: %s / %s" % [str(data.get("stage", "Building index")), str(data.get("done", 0)), str(data.get("total", 0))]
 		changed.emit()
 
@@ -125,7 +137,11 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	if method == "records.index" and id == _index_request:
 		_index_request = -1
 		pending = false
+		progress = -1.0
 		rows = ManagerState.rows(result.get("rows"))
+		total = int(str(result.get("total", 0)))
+		fingerprint = str(result.get("chain_fingerprint", ""))
+		_set_layers(result.get("layers"))
 		counts = ManagerState.object(result.get("counts"))
 		next_cursor = str(result["next_cursor"]) if result.get("next_cursor") is String else ""
 		if _history.has(next_cursor):
@@ -144,5 +160,15 @@ func _failed(id: int, method: String, code: String, message: String, _data: Dict
 		_index_request = -1
 		_detail_request = -1
 		pending = false
+		progress = -1.0
 		note = "Index cancelled." if code == "EAWR-MODS-SVC-0009" else code + ": " + message
 		changed.emit()
+
+
+func _set_layers(value: Variant) -> void:
+	var layers: Array[Dictionary] = ManagerState.rows(value)
+	layers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(str(a.get("priority", 0))) > int(str(b.get("priority", 0))))
+	layer_order.clear()
+	for layer: Dictionary in layers:
+		layer_order.append(str(layer.get("key", "")))

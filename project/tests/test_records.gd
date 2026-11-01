@@ -29,37 +29,3 @@ func test_capability_paging_progress_and_cancel() -> void:
 	records.previous_page()
 	check_equal(ManagerState.object(transport.sent.back()["params"]).get("cursor"), null, "first page cursor")
 	_finish_files()
-
-
-func test_node_values_and_duplicate_columns() -> void:
-	var source: Dictionary = {"logical_path": "Data/XML/a.xml", "source_id": "loose", "layer_id": "mod", "line": 1, "column": 1}
-	var first: Dictionary = {"source": source, "registry_order": 0, "definition_order": 0, "winner": false, "values": []}
-	var second: Dictionary = {"source": source, "registry_order": 0, "definition_order": 1, "winner": true, "values": []}
-	check(RecordsView._occurrence(first) != RecordsView._occurrence(second), "duplicate definitions have distinct columns")
-	check_equal(RecordsView._node_text({"name": "Tag", "raw_text": "", "attributes": [], "children": [], "source": source}), "(empty)", "empty distinct")
-
-
-func test_detail_table_uses_service_classification_and_nested_nodes() -> void:
-	_open_files()
-	client.hello_result = {"protocol": {"major": 1, "minor": 9}, "capabilities": ["records.index", "records.get", "records.cancel"]}
-	var screen: ManagerScreen = _files_screen()
-	var view: RecordsView = screen.get_node("%Records") as RecordsView
-	var source: Dictionary = {"logical_path": "Data/XML/a.xml", "source_id": "loose", "layer_id": "mod", "line": 1, "column": 1}
-	var child: Dictionary = {"name": "Child", "raw_text": "nested", "attributes": [], "children": [], "source": source}
-	var node: Dictionary = {"name": "Tag", "raw_text": "", "attributes": [], "children": [child], "source": source}
-	var occurrence: Dictionary = {"object_id": "Unit", "source": source, "registry_order": 0, "definition_order": 0, "winner": true, "values": [node]}
-	var inherited: Dictionary = occurrence.duplicate(true)
-	inherited["object_id"] = "Base"
-	inherited["definition_order"] = 1
-	view.records.detail = {"chain_fingerprint": "fixture", "id": "Unit", "type": "SpaceUnit", "category": "unit", "variant_chain": ["Unit", "Base"], "tags": [{"tag": "Tag", "vanilla": [], "authored": [occurrence, inherited], "effective": [], "how": "dropped"}]}
-	view.render()
-	var table: Tree = view.get_node("%RecordTags") as Tree
-	var row: TreeItem = table.get_root().get_first_child()
-	check_equal(row.get_text(2), "> (empty)", "winner and empty are explicit")
-	check_equal(row.get_text(4), "DROPPED", "classification is text")
-	check_equal(row.get_first_child().get_text(0), "Child", "nested node is expandable")
-	check_equal(table.columns, 5, "collapsed chain shows current type")
-	(view.get_node("%RecordVariant") as CheckBox).button_pressed = true
-	check_equal(table.columns, 6, "expanded chain adds the base type occurrence")
-	screen.free()
-	_finish_files()

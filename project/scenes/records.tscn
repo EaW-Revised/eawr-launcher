@@ -10,7 +10,16 @@ script = ExtResource("1")
 unique_name_in_owner = true
 layout_mode = 2
 
+[node name="RecordsProgress" type="ProgressBar" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
 [node name="RecordsCounts" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RecordFilters" type="HBoxContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
 
@@ -59,4 +68,4 @@ column_titles_visible = true
 
 [node name="Source" type="Label" parent="."]
 layout_mode = 2
-text = "Source XML: planned"
+text = "Source XML: planned (source.get is not available yet)"
