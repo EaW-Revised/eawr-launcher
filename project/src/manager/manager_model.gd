@@ -24,7 +24,7 @@ func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client.response_received.connect(_response)
 	client.request_failed.connect(_failed)
 	client.service_reported.connect(_reported)
-	client.state_changed.connect(_state_changed)
+	client.state_changed.connect(on_state_changed)
 func begin(hint: String = "") -> void:
 	banner = ""
 	busy = true
@@ -42,16 +42,6 @@ func refresh() -> void:
 	discovery_warnings.clear()
 	_send("mods.discover")
 	changed.emit()
-func suggestions() -> Array[Dictionary]:
-	var items: Array[Dictionary] = []
-	for record: Dictionary in records:
-		if str(record.get("role")) == "playable":
-			var alias: String = str(record.get("alias", "")) if record.get("alias") is String else ""
-			var key: String = str(record.get("key", ""))
-			var service_name: String = alias if not alias.is_empty() else str(record.get("name", ""))
-			items.append({"name": service_name, "label": names.display(key, service_name), "leaf": key})
-	items.append({"name": "Unmodded FoC", "label": "Unmodded FoC", "leaf": ""})
-	return items
 func skip() -> void:
 	_skipped = true
 	first_run = false
@@ -132,15 +122,8 @@ func play_unchecked(profile: Dictionary) -> void:
 	_play_after_save = true
 	_save(profile)
 
-func _state_changed(_state: ModsServiceClient.State) -> void:
-	changed.emit()
-
 func _reported(code: String, message: String) -> void:
 	show_error("%s: %s" % [code, message])
-
-func show_error(message: String) -> void:
-	banner = message
-	changed.emit()
 
 func _save(profile: Dictionary) -> void:
 	profile_lists.prepare_save(profile)
@@ -211,19 +194,6 @@ func refresh_locks() -> void:
 		if id > 0:
 			_requests[id] = LOCKS_REQUEST
 
-func _apply_locks(result: Dictionary) -> void:
-	var locks: Dictionary = {}
-	for entry: Dictionary in rows(result.get("locked")):
-		locks[str(entry.get("profile", ""))] = entry.get("instances", [])
-	var unreadable: Array[int] = []
-	if result.get("unreadable") is Array:
-		for number: Variant in result["unreadable"]:
-			unreadable.append(int(str(number)))
-	if locks != service_locks or unreadable != unreadable_instances:
-		service_locks = locks
-		unreadable_instances = unreadable
-		changed.emit()
-
 func _send(method: String, params: Dictionary = {}) -> void:
 	if client.state != ModsServiceClient.State.READY:
 		_failed(-1, method, "Not connected", "The EAWR service is not connected.")
@@ -243,7 +213,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	var params: Dictionary = object(_requests.get(id))
 	_requests.erase(id)
 	if method == "profile.locks":
-		_apply_locks(result)
+		apply_locks(result)
 		return
 	match method:
 		"game.find":

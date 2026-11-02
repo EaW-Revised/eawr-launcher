@@ -33,7 +33,7 @@ func test_truncated_detail_fetches_every_slice_with_tag_offset() -> void:
 		"tags": [_tag("E")], "tag_count": 5, "tag_offset": 4})
 	check_equal(ManagerState.rows(records.detail.get("tags")).size(), 5, "all five tags merged")
 	check(not records.detail.has("truncated"), "paging members dropped")
-	check_equal(RecordsModel.too_large_tags(records.detail), ["D"] as Array[String], "too_large tag named")
+	check_equal(ManagerState.too_large_tags(records.detail), ["D"] as Array[String], "too_large tag named")
 	check_contains(records.note, "too large", "note names the oversize tag")
 	var table: RecordTable = RecordTable.build(records.detail, [], false)
 	var effective: int = table.width() - 2

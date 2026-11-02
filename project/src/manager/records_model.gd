@@ -290,15 +290,6 @@ func _finish_slices(result: Dictionary) -> Dictionary:
 	return merged
 
 
-## Names of tags the service sent as name and `how` only (`too_large`).
-static func too_large_tags(detail: Dictionary) -> Array[String]:
-	var names: Array[String] = []
-	for tag: Dictionary in ManagerState.rows(detail.get("tags")):
-		if tag.get("too_large") == true:
-			names.append(str(tag.get("tag", "")))
-	return names
-
-
 func _event(id: int, name: String, data: Dictionary) -> void:
 	if id == _index_request and not _discard_index and name == "records.progress":
 		var whole: float = float(str(data.get("total", 0)))
@@ -327,7 +318,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		else:
 			detail = _finish_slices(result)
 			note = str(result.get("id", ""))
-			var big: Array[String] = too_large_tags(detail)
+			var big: Array[String] = ManagerState.too_large_tags(detail)
 			if not big.is_empty():
 				note += " - %d tag(s) too large to show (name only): %s" % [big.size(), ", ".join(PackedStringArray(big))]
 		_drain()

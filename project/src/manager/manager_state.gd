@@ -147,3 +147,42 @@ func refuse_download() -> bool:
 	banner = message
 	changed.emit()
 	return true
+
+func apply_locks(result: Dictionary) -> void:
+	var locks: Dictionary = {}
+	for entry: Dictionary in rows(result.get("locked")):
+		locks[str(entry.get("profile", ""))] = entry.get("instances", [])
+	var unreadable: Array[int] = []
+	if result.get("unreadable") is Array:
+		for number: Variant in result["unreadable"]:
+			unreadable.append(int(str(number)))
+	if locks != service_locks or unreadable != unreadable_instances:
+		service_locks = locks
+		unreadable_instances = unreadable
+		changed.emit()
+
+func suggestions() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	for record: Dictionary in records:
+		if str(record.get("role")) == "playable":
+			var alias: String = str(record.get("alias", "")) if record.get("alias") is String else ""
+			var key: String = str(record.get("key", ""))
+			var service_name: String = alias if not alias.is_empty() else str(record.get("name", ""))
+			items.append({"name": service_name, "label": names.display(key, service_name), "leaf": key})
+	items.append({"name": "Unmodded FoC", "label": "Unmodded FoC", "leaf": ""})
+	return items
+
+## Names of tags the service sent as name and `how` only (`too_large`).
+static func too_large_tags(detail: Dictionary) -> Array[String]:
+	var names: Array[String] = []
+	for tag: Dictionary in ManagerState.rows(detail.get("tags")):
+		if tag.get("too_large") == true:
+			names.append(str(tag.get("tag", "")))
+	return names
+
+func show_error(message: String) -> void:
+	banner = message
+	changed.emit()
+
+func on_state_changed(_state: ModsServiceClient.State) -> void:
+	changed.emit()
