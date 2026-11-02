@@ -212,6 +212,9 @@ func _render_profiles() -> void:
 		var status: String = str(profile.get("status", "unknown"))
 		if model.unchecked_profiles.get(str(profile.get("id", "")), false) == true:
 			status += " - order not checked"
+		var lock: String = model.lock_note(str(profile.get("id", "")))
+		if not lock.is_empty():
+			status += " - " + lock
 		var index: int = _profiles.add_item("%s - %s" % [str(profile.get("name", "")), status])
 		_picker.add_item("%s - %s" % [str(profile.get("name", "")), status])
 		if str(profile.get("id", "")) == selected_id:

@@ -26,8 +26,32 @@ var banner: String = ""
 var game_profile: String = ""
 var can_clear_game_state: bool = false
 
+## Running game instances per profile id, from the service's `profile.locks` (protocol 1.12): id -> Array of instance numbers.
+var service_locks: Dictionary = {}
+## Instances whose state file the service could not read; it then refuses every save and delete.
+var unreadable_instances: Array[int] = []
+
 func selected_locked() -> bool:
-	return not game_profile.is_empty() and str(selected.get("id", "")) == game_profile
+	var id: String = str(selected.get("id", ""))
+	return (not game_profile.is_empty() and id == game_profile) or service_locks.has(id)
+
+## "in use by instance 1" / "in use by instances 1, 3"; empty when the service reports no lock for the profile.
+func lock_note(id: String) -> String:
+	var instances: Array = service_locks.get(id, []) if service_locks.get(id) is Array else []
+	if instances.is_empty():
+		return ""
+	var numbers: PackedStringArray = PackedStringArray(instances.map(func(n: Variant) -> String: return str(int(str(n)))))
+	return "in use by instance%s %s" % ["" if numbers.size() == 1 else "s", ", ".join(numbers)]
+
+## The service's SVC-0016 message plus the unreadable instances from `error.data`.
+static func locked_error(message: String, data: Dictionary) -> String:
+	var text: String = message
+	var unreadable: Array = data.get("unreadable", []) if data.get("unreadable") is Array else []
+	if not unreadable.is_empty():
+		var numbers: PackedStringArray = PackedStringArray(unreadable.map(func(n: Variant) -> String: return str(int(str(n)))))
+		text += "
+The game state of instance%s %s could not be read. Fix or remove its launcher/game-running.json, then try again." % ["" if numbers.size() == 1 else "s", ", ".join(numbers)]
+	return text
 
 var first_run: bool = false
 var _busy: bool = false

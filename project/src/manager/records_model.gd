@@ -38,6 +38,9 @@ var _queued_select: Dictionary = {}
 var _filter_changed: bool = false
 var _signature: String = ""
 var _blocked: bool = true
+## Tags gathered so far while a size-capped `records.get` answer is fetched slice by slice (protocol 1.11).
+var _detail_slices: Dictionary = {}
+var _detail_row: Dictionary = {}
 
 
 func _init(service: ModsServiceClient) -> void:
@@ -229,7 +232,9 @@ func _drain() -> void:
 	elif not _queued_select.is_empty():
 		var row: Dictionary = _queued_select
 		_queued_select = {}
-		_detail_request = client.request("records.get", {"profile": profile_id, "id": str(row.get("id", "")), "category": str(row.get("category", ""))}, -1)
+		_detail_row = row
+		_detail_slices = {}
+		_detail_request = _request_detail(0)
 		note = "Loading record..." if _detail_request >= 0 else "Could not request record."
 
 
@@ -242,6 +247,56 @@ func _abandon_requests() -> void:
 		_send_cancel()
 	if _detail_request >= 0:
 		_discard_detail = true
+
+
+func _request_detail(tag_offset: int) -> int:
+	var params: Dictionary = {"profile": profile_id, "id": str(_detail_row.get("id", "")), "category": str(_detail_row.get("category", ""))}
+	if tag_offset > 0:
+		params["tag_offset"] = tag_offset
+	return client.request("records.get", params, -1)
+
+
+## True when the answer is a partial tag list (`truncated`) and the next slice was requested.
+func _fetch_next_slice(result: Dictionary) -> bool:
+	if result.get("truncated") != true or not (result.get("next_tag_offset") is float or result.get("next_tag_offset") is int):
+		return false
+	var next_offset: int = int(str(result["next_tag_offset"]))
+	# A slice that does not advance would loop forever; show what we have.
+	if next_offset <= int(str(result.get("tag_offset", 0))) or next_offset >= int(str(result.get("tag_count", next_offset + 1))):
+		return false
+	var request: int = _request_detail(next_offset)
+	if request < 0:
+		return false
+	_detail_request = request
+	var tags: Array[Dictionary] = ManagerState.rows(_detail_slices.get("tags"))
+	tags.append_array(ManagerState.rows(result.get("tags")))
+	_detail_slices = result.duplicate()
+	_detail_slices["tags"] = tags
+	note = "Loading record tags: %d / %s" % [tags.size(), str(result.get("tag_count", "?"))]
+	return true
+
+
+## Completes a sliced answer: all tags in one list, no paging members.
+func _finish_slices(result: Dictionary) -> Dictionary:
+	if _detail_slices.is_empty():
+		return result
+	var merged: Dictionary = _detail_slices.duplicate()
+	var tags: Array[Dictionary] = ManagerState.rows(merged.get("tags"))
+	tags.append_array(ManagerState.rows(result.get("tags")))
+	merged["tags"] = tags
+	for key: String in ["truncated", "next_tag_offset", "tag_offset"]:
+		merged.erase(key)
+	_detail_slices = {}
+	return merged
+
+
+## Names of tags the service sent as name and `how` only (`too_large`).
+static func too_large_tags(detail: Dictionary) -> Array[String]:
+	var names: Array[String] = []
+	for tag: Dictionary in ManagerState.rows(detail.get("tags")):
+		if tag.get("too_large") == true:
+			names.append(str(tag.get("tag", "")))
+	return names
 
 
 func _event(id: int, name: String, data: Dictionary) -> void:
@@ -265,9 +320,16 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		_detail_request = -1
 		if _discard_detail:
 			_discard_detail = false
+			_detail_slices = {}
+		elif _fetch_next_slice(result):
+			changed.emit()
+			return
 		else:
-			detail = result
+			detail = _finish_slices(result)
 			note = str(result.get("id", ""))
+			var big: Array[String] = too_large_tags(detail)
+			if not big.is_empty():
+				note += " - %d tag(s) too large to show (name only): %s" % [big.size(), ", ".join(PackedStringArray(big))]
 		_drain()
 		changed.emit()
 
@@ -318,8 +380,15 @@ func _failed(id: int, method: String, code: String, message: String, _data: Dict
 		_detail_request = -1
 		if _discard_detail:
 			_discard_detail = false
+			_detail_slices = {}
 		else:
-			note = code + ": " + message
+			if not _detail_slices.is_empty():
+				detail = _detail_slices
+				_detail_slices = {}
+				note = "Only part of the tags loaded. "
+			else:
+				note = ""
+			note += code + ": " + message
 		_drain()
 		changed.emit()
 
