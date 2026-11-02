@@ -33,7 +33,8 @@ var unreadable_instances: Array[int] = []
 
 func selected_locked() -> bool:
 	var id: String = str(selected.get("id", ""))
-	return (not game_profile.is_empty() and id == game_profile) or service_locks.has(id)
+	var running: Array = service_locks.get(id, []) if service_locks.get(id) is Array else []
+	return (not game_profile.is_empty() and id == game_profile) or not running.is_empty()
 
 ## "in use by instance 1" / "in use by instances 1, 3"; empty when the service reports no lock for the profile.
 func lock_note(id: String) -> String:
@@ -49,8 +50,7 @@ static func locked_error(message: String, data: Dictionary) -> String:
 	var unreadable: Array = data.get("unreadable", []) if data.get("unreadable") is Array else []
 	if not unreadable.is_empty():
 		var numbers: PackedStringArray = PackedStringArray(unreadable.map(func(n: Variant) -> String: return str(int(str(n)))))
-		text += "
-The game state of instance%s %s could not be read. Fix or remove its launcher/game-running.json, then try again." % ["" if numbers.size() == 1 else "s", ", ".join(numbers)]
+		text += "\nThe game state of instance%s %s could not be read. Fix or remove its launcher/game-running.json, then try again." % ["" if numbers.size() == 1 else "s", ", ".join(numbers)]
 	return text
 
 var first_run: bool = false

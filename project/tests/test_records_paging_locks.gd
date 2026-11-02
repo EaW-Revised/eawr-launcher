@@ -2,9 +2,9 @@ extends FileConflictsTestCase
 ## Protocol 1.11 tag paging and 1.12 profile locks; synthetic answers, no game data.
 
 
-func _open_records() -> RecordsModel:
+func _open_records(minor: int = 12) -> RecordsModel:
 	_open_files(12)
-	client.hello_result = {"protocol": {"major": 1, "minor": 12},
+	client.hello_result = {"protocol": {"major": 1, "minor": minor},
 		"capabilities": ["records.index", "records.get", "records.cancel", "profile.locks", "profile.save", "profile.delete", "profile.list"]}
 	var records: RecordsModel = RecordsModel.new(client)
 	records.sync(manager.selected, false)
@@ -121,3 +121,58 @@ func test_recorded_profile_locks_transcript_through_client() -> void:
 	check_equal(codes, ["EAWR-MODS-SVC-0016", "EAWR-MODS-SVC-0016"] as Array[String], "both refused")
 	check_equal(locks.size(), 1, "locks answered")
 	local.shutdown()
+
+
+func test_explicit_refresh_sends_fresh_only_to_services_that_know_it() -> void:
+	var records: RecordsModel = _open_records(13)
+	records.refresh(true)
+	check_equal(ManagerState.object(transport.sent.back()["params"]).get("fresh"), true, "Refresh sends fresh:true on 1.13")
+	_answer(_latest_id(), {"rows": [], "total": 0})
+	records.refresh()
+	check(not ManagerState.object(transport.sent.back()["params"]).has("fresh"), "ordinary load sends no fresh")
+	_answer(_latest_id(), {"rows": [], "total": 0})
+	records.next_page()
+	check(not ManagerState.object(transport.sent.back()["params"]).has("fresh"), "paging sends no fresh")
+	_finish_files()
+	var old: RecordsModel = _open_records(12)
+	old.refresh(true)
+	check(not ManagerState.object(transport.sent.back()["params"]).has("fresh"), "1.12 service never sees fresh")
+	_finish_files()
+
+
+func test_slice_chain_is_capped_with_visible_note() -> void:
+	var records: RecordsModel = _open_records()
+	records.select_record({"id": "Huge", "category": "game_objects"})
+	for index: int in RecordsSlices.MAX_SLICES + 5:
+		if not records.detail.is_empty():
+			break
+		_answer(_latest_id(), {"id": "Huge", "category": "game_objects", "tags": [_tag("T%d" % index)], "truncated": true,
+			"next_tag_offset": index + 1, "tag_count": 100000, "tag_offset": index})
+	check_equal(ManagerState.rows(records.detail.get("tags")).size(), RecordsSlices.MAX_SLICES, "stopped at the cap")
+	check_contains(records.note, "only part of the tags loaded", "visible partial note")
+	check(not records.detail.has("next_tag_offset"), "paging members dropped")
+	_finish_files()
+
+
+func test_failed_later_slice_strips_paging_members_and_keeps_too_large_note() -> void:
+	var records: RecordsModel = _open_records()
+	records.select_record({"id": "Big", "category": "game_objects"})
+	_answer(_latest_id(), {"id": "Big", "category": "game_objects", "tags": [_tag("A", true)], "truncated": true,
+		"next_tag_offset": 1, "tag_count": 3, "tag_offset": 0})
+	transport.replies.append(JSON.stringify({"id": _latest_id(), "error": {"code": "EAWR-MODS-SVC-0001", "message": "boom"}}))
+	client.poll()
+	check_equal(ManagerState.rows(records.detail.get("tags")).size(), 1, "gathered tags shown")
+	for key: String in ["truncated", "next_tag_offset", "tag_offset"]:
+		check(not records.detail.has(key), "%s stripped" % key)
+	check_contains(records.note, "too large", "too_large note kept")
+	check_contains(records.note, "boom", "error shown")
+	_finish_files()
+
+
+func test_empty_lock_instances_is_not_locked() -> void:
+	_open_files(12)
+	manager.service_locks = {"fixture": []}
+	check(not manager.selected_locked(), "empty instances array is not a lock")
+	manager.service_locks = {"fixture": [1]}
+	check(manager.selected_locked(), "one instance locks")
+	_finish_files()

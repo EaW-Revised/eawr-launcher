@@ -41,6 +41,8 @@ var _blocked: bool = true
 ## Tags gathered so far while a size-capped `records.get` answer is fetched slice by slice (protocol 1.11).
 var _detail_slices: Dictionary = {}
 var _detail_row: Dictionary = {}
+var _slice_count: int = 0
+var _queued_fresh: bool = false
 
 
 func _init(service: ModsServiceClient) -> void:
@@ -83,12 +85,13 @@ func sync(profile: Dictionary, blocked: bool) -> void:
 		note = "Save the profile and select it to inspect records."
 
 
-func refresh() -> void:
+## `fresh` (user pressed Refresh): ask the service to re-fingerprint the chain (protocol 1.13); older services never see it.
+func refresh(fresh: bool = false) -> void:
 	if not available() or _blocked or pending:
 		return
 	page = 0
 	_history = [""]
-	_start_index("")
+	_start_index("", fresh)
 
 
 ## Applies new filters (already debounced by the caller). A running request is cancelled first.
@@ -197,11 +200,12 @@ func _send_cancel() -> void:
 
 ## The service runs one records request at a time (EAWR-MODS-SVC-0010), so a new query waits for the
 ## running one (cancelled when it is an index build) and `_drain` sends it once that one has settled.
-func _start_index(cursor: String) -> void:
+func _start_index(cursor: String, fresh: bool = false) -> void:
 	if not available() or _blocked:
 		return
 	_queued_index = true
 	_queued_cursor = cursor
+	_queued_fresh = fresh
 	pending = true
 	progress = 0.0
 	rows.clear()
@@ -223,6 +227,8 @@ func _drain() -> void:
 			params["cursor"] = _queued_cursor
 		if not filters.is_empty():
 			params["filters"] = filters.duplicate()
+		if _queued_fresh and _supports_fresh():
+			params["fresh"] = true
 		_cancel_sent = false
 		_index_request = client.request("records.index", params, -1)
 		if _index_request < 0:
@@ -234,6 +240,7 @@ func _drain() -> void:
 		_queued_select = {}
 		_detail_row = row
 		_detail_slices = {}
+		_slice_count = 0
 		_detail_request = _request_detail(0)
 		note = "Loading record..." if _detail_request >= 0 else "Could not request record."
 
@@ -247,6 +254,11 @@ func _abandon_requests() -> void:
 		_send_cancel()
 	if _detail_request >= 0:
 		_discard_detail = true
+
+
+func _supports_fresh() -> bool:
+	var protocol: Dictionary = ManagerState.object(client.hello_result.get("protocol"))
+	return int(str(protocol.get("major", 0))) == 1 and int(str(protocol.get("minor", 0))) >= 13
 
 
 func _request_detail(tag_offset: int) -> int:
@@ -264,6 +276,9 @@ func _fetch_next_slice(result: Dictionary) -> bool:
 	# A slice that does not advance would loop forever; show what we have.
 	if next_offset <= int(str(result.get("tag_offset", 0))) or next_offset >= int(str(result.get("tag_count", next_offset + 1))):
 		return false
+	_slice_count += 1
+	if _slice_count >= RecordsSlices.MAX_SLICES:
+		return false
 	var request: int = _request_detail(next_offset)
 	if request < 0:
 		return false
@@ -280,12 +295,7 @@ func _fetch_next_slice(result: Dictionary) -> bool:
 func _finish_slices(result: Dictionary) -> Dictionary:
 	if _detail_slices.is_empty():
 		return result
-	var merged: Dictionary = _detail_slices.duplicate()
-	var tags: Array[Dictionary] = ManagerState.rows(merged.get("tags"))
-	tags.append_array(ManagerState.rows(result.get("tags")))
-	merged["tags"] = tags
-	for key: String in ["truncated", "next_tag_offset", "tag_offset"]:
-		merged.erase(key)
+	var merged: Dictionary = RecordsSlices.merge(_detail_slices, result)
 	_detail_slices = {}
 	return merged
 
@@ -317,10 +327,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			return
 		else:
 			detail = _finish_slices(result)
-			note = str(result.get("id", ""))
-			var big: Array[String] = ManagerState.too_large_tags(detail)
-			if not big.is_empty():
-				note += " - %d tag(s) too large to show (name only): %s" % [big.size(), ", ".join(PackedStringArray(big))]
+			note = str(result.get("id", "")) + RecordsSlices.note(detail, _slice_count)
 		_drain()
 		changed.emit()
 
@@ -374,9 +381,8 @@ func _failed(id: int, method: String, code: String, message: String, _data: Dict
 			_detail_slices = {}
 		else:
 			if not _detail_slices.is_empty():
-				detail = _detail_slices
-				_detail_slices = {}
-				note = "Only part of the tags loaded. "
+				detail = _finish_slices({})
+				note = "Only part of the tags loaded." + RecordsSlices.note(detail, _slice_count) + " "
 			else:
 				note = ""
 			note += code + ": " + message
