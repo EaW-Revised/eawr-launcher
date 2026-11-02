@@ -50,7 +50,7 @@ func bind(state: ManagerModel) -> void:
 	manager = state
 	records = RecordsModel.new(state.client)
 	records.changed.connect(render)
-	_refresh.pressed.connect(records.refresh)
+	_refresh.pressed.connect(func() -> void: records.refresh(true))
 	_variant.toggled.connect(func(_expanded: bool) -> void: _render_tags())
 	_cancel.pressed.connect(records.cancel)
 	_previous.pressed.connect(records.previous_page)

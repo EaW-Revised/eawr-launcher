@@ -1,6 +1,7 @@
 class_name ManagerModel
 extends ManagerState
 ## Presentation state over finished service rows. No discovery or dependency resolution here.
+const LOCKS_REQUEST: Dictionary = {"locks": true}
 var _requests: Dictionary = {}
 var _creation_queue: Array[Dictionary] = []
 var _play_after_save: bool = false
@@ -23,7 +24,7 @@ func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client.response_received.connect(_response)
 	client.request_failed.connect(_failed)
 	client.service_reported.connect(_reported)
-	client.state_changed.connect(_state_changed)
+	client.state_changed.connect(on_state_changed)
 func begin(hint: String = "") -> void:
 	banner = ""
 	busy = true
@@ -41,16 +42,6 @@ func refresh() -> void:
 	discovery_warnings.clear()
 	_send("mods.discover")
 	changed.emit()
-func suggestions() -> Array[Dictionary]:
-	var items: Array[Dictionary] = []
-	for record: Dictionary in records:
-		if str(record.get("role")) == "playable":
-			var alias: String = str(record.get("alias", "")) if record.get("alias") is String else ""
-			var key: String = str(record.get("key", ""))
-			var service_name: String = alias if not alias.is_empty() else str(record.get("name", ""))
-			items.append({"name": service_name, "label": names.display(key, service_name), "leaf": key})
-	items.append({"name": "Unmodded FoC", "label": "Unmodded FoC", "leaf": ""})
-	return items
 func skip() -> void:
 	_skipped = true
 	first_run = false
@@ -131,15 +122,8 @@ func play_unchecked(profile: Dictionary) -> void:
 	_play_after_save = true
 	_save(profile)
 
-func _state_changed(_state: ModsServiceClient.State) -> void:
-	changed.emit()
-
 func _reported(code: String, message: String) -> void:
 	show_error("%s: %s" % [code, message])
-
-func show_error(message: String) -> void:
-	banner = message
-	changed.emit()
 
 func _save(profile: Dictionary) -> void:
 	profile_lists.prepare_save(profile)
@@ -203,6 +187,13 @@ func _with_hints(method: String, params: Dictionary) -> void:
 	params["known_chains"] = object(hints)
 	_send(method, params)
 
+## Asks which profiles running game instances hold (protocol 1.12). Silent when the service lacks the method.
+func refresh_locks() -> void:
+	if client.state == ModsServiceClient.State.READY and client.has_capability("profile.locks") and not _requests.values().has(LOCKS_REQUEST):
+		var id: int = client.request("profile.locks", {})
+		if id > 0:
+			_requests[id] = LOCKS_REQUEST
+
 func _send(method: String, params: Dictionary = {}) -> void:
 	if client.state != ModsServiceClient.State.READY:
 		_failed(-1, method, "Not connected", "The EAWR service is not connected.")
@@ -221,6 +212,9 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		return
 	var params: Dictionary = object(_requests.get(id))
 	_requests.erase(id)
+	if method == "profile.locks":
+		apply_locks(result)
+		return
 	match method:
 		"game.find":
 			game = result
@@ -244,6 +238,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			else:
 				loaded = true
 				busy = false
+				refresh_locks()
 				first_run = profiles.is_empty() and not _skipped
 				if profiles.is_empty():
 					load_check.reset()
@@ -343,10 +338,15 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 	if id > 0 and not _requests.has(id):
 		return
 	_requests.erase(id)
+	if method == "profile.locks":
+		return
 	if method in ["chain.resolve", "chain.check"]:
 		selected_launchable = false
 		order_check.reset()
 	var error: String = "%s - %s: %s" % [method, code, message]
+	if code == ServiceProtocol.SVC_PROFILE_LOCKED:
+		error = "%s - %s" % [method, locked_error(message, data)]
+		refresh_locks()
 	for diagnostic: Dictionary in rows(data.get("diagnostics")):
 		error += "\n%s %s: %s" % [diagnostic.get("code", ""), label_for_key(str(diagnostic.get("key", ""))), diagnostic.get("message", "")]
 	var recover_batch: bool = not _creation_queue.is_empty() and _batch_saved > 0 \

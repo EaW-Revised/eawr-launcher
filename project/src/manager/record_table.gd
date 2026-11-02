@@ -9,6 +9,7 @@ const HOW_MARK: Dictionary = {
 }
 const EMPTY_TEXT: String = "(empty)"
 const DROPPED_TEXT: String = "(dropped)"
+const TOO_LARGE_TEXT: String = "(too large to show)"
 const SEPARATOR: String = "\u001f"
 
 ## Column titles: Tag, Vanilla (effective), one per layer (or layer/type), Effective, How.
@@ -132,6 +133,9 @@ func _tag_row(tag: Dictionary, record_id: String) -> Dictionary:
 		cells[effective_column] = DROPPED_TEXT
 	sub.append({"col": effective_column, "nodes": _children_of(_effective_nodes(effective))})
 	cells[effective_column + 1] = how_text(how)
+	if tag.get("too_large") == true:
+		# Protocol 1.11: the service sends only the name and how for a tag too large for one answer.
+		cells[effective_column] = TOO_LARGE_TEXT
 	return {"cells": cells, "how": how, "children": _merge(sub)}
 
 

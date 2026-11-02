@@ -21,6 +21,8 @@ const ERR_REQUEST_TOO_LARGE: String = "EAWR-MODS-CLI-0006"
 
 ## Service error codes the client acts on (the full list is in the protocol document).
 const SVC_PROTOCOL_NOT_SUPPORTED: String = "EAWR-MODS-SVC-0006"
+## A running game instance holds the profile (or its state file is unreadable): save and delete refuse (1.12).
+const SVC_PROFILE_LOCKED: String = "EAWR-MODS-SVC-0016"
 
 
 ## Parses one protocol line. Returns the value, or null when the text is not valid JSON; unlike

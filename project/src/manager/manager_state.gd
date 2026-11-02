@@ -26,8 +26,32 @@ var banner: String = ""
 var game_profile: String = ""
 var can_clear_game_state: bool = false
 
+## Running game instances per profile id, from the service's `profile.locks` (protocol 1.12): id -> Array of instance numbers.
+var service_locks: Dictionary = {}
+## Instances whose state file the service could not read; it then refuses every save and delete.
+var unreadable_instances: Array[int] = []
+
 func selected_locked() -> bool:
-	return not game_profile.is_empty() and str(selected.get("id", "")) == game_profile
+	var id: String = str(selected.get("id", ""))
+	var running: Array = service_locks.get(id, []) if service_locks.get(id) is Array else []
+	return (not game_profile.is_empty() and id == game_profile) or not running.is_empty()
+
+## "in use by instance 1" / "in use by instances 1, 3"; empty when the service reports no lock for the profile.
+func lock_note(id: String) -> String:
+	var instances: Array = service_locks.get(id, []) if service_locks.get(id) is Array else []
+	if instances.is_empty():
+		return ""
+	var numbers: PackedStringArray = PackedStringArray(instances.map(func(n: Variant) -> String: return str(int(str(n)))))
+	return "in use by instance%s %s" % ["" if numbers.size() == 1 else "s", ", ".join(numbers)]
+
+## The service's SVC-0016 message plus the unreadable instances from `error.data`.
+static func locked_error(message: String, data: Dictionary) -> String:
+	var text: String = message
+	var unreadable: Array = data.get("unreadable", []) if data.get("unreadable") is Array else []
+	if not unreadable.is_empty():
+		var numbers: PackedStringArray = PackedStringArray(unreadable.map(func(n: Variant) -> String: return str(int(str(n)))))
+		text += "\nThe game state of instance%s %s could not be read. Fix or remove its launcher/game-running.json, then try again." % ["" if numbers.size() == 1 else "s", ", ".join(numbers)]
+	return text
 
 var first_run: bool = false
 var _busy: bool = false
@@ -123,3 +147,42 @@ func refuse_download() -> bool:
 	banner = message
 	changed.emit()
 	return true
+
+func apply_locks(result: Dictionary) -> void:
+	var locks: Dictionary = {}
+	for entry: Dictionary in rows(result.get("locked")):
+		locks[str(entry.get("profile", ""))] = entry.get("instances", [])
+	var unreadable: Array[int] = []
+	if result.get("unreadable") is Array:
+		for number: Variant in result["unreadable"]:
+			unreadable.append(int(str(number)))
+	if locks != service_locks or unreadable != unreadable_instances:
+		service_locks = locks
+		unreadable_instances = unreadable
+		changed.emit()
+
+func suggestions() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	for record: Dictionary in records:
+		if str(record.get("role")) == "playable":
+			var alias: String = str(record.get("alias", "")) if record.get("alias") is String else ""
+			var key: String = str(record.get("key", ""))
+			var service_name: String = alias if not alias.is_empty() else str(record.get("name", ""))
+			items.append({"name": service_name, "label": names.display(key, service_name), "leaf": key})
+	items.append({"name": "Unmodded FoC", "label": "Unmodded FoC", "leaf": ""})
+	return items
+
+## Names of tags the service sent as name and `how` only (`too_large`).
+static func too_large_tags(detail: Dictionary) -> Array[String]:
+	var names: Array[String] = []
+	for tag: Dictionary in ManagerState.rows(detail.get("tags")):
+		if tag.get("too_large") == true:
+			names.append(str(tag.get("tag", "")))
+	return names
+
+func show_error(message: String) -> void:
+	banner = message
+	changed.emit()
+
+func on_state_changed(_state: ModsServiceClient.State) -> void:
+	changed.emit()

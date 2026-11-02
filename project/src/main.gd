@@ -11,6 +11,9 @@ var _client: ModsServiceClient = ModsServiceClient.new()
 var _quit_after_frames: int = -1
 var _frames: int = 0
 var _launch_poll_time: float = 1.0
+## Seconds (of launcher polls) between `profile.locks` requests.
+const LOCK_POLL_SECONDS: int = 5
+var _lock_poll_count: int = 0
 var _replaying: bool = false
 var _replay_has_manager: bool = true
 var _model: ManagerModel = null
@@ -59,6 +62,10 @@ func _process(delta: float) -> void:
 	if _launcher != null and _model != null and _launch_poll_time >= 1.0:
 		_launch_poll_time = 0.0
 		_launcher.poll()
+		_lock_poll_count += 1
+		if _lock_poll_count >= LOCK_POLL_SECONDS and not _model.busy:
+			_lock_poll_count = 0
+			_model.refresh_locks()
 		var locked: String = _launcher.locked_profile()
 		var can_clear: bool = not _launcher.running_profile.is_empty()
 		if _model.game_profile != locked or _model.can_clear_game_state != can_clear:
