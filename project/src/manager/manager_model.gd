@@ -46,7 +46,6 @@ func skip() -> void:
 	_skipped = true
 	first_run = false
 	changed.emit()
-
 func create(items: Array[Dictionary]) -> void:
 	if busy or items.is_empty():
 		return
@@ -56,7 +55,6 @@ func create(items: Array[Dictionary]) -> void:
 	_creation_queue = items.duplicate(true)
 	_create_next()
 	changed.emit()
-
 func select_profile(id: String) -> void:
 	if busy:
 		return
@@ -70,7 +68,6 @@ func select_profile(id: String) -> void:
 	layer_rows.clear()
 	_send("profile.load", {"id": id})
 	changed.emit()
-
 func copy_profile(name: String) -> void:
 	if busy or selected.is_empty():
 		return
@@ -79,14 +76,12 @@ func copy_profile(name: String) -> void:
 	copy["name"] = name
 	profile_lists.prepare_copy(selected, str(copy["id"]))
 	_save(copy)
-
 func rename_profile(name: String) -> void:
 	if busy or selected_locked() or selected.is_empty() or name.strip_edges().is_empty():
 		return
 	var copy: Dictionary = selected.duplicate(true)
 	copy["name"] = name.strip_edges()
 	_save(copy)
-
 func delete_profile() -> void:
 	if busy or selected_locked() or selected.is_empty():
 		return
@@ -96,10 +91,19 @@ func delete_profile() -> void:
 	changed.emit()
 
 func save_launch(mode: String, render_thread: String, fps: int, play: bool = false, use_my_setting: bool = false) -> void:
-	if play and not game_profile.is_empty():
+	if play and instances == null and not game_profile.is_empty():
 		show_error("A game is already starting or running.")
 		return
-	if busy or selected_locked() or selected.is_empty():
+	if busy or selected.is_empty():
+		return
+	if selected_locked():
+		if play and can_request_play():
+			if order_check.unchecked and names.check_mods_before_playing():
+				unchecked_play_requested.emit(selected)
+			elif load_check.available() and names.check_mods_before_playing():
+				load_check.prepare_play()
+			else:
+				play_requested.emit(selected, game_root())
 		return
 	if play and refuse_download():
 		return
@@ -119,12 +123,13 @@ func save_launch(mode: String, render_thread: String, fps: int, play: bool = fal
 func play_unchecked(profile: Dictionary) -> void:
 	if not can_request_play() or not order_check.unchecked or profile.get("id") != selected.get("id") or profile.get("layers") != selected.get("layers"):
 		return
+	if selected_locked():
+		play_requested.emit(selected, game_root())
+		return
 	_play_after_save = true
 	_save(profile)
-
 func _reported(code: String, message: String) -> void:
 	show_error("%s: %s" % [code, message])
-
 func _save(profile: Dictionary) -> void:
 	profile_lists.prepare_save(profile)
 	profile["separators"] = []
@@ -132,7 +137,6 @@ func _save(profile: Dictionary) -> void:
 	busy = true
 	_validate_profile(profile, true)
 	changed.emit()
-
 func save_order(profile: Dictionary) -> void:
 	if not busy and not selected_locked() and not selected.is_empty():
 		_save(profile)
@@ -193,6 +197,7 @@ func refresh_locks() -> void:
 		var id: int = client.request("profile.locks", {})
 		if id > 0:
 			_requests[id] = LOCKS_REQUEST
+			locks_requested.emit()
 
 func _send(method: String, params: Dictionary = {}) -> void:
 	if client.state != ModsServiceClient.State.READY:
@@ -320,7 +325,6 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	if not list_warning.is_empty():
 		banner = list_warning
 	changed.emit()
-
 func _create_next() -> void:
 	if _creation_queue.is_empty():
 		_skipped = true
@@ -333,7 +337,6 @@ func _create_next() -> void:
 		_send("profile.save", {"profile": _new_profile(str(item.get("name", "Unmodded FoC")))})
 	else:
 		_resolve(leaf, [])
-
 func _failed(id: int, method: String, code: String, message: String, data: Dictionary = {}) -> void:
 	if id > 0 and not _requests.has(id):
 		return
@@ -367,13 +370,11 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 		error = _pending_error + " | " + error
 		_pending_error = ""
 	show_error(error)
-
 func _new_id() -> String:
 	if profile_id_factory.is_valid():
 		var id: String = profile_id_factory.call()
 		return id
 	return "profile-" + Crypto.new().generate_random_bytes(16).hex_encode()
-
 func _new_profile(name: String) -> Dictionary:
 	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
 	return {"id": _new_id(), "name": name, "layers": []}

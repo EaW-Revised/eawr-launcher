@@ -19,6 +19,14 @@ var _replay_has_manager: bool = true
 var _model: ManagerModel = null
 var _launcher: GameLauncher = null
 var _updates: UpdatesPanel = null
+var _instances: InstanceState = null
+var _running_panel: RunningPanel = null
+var _instance_note: AcceptDialog = null
+var _presence: ManagerPresence = null
+var _presence_ok: bool = false
+var _cleanup_dialog: ConfirmationDialog = null
+var _queued_profile: Dictionary = {}
+var _queued_root: String = ""
 
 @onready var _status_label: MiddleLabel = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
@@ -31,6 +39,38 @@ func _ready() -> void:
 	var arguments: Dictionary = _parse_arguments()
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
+	var action: String = str(arguments.get("--eawr-launch-loop", ""))
+	var user_data: String = str(arguments.get("--user-data", ""))
+	if user_data.is_empty() and not action.is_empty():
+		user_data = action.get_base_dir().get_base_dir()
+		if user_data.get_base_dir().get_file() == "instances":
+			user_data = user_data.get_base_dir().get_base_dir()
+	if not user_data.is_empty():
+		arguments["--user-data"] = user_data
+		_instances = InstanceState.new(user_data)
+		_presence = ManagerPresence.new(user_data)
+		_presence_ok = _presence.beat()
+		_model.instances = _instances
+		_model.locks_requested.connect(_instances.locks_requested)
+		_model.locks_updated.connect(_instances.locks_received)
+		_running_panel = RunningPanel.new()
+		_running_panel.name = "RunningPanel"
+		_manager.add_child(_running_panel)
+		_running_panel.bind(_model)
+		var clean: Button = Button.new()
+		clean.name = "CleanInstances"
+		clean.text = "Clean instance folders"
+		_running_panel.add_child(clean)
+		_cleanup_dialog = ConfirmationDialog.new()
+		_cleanup_dialog.dialog_text = "Remove stopped instance folders? Their settings, logs, replays and caches are deleted. Shared saves and fonts are kept."
+		add_child(_cleanup_dialog)
+		clean.pressed.connect(func() -> void: _cleanup_dialog.popup_centered())
+		_cleanup_dialog.confirmed.connect(_clean_instances)
+		_instance_note = AcceptDialog.new()
+		_instance_note.title = "More than one game"
+		_instance_note.dialog_text = "Each instance uses its own GPU memory, threads and disk cache."
+		add_child(_instance_note)
+		_instance_note.confirmed.connect(_play_after_note)
 	_manager.bind(_model)
 	# Transcript playback is always offline; real manager runs use the asynchronous title adapter.
 	if not arguments.has("--eawr-mods-replay"):
@@ -62,12 +102,23 @@ func _process(delta: float) -> void:
 	if _launcher != null and _model != null and _launch_poll_time >= 1.0:
 		_launch_poll_time = 0.0
 		_launcher.poll()
+		if _presence != null:
+			_presence_ok = _presence.beat()
+		if _instances != null:
+			for id: Variant in _instances.pending.keys():
+				if not OS.is_process_running(int(str(id))):
+					_instances.pending.erase(id)
+			_instances.primary_pending = not _launcher.pending_profile.is_empty()
+			_instances.scan(_model.service_locks, _model.unreadable_instances)
+			_model.changed.emit()
 		_lock_poll_count += 1
 		if _lock_poll_count >= LOCK_POLL_SECONDS and not _model.busy:
 			_lock_poll_count = 0
 			_model.refresh_locks()
-		var locked: String = _launcher.locked_profile()
-		var can_clear: bool = not _launcher.running_profile.is_empty()
+		var locked: String = _launcher.pending_profile
+		var can_clear: bool = false
+		if _instances != null and not _launcher.running_profile.is_empty():
+			can_clear = not _instances.has_row(1) and _instances.locks_verified()
 		if _model.game_profile != locked or _model.can_clear_game_state != can_clear:
 			_model.game_profile = locked
 			_model.can_clear_game_state = can_clear
@@ -85,6 +136,8 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	if _presence != null:
+		_presence.release()
 	_client.shutdown()
 
 
@@ -130,7 +183,7 @@ func _add_updates_panel() -> void:
 
 ## "" when the version may be switched now, else the reason.
 func _update_blocker() -> String:
-	if _launcher != null and not _launcher.locked_profile().is_empty():
+	if _launcher != null and (not _launcher.pending_profile.is_empty() or (_instances != null and _instances.count() > 0)):
 		return "Close the game before installing the update."
 	return ""
 
@@ -160,16 +213,53 @@ func _restart_into(version: String) -> void:
 func _play(profile: Dictionary, game_root: String) -> void:
 	if _model.refuse_download():
 		return
+	if _instances != null and (_instances.count() > 0 or not _presence_ok or _presence.other_live()):
+		if _instances.count() > 0 and not _model.names.instance_note_seen():
+			_queued_profile = profile
+			_queued_root = game_root
+			_instance_note.popup_centered()
+			return
+		_play_extra(profile, game_root)
+		return
 	if not _launcher.play(profile, game_root):
 		_model.show_error(_launcher.error_message)
 		return
 	_model.names.remember_launched_profile(str(profile.get("id", "")))
 	if not _launcher.should_quit:
+		if _instances != null:
+			_instances.primary_pending = true
 		_model.game_profile = _launcher.locked_profile()
 		_model.changed.emit()
 	else:
 		_client.shutdown()
 		get_tree().quit(0)
+
+
+func _play_after_note() -> void:
+	if not _model.names.mark_instance_note_seen():
+		_model.show_error("Could not remember the instance notice.")
+		return
+	_play_extra(_queued_profile, _queued_root)
+	_queued_profile = {}
+	_queued_root = ""
+
+
+func _play_extra(profile: Dictionary, game_root: String) -> void:
+	if _instances.count() >= _model.names.max_instances():
+		_model.show_error("The instance limit has been reached.")
+		return
+	var pid: int = _launcher.play_instance(str(profile.get("id", "")), _instances.root, game_root)
+	if pid <= 0:
+		_model.show_error(_launcher.error_message)
+		return
+	_instances.pending[pid] = {"profile": str(profile.get("id", ""))}
+	_model.names.remember_launched_profile(str(profile.get("id", "")))
+	_model.changed.emit()
+
+
+func _clean_instances() -> void:
+	var count: int = InstanceCleanup.clean(_instances.root)
+	_model.show_error("Cleaned %d stopped instance folder(s)." % count)
 
 
 func _clear_stale_state() -> void:

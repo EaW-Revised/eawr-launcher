@@ -16,9 +16,11 @@ anything failed. Works with the Windows console binary and the Linux binary alik
 from __future__ import annotations
 
 import argparse
+import ctypes
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -51,14 +53,43 @@ class Results:
 
 def run_godot(godot: str, project: Path, arguments: list[str]) -> tuple[int, str]:
     command = [godot, "--headless", "--path", str(project), *arguments]
+    job = None
+    process = None
     try:
-        completed = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                   timeout=TIMEOUT_SECONDS, env=dict(os.environ, NO_COLOR="1"))
-    except subprocess.TimeoutExpired:
-        return -1, f"timed out after {TIMEOUT_SECONDS} s"
-    except OSError as error:
-        return -1, f"could not start Godot: {error}"
-    return completed.returncode, completed.stdout + completed.stderr
+        if os.name == "nt":
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+            kernel.CreateJobObjectW.restype = ctypes.c_void_p
+            kernel.AssignProcessToJobObject.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            kernel.TerminateJobObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+            kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+            job = kernel.CreateJobObjectW(None, None)
+            if not job:
+                raise ctypes.WinError(ctypes.get_last_error())
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                   encoding="utf-8", errors="replace", env=dict(os.environ, NO_COLOR="1"),
+                                   start_new_session=os.name != "nt")
+        if job and not kernel.AssignProcessToJobObject(job, int(process._handle)):
+            process.kill()
+            process.communicate(timeout=10)
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            output, _ = process.communicate(timeout=TIMEOUT_SECONDS)
+            return process.returncode, output
+        except subprocess.TimeoutExpired:
+            if job:
+                if not kernel.TerminateJobObject(job, 1):
+                    raise ctypes.WinError(ctypes.get_last_error())
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
+            process.communicate(timeout=10)
+            return -1, f"timed out after {TIMEOUT_SECONDS} s (process tree terminated)"
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return -1, f"could not start or stop Godot: {error}"
+    finally:
+        if job:
+            kernel.CloseHandle(job)
+
 
 
 def script_errors(output: str) -> list[str]:

@@ -114,3 +114,15 @@ func _write_action(path: String, profile_id: String) -> bool:
 		return false
 	should_quit = not stay_open
 	return true
+
+
+func play_instance(profile_id: String, user_data: String, game_root: String) -> int:
+	var service: String = str(options.get("--eawr-mods-service", ""))
+	if service.is_empty() or user_data.is_empty():
+		error_message = "Cannot locate EAWR to start another instance."
+		return -1
+	var executable: String = service.get_base_dir().path_join("EAWR.exe")
+	var pid: int = OS.create_process(executable, PackedStringArray(["--instance", "auto", "--profile", profile_id, "--user-data", user_data, "--game-root", game_root]), false)
+	if pid <= 0:
+		error_message = "The additional game instance could not be started."
+	return pid

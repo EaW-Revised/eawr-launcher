@@ -164,6 +164,8 @@ func render() -> void:
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Skip").disabled = model.busy
 	_button("Play").disabled = not model.can_request_play() or _order.dirty
+	_button("Play").text = "Play another instance" if model.instances != null and model.instances.count() > 0 else "PLAY"
+	_button("Play").tooltip_text = "Instance limit reached." if model.instances != null and model.instances.count() >= model.names.max_instances() else ""
 	_button("SaveLaunch").disabled = model.busy or model.selected_locked() or model.selected.is_empty() or _order.dirty
 	_mode.disabled = model.busy or model.selected_locked() or model.selected.is_empty()
 	_render.disabled = _mode.disabled
@@ -325,6 +327,8 @@ func _focus_order() -> void:
 				controls.append(spin.get_line_edit())
 			else:
 				controls.append(control)
+	var clean: Control = get_node_or_null("RunningPanel/CleanInstances") as Control
+	if clean != null and clean.is_visible_in_tree(): controls.append(clean)
 	for index: int in controls.size():
 		var before: NodePath = controls[index].get_path_to(controls[(index - 1 + controls.size()) % controls.size()])
 		var after: NodePath = controls[index].get_path_to(controls[(index + 1) % controls.size()])
@@ -336,7 +340,6 @@ func _focus_order() -> void:
 		controls[index].focus_neighbor_right = after
 	if not controls.is_empty() and controls[0].get_viewport().gui_get_focus_owner() == null:
 		controls[0].grab_focus()
-
 
 func _button(node_name: String) -> Button:
 	return get_node("%" + node_name) as Button
