@@ -1,0 +1,117 @@
+extends TestCase
+
+func test_state_requires_later_lock_request_before_stale() -> void:
+	var root: String = "user://instance-state-test"
+	var directory: String = root.path_join("instances/2/launcher")
+	DirAccess.make_dir_recursive_absolute(directory)
+	var path: String = directory.path_join("game-running.json")
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"profile": "alpha", "pid": 123}))
+	file.close()
+	var state: InstanceState = InstanceState.new(root)
+	state.locks_requested()
+	state.scan({}, [])
+	state.locks_received()
+	state.scan({}, [])
+	check_equal(state.rows.size(), 1, "earlier request cannot prove the file stale")
+	state.locks_requested()
+	state.locks_received()
+	state.scan({}, [2])
+	check_equal(state.rows.size(), 1, "unreadable is not stale")
+	state.scan({"alpha": [2]}, [])
+	check_equal(state.rows.size(), 1, "live lock retained")
+	check_equal(state.rows[0].get("verified"), true, "live row verified")
+	state.scan({}, [])
+	check_equal(state.rows.size(), 0, "later lock response proves stale")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(directory)
+	DirAccess.remove_absolute(directory.get_base_dir())
+	DirAccess.remove_absolute(directory.get_base_dir().get_base_dir())
+	DirAccess.remove_absolute(root)
+
+func test_pending_counts_toward_cap() -> void:
+	var root: String = "user://instance-slots-test"
+	var directory: String = root.path_join("instances/2")
+	DirAccess.make_dir_recursive_absolute(directory)
+	var claim: FileAccess = FileAccess.open(directory.path_join(".claim"), FileAccess.WRITE)
+	claim.store_string("test")
+	claim.close()
+	var state: InstanceState = InstanceState.new(root)
+	state.pending[3] = {"profile": "alpha"}
+	check(state.profile_pending("alpha"), "pending profile locked")
+	check_equal(state.count(), 1, "pending counts towards limit")
+	DirAccess.remove_absolute(directory.path_join(".claim"))
+	DirAccess.remove_absolute(directory)
+	DirAccess.remove_absolute(directory.get_base_dir())
+	DirAccess.remove_absolute(root)
+
+func test_presence_and_cleanup() -> void:
+	var root: String = "user://instance-presence-test"
+	var first: ManagerPresence = ManagerPresence.new(root)
+	var second: ManagerPresence = ManagerPresence.new(root)
+	check(first.beat(), "first heartbeat")
+	check(second.beat(), "second heartbeat")
+	check(first.other_live(), "second window detected")
+	check(not first.other_live(int(Time.get_unix_time_from_system()) + 3601), "expired heartbeat is not live")
+	check(not FileAccess.file_exists(second.path), "expired heartbeat pruned")
+	second.release()
+	check(not first.other_live(), "closed window no longer present")
+	var folder: String = root.path_join("instances/2")
+	DirAccess.make_dir_recursive_absolute(folder.path_join("appdata"))
+	var claim: FileAccess = FileAccess.open(folder.path_join(".claim"), FileAccess.WRITE)
+	claim.store_string("claimed")
+	claim.close()
+	check_equal(InstanceCleanup.clean(root), 0, "claimed folder kept")
+	DirAccess.remove_absolute(folder.path_join(".claim"))
+	DirAccess.make_dir_recursive_absolute(folder.path_join("launcher"))
+	var state_path: String = folder.path_join("launcher/game-running.json")
+	var state: FileAccess = FileAccess.open(state_path, FileAccess.WRITE)
+	state.store_string("{}")
+	state.close()
+	check_equal(InstanceCleanup.clean(root), 0, "folder with state kept")
+	DirAccess.remove_absolute(state_path)
+	var log: FileAccess = FileAccess.open(folder.path_join("launcher/launcher.log"), FileAccess.WRITE)
+	log.store_string("old log")
+	log.close()
+	check_equal(InstanceCleanup.clean(root), 1, "stopped folder with only a log removed")
+	first.release()
+	DirAccess.remove_absolute(root.path_join("managers"))
+	DirAccess.remove_absolute(root.path_join("instances"))
+	DirAccess.remove_absolute(root)
+
+func test_unreadable_primary_requires_clear_before_primary_play() -> void:
+	var root: String = "user://instance-primary-test"
+	var directory: String = root.path_join("launcher")
+	DirAccess.make_dir_recursive_absolute(directory)
+	var path: String = directory.path_join("game-running.json")
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.close()
+	var state: InstanceState = InstanceState.new(root)
+	state.scan({}, [1])
+	check(state.primary_uncertain(), "unreadable primary requires a decision")
+	check_equal(state.count(), 0, "unreadable primary does not imply another game")
+	var client: ModsServiceClient = ModsServiceClient.new()
+	client.state = ModsServiceClient.State.READY
+	var model: ManagerModel = ManagerModel.new(client)
+	model.instances = state
+	model.loaded = true
+	model.game = {"root": "synthetic"}
+	model.selected = {"id": "fixture"}
+	model.selected_status = "ok"
+	model.selected_launchable = true
+	model.unreadable_instances = [1]
+	check(not model.can_request_play(), "Play stays blocked while state is ambiguous")
+	var next_action: String = directory.path_join("next-action.json")
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": next_action, "--eawr-launch-loop-stay-open": path})
+	launcher.poll()
+	check(launcher.owns_state(path), "manager may clear its own primary state")
+	check(not launcher.owns_state(root.path_join("instances/2/launcher/game-running.json")), "manager cannot clear another instance state")
+	check(launcher.clear_stale_state(), "user can clear the ambiguous state")
+	state.scan({}, [])
+	model.unreadable_instances.clear()
+	check(model.can_request_play(), "Play enabled after clear")
+	check(launcher.play({"id": "fixture"}, "synthetic"), "primary handoff succeeds")
+	check(FileAccess.file_exists(next_action), "primary action written")
+	DirAccess.remove_absolute(next_action)
+	DirAccess.remove_absolute(directory)
+	DirAccess.remove_absolute(root)

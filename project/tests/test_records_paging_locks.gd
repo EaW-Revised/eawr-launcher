@@ -176,3 +176,29 @@ func test_empty_lock_instances_is_not_locked() -> void:
 	manager.service_locks = {"fixture": [1]}
 	check(manager.selected_locked(), "one instance locks")
 	_finish_files()
+
+func test_locked_profile_can_play_without_saving() -> void:
+	_open_files(12)
+	manager.service_locks = {"fixture": [1]}
+	manager.instances = InstanceState.new("user://no-instance-files")
+	manager.instances.rows = [{"id": 1, "verified": true}]
+	manager.selected_status = "ok"
+	manager.selected_launchable = true
+	manager.loaded = true
+	manager.game = {"root": "synthetic"}
+	var played: Array[Dictionary] = []
+	manager.play_requested.connect(func(profile: Dictionary, _root: String) -> void: played.append(profile))
+	var settings_path: String = "user://test-multi-instance-settings.json"
+	DirAccess.remove_absolute(settings_path)
+	manager.names = LayerNames.new(settings_path)
+	manager.names.set_check_mods_before_playing(false)
+	var before: int = transport.sent.size()
+	manager.save_launch("front-end", "safe", 60, true)
+	check_equal(played.size(), 1, "locked profile may play again")
+	check_equal(transport.sent.size(), before, "no save is sent for locked profile")
+	manager.instances.pending[2] = {"pid": 2, "profile": "another"}
+	manager.instances.pending[3] = {"pid": 3, "profile": "another"}
+	manager.instances.pending[4] = {"pid": 4, "profile": "another"}
+	check(not manager.can_request_play(), "cap blocks another launch")
+	DirAccess.remove_absolute(settings_path)
+	_finish_files()

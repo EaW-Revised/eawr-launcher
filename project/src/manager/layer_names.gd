@@ -20,6 +20,21 @@ func _init(settings_path: String = SETTINGS_PATH, known_path: String = KNOWN_CHA
 	_load_renames()
 
 
+func max_instances() -> int:
+	var value: String = str(_document().get("max_instances", 4))
+	return clampi(int(value), 1, 8) if value.is_valid_int() else 4
+
+
+func instance_note_seen() -> bool:
+	return _document().get("instance_note_seen", false) == true
+
+
+func mark_instance_note_seen() -> bool:
+	var document: Dictionary = _document()
+	document["instance_note_seen"] = true
+	return _write_document(document)
+
+
 func last_launched_profile() -> String:
 	var value: Variant = _document().get("last_launched_profile")
 	return value if value is String else ""

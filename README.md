@@ -328,3 +328,16 @@ Service protocol 1.11 and 1.12 client work.
 - **Refresh** (1.13): the Records tab Refresh button sends `fresh: true` on `records.index` so the service re-fingerprints the chain instead of reusing its 2 s window. Ordinary loading and paging never send it, and services older than 1.13 are not sent it.
 - **Starter profiles**: no new code. First run and the New dialog already offer one profile per playable item the service discovers (Fries/FFT, Remake, RaW and any other installed mod, named through `known-chains.json`) plus Unmodded FoC; a second hard-coded preset list would duplicate discovery and go stale.
 - Tests: `test_records_paging_locks.gd`, with `profile_locks.jsonl` copied unchanged from the game repo's `tests/mods_service/transcripts`. The slice sequence is synthetic (the game repo has no recorded truncated session yet).
+
+## 0.1.22
+
+The Running panel shows game instances and their profiles. Play another instance uses the next available
+instance; the default limit is four, configurable through `max_instances` in `launcher-settings.json` (1-8).
+Profiles in use are read-only but can be played again. A second manager window can launch games; when another
+window is present the first game from that window can start as instance 2 instead of instance 1. Close games
+in their own windows. Clean instance folders removes stopped folders only when no claim or launcher state file
+remains; settings, logs, replays and caches in removed folders are lost, while shared saves and fonts remain.
+
+Manager presence uses a short heartbeat. Opening two windows and immediately pressing Play within the heartbeat
+interval can still race the primary handoff. Cleanup checks for claims and state before deletion; an externally
+started EAWR process can race that check. Avoid starting games while cleaning instance folders.

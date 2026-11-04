@@ -25,6 +25,10 @@ var layer_rows: Array[Dictionary] = []
 var banner: String = ""
 var game_profile: String = ""
 var can_clear_game_state: bool = false
+var state_warning: String = ""
+var instances: InstanceState = null
+signal locks_requested()
+signal locks_updated()
 
 ## Running game instances per profile id, from the service's `profile.locks` (protocol 1.12): id -> Array of instance numbers.
 var service_locks: Dictionary = {}
@@ -34,7 +38,7 @@ var unreadable_instances: Array[int] = []
 func selected_locked() -> bool:
 	var id: String = str(selected.get("id", ""))
 	var running: Array = service_locks.get(id, []) if service_locks.get(id) is Array else []
-	return (not game_profile.is_empty() and id == game_profile) or not running.is_empty()
+	return not unreadable_instances.is_empty() or (instances != null and instances.profile_pending(id)) or (not game_profile.is_empty() and id == game_profile) or not running.is_empty()
 
 ## "in use by instance 1" / "in use by instances 1, 3"; empty when the service reports no lock for the profile.
 func lock_note(id: String) -> String:
@@ -118,7 +122,8 @@ func can_request_play() -> bool:
 	return _play_available() and (selected_launchable or order_check.unchecked)
 
 func _play_available() -> bool:
-	return client.state == ModsServiceClient.State.READY and loaded and not busy and game_profile.is_empty() \
+	return client.state == ModsServiceClient.State.READY and loaded and not busy \
+		and ((instances == null and game_profile.is_empty()) or (instances != null and not instances.primary_uncertain() and instances.count() < names.max_instances())) \
 		and not selected.is_empty() and not game_root().is_empty() \
 		and selected_status == "ok" and download_note().is_empty() and not WorkshopCollectionProfile.incomplete(self)
 
@@ -149,6 +154,7 @@ func refuse_download() -> bool:
 	return true
 
 func apply_locks(result: Dictionary) -> void:
+	locks_updated.emit()
 	var locks: Dictionary = {}
 	for entry: Dictionary in rows(result.get("locked")):
 		locks[str(entry.get("profile", ""))] = entry.get("instances", [])
