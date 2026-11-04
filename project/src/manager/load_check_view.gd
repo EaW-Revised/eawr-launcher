@@ -44,7 +44,7 @@ func bind(state: ManagerModel) -> void:
 
 
 func render() -> void:
-	if model == null:
+	if model == null or not is_inside_tree():
 		return
 	if not model.download_note().is_empty() and _confirm.visible:
 		_confirm.hide()

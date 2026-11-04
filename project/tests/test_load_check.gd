@@ -2,6 +2,21 @@ extends LoadCheckTestCase
 ## Presentation regressions plus unchanged recorded protocol 1.3 sessions.
 
 
+func test_render_after_view_leaves_tree() -> void:
+	_open()
+	var model: ManagerModel = ManagerModel.new(client)
+	var scene: PackedScene = load("res://scenes/load_check.tscn")
+	var view: LoadCheckView = scene.instantiate() as LoadCheckView
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var parent: Node = tree.root.get_child(0)
+	parent.add_child(view)
+	view.bind(model)
+	parent.remove_child(view)
+	view.render()
+	view.free()
+	client.shutdown()
+
+
 func test_current_cache_skips_run_and_stale_cache_runs_before_play() -> void:
 	_open()
 	gate.select_profile("fixture")
