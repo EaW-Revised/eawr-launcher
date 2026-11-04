@@ -332,7 +332,7 @@ Service protocol 1.11 and 1.12 client work.
 ## 0.1.22
 
 The Running panel shows game instances and their profiles. Play another instance uses the next available
-instance; the default limit is four, configurable through `max_instances` in `launcher-settings.json` (1–8).
+instance; the default limit is four, configurable through `max_instances` in `launcher-settings.json` (1-8).
 Profiles in use are read-only but can be played again. A second manager window can launch games; when another
 window is present the first game from that window can start as instance 2 instead of instance 1. Close games
 in their own windows. Clean instance folders removes stopped folders only when no claim or launcher state file

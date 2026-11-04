@@ -52,13 +52,20 @@ func has_row(id: int) -> bool:
 			return true
 	return false
 
+func primary_uncertain() -> bool:
+	for row: Dictionary in rows:
+		if int(str(row.get("id", 0))) == 1 and row.get("verified", false) != true:
+			return true
+	return false
+
 func locks_verified() -> bool:
 	return _completed > 0
 
 func count() -> int:
 	var ids: Dictionary = {1: true} if primary_pending else {}
 	for row: Dictionary in rows:
-		ids[int(str(row["id"]))] = true
+		if int(str(row["id"])) != 1 or row.get("verified", false) == true:
+			ids[int(str(row["id"]))] = true
 	for pid: Variant in pending:
 		var represented: bool = false
 		for id: int in range(2, 9):

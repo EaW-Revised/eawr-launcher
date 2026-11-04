@@ -52,6 +52,8 @@ func test_presence_and_cleanup() -> void:
 	check(first.beat(), "first heartbeat")
 	check(second.beat(), "second heartbeat")
 	check(first.other_live(), "second window detected")
+	check(not first.other_live(int(Time.get_unix_time_from_system()) + 3601), "expired heartbeat is not live")
+	check(not FileAccess.file_exists(second.path), "expired heartbeat pruned")
 	second.release()
 	check(not first.other_live(), "closed window no longer present")
 	var folder: String = root.path_join("instances/2")
@@ -75,4 +77,41 @@ func test_presence_and_cleanup() -> void:
 	first.release()
 	DirAccess.remove_absolute(root.path_join("managers"))
 	DirAccess.remove_absolute(root.path_join("instances"))
+	DirAccess.remove_absolute(root)
+
+func test_unreadable_primary_requires_clear_before_primary_play() -> void:
+	var root: String = "user://instance-primary-test"
+	var directory: String = root.path_join("launcher")
+	DirAccess.make_dir_recursive_absolute(directory)
+	var path: String = directory.path_join("game-running.json")
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.close()
+	var state: InstanceState = InstanceState.new(root)
+	state.scan({}, [1])
+	check(state.primary_uncertain(), "unreadable primary requires a decision")
+	check_equal(state.count(), 0, "unreadable primary does not imply another game")
+	var client: ModsServiceClient = ModsServiceClient.new()
+	client.state = ModsServiceClient.State.READY
+	var model: ManagerModel = ManagerModel.new(client)
+	model.instances = state
+	model.loaded = true
+	model.game = {"root": "synthetic"}
+	model.selected = {"id": "fixture"}
+	model.selected_status = "ok"
+	model.selected_launchable = true
+	model.unreadable_instances = [1]
+	check(not model.can_request_play(), "Play stays blocked while state is ambiguous")
+	var next_action: String = directory.path_join("next-action.json")
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": next_action, "--eawr-launch-loop-stay-open": path})
+	launcher.poll()
+	check(launcher.owns_state(path), "manager may clear its own primary state")
+	check(not launcher.owns_state(root.path_join("instances/2/launcher/game-running.json")), "manager cannot clear another instance state")
+	check(launcher.clear_stale_state(), "user can clear the ambiguous state")
+	state.scan({}, [])
+	model.unreadable_instances.clear()
+	check(model.can_request_play(), "Play enabled after clear")
+	check(launcher.play({"id": "fixture"}, "synthetic"), "primary handoff succeeds")
+	check(FileAccess.file_exists(next_action), "primary action written")
+	DirAccess.remove_absolute(next_action)
+	DirAccess.remove_absolute(directory)
 	DirAccess.remove_absolute(root)

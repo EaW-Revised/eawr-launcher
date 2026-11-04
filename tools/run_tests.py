@@ -208,19 +208,35 @@ def main() -> int:
         print("run_tests: pass --godot or set EAWR_GODOT", file=sys.stderr)
         return 2
     os.environ["EAWR_GODOT"] = arguments.godot
-    os.environ["EAWR_TEST_PYTHON"] = sys.executable  # tests/test_pipe_process.gd runs tests/stub_service.py
-    results = Results()
-    if not arguments.filter:
-        python_tests(results)
-    gdscript_tests(arguments.godot, results, arguments.filter)
-    if not arguments.filter:
-        typing_gate(arguments.godot, results)
-        smoke_tests(arguments.godot, results)
-        update_integration.run_all(arguments.godot, PROJECT, run_godot, results)
-        update_integration.run_helper_tests(arguments.godot, PROJECT, run_godot, results)
-    summary = results.summary()
-    print("SUMMARY " + json.dumps(summary, sort_keys=True))
-    return 0 if summary["failed"] == 0 and summary["total"] > 0 else 1
+    os.environ["EAWR_TEST_PYTHON"] = sys.executable
+    previous_appdata = os.environ.get("APPDATA")
+    previous_xdg = os.environ.get("XDG_DATA_HOME")
+    try:
+        with tempfile.TemporaryDirectory(prefix="eawr-launcher-tests-") as test_data:
+            os.environ["APPDATA"] = test_data
+            os.environ["XDG_DATA_HOME"] = test_data
+            results = Results()
+            if not arguments.filter:
+                python_tests(results)
+            gdscript_tests(arguments.godot, results, arguments.filter)
+            if not arguments.filter:
+                typing_gate(arguments.godot, results)
+                smoke_tests(arguments.godot, results)
+                update_integration.run_all(arguments.godot, PROJECT, run_godot, results)
+                update_integration.run_helper_tests(arguments.godot, PROJECT, run_godot, results)
+            summary = results.summary()
+            print("SUMMARY " + json.dumps(summary, sort_keys=True))
+            return 0 if summary["failed"] == 0 and summary["total"] > 0 else 1
+    finally:
+        if previous_appdata is None:
+            os.environ.pop("APPDATA", None)
+        else:
+            os.environ["APPDATA"] = previous_appdata
+        if previous_xdg is None:
+            os.environ.pop("XDG_DATA_HOME", None)
+        else:
+            os.environ["XDG_DATA_HOME"] = previous_xdg
+
 
 
 if __name__ == "__main__":

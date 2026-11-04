@@ -6,6 +6,8 @@ extends RefCounted
 static func render(model: ManagerModel, banner: Label, unchecked: ConfirmationDialog, copy_button: Button, stale_button: Button) -> void:
 	var downloading: String = model.download_note()
 	banner.text = model.banner
+	if not model.state_warning.is_empty():
+		banner.text += ("\n" if not banner.text.is_empty() else "") + model.state_warning
 	if not model.game_profile.is_empty():
 		banner.text += ("\n" if not banner.text.is_empty() else "") + "Game starting or running: " + model.game_profile
 	if not downloading.is_empty():

@@ -25,6 +25,7 @@ var layer_rows: Array[Dictionary] = []
 var banner: String = ""
 var game_profile: String = ""
 var can_clear_game_state: bool = false
+var state_warning: String = ""
 var instances: InstanceState = null
 signal locks_requested()
 signal locks_updated()
@@ -122,7 +123,7 @@ func can_request_play() -> bool:
 
 func _play_available() -> bool:
 	return client.state == ModsServiceClient.State.READY and loaded and not busy \
-		and ((instances == null and game_profile.is_empty()) or (instances != null and instances.count() < names.max_instances())) \
+		and ((instances == null and game_profile.is_empty()) or (instances != null and not instances.primary_uncertain() and instances.count() < names.max_instances())) \
 		and not selected.is_empty() and not game_root().is_empty() \
 		and selected_status == "ok" and download_note().is_empty() and not WorkshopCollectionProfile.incomplete(self)
 

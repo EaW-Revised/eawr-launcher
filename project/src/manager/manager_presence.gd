@@ -18,13 +18,34 @@ func beat() -> bool:
 	file.close()
 	return DirAccess.rename_absolute(temporary, path) == OK
 
-func other_live() -> bool:
-	var now: int = int(Time.get_unix_time_from_system())
+func other_live(now: int = -1) -> bool:
+	if now < 0:
+		now = int(Time.get_unix_time_from_system())
+	var live: bool = false
+	if not DirAccess.dir_exists_absolute(directory):
+		return false
 	for name: String in DirAccess.get_files_at(directory):
 		var candidate: String = directory.path_join(name)
-		if candidate != path and name.ends_with(".claim") and now - int(FileAccess.get_modified_time(candidate)) <= 10:
-			return true
-	return false
+		if candidate == path or not _is_claim_name(name):
+			continue
+		var modified: int = int(FileAccess.get_modified_time(candidate))
+		var age: int = now - modified
+		if age > 3600 and modified == int(FileAccess.get_modified_time(candidate)):
+			DirAccess.remove_absolute(candidate)
+		elif age <= 10:
+			live = true
+	return live
+
+static func _is_claim_name(name: String) -> bool:
+	if not name.ends_with(".claim"):
+		return false
+	var id: String = name.trim_suffix(".claim")
+	if id.length() != 32:
+		return false
+	for character: String in id:
+		if not character in "0123456789abcdef":
+			return false
+	return true
 
 func release() -> void:
 	DirAccess.remove_absolute(path)

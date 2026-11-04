@@ -181,7 +181,7 @@ func test_locked_profile_can_play_without_saving() -> void:
 	_open_files(12)
 	manager.service_locks = {"fixture": [1]}
 	manager.instances = InstanceState.new("user://no-instance-files")
-	manager.instances.rows = [{"id": 1}]
+	manager.instances.rows = [{"id": 1, "verified": true}]
 	manager.selected_status = "ok"
 	manager.selected_launchable = true
 	manager.loaded = true

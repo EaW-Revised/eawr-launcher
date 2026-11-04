@@ -25,6 +25,7 @@ var _instance_note: AcceptDialog = null
 var _presence: ManagerPresence = null
 var _presence_ok: bool = false
 var _cleanup_dialog: ConfirmationDialog = null
+var _stale_dialog: ConfirmationDialog = null
 var _queued_profile: Dictionary = {}
 var _queued_root: String = ""
 
@@ -43,7 +44,8 @@ func _ready() -> void:
 	var user_data: String = str(arguments.get("--user-data", ""))
 	if user_data.is_empty() and not action.is_empty():
 		user_data = action.get_base_dir().get_base_dir()
-		if user_data.get_base_dir().get_file() == "instances":
+		var instance_name: String = user_data.get_file()
+		if user_data.get_base_dir().get_file() == "instances" and instance_name.is_valid_int() and int(instance_name) >= 2 and int(instance_name) <= 8:
 			user_data = user_data.get_base_dir().get_base_dir()
 	if not user_data.is_empty():
 		arguments["--user-data"] = user_data
@@ -79,7 +81,12 @@ func _ready() -> void:
 		workshop.bind(_model, _manager)
 	_add_updates_panel()
 	_model.play_requested.connect(_play)
-	_model.clear_stale_requested.connect(_clear_stale_state)
+	_stale_dialog = ConfirmationDialog.new()
+	_stale_dialog.title = "Clear instance 1 state"
+	_stale_dialog.dialog_text = "Only continue if the instance 1 game is closed. Remove its launcher/game-running.json?"
+	add_child(_stale_dialog)
+	_stale_dialog.confirmed.connect(_clear_stale_state)
+	_model.clear_stale_requested.connect(func() -> void: _stale_dialog.popup_centered())
 	_quit_after_frames = int(str(arguments.get("--quit-after-frames", "-1")))
 	_client.state_changed.connect(_on_state_changed)
 	var replay_path: String = str(arguments.get("--eawr-mods-replay", ""))
@@ -117,11 +124,16 @@ func _process(delta: float) -> void:
 			_model.refresh_locks()
 		var locked: String = _launcher.pending_profile
 		var can_clear: bool = false
-		if _instances != null and not _launcher.running_profile.is_empty():
-			can_clear = not _instances.has_row(1) and _instances.locks_verified()
-		if _model.game_profile != locked or _model.can_clear_game_state != can_clear:
+		var warning: String = ""
+		if _instances != null and FileAccess.file_exists(_instances.state_path(1)) and _launcher.pending_profile.is_empty():
+			var unverified: bool = _instances.primary_uncertain() or (not _instances.has_row(1) and _instances.locks_verified())
+			can_clear = unverified and _launcher.owns_state(_instances.state_path(1))
+			if unverified:
+				warning = "Instance 1 state is not verified (launcher/game-running.json). If its game is closed, clear its stale state in its manager before Play."
+		if _model.game_profile != locked or _model.can_clear_game_state != can_clear or _model.state_warning != warning:
 			_model.game_profile = locked
 			_model.can_clear_game_state = can_clear
+			_model.state_warning = warning
 			_model.changed.emit()
 		if not _launcher.error_message.is_empty():
 			_model.show_error(_launcher.error_message)
@@ -213,7 +225,15 @@ func _restart_into(version: String) -> void:
 func _play(profile: Dictionary, game_root: String) -> void:
 	if _model.refuse_download():
 		return
-	if _instances != null and (_instances.count() > 0 or not _presence_ok or _presence.other_live()):
+	if _instances != null:
+		_instances.scan(_model.service_locks, _model.unreadable_instances)
+		if _instances.primary_uncertain():
+			_model.show_error("Instance 1 state is not verified. If its game is closed, clear the stale state before Play.")
+			return
+		if not _presence_ok and not _presence.other_live():
+			_model.show_error("Could not publish this manager window's presence. Try again before playing.")
+			return
+	if _instances != null and (_instances.count() > 0 or _presence.other_live()):
 		if _instances.count() > 0 and not _model.names.instance_note_seen():
 			_queued_profile = profile
 			_queued_root = game_root
@@ -263,12 +283,22 @@ func _clean_instances() -> void:
 
 
 func _clear_stale_state() -> void:
+	if _instances != null:
+		_instances.scan(_model.service_locks, _model.unreadable_instances)
+		if not _launcher.owns_state(_instances.state_path(1)) or not _launcher.pending_profile.is_empty() or (_instances.has_row(1) and not _instances.primary_uncertain()):
+			_model.show_error("Instance 1 is running or belongs to another manager; its state was not cleared.")
+			return
 	if not _launcher.clear_stale_state():
 		_model.show_error(_launcher.error_message)
 		_launcher.error_message = ""
 	else:
 		_model.game_profile = ""
 		_model.can_clear_game_state = false
+		_model.state_warning = ""
+		if _instances != null:
+			_model.unreadable_instances.erase(1)
+			_instances.scan(_model.service_locks, _model.unreadable_instances)
+			_model.refresh_locks()
 		_model.changed.emit()
 
 
