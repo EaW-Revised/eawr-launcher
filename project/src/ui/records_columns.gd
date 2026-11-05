@@ -26,6 +26,7 @@ static func attach(target: Tree, store: LayerNames, id: String) -> RecordsColumn
 	if saved is Dictionary:
 		result.manual = saved
 	target.gui_input.connect(result._input)
+	target.mouse_exited.connect(result._mouse_exited)
 	return result
 
 
@@ -64,31 +65,44 @@ func fit(column_titles: PackedStringArray) -> void:
 		tree.set_column_custom_minimum_width(column, widths[column])
 
 
+func _edge_at(position: Vector2) -> int:
+	if position.y < 0 or position.y > tree.get_theme_font_size("title_button_font_size") + 16:
+		return -1
+	var edge: float = 0.0
+	for node: Node in tree.get_children(true):
+		if node is HScrollBar:
+			edge = -(node as HScrollBar).value
+	for column: int in titles.size():
+		edge += tree.get_column_width(column)
+		if absf(position.x - edge) <= 5.0:
+			return column
+	return -1
+
+
+func _mouse_exited() -> void:
+	if dragging < 0:
+		tree.mouse_default_cursor_shape = Control.CURSOR_ARROW
+
+
 func _input(event: InputEvent) -> void:
 	var button: InputEventMouseButton = event as InputEventMouseButton
 	if button != null and button.button_index == MOUSE_BUTTON_LEFT:
 		if button.pressed:
-			if button.position.y > tree.get_theme_font_size("title_button_font_size") + 16:
-				return
-			var edge: float = 0.0
-			for node: Node in tree.get_children(true):
-				if node is HScrollBar:
-					edge = -(node as HScrollBar).value
-			for column: int in titles.size():
-				edge += tree.get_column_width(column)
-				if absf(button.position.x - edge) <= 5.0:
-					dragging = column
-					drag_start = button.position.x
-					width_start = tree.get_column_width(column)
-					tree.accept_event()
-					break
+			dragging = _edge_at(button.position)
+			if dragging >= 0:
+				drag_start = button.position.x
+				width_start = tree.get_column_width(dragging)
+				tree.accept_event()
 		elif dragging >= 0:
 			manual[titles[dragging]] = tree.get_column_width(dragging)
 			if settings != null:
 				settings.set_ui_value(key, manual)
 			dragging = -1
+			tree.mouse_default_cursor_shape = Control.CURSOR_HSIZE if _edge_at(button.position) >= 0 else Control.CURSOR_ARROW
 			tree.accept_event()
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
-	if motion != null and dragging >= 0:
-		tree.set_column_custom_minimum_width(dragging, clampi(width_start + int(motion.position.x - drag_start), MIN_WIDTH, 4000))
-		tree.accept_event()
+	if motion != null:
+		tree.mouse_default_cursor_shape = Control.CURSOR_HSIZE if dragging >= 0 or _edge_at(motion.position) >= 0 else Control.CURSOR_ARROW
+		if dragging >= 0:
+			tree.set_column_custom_minimum_width(dragging, clampi(width_start + int(motion.position.x - drag_start), MIN_WIDTH, 4000))
+			tree.accept_event()

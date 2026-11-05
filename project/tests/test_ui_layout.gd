@@ -231,6 +231,17 @@ func test_records_columns_fit_and_drag_in_both_placements() -> void:
 			view.popout.window_parent = screen
 			view.popout.pop_out()
 		var helper: RecordsColumns = view._memory_tags
+		var hover: InputEventMouseMotion = InputEventMouseMotion.new()
+		hover.position = Vector2(tags.get_column_width(0), 5)
+		helper._input(hover)
+		check_equal(tags.mouse_default_cursor_shape, Control.CURSOR_HSIZE, "header edge shows resize cursor")
+		hover.position = Vector2(10, 50)
+		helper._input(hover)
+		check_equal(tags.mouse_default_cursor_shape, Control.CURSOR_ARROW, "leaving header edge restores cursor")
+		hover.position = Vector2(tags.get_column_width(0), 5)
+		helper._input(hover)
+		tags.mouse_exited.emit()
+		check_equal(tags.mouse_default_cursor_shape, Control.CURSOR_ARROW, "leaving tree restores cursor")
 		var press: InputEventMouseButton = InputEventMouseButton.new()
 		press.button_index = MOUSE_BUTTON_LEFT
 		press.pressed = true
