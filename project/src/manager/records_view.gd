@@ -39,8 +39,8 @@ const HOW_COLORS: Dictionary = {
 @onready var _problems_text: TextEdit = %ProblemsText
 @onready var _source: Label = %Source
 var popout: RecordsPopOut
-var _memory_objects: ColumnMemory
-var _memory_tags: ColumnMemory
+var _memory_objects: RecordsColumns
+var _memory_tags: RecordsColumns
 var _problems: Array[Dictionary] = []
 var _restoring: bool = false
 var _layer_items: Array[String] = []
@@ -70,7 +70,7 @@ func bind(state: ManagerModel) -> void:
 	var titles: PackedStringArray = PackedStringArray(["Object", "Type", "Category", "Defining layers"])
 	for i: int in 4:
 		_objects.set_column_title(i, titles[i])
-	_memory_objects = ColumnMemory.attach(_objects, manager.names, "records_objects", titles, 3, PackedInt32Array([150, 90, 100, 200]))
+	_memory_objects = RecordsColumns.attach(_objects, manager.names, "objects")
 	TreeCopy.attach(_objects)
 	TreeCopy.attach(_tags)
 	_objects.item_selected.connect(_selected)
@@ -142,6 +142,7 @@ func render() -> void:
 			_restoring = true
 			item.select(0)
 			_restoring = false
+	_memory_objects.fit(PackedStringArray(["Object", "Type", "Category", "Defining layers"]))
 	_render_problems()
 	_render_tags()
 
@@ -190,19 +191,15 @@ func _render_tags() -> void:
 	_tags.columns = table.width()
 	for i: int in table.width():
 		_tags.set_column_title(i, table.titles[i])
-	var defaults: PackedInt32Array = PackedInt32Array()
-	for i: int in table.width():
-		defaults.append(150 if i != table.width() - 1 else 130)
 	if _memory_tags == null:
-		_memory_tags = ColumnMemory.attach(_tags, manager.names, "records_tags", table.titles, mini(table.width() - 2, 1), defaults)
-	else:
-		_memory_tags.configure(table.titles, defaults)
+		_memory_tags = RecordsColumns.attach(_tags, manager.names, "tags")
 	var problem: Dictionary = RecordsModel.diagnostic_of(records.detail)
 	_source.text = ("Problem: %s - %s" % [str(problem.get("code", "")), str(problem.get("message", ""))]
 		if not problem.is_empty() else "Source XML: planned (source.get is not available yet)")
 	var root: TreeItem = _tags.create_item()
 	for row: Dictionary in table.rows:
 		_add_row(root, row, table, true)
+	_memory_tags.fit(table.titles)
 
 
 func _add_row(parent: TreeItem, row: Dictionary, table: RecordTable, top: bool) -> void:
@@ -211,7 +208,7 @@ func _add_row(parent: TreeItem, row: Dictionary, table: RecordTable, top: bool) 
 	for i: int in cells.size():
 		item.set_text(i, cells[i])
 		item.set_tooltip_text(i, cells[i])
-		item.set_autowrap_mode(i, TextServer.AUTOWRAP_WORD_SMART)
+		item.set_autowrap_mode(i, TextServer.AUTOWRAP_OFF)
 	var how: String = str(row.get("how", ""))
 	if how == "dropped":
 		for i: int in cells.size():
