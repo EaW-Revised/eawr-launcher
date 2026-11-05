@@ -206,3 +206,50 @@ func _entries(name: String) -> Array[Dictionary]:
 			var entry: Dictionary = parsed
 			entries.append(entry)
 	return entries
+
+func test_records_columns_fit_and_drag_in_both_placements() -> void:
+	_open_files()
+	client.hello_result = {"protocol": {"major": 1, "minor": 11}, "capabilities": CAPABILITIES}
+	var names: LayerNames = _settings()
+	manager.names = names
+	var screen: ManagerScreen = _files_screen()
+	var view: RecordsView = screen.get_node("%Records") as RecordsView
+	view.records.rows = [{"id": "A_moderately_long_object_identifier", "type": "SpaceUnit", "category": "unit", "layers": ["base"]},
+		{"id": "X".repeat(300), "type": "T", "category": "unit", "layers": []}]
+	view.records.detail = {"id": "A", "tags": [{"tag": "A_moderately_long_tag_name", "how": "own", "vanilla": [], "authored": [], "effective": []}]}
+	view.render()
+	var objects: Tree = view.get_node("%RecordObjects") as Tree
+	var tags: Tree = view.get_node("%RecordTags") as Tree
+	check_equal(objects.get_column_width(0), RecordsColumns.MAX_WIDTH, "object width capped")
+	var tag_width: int = tags.get_column_width(0)
+	var font: Font = tags.get_theme_font("font")
+	var needed: float = font.get_string_size("A_moderately_long_tag_name", HORIZONTAL_ALIGNMENT_LEFT, -1, tags.get_theme_font_size("font_size")).x
+	check(tag_width >= needed, "tag name fits")
+	check_equal(tags.get_root().get_first_child().get_autowrap_mode(0), TextServer.AUTOWRAP_OFF, "tag does not wrap")
+	for popped: bool in [false, true]:
+		if popped:
+			view.popout.window_parent = screen
+			view.popout.pop_out()
+		var helper: RecordsColumns = view._memory_tags
+		var press: InputEventMouseButton = InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = true
+		press.position = Vector2(tags.get_column_width(0), 5)
+		helper._input(press)
+		var move: InputEventMouseMotion = InputEventMouseMotion.new()
+		move.position = press.position + Vector2(55, 0)
+		helper._input(move)
+		var release: InputEventMouseButton = InputEventMouseButton.new()
+		release.button_index = MOUSE_BUTTON_LEFT
+		release.position = move.position
+		helper._input(release)
+		var resized: int = tags.get_column_width(0)
+		check(resized > tag_width, "drag changes width in each placement")
+		view.render()
+		check_equal(tags.get_column_width(0), resized, "manual width survives refresh")
+		tag_width = resized
+	if view.popout.is_popped():
+		view.popout.dock()
+	screen.free()
+	_drop(names)
+	_finish_files()
