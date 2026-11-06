@@ -68,6 +68,31 @@ func test_sole_provider_null_hash_and_identical_flag_display_verbatim() -> void:
 	_finish_files()
 
 
+func test_other_layers_precede_same_layer_copy_note() -> void:
+	_open_files()
+	_sync_files()
+	var result: Dictionary = _file_page()
+	var item: Dictionary = result["rows"][0]
+	var own: Dictionary = {"layer": "mods:Leaf", "origin": "archive", "source": "own.meg",
+		"size": 4, "sha256": "a".repeat(64), "role": "lose", "identical_to_winner": true}
+	var candidates: Array[Dictionary] = ManagerState.rows(item.get("candidates"))
+	candidates.insert(1, own)
+	item["candidates"] = candidates
+	_answer(_latest_id(), result)
+	var screen: ManagerScreen = _files_screen()
+	var view: FileConflictsView = screen.get_node("%Conflicts") as FileConflictsView
+	var table: Tree = view.get_node("%ConflictRows") as Tree
+	var row: TreeItem = table.get_root().get_first_child()
+	check_contains(row.get_text(2), "fixture.meg; 1 same-layer copy (see details)", "other layer before copy note")
+	check_contains(row.get_tooltip_text(2), "own.meg", "tooltip retains same-layer source")
+	row.select(0)
+	table.item_selected.emit()
+	check_contains((view.get_node("%ConflictDetails") as TextEdit).text, "own.meg", "details retain same-layer source")
+	check_equal(row.get_text(3), "no", "identical remains service result")
+	screen.free()
+	_finish_files()
+
+
 func test_disconnect_clears_rows_and_no_profile_has_no_request() -> void:
 	_open_files()
 	manager.selected = {}
