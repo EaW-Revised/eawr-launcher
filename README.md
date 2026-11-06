@@ -202,6 +202,8 @@ order and still goes through the service's order checks before Play.
 With a protocol 1.4 service advertising `files.page`, the Conflicts tab shows a page of paths, each winning
 provider and its losing providers, source kind and identical-copy flag. Select a row for the service's
 candidate sizes, roles and SHA-256 values; sole providers correctly show that no digest was calculated.
+Other layers appear first in the losing providers column; copies in the winner's own layer are summarized there
+and remain available in the tooltip and row details. The identical flag covers all candidates in the row.
 The launcher never opens mod files or computes winners, digests or conflict totals.
 
 Layer, winner/loser/either role, extension, path text, Only conflicts and Hide identical copies filters combine

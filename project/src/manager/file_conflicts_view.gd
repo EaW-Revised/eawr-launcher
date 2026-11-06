@@ -88,11 +88,20 @@ func render() -> void:
 			continue
 		row.set_text(1, _candidate_label(ManagerState.object(item.get("winner"))))
 		var losers: PackedStringArray = PackedStringArray()
+		var own_copies: PackedStringArray = PackedStringArray()
+		var winner_layer: String = str(ManagerState.object(item.get("winner")).get("layer", ""))
 		var candidates: Array[Dictionary] = ManagerState.rows(item.get("candidates"))
 		for candidate: Dictionary in candidates.slice(1):
-			losers.append(_candidate_label(candidate))
+			if not winner_layer.is_empty() and str(candidate.get("layer", "")) == winner_layer:
+				own_copies.append(_candidate_label(candidate))
+			else:
+				losers.append(_candidate_label(candidate))
+		var tooltip: PackedStringArray = losers.duplicate()
+		if not own_copies.is_empty():
+			losers.append("%d same-layer %s (see details)" % [own_copies.size(), "copy" if own_copies.size() == 1 else "copies"])
+			tooltip.append_array(own_copies)
 		row.set_text(2, "; ".join(losers))
-		row.set_tooltip_text(2, "\n".join(losers))
+		row.set_tooltip_text(2, "\n".join(tooltip))
 		row.set_text(3, "yes" if item.get("identical", false) == true else "no")
 
 
