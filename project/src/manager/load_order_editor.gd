@@ -21,6 +21,7 @@ var _available: Array[Dictionary] = []
 var _builtin_request: int = -1
 var _builtin_pending: bool = false
 var columns_memory: ColumnMemory
+var _rows_signature: Dictionary = {}
 
 @onready var _tree: LoadOrderTree = %Layers
 @onready var _add: OptionButton = %AddLayerChoice
@@ -82,7 +83,11 @@ func render() -> void:
 		_selected_keys.clear()
 	_rendering = true
 	_tree.locked = model.busy or model.selected_locked() or draft.is_empty()
-	rows_view.render(self)
+	var signature: Dictionary = _row_inputs()
+	var rebuild: bool = signature != _rows_signature
+	if rebuild:
+		_rows_signature = signature.duplicate(true)
+		rows_view.render(self)
 	_note.text = "Unsaved load order" if dirty else "Drag layers, Alt+Up/Down, or controller shoulders to reorder."
 	if WorkshopCollectionProfile.incomplete(model):
 		_note.text = "Collection draft has unavailable members. Install them in Steam and import again, or remove them before Play."
@@ -99,9 +104,30 @@ func render() -> void:
 	_label.editable = not _tree.locked
 	_button("AcceptOrderWarnings").visible = model.order_check.can_accept()
 	_button("AcceptOrderWarnings").disabled = model.busy or model.selected_locked()
-	extras.render()
+	if rebuild:
+		extras.render()
+	else:
+		for node_name: String in ["ImportModlist", "ExportModlist"]:
+			_button(node_name).disabled = _tree.locked
 	_rendering = false
 	_selection_changed()
+
+
+func _row_inputs() -> Dictionary:
+	var names: Dictionary = {}
+	for record: Dictionary in model.layer_rows + model.records + ManagerState.rows(draft.get("layers")):
+		var key: String = str(record.get("key", ""))
+		names[key] = model.names.display(key, str(record.get("name", "")))
+	var files: Dictionary = {}
+	if model.file_conflicts != null:
+		files = {"ready": model.file_conflicts.ready, "layers": model.file_conflicts.layers}
+	return {"draft": draft, "records": model.records, "rows": model.layer_rows,
+		"names": names, "locked": _tree.locked, "dirty": dirty,
+		"discovery": model.discovery_complete, "updates": model.workshop_updates,
+		"files": files, "game_profile": model.game_profile, "builtin_request": _builtin_request,
+		"builtin_pending": _builtin_pending, "hello": model.client.hello_result,
+		"warnings": model.order_check.warnings, "diagnostics": model.order_check.diagnostics,
+		"check_status": model.load_check.status()}
 
 
 func move_layer(source: int, destination: int) -> void:

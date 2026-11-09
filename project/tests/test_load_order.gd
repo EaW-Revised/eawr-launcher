@@ -2,6 +2,31 @@ extends OrderTestCase
 ## Recorded 1.2 discovery/check responses with synthetic profile presentation sequences.
 
 
+func test_add_selection_survives_repeated_and_unrelated_updates() -> void:
+	var model: ManagerModel = _open([], true)
+	model.records.append({"key": "mods:Third", "name": "Third", "kind": "manual"})
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var choice: OptionButton = screen.get_node("%AddLayerChoice") as OptionButton
+	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	choice.select(1)
+	var key: String = str(editor._available[choice.selected].get("key"))
+	var row: TreeItem = tree.get_root().get_first_child()
+	for unused: int in 5:
+		model.changed.emit()
+		check(tree.get_root().get_first_child() == row, "unchanged push retains tree")
+		check_equal(str(editor._available[choice.selected].get("key")), key, "unchanged push retains choice")
+	model.banner = "unrelated update"
+	model.changed.emit()
+	check(tree.get_root().get_first_child() == row, "unrelated update retains tree")
+	check_equal(str(editor._available[choice.selected].get("key")), key, "unrelated update retains choice")
+	model.records.push_front({"key": "mods:New", "name": "New", "kind": "manual"})
+	model.changed.emit()
+	check_equal(str(editor._available[choice.selected].get("key")), key, "changed choices retain identity")
+	screen.free()
+	_finish(model)
+
+
 func test_move_keys_controller_and_display_only_separators() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)

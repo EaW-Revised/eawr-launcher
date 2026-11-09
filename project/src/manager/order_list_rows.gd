@@ -87,13 +87,33 @@ func render(editor: LoadOrderEditor) -> void:
 	if not editor.dirty:
 		_file_flags(expansion, editor.model.file_conflicts, "expansion")
 		_file_flags(base, editor.model.file_conflicts, "base")
-	editor._add.clear()
-	editor._available.clear()
+	var available: Array[Dictionary] = []
+	var labels: PackedStringArray = PackedStringArray()
 	for record: Dictionary in editor.model.records:
 		var key: String = str(record.get("key", ""))
 		if not present.has(key) and str(record.get("kind", "")) != "builtin" and key != "builtin:revised":
-			editor._available.append(record)
-			editor._add.add_item(editor.model.names.display(key, str(ManagerState.object(by_key.get(key)).get("name", ""))))
+			available.append(record)
+			labels.append(editor.model.names.display(key, str(ManagerState.object(by_key.get(key)).get("name", ""))))
+	var old_labels: PackedStringArray = PackedStringArray()
+	for index: int in editor._add.item_count:
+		old_labels.append(editor._add.get_item_text(index))
+	var old_key: String = ""
+	if editor._add.selected >= 0 and editor._add.selected < editor._available.size():
+		old_key = str(editor._available[editor._add.selected].get("key", ""))
+	var old_keys: Array[String] = []
+	var new_keys: Array[String] = []
+	for record: Dictionary in editor._available:
+		old_keys.append(str(record.get("key", "")))
+	for record: Dictionary in available:
+		new_keys.append(str(record.get("key", "")))
+	editor._available = available
+	if old_keys != new_keys or old_labels != labels:
+		editor._add.clear()
+		for label: String in labels:
+			editor._add.add_item(label)
+		var selected: int = new_keys.find(old_key)
+		if selected >= 0:
+			editor._add.select(selected)
 
 
 static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -> void:
