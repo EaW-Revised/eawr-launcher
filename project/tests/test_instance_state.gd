@@ -1,5 +1,73 @@
 extends TestCase
 
+func test_instance_scan_notifies_only_on_change() -> void:
+	var main_script: GDScript = load("res://src/main.gd")
+	var main: Control = main_script.new()
+	var root: String = "user://instance-scan-notify-test"
+	DirAccess.make_dir_recursive_absolute(root.path_join("launcher"))
+	var instances: InstanceState = InstanceState.new(root)
+	var launcher: GameLauncher = GameLauncher.new({})
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	main.set("_instances", instances)
+	main.set("_launcher", launcher)
+	main.set("_model", model)
+	var notifications: Array[int] = [0]
+	model.changed.connect(func() -> void: notifications[0] += 1)
+	for unused: int in 5:
+		main.call("_scan_instances")
+	check_equal(notifications[0], 0, "unchanged scans do not notify")
+	var path: String = root.path_join("launcher/game-running.json")
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"profile": "alpha", "pid": 123}))
+	file.close()
+	main.call("_scan_instances")
+	check_equal(notifications[0], 1, "new instance notifies")
+	main.call("_scan_instances")
+	check_equal(notifications[0], 1, "unchanged instance does not notify again")
+	launcher.pending_profile = "alpha"
+	main.call("_scan_instances")
+	check_equal(notifications[0], 2, "primary pending change notifies")
+	DirAccess.remove_absolute(path)
+	main.call("_scan_instances")
+	check_equal(instances.rows.size(), 0, "stopped instance removed")
+	check_equal(notifications[0], 3, "stopped instance notifies")
+	instances.pending[-1] = {"profile": "alpha"}
+	main.call("_scan_instances")
+	check(instances.pending.is_empty(), "exited pending process removed")
+	check_equal(notifications[0], 4, "pending removal notifies")
+	DirAccess.remove_absolute(root.path_join("launcher"))
+	DirAccess.remove_absolute(root)
+	main.free()
+
+func test_running_panel_ticks_without_model_notification() -> void:
+	var main_script: GDScript = load("res://src/main.gd")
+	var main: Control = main_script.new()
+	var instances: InstanceState = InstanceState.new("user://panel-tick-test")
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	model.instances = instances
+	main.set("_instances", instances)
+	main.set("_launcher", GameLauncher.new({}))
+	main.set("_model", model)
+	var panel: RunningPanel = RunningPanel.new()
+	panel.bind(model)
+	panel.summary.text = "sentinel"
+	main.call("_scan_instances")
+	check_equal(panel.summary.text, "sentinel", "unchanged scan does not render panel")
+	panel._process(1.0)
+	check_equal(panel.summary.text, "sentinel", "empty panel does not refresh on tick")
+	instances.rows = [{"id": 1, "profile": "alpha", "pid": 123, "started": Time.get_unix_time_from_system() - 10.0, "verified": true}]
+	var notifications: Array[int] = [0]
+	model.changed.connect(func() -> void: notifications[0] += 1)
+	panel._process(1.0)
+	check_contains(panel.summary.text, "PID 123", "tick refreshes running uptime")
+	var earlier: String = panel.summary.text
+	instances.rows[0]["started"] = Time.get_unix_time_from_system() - 20.0
+	panel._process(1.0)
+	check(panel.summary.text != earlier, "next tick updates elapsed time")
+	check_equal(notifications[0], 0, "tick does not notify model subscribers")
+	panel.free()
+	main.free()
+
 func test_state_requires_later_lock_request_before_stale() -> void:
 	var root: String = "user://instance-state-test"
 	var directory: String = root.path_join("instances/2/launcher")
