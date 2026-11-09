@@ -1,5 +1,37 @@
 extends TestCase
 
+func test_instance_scan_notifies_only_on_change() -> void:
+	var main_script: GDScript = load("res://src/main.gd")
+	var main: Control = main_script.new()
+	var root: String = "user://instance-scan-notify-test"
+	DirAccess.make_dir_recursive_absolute(root.path_join("launcher"))
+	var instances: InstanceState = InstanceState.new(root)
+	var launcher: GameLauncher = GameLauncher.new({})
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	main.set("_instances", instances)
+	main.set("_launcher", launcher)
+	main.set("_model", model)
+	var notifications: Array[int] = [0]
+	model.changed.connect(func() -> void: notifications[0] += 1)
+	for unused: int in 5:
+		main.call("_scan_instances")
+	check_equal(notifications[0], 0, "unchanged scans do not notify")
+	var path: String = root.path_join("launcher/game-running.json")
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"profile": "alpha", "pid": 123}))
+	file.close()
+	main.call("_scan_instances")
+	check_equal(notifications[0], 1, "new instance notifies")
+	main.call("_scan_instances")
+	check_equal(notifications[0], 1, "unchanged instance does not notify again")
+	launcher.pending_profile = "alpha"
+	main.call("_scan_instances")
+	check_equal(notifications[0], 2, "primary pending change notifies")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(root.path_join("launcher"))
+	DirAccess.remove_absolute(root)
+	main.free()
+
 func test_state_requires_later_lock_request_before_stale() -> void:
 	var root: String = "user://instance-state-test"
 	var directory: String = root.path_join("instances/2/launcher")

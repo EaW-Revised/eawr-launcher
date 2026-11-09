@@ -27,6 +27,34 @@ func test_add_selection_survives_repeated_and_unrelated_updates() -> void:
 	_finish(model)
 
 
+func test_order_rows_refresh_for_actual_changes() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	var key: String = str(ManagerState.rows(editor.draft.get("layers"))[0].get("key"))
+	model.file_conflicts.ready = true
+	model.file_conflicts.layers = [{"key": key, "wins": 3}]
+	model.file_conflicts.changed.emit()
+	var row: TreeItem = tree.get_root().get_first_child()
+	check_contains(row.get_text(3), "+3", "conflict flags refresh")
+	model.rename_layer(key, "Renamed test layer")
+	row = tree.get_root().get_first_child()
+	check_equal(row.get_text(2), "Renamed test layer", "rename refreshes row")
+	row.set_checked(1, false)
+	editor._toggle_row(row)
+	row = tree.get_root().get_first_child()
+	check(not row.is_checked(1), "enable toggle refreshes row")
+	editor.add_layer(model.records[1])
+	check_equal(ManagerState.rows(editor.draft.get("layers")).size(), 2, "add refreshes layers")
+	check_equal(tree.get_root().get_child(1).get_metadata(0), 1, "added layer has a row")
+	editor.remove_selected()
+	check_equal(ManagerState.rows(editor.draft.get("layers")).size(), 1, "remove refreshes layers")
+	check(not tree.get_root().get_child(1).get_metadata(0) is int, "removed layer row is gone")
+	screen.free()
+	_finish(model)
+
+
 func test_move_keys_controller_and_display_only_separators() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)

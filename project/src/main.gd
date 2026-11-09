@@ -112,12 +112,7 @@ func _process(delta: float) -> void:
 		if _presence != null:
 			_presence_ok = _presence.beat()
 		if _instances != null:
-			for id: Variant in _instances.pending.keys():
-				if not OS.is_process_running(int(str(id))):
-					_instances.pending.erase(id)
-			_instances.primary_pending = not _launcher.pending_profile.is_empty()
-			_instances.scan(_model.service_locks, _model.unreadable_instances)
-			_model.changed.emit()
+			_scan_instances()
 		_lock_poll_count += 1
 		if _lock_poll_count >= LOCK_POLL_SECONDS and not _model.busy:
 			_lock_poll_count = 0
@@ -145,6 +140,17 @@ func _process(delta: float) -> void:
 	if _quit_after_frames >= 0 and _frames >= _quit_after_frames:
 		_client.shutdown()
 		get_tree().quit(0)
+
+
+func _scan_instances() -> void:
+	var before: Array = [_instances.rows.duplicate(true), _instances.pending.duplicate(true), _instances.primary_pending]
+	for id: Variant in _instances.pending.keys():
+		if not OS.is_process_running(int(str(id))):
+			_instances.pending.erase(id)
+	_instances.primary_pending = not _launcher.pending_profile.is_empty()
+	_instances.scan(_model.service_locks, _model.unreadable_instances)
+	if before != [_instances.rows, _instances.pending, _instances.primary_pending]:
+		_model.changed.emit()
 
 
 func _exit_tree() -> void:

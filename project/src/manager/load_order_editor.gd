@@ -30,7 +30,6 @@ var _rows_signature: Dictionary = {}
 @onready var _name_dialog: ConfirmationDialog = %LayerNameDialog
 @onready var _name_input: LineEdit = %LayerNameInput
 
-
 func bind(state: ManagerModel) -> void:
 	model = state
 	list_state = model.profile_lists.state
@@ -65,7 +64,6 @@ func bind(state: ManagerModel) -> void:
 	_name_dialog.register_text_enter(_name_input)
 	_button("OpenWorkshop").pressed.connect(func() -> void: open_workshop())
 	render()
-
 
 func render() -> void:
 	if model == null:
@@ -112,7 +110,6 @@ func render() -> void:
 	_rendering = false
 	_selection_changed()
 
-
 func _row_inputs() -> Dictionary:
 	var names: Dictionary = {}
 	for record: Dictionary in model.layer_rows + model.records + ManagerState.rows(draft.get("layers")):
@@ -129,7 +126,6 @@ func _row_inputs() -> Dictionary:
 		"warnings": model.order_check.warnings, "diagnostics": model.order_check.diagnostics,
 		"check_status": model.load_check.status()}
 
-
 func move_layer(source: int, destination: int) -> void:
 	var layers: Array[Dictionary] = ManagerModel.rows(draft.get("layers"))
 	if _tree.locked or source < 0 or source >= layers.size() or destination < 0 or destination >= layers.size() or source == destination:
@@ -145,7 +141,6 @@ func move_layer(source: int, destination: int) -> void:
 	_selected = destination
 	_edit()
 
-
 func step(direction: int) -> void:
 	var indices: PackedInt32Array = selected_indices()
 	if indices.size() <= 1:
@@ -155,7 +150,6 @@ func step(direction: int) -> void:
 	if boundary < 0 or boundary > ManagerModel.rows(draft.get("layers")).size():
 		return
 	move_selected(boundary)
-
 
 func add_layer(record: Dictionary) -> void:
 	if _tree.locked:
@@ -169,7 +163,6 @@ func add_layer(record: Dictionary) -> void:
 	_selected_keys.clear()
 	_selected = layers.size() - 1
 	_edit()
-
 
 func remove_selected() -> void:
 	var layers: Array[Dictionary] = ManagerModel.rows(draft.get("layers"))
@@ -282,7 +275,6 @@ func workshop_url() -> String:
 	return "steam://url/CommunityFilePage/" + id if not id.is_empty() else ""
 
 
-
 func open_workshop() -> void:
 	var url: String = workshop_url()
 	if not url.is_empty():
@@ -293,7 +285,6 @@ func open_workshop() -> void:
 
 func _info(key: String) -> Dictionary:
 	return ManagerState.object(rows_view.by_key.get(key))
-
 
 
 func _row(root: TreeItem, text: String, why: String, state: String) -> TreeItem:
@@ -342,7 +333,7 @@ func _toggle_enabled() -> void:
 
 
 func _toggle_row(row: TreeItem) -> void:
-	if not _tree.locked and row != null and row.get_metadata(0) == "builtin:revised":
+	if not _tree.locked and row != null and row.get_metadata(0) is String and row.get_metadata(0) == "builtin:revised":
 		if model.game_profile.is_empty() and _builtin_request < 0:
 			_builtin_pending = row.is_checked(1)
 			_builtin_request = model.client.request("settings.set_builtin_layer", {"key": "builtin:revised", "enabled": _builtin_pending})
