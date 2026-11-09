@@ -4,6 +4,7 @@ extends VBoxContainer
 
 var model: ManagerModel
 var summary: Label
+var _elapsed: float = 0.0
 
 func bind(state: ManagerModel) -> void:
 	model = state
@@ -15,6 +16,15 @@ func bind(state: ManagerModel) -> void:
 	add_child(summary)
 	model.changed.connect(render)
 	render()
+
+func _process(delta: float) -> void:
+	if model == null or model.instances == null or model.instances.rows.is_empty():
+		_elapsed = 0.0
+		return
+	_elapsed += delta
+	if _elapsed >= 1.0:
+		_elapsed = fmod(_elapsed, 1.0)
+		render()
 
 func render() -> void:
 	if model.instances == null or model.instances.rows.is_empty():
