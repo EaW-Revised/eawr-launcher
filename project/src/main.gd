@@ -28,6 +28,7 @@ var _cleanup_dialog: ConfirmationDialog = null
 var _stale_dialog: ConfirmationDialog = null
 var _queued_profile: Dictionary = {}
 var _queued_root: String = ""
+var _idle: IdleGovernor = IdleGovernor.new()
 
 @onready var _status_label: MiddleLabel = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
@@ -88,6 +89,8 @@ func _ready() -> void:
 	_stale_dialog.confirmed.connect(_clear_stale_state)
 	_model.clear_stale_requested.connect(func() -> void: _stale_dialog.popup_centered())
 	_quit_after_frames = int(str(arguments.get("--quit-after-frames", "-1")))
+	get_window().focus_entered.connect(_update_idle)
+	_update_idle()
 	_client.state_changed.connect(_on_state_changed)
 	var replay_path: String = str(arguments.get("--eawr-mods-replay", ""))
 	var service_path: String = str(arguments.get("--eawr-mods-service", ""))
@@ -117,6 +120,7 @@ func _process(delta: float) -> void:
 		if _lock_poll_count >= LOCK_POLL_SECONDS and not _model.busy:
 			_lock_poll_count = 0
 			_model.refresh_locks()
+		_update_idle()
 		var locked: String = _launcher.pending_profile
 		var can_clear: bool = false
 		var warning: String = ""
@@ -134,12 +138,28 @@ func _process(delta: float) -> void:
 			_model.show_error(_launcher.error_message)
 			_launcher.error_message = ""
 	if not _replaying and _model != null:
-		_model.workshop_watch.tick(delta, get_window().visible or get_window().has_focus())
+		# No Workshop polling while a game runs and nobody looks at this window; it resumes on focus.
+		var watching: bool = (get_window().visible or get_window().has_focus()) and not _idle.is_unattended()
+		_model.workshop_watch.tick(delta, watching)
 	PipeTransport.reap_exited()
 	_frames += 1
 	if _quit_after_frames >= 0 and _frames >= _quit_after_frames:
 		_client.shutdown()
 		get_tree().quit(0)
+
+
+## A game is starting or running (this window's own, or another instance).
+func _game_active() -> bool:
+	return _launcher != null and (not _launcher.locked_profile().is_empty() or (_instances != null and _instances.count() > 0))
+
+
+## Re-chooses the loop rate: slow while a game runs and this window is unfocused or minimized, else normal.
+func _update_idle() -> void:
+	var window: Window = get_window()
+	var minimized: bool = window.mode == Window.MODE_MINIMIZED
+	var next_mode: IdleGovernor.Mode = IdleGovernor.choose(window.has_focus(), minimized, _game_active())
+	if _idle.apply(next_mode):
+		print("eawr-mods: idle mode=%s" % ("unattended" if _idle.is_unattended() else "attended"))
 
 
 func _scan_instances() -> void:

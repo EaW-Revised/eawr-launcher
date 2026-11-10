@@ -182,8 +182,34 @@ def smoke(godot: str, results: Results, name: str, project: Path, user_arguments
     results.add("smoke::" + name, passed, errors[0] if errors else f"exit {code}, states {states}")
 
 
+def idle_smoke(godot: str, results: Results, transcript: str) -> None:
+    """The stay-open manager starts in low-processor mode (no render loop at full rate) while a game runs."""
+    work = Path(tempfile.mkdtemp(prefix="eawr-idle-"))
+    try:
+        launcher_folder = work / "launcher"
+        launcher_folder.mkdir()
+        arguments = ["--eawr-mods-replay", transcript, "--user-data", str(work),
+                     "--eawr-launch-loop", str(launcher_folder / "next-action.json"),
+                     "--eawr-launch-loop-stay-open", str(launcher_folder / "game-running.json")]
+        # Headless windows have no focus, so a running game must put the manager in unattended mode.
+        (launcher_folder / "game-running.json").write_text('{"profile":"idle-probe","pid":4}', encoding="utf-8")
+        code, output = run_godot(godot, PROJECT, ["--", "--quit-after-frames", "6", *arguments])
+        errors = script_errors(output)
+        passed = code == 0 and not errors and "eawr-mods: idle mode=unattended" in output
+        results.add("smoke::idle_with_running_game", passed, errors[0] if errors else f"exit {code}, no unattended line")
+        (launcher_folder / "game-running.json").unlink()
+        code, output = run_godot(godot, PROJECT, ["--", "--quit-after-frames", "6", *arguments])
+        errors = script_errors(output)
+        passed = (code == 0 and not errors and "eawr-mods: idle mode=attended" in output
+                  and "idle mode=unattended" not in output)
+        results.add("smoke::attended_without_game", passed, errors[0] if errors else f"exit {code}, wrong idle line")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def smoke_tests(godot: str, results: Results) -> None:
     transcript = str(PROJECT / "tests" / "transcripts" / "hello.jsonl")
+    idle_smoke(godot, results, transcript)
     smoke(godot, results, "no_service", PROJECT, [], "service not found")
     smoke(godot, results, "missing_service", PROJECT, ["--eawr-mods-service", str(PROJECT / "no-such.exe")], "error")
     smoke(godot, results, "hello_replay", PROJECT, ["--eawr-mods-replay", transcript], "ready")
