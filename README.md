@@ -351,3 +351,9 @@ remains; settings, logs, replays and caches in removed folders are lost, while s
 Manager presence uses a short heartbeat. Opening two windows and immediately pressing Play within the heartbeat
 interval can still race the primary handoff. Cleanup checks for claims and state before deletion; an externally
 started EAWR process can race that check. Avoid starting games while cleaning instance folders.
+
+## 0.1.24
+
+Version bump for the idle governor (#45): while a game runs unattended and the manager window is not focused or is
+minimized, the manager idles (see the idle paragraph above). No protocol change; the service protocol range is
+unchanged.
