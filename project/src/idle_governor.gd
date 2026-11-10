@@ -1,0 +1,77 @@
+class_name IdleGovernor
+extends RefCounted
+## Keeps the manager window quiet while a game runs and nobody is looking at it.
+##
+## EAWR keeps this launcher open next to the game (stay-open launch). Without a governor the window redraws and
+## polls at full frame rate for the whole session. While a game is active and the window is not focused (or is
+## minimized) the governor puts the main loop in low-processor mode with a long sleep: nothing is redrawn until
+## something changes and the per-second file polls still run. Focus, or the game exiting, returns the normal rate.
+## While a request to the mods service is open the loop keeps the normal rate, so answers (and the next request
+## of a chain) are read within one frame and a large paged answer cannot stall on a full pipe. Requests without a
+## deadline (`records.index`, `loadcheck.start`, timeout -1) stay open until answered or cancelled, and the unattended
+## saving does not hold meanwhile: the window then costs what an attended idle one does (about 1.6% of a core against
+## 0.6%). Measured on the preview-j1 kit: `records.index` was open 15 s, `loadcheck.start` for over 120 s.
+## It never touches the service connection or any request, only how often this process wakes up.
+##
+## "Game active" is file based: this window's pending launch, or the state file / instances EAWR published. A
+## state file left by a crashed game keeps an unfocused window slow until it is focused or the state is cleared.
+
+enum Mode { ATTENDED, UNATTENDED }
+
+## Loop sleep (microseconds) in low-processor mode while someone is using the window: about one 60 Hz frame.
+const ATTENDED_SLEEP_USEC: int = 16000
+## Loop sleep while a game runs, the window is unfocused or minimized, and no request is open: 4 wakeups per second.
+const UNATTENDED_SLEEP_USEC: int = 250000
+
+var mode: Mode = Mode.ATTENDED
+var _requests_open: bool = false
+## False until update() ran once; the first update always writes the engine settings.
+var _applied: bool = false
+
+
+## UNATTENDED only while a game is active and the window has no focus or is minimized.
+static func choose(window_focused: bool, window_minimized: bool, game_active: bool) -> Mode:
+	if game_active and (window_minimized or not window_focused):
+		return Mode.UNATTENDED
+	return Mode.ATTENDED
+
+
+static func sleep_usec(for_mode: Mode, requests_open: bool = false) -> int:
+	return UNATTENDED_SLEEP_USEC if for_mode == Mode.UNATTENDED and not requests_open else ATTENDED_SLEEP_USEC
+
+
+## Re-chooses the mode and writes the engine settings. Returns true when the mode changed (or on the first call).
+func update(window_focused: bool, window_minimized: bool, game_active: bool, requests_open: bool) -> bool:
+	var next_mode: Mode = choose(window_focused, window_minimized, game_active)
+	var changed: bool = not _applied or next_mode != mode
+	_applied = true
+	mode = next_mode
+	_requests_open = requests_open
+	_write()
+	return changed
+
+
+## Called at the end of every frame: a request opened or answered changes the sleep, not the mode.
+func note_requests(requests_open: bool) -> void:
+	if _applied and requests_open != _requests_open:
+		_requests_open = requests_open
+		_write()
+
+
+## The loop sleep in force now.
+func current_sleep_usec() -> int:
+	return sleep_usec(mode, _requests_open)
+
+
+func is_unattended() -> bool:
+	return mode == Mode.UNATTENDED
+
+
+## The Workshop change poll runs only while the window is visible or focused and a game is not running unattended.
+func workshop_watching(window_visible: bool, window_focused: bool) -> bool:
+	return (window_visible or window_focused) and not is_unattended()
+
+
+func _write() -> void:
+	OS.low_processor_usage_mode = true
+	OS.low_processor_usage_mode_sleep_usec = current_sleep_usec()

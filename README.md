@@ -49,6 +49,14 @@ The main scene takes these arguments (after `--`):
 <godot> --path project -- --eawr-mods-service <path to eawr_mods_service>
 ```
 
+While a game is starting or running (a stay-open launch, or any other instance) and this window is not
+focused or is minimized, the launcher idles (`src/idle_governor.gd`): the main loop runs in low-processor mode and
+wakes four times a second, nothing is redrawn unless something changes, and the Workshop change poll
+(`mods.changes`) stops. The per-second state-file polls, the lock poll and every request the user starts still
+work, and focusing the window or the game exiting returns the normal loop rate. The mods service process is
+never touched: it only answers requests. A smoke line `eawr-mods: idle mode=unattended|attended` is printed on
+every change.
+
 With no profiles, first run offers one profile per playable item and Unmodded FoC. Create selected saves
 through the service; Skip opens the empty profile list. New chooses a playable item (or unmodded), Copy
 creates a new profile id, and Rename and Delete affect profiles only. Refresh re-runs discovery. The layer
