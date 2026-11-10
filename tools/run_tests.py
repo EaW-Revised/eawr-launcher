@@ -18,12 +18,15 @@ from __future__ import annotations
 import argparse
 import ctypes
 import json
+import queue
 import os
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -207,9 +210,59 @@ def idle_smoke(godot: str, results: Results, transcript: str) -> None:
         shutil.rmtree(work, ignore_errors=True)
 
 
+def idle_exit_smoke(godot: str, results: Results, transcript: str) -> None:
+    """A manager that idles with a running game wakes (attended again) once the game's state file is gone."""
+    work = Path(tempfile.mkdtemp(prefix="eawr-idle-exit-"))
+    process = None
+    try:
+        launcher_folder = work / "launcher"
+        launcher_folder.mkdir()
+        state = launcher_folder / "game-running.json"
+        state.write_text('{"profile":"idle-probe","pid":4}', encoding="utf-8")
+        command = [godot, "--headless", "--path", str(PROJECT), "--", "--quit-after-frames", "600",
+                   "--eawr-mods-replay", transcript, "--user-data", str(work),
+                   "--eawr-launch-loop", str(launcher_folder / "next-action.json"),
+                   "--eawr-launch-loop-stay-open", str(state)]
+        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                   encoding="utf-8", errors="replace", env=dict(os.environ, NO_COLOR="1"))
+        lines: queue.Queue = queue.Queue()
+
+        def pump() -> None:
+            for line in process.stdout:
+                lines.put(line.rstrip())
+            lines.put(None)
+
+        threading.Thread(target=pump, daemon=True).start()
+        deadline = time.monotonic() + 120
+        removed = woke = False
+        started = None
+        while time.monotonic() < deadline:
+            try:
+                line = lines.get(timeout=1)
+            except queue.Empty:
+                continue
+            if line is None:
+                break
+            if "eawr-mods: idle mode=unattended" in line and not removed:
+                state.unlink()
+                removed = True
+                started = time.monotonic()
+            elif "eawr-mods: idle mode=attended" in line and removed:
+                woke = True
+                break
+        woke_after = f"{time.monotonic() - started:.1f} s" if started else "never idle"
+        results.add("smoke::idle_wakes_when_the_game_exits", woke, f"removed={removed}, woke after {woke_after}")
+    finally:
+        if process is not None and process.poll() is None:
+            process.kill()
+            process.wait(timeout=10)
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def smoke_tests(godot: str, results: Results) -> None:
     transcript = str(PROJECT / "tests" / "transcripts" / "hello.jsonl")
     idle_smoke(godot, results, transcript)
+    idle_exit_smoke(godot, results, transcript)
     smoke(godot, results, "no_service", PROJECT, [], "service not found")
     smoke(godot, results, "missing_service", PROJECT, ["--eawr-mods-service", str(PROJECT / "no-such.exe")], "error")
     smoke(godot, results, "hello_replay", PROJECT, ["--eawr-mods-replay", transcript], "ready")

@@ -139,9 +139,9 @@ func _process(delta: float) -> void:
 			_launcher.error_message = ""
 	if not _replaying and _model != null:
 		# No Workshop polling while a game runs and nobody looks at this window; it resumes on focus.
-		var watching: bool = (get_window().visible or get_window().has_focus()) and not _idle.is_unattended()
-		_model.workshop_watch.tick(delta, watching)
+		_model.workshop_watch.tick(delta, _idle.workshop_watching(get_window().visible, get_window().has_focus()))
 	PipeTransport.reap_exited()
+	_idle.note_requests(_client.pending_count() > 0)
 	_frames += 1
 	if _quit_after_frames >= 0 and _frames >= _quit_after_frames:
 		_client.shutdown()
@@ -157,8 +157,7 @@ func _game_active() -> bool:
 func _update_idle() -> void:
 	var window: Window = get_window()
 	var minimized: bool = window.mode == Window.MODE_MINIMIZED
-	var next_mode: IdleGovernor.Mode = IdleGovernor.choose(window.has_focus(), minimized, _game_active())
-	if _idle.apply(next_mode):
+	if _idle.update(window.has_focus(), minimized, _game_active(), _client.pending_count() > 0):
 		print("eawr-mods: idle mode=%s" % ("unattended" if _idle.is_unattended() else "attended"))
 
 
