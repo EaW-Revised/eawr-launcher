@@ -7,7 +7,10 @@ extends RefCounted
 ## minimized) the governor puts the main loop in low-processor mode with a long sleep: nothing is redrawn until
 ## something changes and the per-second file polls still run. Focus, or the game exiting, returns the normal rate.
 ## While a request to the mods service is open the loop keeps the normal rate, so answers (and the next request
-## of a chain) are read within one frame and a large paged answer cannot stall on a full pipe.
+## of a chain) are read within one frame and a large paged answer cannot stall on a full pipe. Requests without a
+## deadline (`records.index`, `loadcheck.start`, timeout -1) stay open until answered or cancelled, and the unattended
+## saving does not hold meanwhile: the window then costs what an attended idle one does (about 1.6% of a core against
+## 0.6%). Measured on the preview-j1 kit: `records.index` was open 15 s, `loadcheck.start` for over 120 s.
 ## It never touches the service connection or any request, only how often this process wakes up.
 ##
 ## "Game active" is file based: this window's pending launch, or the state file / instances EAWR published. A

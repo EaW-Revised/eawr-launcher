@@ -102,3 +102,31 @@ func test_workshop_poll_pauses_while_unattended_and_resumes_after_focus() -> voi
 	check(not governor.workshop_watching(false, false), "a hidden unfocused window still does not poll")
 	_restore_engine()
 	_finish_watch()
+
+
+func test_a_long_open_request_keeps_the_attended_rate_for_as_long_as_it_is_open() -> void:
+	# Deadline-less requests (records.index, loadcheck.start, timeout -1) stay open until answered or cancelled.
+	var governor: IdleGovernor = IdleGovernor.new()
+	governor.update(false, false, true, false)
+	governor.note_requests(true)
+	for frame: int in 600:
+		governor.note_requests(true)
+		if governor.current_sleep_usec() != IdleGovernor.ATTENDED_SLEEP_USEC:
+			check(false, "frame %d fell back to the unattended sleep while a request was open" % frame)
+			break
+	check(governor.is_unattended(), "the mode stays unattended; only the sleep follows the open request")
+	governor.note_requests(false)
+	check_equal(governor.current_sleep_usec(), IdleGovernor.UNATTENDED_SLEEP_USEC, "answered or cancelled: long sleep again")
+	_restore_engine()
+
+
+func test_main_scene_feeds_the_governor_at_the_three_call_sites() -> void:
+	# main.gd is a scene script that needs a window; this pins its wiring by source (the headless smoke tests in
+	# tools/run_tests.py exercise it at run time).
+	var source: String = FileAccess.get_file_as_string("res://src/main.gd")
+	check_contains(source, "get_window().focus_entered.connect(_update_idle)", "focus-in wakes the window at once")
+	check_contains(source, "_idle.workshop_watching(get_window().visible, get_window().has_focus())", "Workshop poll gate")
+	check_contains(source, "_idle.note_requests(_client.pending_count() > 0)", "open requests keep the loop rate, once per frame")
+	check_contains(source, "_idle.update(window.has_focus(), minimized, _game_active(), _client.pending_count() > 0)", "mode update inputs")
+	var update_calls: int = source.count("_update_idle()") - 1 # the definition itself
+	check(update_calls >= 2, "mode is re-chosen in _ready and in the 1 s block (found %d calls)" % update_calls)
