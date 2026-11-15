@@ -1,0 +1,135 @@
+extends TestCase
+## The manager window keeps its own size: default 1200x800 on a first run, its own settings key, clamped to
+## the visible screen area, and no influence from the game's window setting in either direction.
+
+const SCREEN: Rect2i = Rect2i(0, 0, 1920, 1040)
+const SECOND: Rect2i = Rect2i(1920, 0, 2560, 1400)
+
+
+func _screens(list: Array[Rect2i] = [SCREEN]) -> Array[Rect2i]:
+	return list
+
+
+func _store() -> LayerNames:
+	return LayerNames.new("user://test-window-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode())
+
+
+func _drop(names: LayerNames) -> void:
+	DirAccess.remove_absolute(names._path)
+
+
+func test_first_run_opens_at_the_default_size_centered() -> void:
+	var result: Dictionary = MainWindowGeometry.plan(null, 1.0, _screens(), 0)
+	check_equal(result["size"], Vector2i(1200, 800), "default size")
+	check_equal(result["position"], Vector2i(360, 120), "centered on the primary screen")
+	check_equal(result["maximized"], false, "not maximized")
+
+
+func test_first_run_scales_with_dpi_and_never_below_one() -> void:
+	var scaled: Dictionary = MainWindowGeometry.plan(null, 1.5, _screens(), 0)
+	check_equal(scaled["size"], Vector2i(1800, 1200).min(SCREEN.size), "scaled default, fitted to the screen")
+	var small: Dictionary = MainWindowGeometry.plan(null, 0.5, _screens(), 0)
+	check_equal(small["size"], Vector2i(1200, 800), "a low reported DPI does not shrink the default")
+	var wide: Array[Rect2i] = [Rect2i(0, 0, 3840, 2100)]
+	var big: Dictionary = MainWindowGeometry.plan(null, 1.5, wide, 0)
+	check_equal(big["size"], Vector2i(1800, 1200), "1200x800 logical at 150%")
+	check_equal(big["position"], Vector2i(1020, 450), "centered")
+
+
+func test_first_run_uses_the_primary_screen() -> void:
+	var screens: Array[Rect2i] = [SCREEN, SECOND]
+	var result: Dictionary = MainWindowGeometry.plan(null, 1.0, screens, 1)
+	check_equal(result["position"], Vector2i(1920 + 680, 300), "centered on the primary (second) screen")
+
+
+func test_malformed_saved_values_mean_first_run() -> void:
+	var first: Dictionary = MainWindowGeometry.plan(null, 1.0, _screens(), 0)
+	for bad: Variant in ["text", 5, [1, 2], {}, {"x": 1, "y": 2, "w": "wide", "h": 800}, {"x": 1, "y": 2, "w": 0, "h": 800},
+			{"x": 1, "y": 2, "w": 1200}]:
+		check_equal(MainWindowGeometry.plan(bad, 1.0, _screens(), 0), first, "falls back for " + var_to_str(bad))
+
+
+func test_saved_rectangle_is_restored_and_clamped() -> void:
+	var saved: Dictionary = {"x": 100.0, "y": 50.0, "w": 900.0, "h": 600.0, "max": false}
+	var result: Dictionary = MainWindowGeometry.plan(saved, 2.0, _screens(), 0)
+	check_equal(result["size"], Vector2i(900, 600), "saved size wins and is not scaled again")
+	check_equal(result["position"], Vector2i(100, 50), "saved position")
+	var too_big: Dictionary = MainWindowGeometry.plan({"x": 0, "y": 0, "w": 5000, "h": 4000}, 1.0, _screens(), 0)
+	check_equal(too_big["size"], SCREEN.size, "larger than the screen: shrunk to it")
+	var tiny: Dictionary = MainWindowGeometry.plan({"x": 0, "y": 0, "w": 10, "h": 10}, 1.0, _screens(), 0)
+	check_equal(tiny["size"], Vector2i(640, 480), "never below the minimum")
+	var edge: Dictionary = MainWindowGeometry.plan({"x": 1500, "y": 900, "w": 800, "h": 500}, 1.0, _screens(), 0)
+	check_equal(edge["position"], Vector2i(1120, 540), "pulled back inside the screen")
+
+
+func test_off_screen_position_is_replaced_by_the_centered_default_position() -> void:
+	# The monitor it was on is gone: only the primary screen is left.
+	var result: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 300, "w": 1000, "h": 700}, 1.0, _screens(), 0)
+	check_equal(result["size"], Vector2i(1000, 700), "size kept")
+	check_equal(result["position"], Vector2i(460, 170), "centered on the primary screen")
+	var barely: Dictionary = MainWindowGeometry.plan({"x": 1900, "y": 300, "w": 1000, "h": 700}, 1.0, _screens(), 0)
+	check_equal(barely["position"], Vector2i(460, 170), "20 px visible is not visible")
+
+
+func test_multi_monitor_keeps_the_window_on_its_screen() -> void:
+	var screens: Array[Rect2i] = [SCREEN, SECOND]
+	var saved: Dictionary = {"x": 2500, "y": 100, "w": 1200, "h": 800}
+	var result: Dictionary = MainWindowGeometry.plan(saved, 1.0, screens, 0)
+	check_equal(result["position"], Vector2i(2500, 100), "stays on the second monitor")
+	var straddle: Dictionary = MainWindowGeometry.plan({"x": 1700, "y": 100, "w": 1200, "h": 800}, 1.0, screens, 0)
+	check_equal(straddle["position"], Vector2i(1920, 100), "moved fully onto the screen showing most of it")
+	check_equal(straddle["size"], Vector2i(1200, 800), "size untouched")
+	var smaller: Array[Rect2i] = [Rect2i(0, 0, 1280, 720)]
+	var shrunk: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 100, "w": 1800, "h": 1200}, 1.0, smaller, 0)
+	check_equal(shrunk["size"], Vector2i(1280, 720), "resolution dropped: fitted to the screen")
+	check_equal(shrunk["position"], Vector2i(0, 0), "and placed on it")
+
+
+func test_no_screens_reported_still_gives_a_usable_window() -> void:
+	var none: Array[Rect2i] = []
+	var result: Dictionary = MainWindowGeometry.plan(null, 1.0, none, 0)
+	check_equal(result["size"], Vector2i(1200, 800), "default size")
+
+
+func test_maximized_flag_round_trips() -> void:
+	var result: Dictionary = MainWindowGeometry.plan({"x": 10, "y": 10, "w": 900, "h": 600, "max": true}, 1.0, _screens(), 0)
+	check_equal(result["maximized"], true, "maximized again")
+	check_equal(result["size"], Vector2i(900, 600), "restore rectangle kept")
+
+
+func test_remember_uses_its_own_key_and_leaves_other_settings_alone() -> void:
+	var names: LayerNames = _store()
+	names.set_ui_value("split:records", 300)
+	names.set_ui_value(RecordsPopOut.KEY, {"x": 1, "y": 2, "w": 1000, "h": 640})
+	check(MainWindowGeometry.KEY != RecordsPopOut.KEY, "not the pop-out's key")
+	MainWindowGeometry.remember(names, Rect2i(40, 60, 1000, 700), false)
+	check_equal(ManagerState.object(names.ui_value(MainWindowGeometry.KEY)).get("w"), 1000.0, "stored under its own key")
+	check_equal(names.ui_value("split:records"), 300.0, "other keys untouched")
+	check_equal(ManagerState.object(names.ui_value(RecordsPopOut.KEY)).get("w"), 1000.0, "pop-out untouched")
+	MainWindowGeometry.remember(names, Rect2i(0, 0, 1, 1), true)
+	var kept: Dictionary = ManagerState.object(names.ui_value(MainWindowGeometry.KEY))
+	check_equal(kept.get("max"), true, "maximized flag stored")
+	check_equal(kept.get("w"), 1000.0, "maximizing keeps the restore rectangle")
+	var reopened: LayerNames = LayerNames.new(names._path)
+	var plan: Dictionary = MainWindowGeometry.plan(reopened.ui_value(MainWindowGeometry.KEY), 1.0, _screens(), 0)
+	check_equal(plan["size"], Vector2i(1000, 700), "survives a restart")
+	_drop(names)
+
+
+func test_start_size_ignores_any_game_window_setting() -> void:
+	# A settings file that also holds game-looking window values: the launcher plan never reads them.
+	var path: String = "user://test-window-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode()
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"video": {"window_width": 3000, "window_height": 1700, "windowed": 1},
+		"video.window_width": 3000, "video.window_height": 1700, "ui": {"window:game": {"x": 0, "y": 0, "w": 3000, "h": 1700}}}))
+	file.close()
+	var names: LayerNames = LayerNames.new(path)
+	var result: Dictionary = MainWindowGeometry.plan(names.ui_value(MainWindowGeometry.KEY), 1.0, _screens(), 0)
+	check_equal(result["size"], Vector2i(1200, 800), "first run is the default, not the game's size")
+	# And the other direction: saving the launcher's size writes nothing a game setting could pick up.
+	MainWindowGeometry.remember(names, Rect2i(0, 0, 900, 600), false)
+	var text: String = FileAccess.get_file_as_string(path)
+	var document: Dictionary = ManagerState.object(JSON.parse_string(text))
+	check_equal(document.get("video"), {"window_width": 3000.0, "window_height": 1700.0, "windowed": 1.0}, "game-looking values unchanged")
+	check_equal(ManagerState.object(document.get("ui")).keys().has("window:main"), true, "own key written")
+	_drop(names)

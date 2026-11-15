@@ -41,6 +41,7 @@ func _ready() -> void:
 	var arguments: Dictionary = _parse_arguments()
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
+	MainWindowGeometry.restore(get_window(), _model.names)
 	var action: String = str(arguments.get("--eawr-launch-loop", ""))
 	var user_data: String = str(arguments.get("--user-data", ""))
 	if user_data.is_empty() and not action.is_empty():
@@ -172,7 +173,14 @@ func _scan_instances() -> void:
 		_model.changed.emit()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _model != null:
+		MainWindowGeometry.save(get_window(), _model.names)
+
+
 func _exit_tree() -> void:
+	if _model != null and get_window() != null:
+		MainWindowGeometry.save(get_window(), _model.names)
 	if _presence != null:
 		_presence.release()
 	_client.shutdown()
