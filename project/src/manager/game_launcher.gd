@@ -61,6 +61,8 @@ func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
 	var arguments: PackedStringArray = ["--path", str(options.get("--eawr-game-project", "")),
 		"--render-thread", str(launch["render_thread"]), "--", "--eawr-front-end",
 		"--eawr-game-root", game_root]
+	if LaunchFlags.enabled(launch, "no_fog"):
+		arguments.append("--eawr-no-fog")  # "Fog of war: off": single player only, the game refuses it in multiplayer
 	var roots: PackedStringArray = PackedStringArray()
 	for layer: Dictionary in ManagerModel.rows(profile.get("layers")):
 		var root: String = str(layer.get("root", ""))

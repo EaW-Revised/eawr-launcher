@@ -64,7 +64,9 @@ table shows the service's leaf-first rows, provenance and state, followed by fix
 Save launch settings writes the selected profile through the service; Play saves the current settings before
 handing off. Front end is the supported launch mode for this milestone. Render thread and FPS are profile overrides.
 The engine applies the profile's FPS override through `video.frame_rate_limit`: 0 means unlimited, -1 means
-display refresh, and Use my setting keeps the player's in-game setting. New/Create send only id, name and resolved layers; the service returns
+display refresh, and Use my setting keeps the player's in-game setting. "Fog of war: off" is a per-profile launch option saved as `launch.no_fog` (written only when on) that the
+game turns into `--eawr-no-fog`: every unit and the whole galaxy are drawn for the local player. It is a convenience,
+not how the original game plays, and the game refuses it in multiplayer. It needs a game build whose service knows `launch.no_fog`. New/Create send only id, name and resolved layers; the service returns
 the complete profile with its format and launch defaults.
 
 Launcher 0.1.2 requires at least service protocol 1.1; a 1.0 service shows "needs a newer EAWR".

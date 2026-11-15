@@ -128,6 +128,37 @@ func test_batch_failure_recovers_already_saved_profiles_and_diagnostics() -> voi
 	_finish(model)
 
 
+func test_fog_of_war_off_follows_the_profile_and_is_sent_only_when_on() -> void:
+	for on: bool in [false, true]:
+		var model: ManagerModel = _open([], true)
+		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
+		check(not launch.has("no_fog"), "a profile without the option has none")
+		if on:
+			launch["no_fog"] = true
+		model.selected["launch"] = launch
+		var screen: ManagerScreen = _screen(model)
+		var fog: CheckBox = screen.get_node("%NoFog") as CheckBox
+		check_equal(fog.button_pressed, on, "checkbox follows the profile's launch.no_fog")
+		check_contains(fog.text, "Fog of war: off", "label")
+		check_contains(fog.tooltip_text, "Single player only", "tooltip says multiplayer refuses it")
+		screen.free()
+		_finish(model)
+
+
+func test_fog_of_war_off_reaches_the_saved_launch() -> void:
+	var profile: Dictionary = _profile()
+	profile["launch"] = {"mode": "front-end", "render_thread": "separate", "frame_rate_limit": 72, "no_fog": true}
+	var plan: Array[Dictionary] = []
+	_add(plan, "chain.resolve", _resolve_params(), 4)
+	_add(plan, "profile.save", {"profile": profile}, 5)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan, true)
+	model.save_launch("front-end", "separate", 72, false, false, true)
+	_pump(model)
+	check(not model.banner.contains("EAWR-MODS-SVC"), "the save with launch.no_fog matched the request plan")
+	_finish(model)
+
+
 func test_play_waits_for_resolve_and_service_save() -> void:
 	var profile: Dictionary = _profile()
 	profile["launch"] = {"mode": "front-end", "render_thread": "separate", "frame_rate_limit": 72}
