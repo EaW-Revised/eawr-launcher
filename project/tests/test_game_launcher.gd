@@ -15,6 +15,22 @@ func test_direct_argument_vector_preserves_leaf_order_and_spaces() -> void:
 	check(not launcher.error_message.is_empty(), "launch error explains missing arguments")
 
 
+func test_direct_argument_vector_passes_fog_of_war_off_only_when_on() -> void:
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-game-project": "synthetic game project"})
+	var launch: Dictionary = {"mode": "front-end", "render_thread": "separate", "frame_rate_limit": 72}
+	var profile: Dictionary = {"layers": [{"root": "leaf folder"}], "launch": launch}
+	check(not launcher.arguments_for(profile, "game folder").has("--eawr-no-fog"), "off by default")
+	launch["no_fog"] = false
+	check(not launcher.arguments_for(profile, "game folder").has("--eawr-no-fog"), "an explicit false stays off")
+	launch["no_fog"] = "true"
+	check(not launcher.arguments_for(profile, "game folder").has("--eawr-no-fog"), "only boolean true turns it on")
+	launch["no_fog"] = true
+	check_equal(launcher.arguments_for(profile, "game folder"), PackedStringArray([
+		"--path", "synthetic game project", "--render-thread", "separate", "--",
+		"--eawr-front-end", "--eawr-game-root", "game folder", "--eawr-no-fog", "--eawr-mod-root", "leaf folder"]),
+		"one game flag, after the game root")
+
+
 func test_loop_play_writes_atomic_action_and_requests_exit_zero() -> void:
 	var path: String = "user://test-next-action.json"
 	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": path})
