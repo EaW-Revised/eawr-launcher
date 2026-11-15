@@ -362,4 +362,4 @@ unchanged.
 
 ## 0.1.25
 
-Version bump for the manager window size (#47): the manager keeps its own size and position, 1200x800 by default and clamped to the visible screen. No protocol change; the service protocol range is unchanged.
+Version bump for the manager window size (#47) and the "Fog of war: off" launch option (#48). The manager keeps its own size and position, 1200x800 by default and clamped to the visible screen; a profile can start the game with fog of war off (`--eawr-no-fog`). No protocol change; the service protocol range is unchanged.
