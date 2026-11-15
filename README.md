@@ -359,3 +359,7 @@ started EAWR process can race that check. Avoid starting games while cleaning in
 Version bump for the idle governor (#45): while a game runs unattended and the manager window is not focused or is
 minimized, the manager idles (see the idle paragraph above). No protocol change; the service protocol range is
 unchanged.
+
+## 0.1.25
+
+Version bump for the manager window size (#47) and the "Fog of war: off" launch option (#48). The manager keeps its own size and position, 1200x800 by default and clamped to the visible screen; a profile can start the game with fog of war off (`--eawr-no-fog`). No protocol change; the service protocol range is unchanged.
