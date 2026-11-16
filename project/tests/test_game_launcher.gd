@@ -3,9 +3,15 @@ extends TestCase
 
 class ScreenLauncher extends GameLauncher:
 	var screen: int = 0
+	var grants: int = 0
+	var action_existed_at_grant: bool = false
 
 	func _current_screen() -> int:
 		return screen
+
+	func _allow_game_foreground() -> void:
+		grants += 1
+		action_existed_at_grant = FileAccess.file_exists(str(options.get("--eawr-launch-loop", "")))
 
 
 func test_launch_uses_the_screen_at_play_time_for_direct_and_loop_handoffs() -> void:
@@ -23,13 +29,16 @@ func test_launch_uses_the_screen_at_play_time_for_direct_and_loop_handoffs() -> 
 	var path: String = "user://test-screen-action.json"
 	launcher.options["--eawr-launch-loop"] = path
 	for stay_open: String in ["", "user://screen-running.json"]:
+		DirAccess.remove_absolute(path)
 		launcher.options["--eawr-launch-loop-stay-open"] = stay_open
 		launcher.screen = 1
 		check(launcher.play(profile, "game"), "loop handoff succeeds")
+		check(not launcher.action_existed_at_grant, "foreground permission precedes publishing the request")
 		var action: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(path)))
 		check_equal(action.get("screen"), 1.0, "both loop modes carry the launcher's screen")
 		check_equal(launcher.should_quit, stay_open.is_empty(), "existing exit behaviour retained")
 		launcher.pending_profile = ""
+	check_equal(launcher.grants, 2, "each Play grants once, polling never grants")
 	DirAccess.remove_absolute(path)
 	launcher.screen = -1
 	check(not launcher.arguments_for(profile, "game").has("--eawr-launcher-screen"), "no screen hint when unavailable")

@@ -374,3 +374,9 @@ Version bump for the manager window size (#47) and the "Fog of war: off" launch 
 Version bump for the wider Details panel (#50) and the launcher monitor handoff (#51). Play passes the
 manager's current monitor so the game can centre its window there and fit the whole frame on screen.
 Requires the paired game placement update; no service protocol change.
+
+## 0.1.27
+
+Play grants Windows foreground permission before publishing the game launch request, including when the
+manager stays open. The paired game activates its window once at startup and keeps the loading window responsive.
+No service protocol change.
