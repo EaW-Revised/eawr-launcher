@@ -49,6 +49,11 @@ The main scene takes these arguments (after `--`):
 <godot> --path project -- --eawr-mods-service <path to eawr_mods_service>
 ```
 
+Play samples the manager window's current monitor. Direct launches and additional instances pass
+`--eawr-launcher-screen <index>`; launch-loop requests carry the same index as `screen`. The game centres
+its window on that monitor and fits its whole frame to the usable area, falling back to its current screen
+if the hint is absent or that monitor is no longer connected. The hint is never saved in a profile.
+
 While a game is starting or running (a stay-open launch, or any other instance) and this window is not
 focused or is minimized, the launcher idles (`src/idle_governor.gd`): the main loop runs in low-processor mode and
 wakes four times a second, nothing is redrawn unless something changes, and the Workshop change poll

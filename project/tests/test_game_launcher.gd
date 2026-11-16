@@ -1,6 +1,40 @@
 extends TestCase
 
 
+class ScreenLauncher extends GameLauncher:
+	var screen: int = 0
+
+	func _current_screen() -> int:
+		return screen
+
+
+func test_launch_uses_the_screen_at_play_time_for_direct_and_loop_handoffs() -> void:
+	var launcher: ScreenLauncher = ScreenLauncher.new({"--eawr-game-project": "synthetic project"})
+	var profile: Dictionary = {"id": "screen-profile", "launch": {"render_thread": "safe", "frame_rate_limit": 60}}
+	for screen: int in [0, 2]:
+		launcher.screen = screen
+		var args: PackedStringArray = launcher.arguments_for(profile, "game")
+		var index: int = args.find("--eawr-launcher-screen")
+		check(index > args.find("--"), "screen is a game startup argument")
+		check_equal(args[index + 1], str(screen), "reads the current screen each time")
+		var extra: PackedStringArray = launcher.instance_arguments("profile", "data", "game")
+		check_equal(extra.slice(extra.find("--")), PackedStringArray(["--", "--eawr-launcher-screen", str(screen)]),
+			"additional instance carries the same current screen")
+	var path: String = "user://test-screen-action.json"
+	launcher.options["--eawr-launch-loop"] = path
+	for stay_open: String in ["", "user://screen-running.json"]:
+		launcher.options["--eawr-launch-loop-stay-open"] = stay_open
+		launcher.screen = 1
+		check(launcher.play(profile, "game"), "loop handoff succeeds")
+		var action: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(path)))
+		check_equal(action.get("screen"), 1.0, "both loop modes carry the launcher's screen")
+		check_equal(launcher.should_quit, stay_open.is_empty(), "existing exit behaviour retained")
+		launcher.pending_profile = ""
+	DirAccess.remove_absolute(path)
+	launcher.screen = -1
+	check(not launcher.arguments_for(profile, "game").has("--eawr-launcher-screen"), "no screen hint when unavailable")
+
+
 func test_direct_argument_vector_preserves_leaf_order_and_spaces() -> void:
 	var launcher: GameLauncher = GameLauncher.new({"--eawr-game-project": "synthetic game project"})
 	var profile: Dictionary = {"layers": [{"root": "leaf folder"}, {"root": "parent folder"}],
