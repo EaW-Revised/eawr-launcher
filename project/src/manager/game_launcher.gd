@@ -56,6 +56,14 @@ func _current_screen() -> int:
 	return DisplayServer.window_get_current_screen()
 
 
+func _allow_game_foreground() -> void:
+	# The native launch loop waits for our request while this manager owns focus.
+	# Windows ASFW_ANY lets that loop pass permission to the new game PID.
+	# This grants permission only; never activate the manager after Play.
+	if OS.get_name() == "Windows":
+		DisplayServer.enable_for_stealing_focus(-1)
+
+
 func _screen_arguments() -> PackedStringArray:
 	var screen: int = _current_screen()
 	return PackedStringArray(["--eawr-launcher-screen", str(screen)]) if screen >= 0 else PackedStringArray()
@@ -102,6 +110,7 @@ func play(profile: Dictionary, game_root: String) -> bool:
 	var arguments: PackedStringArray = arguments_for(profile, game_root)
 	if arguments.is_empty():
 		return false
+	_allow_game_foreground()
 	if OS.create_process(executable, arguments, false) < 0:
 		error_message = "The game could not be started. Check the runtime and game project."
 		return false
@@ -133,6 +142,8 @@ func _write_action(path: String, profile_id: String) -> bool:
 	file.flush()
 	var write_error: Error = file.get_error()
 	file.close()
+	if write_error == OK:
+		_allow_game_foreground()  # before rename makes the request visible to the launch loop
 	if write_error != OK or DirAccess.rename_absolute(temporary, path) != OK:
 		pending_profile = ""
 		error_message = "Could not commit the launch request."
@@ -148,6 +159,7 @@ func play_instance(profile_id: String, user_data: String, game_root: String) -> 
 		error_message = "Cannot locate EAWR to start another instance."
 		return -1
 	var executable: String = service.get_base_dir().path_join("EAWR.exe")
+	_allow_game_foreground()
 	var pid: int = OS.create_process(executable, instance_arguments(profile_id, user_data, game_root), false)
 	if pid <= 0:
 		error_message = "The additional game instance could not be started."
