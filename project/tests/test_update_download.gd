@@ -78,3 +78,17 @@ func test_resume_closes_both_files_before_cleanup() -> void:
 	check(not FileAccess.file_exists(part + ".next"), "source handle closed before deletion")
 	check_equal(DirAccess.rename_absolute(part, part + ".done"), OK, "target handle closed before rename")
 	download.free()
+
+
+func test_complete_verified_response_survives_contradictory_range() -> void:
+	var part: String = UpdateFixture.temp_dir("full-resume").path_join("a.part")
+	_write(part, "old partial")
+	_write(part + ".next", PAYLOAD)
+	var answer: Dictionary = _answer()
+	answer["status"] = 206
+	answer["headers"] = {"content-range": "bytes 0-25/26"}
+	var download: UpdateDownload = UpdateDownload.new()
+	answer = download._merge(answer, part, part + ".next", 11, PAYLOAD.length(), PAYLOAD.sha256_text())
+	check(UpdateData.flag(answer["ok"]), "manifest hash proves a complete response despite the range")
+	check_equal(str(answer.get("path", "")), part + ".next", "verified bytes survive")
+	download.free()

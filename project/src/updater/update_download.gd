@@ -90,12 +90,17 @@ func _merge(answer: Dictionary, part_path: String, next: String, have: int, expe
 				answer["ok"] = false
 				answer["error"] = placed["error"]
 				return answer
-	DirAccess.remove_absolute(next)
 	if not kept:
+		# A contradictory resume header must not discard a complete, manifest-verified response.
+		for path: String in [part_path, next]:
+			if _matches(path, expected_size, expected_sha256):
+				return _accepted(path)
+		DirAccess.remove_absolute(next)
 		DirAccess.remove_absolute(part_path)
 		answer["ok"] = false
 		answer["error"] = "the server answer did not fit the download (it will start again)"
 		return answer
+	DirAccess.remove_absolute(next)
 	answer["ok"] = _size_of(part_path) == expected_size
 	if not UpdateData.flag(answer["ok"]):
 		answer["error"] = "the download is incomplete"
