@@ -25,4 +25,7 @@ static func write(path: String, document: Dictionary) -> bool:
 	file.store_string(JSON.stringify(document, "\t"))
 	file.flush()
 	file.close()
-	return DirAccess.rename_absolute(temp, path) == OK
+	var renamed: Error = DirAccess.rename_absolute(temp, path)
+	if renamed != OK:
+		print("eawr-updater: JSON replacement failed: Error %d (%s)" % [renamed, error_string(renamed)])
+	return renamed == OK

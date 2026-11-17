@@ -31,6 +31,10 @@ func get_bytes(url: String, request_headers: PackedStringArray, max_bytes: int) 
 func download_archive(url: String, part_path: String, expected_size: int, expected_sha256: String) -> Dictionary:
 	var sidecar: String = part_path + ".json"
 	_cancelled = false
+	# Recover a complete download before sidecar cleanup or opening another response file.
+	for path: String in [part_path, part_path + ".next"]:
+		if _matches(path, expected_size, expected_sha256):
+			return _accepted(path)
 	var known: Dictionary = UpdateJsonFile.read(sidecar)
 	if known.get("sha256") != expected_sha256 or UpdateData.integer(known.get("size", -1)) != expected_size:
 		DirAccess.remove_absolute(part_path)
@@ -40,7 +44,8 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 		DirAccess.remove_absolute(part_path)
 		have = 0
 	if have == expected_size:
-		return {"ok": true, "status": 200, "headers": {}, "body": PackedByteArray(), "error": ""}
+		DirAccess.remove_absolute(part_path)
+		have = 0
 	var headers: PackedStringArray = PackedStringArray()
 	if have > 0:
 		headers.append("Range: bytes=%d-" % have)
@@ -58,13 +63,13 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 		# Nothing arrived (refused, unreachable, an empty answer): the partial file stays as it was.
 		DirAccess.remove_absolute(next)
 		return answer
-	return _merge(answer, part_path, next, have, expected_size)
+	return _merge(answer, part_path, next, have, expected_size, expected_sha256)
 
 
 ## Keeps whatever arrived (even from a transfer that broke half way) so the next attempt resumes from it.
 ## The final SHA-256 check is what proves the bytes (the client restarts once from zero if a resumed file fails
 ## it); a header that contradicts the request discards them.
-func _merge(answer: Dictionary, part_path: String, next: String, have: int, expected_size: int) -> Dictionary:
+func _merge(answer: Dictionary, part_path: String, next: String, have: int, expected_size: int, expected_sha256: String) -> Dictionary:
 	var status: int = UpdateData.integer(answer["status"])
 	if status == 0:
 		# The transfer broke before an answer was reported: treat what arrived as the answer we asked for.
@@ -75,28 +80,81 @@ func _merge(answer: Dictionary, part_path: String, next: String, have: int, expe
 		var fits: bool = range_text.is_empty() or (range_text.begins_with("bytes %d-" % have) and range_text.ends_with("/%d" % expected_size))
 		kept = fits and have + _size_of(next) <= expected_size and _append(part_path, next)
 	elif status == 200:
-		kept = _size_of(next) <= expected_size and DirAccess.rename_absolute(next, part_path) == OK
-	DirAccess.remove_absolute(next)
+		if _size_of(next) <= expected_size:
+			var placed: Dictionary = _place(next, part_path)
+			kept = UpdateData.flag(placed["ok"])
+			if not kept:
+				# Even if the destination is locked or the disk is full, verified bytes remain usable.
+				if _matches(next, expected_size, expected_sha256):
+					return _accepted(next)
+				answer["ok"] = false
+				answer["error"] = placed["error"]
+				return answer
 	if not kept:
+		# A contradictory resume header must not discard a complete, manifest-verified response.
+		for path: String in [part_path, next]:
+			if _matches(path, expected_size, expected_sha256):
+				return _accepted(path)
+		DirAccess.remove_absolute(next)
 		DirAccess.remove_absolute(part_path)
 		answer["ok"] = false
 		answer["error"] = "the server answer did not fit the download (it will start again)"
 		return answer
+	DirAccess.remove_absolute(next)
 	answer["ok"] = _size_of(part_path) == expected_size
 	if not UpdateData.flag(answer["ok"]):
 		answer["error"] = "the download is incomplete"
 	return answer
 
 
+## A Windows reader can prevent rename/removal. Keep the source until a copied replacement is verified.
+func _place(source: String, target: String) -> Dictionary:
+	var renamed: Error = DirAccess.rename_absolute(source, target)
+	if renamed == OK:
+		return {"ok": true, "error": ""}
+	var removed: Error = OK
+	if FileAccess.file_exists(target):
+		removed = DirAccess.remove_absolute(target)
+	var copied: Error = DirAccess.copy_absolute(source, target) if removed == OK else removed
+	var verified: bool = copied == OK and _size_of(source) == _size_of(target) \
+		and FileAccess.get_sha256(source) == FileAccess.get_sha256(target) and not FileAccess.get_sha256(source).is_empty()
+	var message: String = "archive rename failed: Error %d (%s); remove Error %d; copy Error %d; verified %s" % [
+		renamed, error_string(renamed), removed, copied, verified]
+	print("eawr-updater: " + message)
+	if verified:
+		DirAccess.remove_absolute(source)
+	return {"ok": verified, "error": message}
+
+
+static func _matches(path: String, size: int, sha256: String) -> bool:
+	return FileAccess.file_exists(path) and _size_of(path) == size and FileAccess.get_sha256(path) == sha256
+
+
+static func _accepted(path: String) -> Dictionary:
+	return {"ok": true, "status": 200, "headers": {}, "body": PackedByteArray(), "error": "", "path": path}
+
+
 static func _append(part_path: String, next: String) -> bool:
 	var source: FileAccess = FileAccess.open(next, FileAccess.READ)
 	var target: FileAccess = FileAccess.open(part_path, FileAccess.READ_WRITE)
 	if source == null or target == null:
+		if source != null:
+			source.close()
+		if target != null:
+			target.close()
 		return false
 	target.seek_end()
 	while source.get_position() < source.get_length():
 		target.store_buffer(source.get_buffer(CHUNK))
-	return true
+		if target.get_error() != OK:
+			source.close()
+			target.close()
+			return false
+	target.flush()
+	var written: bool = target.get_error() == OK
+	source.close()
+	target.close()
+	return written
 
 
 static func _size_of(path: String) -> int:
@@ -178,16 +236,25 @@ func _read_body(client: HTTPClient, status: int, file_path: String, max_bytes: i
 			idle_since = Time.get_ticks_msec()
 			total += chunk.size()
 			if total > max_bytes:
+				if file != null:
+					file.close()
 				return false
 			if file != null:
 				file.store_buffer(chunk)
 				file.flush()
+				if file.get_error() != OK:
+					file.close()
+					return false
 			elif file_path.is_empty():
 				body.append_array(chunk)
 		else:
 			if _cancelled or float(Time.get_ticks_msec() - idle_since) > timeout_seconds * 1000.0:
+				if file != null:
+					file.close()
 				return false
 			await get_tree().process_frame
+	if file != null:
+		file.close()
 	return client.get_status() == HTTPClient.STATUS_CONNECTED or client.get_status() == HTTPClient.STATUS_DISCONNECTED
 
 

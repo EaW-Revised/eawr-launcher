@@ -63,6 +63,16 @@ func _run(server: String, flow: String, channel: String) -> void:
 		return
 	_result["check"] = await client.check(true)
 	if UpdateData.flag(UpdateData.dict(_result["check"]).get("update")):
+		if flow in ["recover_part", "recover_next"]:
+			DirAccess.make_dir_recursive_absolute(store.staging_dir())
+			var archive: Dictionary = client.manifest["archive"]
+			var part: String = store.staging_dir().path_join(str(archive["name"]) + ".part")
+			# Simulate a complete response left by a failed placement, with no valid sidecar.
+			var archive_url: String = str(UpdateData.dict(client.candidate["assets"])[str(archive["name"])])
+			var response: Dictionary = await download.get_bytes(archive_url, PackedStringArray(), UpdateData.integer(archive["size"]))
+			var file: FileAccess = FileAccess.open(part + (".next" if flow == "recover_next" else ""), FileAccess.WRITE)
+			file.store_buffer(UpdateData.bytes(response["body"]))
+			file.close()
 		_result["fetch"] = await client.fetch_and_stage()
 		if UpdateData.flag(UpdateData.dict(_result["fetch"]).get("ok")):
 			_result["activate"] = client.activate()

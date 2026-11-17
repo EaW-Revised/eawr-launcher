@@ -38,6 +38,12 @@ def _expect(condition: bool, text: str) -> str:
 
 
 SCENARIOS: dict[str, Scenario] = {
+    "recover_complete_part_without_sidecar": ("ok", "recover_part", "stable", lambda r, q: _expect(
+        ok(r, "fetch") and installed(r) and len(archive_requests(q)) == 1 and r["staging"] == [],
+        "a manifest-matching part needs no sidecar and no second archive request")),
+    "recover_complete_response_without_sidecar": ("ok", "recover_next", "stable", lambda r, q: _expect(
+        ok(r, "fetch") and installed(r) and len(archive_requests(q)) == 1 and r["staging"] == [],
+        "a manifest-matching response is verified and installed without downloading again")),
     "happy_path": ("ok", "full", "stable", lambda r, q: _expect(
         ok(r, "check") and ok(r, "fetch") and ok(r, "activate") and installed(r)
         and all(x["user_agent"].startswith("eawr-launcher/") for x in q) and r["staging"] == [],
