@@ -54,7 +54,9 @@ static func start_helper(root: String, godot: String, helper_args: PackedStringA
 	var folder: String = root.path_join("helper")
 	DirAccess.make_dir_recursive_absolute(folder)
 	var copy: String = folder.path_join("apply_update_helper.gd")
-	if DirAccess.copy_absolute(ProjectSettings.globalize_path(HELPER_SOURCE), copy) != OK:
+	var copied: Error = DirAccess.copy_absolute(ProjectSettings.globalize_path(HELPER_SOURCE), copy)
+	if copied != OK:
+		print("eawr-updater: helper copy failed: Error %d (%s)" % [copied, error_string(copied)])
 		return -1
 	var command: PackedStringArray = PackedStringArray(["--headless", "--script", copy])
 	command.append_array(helper_args)

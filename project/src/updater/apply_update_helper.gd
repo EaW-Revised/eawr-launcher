@@ -74,7 +74,9 @@ func _restore_pointer() -> void:
 		return
 	file.store_string(previous)
 	file.close()
-	DirAccess.rename_absolute(temp, _root.path_join("current.json"))
+	var renamed: Error = DirAccess.rename_absolute(temp, _root.path_join("current.json"))
+	if renamed != OK:
+		print("eawr-updater: pointer restore failed: Error %d (%s)" % [renamed, error_string(renamed)])
 
 
 func _read(path: String) -> Dictionary:
