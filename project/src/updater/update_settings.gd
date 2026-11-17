@@ -1,7 +1,7 @@
 class_name UpdateSettings
 extends RefCounted
 ## The "updates" object of launcher-settings.json (shared with the other launcher settings, which it keeps).
-## Updates are OFF until the player turns them on; while off the updater makes no network request at all.
+## Checks default on; an explicit player opt-out is preserved. Off means no update network requests.
 
 const SETTINGS_PATH: String = "user://launcher-settings.json"
 const CHECK_INTERVAL_SECONDS: int = 43200
@@ -14,7 +14,7 @@ func _init(settings_path: String = SETTINGS_PATH) -> void:
 
 
 func enabled() -> bool:
-	return _updates().get("enabled") == true
+	return _updates().get("enabled", true) == true
 
 
 func set_enabled(value: bool) -> bool:
@@ -68,7 +68,22 @@ func record_check(now: int, etag_value: String) -> bool:
 
 
 func check_due(now: int) -> bool:
-	return enabled() and now - last_check() >= CHECK_INTERVAL_SECONDS
+	return enabled() and now >= retry_until() and now - last_check() >= CHECK_INTERVAL_SECONDS
+
+
+func retry_until() -> int:
+	return UpdateData.integer(_updates().get("retry_until", 0))
+
+
+func defer_checks_until(stamp: int) -> bool:
+	return _store("retry_until", stamp)
+
+
+## Mark only when the enabled panel displays the note; it remains visible for that session.
+func take_startup_notice() -> bool:
+	if not enabled() or _updates().get("startup_notice_seen") == true:
+		return false
+	return _store("startup_notice_seen", true)
 
 
 func _store(key: String, value: Variant) -> bool:

@@ -144,16 +144,16 @@ func test_feed_failures() -> void:
 	check(UpdateData.flag(UpdateFeed.choose("[]", "stable", "0.3.1")["ok"]), "empty listing is simply no update")
 
 
-func test_settings_default_off_and_keep_other_keys() -> void:
+func test_settings_default_on_and_keep_other_keys() -> void:
 	var path: String = UpdateFixture.temp_dir("settings").path_join("settings.json")
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	file.store_string('{"other": 7}')
 	file.close()
 	var settings: UpdateSettings = UpdateSettings.new(path)
-	check(not settings.enabled(), "off by default")
+	check(settings.enabled(), "missing value in existing settings defaults on")
 	check_equal(settings.channel(), "stable", "stable by default")
 	check(settings.check_on_start(), "check on start defaults on once enabled")
-	check(not settings.check_due(1000000), "no check is due while off")
+	check(settings.check_due(1000000), "automatic check due by default")
 	settings.set_enabled(true)
 	settings.set_channel("preview")
 	settings.record_check(100, "etag-1")
@@ -162,3 +162,41 @@ func test_settings_default_off_and_keep_other_keys() -> void:
 	check(not again.check_due(100 + 3600), "not due within 12 h")
 	check(again.check_due(100 + 43200), "due after 12 h")
 	check_equal(UpdateJsonFile.read(path).get("other"), 7.0, "other settings kept")
+	again.set_enabled(false)
+	check(not UpdateSettings.new(path).enabled(), "explicit off survives restart")
+	check(not again.check_due(1000000), "off suppresses automatic checks")
+	again.set_enabled(true)
+	check(UpdateSettings.new(path).enabled(), "explicit on survives restart")
+
+
+func test_settings_new_install_and_startup_note_once() -> void:
+	var path: String = UpdateFixture.temp_dir("startup-note").path_join("settings.json")
+	var settings: UpdateSettings = UpdateSettings.new(path)
+	check(settings.enabled(), "new install defaults on")
+	check(settings.take_startup_notice(), "first run displays the explanation")
+	check(not settings.take_startup_notice(), "note is shown once in this session")
+	check(not UpdateSettings.new(path).take_startup_notice(), "note stays seen after restart")
+	settings.defer_checks_until(1000120)
+	check(not settings.check_due(1000000), "rate limit delays automatic checks")
+	check(UpdateSettings.new(path).check_due(1000120), "rate limit expires and persists across restart")
+	settings.set_enabled(false)
+	check(not settings.take_startup_notice(), "opted-out users get no notice")
+	var opted_out: UpdateSettings = UpdateSettings.new(path + ".off")
+	opted_out.set_enabled(false)
+	check(not opted_out.take_startup_notice(), "off does not consume the unseen notice")
+	opted_out.set_enabled(true)
+	check(opted_out.take_startup_notice(), "turning on later still explains startup checks")
+
+
+func test_rate_limit_reset_and_default_backoff() -> void:
+	var settings: UpdateSettings = UpdateSettings.new(UpdateFixture.temp_dir("rate-limit").path_join("settings.json"))
+	var download: UpdateDownload = UpdateDownload.new()
+	var client: UpdateClient = UpdateClient.new(settings, UpdateStore.new(""), download)
+	client.add_child(download)
+	client._record_backoff({"status": 403, "headers": {"x-ratelimit-reset": "1000300"}}, 1000000)
+	check_equal(settings.retry_until(), 1000300, "GitHub reset timestamp is used")
+	client._record_backoff({"status": 429, "headers": {"retry-after": "120", "x-ratelimit-reset": "1000400"}}, 1000000)
+	check_equal(settings.retry_until(), 1000400, "both rate limit headers must expire")
+	client._record_backoff({"status": 403, "headers": {}}, 1000000)
+	check_equal(settings.retry_until(), 1003600, "missing headers wait an hour")
+	client.free()

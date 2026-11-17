@@ -7,6 +7,7 @@ extends Node
 signal status_changed(text: String)
 
 const LISTING_URL: String = "https://api.github.com/repos/EaW-Revised/EaW-Revised/releases?per_page=30"
+const STARTUP_TIMEOUT_MSEC: int = 5000
 
 var settings: UpdateSettings
 var store: UpdateStore
@@ -19,6 +20,8 @@ var candidate: Dictionary = {}
 var manifest: Dictionary = {}
 
 var _manifest_sha256: String = ""
+var _checking: bool = false
+var _quiet_check: bool = false
 
 
 func _init(update_settings: UpdateSettings, update_store: UpdateStore, update_download: UpdateDownload) -> void:
@@ -37,8 +40,33 @@ func check(manual: bool, now: int = 0) -> Dictionary:
 	if not settings.enabled():
 		return _fail("Updates are off.")
 	var stamp: int = now if now > 0 else int(Time.get_unix_time_from_system())
+	if _checking:
+		return {"ok": true, "error": "", "update": false, "skipped": true}
+	if stamp < settings.retry_until():
+		if manual:
+			return _fail("GitHub asked us to wait. Try again in %d s." % (settings.retry_until() - stamp))
+		return {"ok": true, "error": "", "update": false, "skipped": true}
 	if not manual and not settings.check_due(stamp):
 		return {"ok": true, "error": "", "update": false, "skipped": true}
+	_checking = true
+	_quiet_check = not manual
+	var previous_deadline: int = download.deadline_msec
+	if not manual:
+		download.deadline_msec = Time.get_ticks_msec() + STARTUP_TIMEOUT_MSEC
+	var result: Dictionary = await _check_listing(stamp)
+	download.deadline_msec = previous_deadline
+	_quiet_check = false
+	_checking = false
+	if not settings.enabled():
+		candidate = {}
+		manifest = {}
+		return {"ok": true, "error": "", "update": false, "skipped": true}
+	if not manual and result.get("update") == true:
+		_say("Version %s is available." % candidate["version"])
+	return result
+
+
+func _check_listing(stamp: int) -> Dictionary:
 	candidate = {}
 	manifest = {}
 	_say("Checking for updates...")
@@ -46,14 +74,17 @@ func check(manual: bool, now: int = 0) -> Dictionary:
 	if not settings.etag().is_empty() and FileAccess.file_exists(_listing_cache()):
 		headers.append("If-None-Match: " + settings.etag())
 	var answer: Dictionary = await download.get_bytes(listing_url, headers, UpdateFeed.MAX_BYTES)
+	if not settings.enabled():
+		return {"ok": true, "error": "", "update": false, "skipped": true}
 	var text: String = ""
 	if UpdateData.integer(answer["status"]) == 304:
 		text = FileAccess.get_file_as_string(_listing_cache())
 	elif not answer["ok"]:
+		_record_backoff(answer, stamp)
 		return _network_fail(answer)
 	else:
 		text = UpdateData.bytes(answer["body"]).get_string_from_utf8()
-	settings.record_check(stamp, str(UpdateData.dict(answer["headers"]).get("etag", "")))
+	settings.record_check(stamp, str(UpdateData.dict(answer["headers"]).get("etag", settings.etag())))
 	var highest: String = str(_highest().get(settings.channel(), ""))
 	var chosen: Dictionary = UpdateFeed.choose(text, settings.channel(), installed_version, highest, download.allow_loopback)
 	if not chosen["ok"]:
@@ -63,12 +94,15 @@ func check(manual: bool, now: int = 0) -> Dictionary:
 	if not chosen["update"]:
 		_say("You have the latest version.")
 		return {"ok": true, "error": "", "update": false}
-	return await _load_manifest(UpdateData.dict(chosen["candidate"]))
+	return await _load_manifest(UpdateData.dict(chosen["candidate"]), stamp)
 
 
-func _load_manifest(release: Dictionary) -> Dictionary:
+func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 	var answer: Dictionary = await download.get_bytes(str(release["manifest_url"]), PackedStringArray(), UpdateManifest.MAX_BYTES)
+	if not settings.enabled():
+		return {"ok": true, "error": "", "update": false, "skipped": true}
 	if not answer["ok"]:
+		_record_backoff(answer, stamp)
 		return _network_fail(answer)
 	var body: String = UpdateData.bytes(answer["body"]).get_string_from_utf8()
 	var parsed: Dictionary = UpdateManifest.parse(body, str(release["tag"]), settings.channel())
@@ -102,6 +136,8 @@ func fetch_and_stage() -> Dictionary:
 	var part: String = store.staging_dir().path_join(str(archive["name"]) + ".part")
 	var url: String = str(UpdateData.dict(candidate["assets"])[str(archive["name"])])
 	var got: Dictionary = await _download_with_retries(url, part, UpdateData.integer(archive["size"]), str(archive["sha256"]))
+	if not settings.enabled():
+		return _fail("Updates are off.")
 	if not got["ok"]:
 		return got
 	var archive_path: String = str(got.get("path", part))
@@ -127,9 +163,11 @@ func fetch_and_stage() -> Dictionary:
 	# A crash between the rename and the marker leaves a folder without ".verified": it is never selectable, replace it.
 	UpdateStore.remove_tree(folder)
 	var renamed: Error = DirAccess.rename_absolute(folder + ".new", folder)
-	if renamed != OK or not store.mark_verified(version, _manifest_sha256):
+	if renamed != OK:
 		UpdateStore.remove_tree(folder + ".new")
 		return _fail("The new version could not be put in place (rename Error %d: %s)." % [renamed, error_string(renamed)])
+	if not store.mark_verified(version, _manifest_sha256):
+		return _fail("The new version could not be marked verified; the selected version is unchanged.")
 	DirAccess.remove_absolute(part)
 	DirAccess.remove_absolute(part + ".next")
 	DirAccess.remove_absolute(part + ".json")
@@ -155,6 +193,8 @@ func activate() -> Dictionary:
 func _download_with_retries(url: String, part: String, size: int, sha256: String) -> Dictionary:
 	var last: Dictionary = {}
 	for attempt: int in retry_delays.size() + 1:
+		if not settings.enabled():
+			return _fail("Updates are off.")
 		_say("Downloading...")
 		last = await download.download_archive(url, part, size, sha256)
 		if last["ok"]:
@@ -205,10 +245,27 @@ func _network_fail(answer: Dictionary) -> Dictionary:
 	return _fail("Could not reach the update server: %s.%s" % [answer["error"], extra])
 
 
+func _record_backoff(answer: Dictionary, stamp: int) -> void:
+	var status: int = UpdateData.integer(answer["status"])
+	if status != 403 and status != 429:
+		return
+	var headers: Dictionary = UpdateData.dict(answer["headers"])
+	var retry: String = str(headers.get("retry-after", ""))
+	var reset: String = str(headers.get("x-ratelimit-reset", ""))
+	var retry_seconds: int = int(retry) if retry.is_valid_int() else 0
+	var until: int = stamp + 3600
+	if retry_seconds > 0:
+		until = stamp + retry_seconds
+	if reset.is_valid_int() and int(reset) > stamp:
+		until = maxi(until, int(reset)) if retry_seconds > 0 else int(reset)
+	settings.defer_checks_until(until)
+
+
 func _fail(message: String) -> Dictionary:
 	_say(message)
 	return {"ok": false, "error": message, "update": false}
 
 
 func _say(text: String) -> void:
-	status_changed.emit(text)
+	if not _quiet_check:
+		status_changed.emit(text)

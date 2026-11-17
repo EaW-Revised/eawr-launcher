@@ -37,7 +37,7 @@ PROCESS_ALLOWED = {"project/src/service/pipe_transport.gd", "project/src/manager
                    "project/src/updater/update_apply.gd", "project/src/updater/apply_update_helper.gd"}
 PROCESS_PATTERN = re.compile(r"\bOS\s*\.\s*(execute\w*|create_process|create_instance|kill)\b")
 
-# Network access is reserved for the Workshop (W2) code and the opt-in updater.
+# Network access is reserved for the Workshop (W2) code and the updater transport.
 NETWORK_ALLOWED_PREFIXES = ("project/src/workshop/", "project/src/updater/update_download.gd")
 NETWORK_CLASSES = (
     "HTTPRequest", "HTTPClient", "StreamPeerTCP", "TCPServer", "PacketPeerUDP", "UDPServer",

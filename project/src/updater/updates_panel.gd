@@ -1,6 +1,6 @@
 class_name UpdatesPanel
 extends VBoxContainer
-## The Updates strip on the main screen. Off by default: with the switch off it shows one line and nothing else
+## The Updates strip on the main screen. With the switch off it shows one line and nothing else
 ## runs. Plain texts only; every control is a normal focusable button in layout order.
 
 signal restart_requested(version: String)
@@ -8,6 +8,8 @@ signal restart_requested(version: String)
 var client: UpdateClient
 ## Returns "" when it is safe to switch versions, else the reason (a game is running or pending).
 var activation_blocker: Callable = Callable()
+## Transcript playback suppresses automatic network access.
+var startup_checks_allowed: bool = true
 
 var _switch: CheckButton = CheckButton.new()
 var _channel: OptionButton = OptionButton.new()
@@ -18,6 +20,8 @@ var _fetch: Button = Button.new()
 var _install: Button = Button.new()
 var _back: Button = Button.new()
 var _busy: bool = false
+var _startup_checked: bool = false
+var _startup_notice: Label = Label.new()
 
 
 func _init(update_client: UpdateClient) -> void:
@@ -48,6 +52,9 @@ func _ready() -> void:
 	row.add_child(_status)
 	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_notes)
+	_startup_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_startup_notice)
+	_show_startup_notice()
 	_refresh()
 
 
@@ -67,7 +74,9 @@ func set_installed(version: String, player_root: String) -> void:
 				and client.store.note_handoff() <= 2:
 			restart_requested.emit(str(selected["version"]))
 			return
-	if client.settings.enabled() and client.settings.check_on_start():
+	if startup_checks_allowed and not _startup_checked and not _busy and client.settings.enabled() \
+			and client.settings.check_on_start() and client.installed_version != "0.0.0":
+		_startup_checked = true
 		_run_check(false)
 
 
@@ -83,6 +92,8 @@ func _refresh() -> void:
 	_fetch.visible = on and ready and not client.store.is_verified(str(client.manifest.get("version", "")))
 	_install.visible = on and ready and client.store.is_verified(str(client.manifest.get("version", "")))
 	_back.visible = on and not client.store.read_pointer("previous.json").is_empty()
+	_channel.disabled = _busy
+	_startup_notice.visible = on and not _startup_notice.text.is_empty()
 	for button: Button in [_check, _fetch, _install, _back]:
 		button.disabled = _busy
 	if not on:
@@ -97,8 +108,18 @@ func _set_status(text: String) -> void:
 func _on_switch(pressed: bool) -> void:
 	client.settings.set_enabled(pressed)
 	if pressed:
+		_show_startup_notice()
 		_run_check(true)
+	else:
+		client.download.cancel()
+		client.candidate = {}
+		client.manifest = {}
 	_refresh()
+
+
+func _show_startup_notice() -> void:
+	if client.settings.take_startup_notice():
+		_startup_notice.text = "The launcher checks GitHub for new versions at startup. Turn off 'Check for updates' above to stop these checks. Downloads and installation only start when you click their buttons."
 
 
 func _on_channel(index: int) -> void:
@@ -112,6 +133,8 @@ func _on_check() -> void:
 
 
 func _run_check(manual: bool) -> void:
+	if _busy:
+		return
 	if not UpdateVersion.is_valid(client.installed_version) or client.installed_version == "0.0.0":
 		_status.text = "The installed version is not known yet."
 		return

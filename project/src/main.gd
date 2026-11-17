@@ -81,7 +81,7 @@ func _ready() -> void:
 		var workshop: WorkshopNamesView = WorkshopNamesView.new()
 		add_child(workshop)
 		workshop.bind(_model, _manager)
-	_add_updates_panel()
+	_add_updates_panel(not arguments.has("--eawr-mods-replay"))
 	_model.play_requested.connect(_play)
 	_stale_dialog = ConfirmationDialog.new()
 	_stale_dialog.title = "Clear instance 1 state"
@@ -216,10 +216,11 @@ func _show_hello(result: Dictionary) -> void:
 		_model.show_error("This EAWR service does not support manager screens yet.")
 
 
-func _add_updates_panel() -> void:
+func _add_updates_panel(startup_checks_allowed: bool) -> void:
 	var root: String = ProjectSettings.globalize_path("user://updates")
 	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(), UpdateStore.new(root), UpdateDownload.new())
 	_updates = UpdatesPanel.new(client)
+	_updates.startup_checks_allowed = startup_checks_allowed
 	_updates.activation_blocker = _update_blocker
 	_updates.restart_requested.connect(_restart_into)
 	$Margin/Column.add_child(_updates)

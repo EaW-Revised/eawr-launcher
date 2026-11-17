@@ -40,7 +40,12 @@ func _unreachable(download: UpdateDownload, store: UpdateStore) -> void:
 func _run(server: String, flow: String, channel: String) -> void:
 	var work: String = UpdateFixture.temp_dir("integration-" + flow)
 	var settings: UpdateSettings = UpdateSettings.new(work.path_join("settings.json"))
-	settings.set_enabled(flow != "disabled")
+	if not flow.begins_with("auto") and not flow.begins_with("panel"):
+		settings.set_enabled(flow != "disabled")
+	if flow == "panel_opt_out":
+		settings.set_enabled(false)
+	if flow == "panel_no_start":
+		settings.set_check_on_start(false)
 	settings.set_channel(channel)
 	var store: UpdateStore = UpdateStore.new(work.path_join("updates"))
 	var download: UpdateDownload = UpdateDownload.new()
@@ -51,7 +56,26 @@ func _run(server: String, flow: String, channel: String) -> void:
 	client.listing_url = server + "/repos/EaW-Revised/EaW-Revised/releases?per_page=30"
 	client.installed_version = "0.3.1"
 	client.retry_delays = [0.05, 0.05, 0.05]
+	if flow.ends_with("offline"):
+		client.listing_url = "http://127.0.0.1:1/offline"
+	if flow.begins_with("panel"):
+		await _panel_startup(client, flow)
+		_result["versions"] = Array(store.installed_versions())
+		_result["current"] = store.resolve()
+		return
 	add_child(client)
+	if flow.begins_with("auto"):
+		var messages: Array[String] = []
+		client.status_changed.connect(func(text: String) -> void: messages.append(text))
+		_result["check"] = await client.check(false)
+		_result["messages"] = messages.duplicate()
+		_result["retry_until"] = settings.retry_until()
+		_result["check2"] = await client.check(false)
+		if flow in ["auto_twice", "auto_rate"]:
+			_result["check3"] = await client.check(true)
+		_result["versions"] = Array(store.installed_versions())
+		_result["current"] = store.resolve()
+		return
 	if flow == "stale":
 		# A crash between the rename and the marker left an unverified folder of the version we are about to stage.
 		DirAccess.make_dir_recursive_absolute(store.version_dir("0.3.2"))
@@ -82,3 +106,28 @@ func _run(server: String, flow: String, channel: String) -> void:
 	_result["current"] = store.resolve()
 	_result["staging"] = Array(DirAccess.get_files_at(store.staging_dir()))
 	_result["state"] = store.read_state()
+
+
+func _panel_startup(client: UpdateClient, flow: String) -> void:
+	var panel: UpdatesPanel = UpdatesPanel.new(client)
+	add_child(panel)
+	var started: int = Time.get_ticks_msec()
+	panel.set_installed("0.3.1", "")
+	panel.set_installed("0.3.1", "")
+	_result["responsive"] = not panel._switch.disabled
+	if flow == "panel_cancel":
+		await get_tree().create_timer(0.1).timeout
+		panel._on_switch(false)
+	var frames: int = 0
+	while panel._busy and Time.get_ticks_msec() - started < 8000:
+		frames += 1
+		await get_tree().process_frame
+	_result["elapsed_ms"] = Time.get_ticks_msec() - started
+	_result["frames"] = frames
+	_result["status"] = panel._status.text
+	_result["busy"] = panel._busy
+	_result["deadline"] = client.download.deadline_msec
+	_result["notice"] = panel._startup_notice.text
+	_result["download_offered"] = panel._fetch.visible
+	_result["enabled"] = client.settings.enabled()
+	_result["flow"] = flow
