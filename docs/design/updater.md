@@ -11,7 +11,8 @@ it, and can go back to the previous version. It is a **consumer** of releases an
 
 - Update source: **GitHub Releases of the public repository** `EaW-Revised/EaW-Revised`, read over HTTPS, no token, no login.
 - Releases stay unsigned (owner 2026-10-16); integrity comes from hashes (section 9 is the open question about how far).
-- Default **off** until the owner turns it on (setting `updates/enabled`, default `false`; section 10). Off means no network
+- Checks default **on** for a missing setting; existing explicit choices are preserved (owner 2026-11-17;
+  `updates/enabled`, section 10). A first-run note explains GitHub checks and the off switch. Off means no network
   request of any kind from the updater, not even a check.
 - No elevation, no telemetry, no background download, no edits to mod roots, Workshop copies or the Steam game folder.
 - GPL boundary: the updater is launcher-repo GDScript. Patterns from Velopack (MIT) and MO2 (GPL-3.0-or-later) are
@@ -185,8 +186,14 @@ a game-repository dependency tracked outside this note; the launcher never rewri
 
 ## 7. Offline, proxy and failure behaviour
 
-- Offline, DNS failure, timeout, TLS error, rate limit, missing manifest: one calm status line ("Could not check for updates:
-  reason"), the manager and Play keep working, the next automatic check waits for the backoff. Never a modal, never blocking.
+- Startup checks begin once the service reports the installed version, without blocking manager or Play. Listing and
+  manifest requests share a five-second deadline. Offline, DNS failure, timeout, TLS error, rate limit and missing manifest
+  are silent during an automatic check; a successful offer uses the normal update-available line. Manual checks show errors
+  in that line, never a modal. Automatic checks keep the 12-hour spacing and cached listing/ETag. HTTP 403/429 defer both
+  manual and automatic checks until Retry-After and X-RateLimit-Reset expire, capped at one hour (also the fallback when
+  neither header is usable). Invalid or past values are ignored. Excessive deadlines saved by older launchers are shortened
+  and persisted on load so the cap does not slide on restart; manual checks can always retry after that hour. Transcript
+  playback never starts an automatic check.
 - Proxy: Godot `HTTPRequest` honours the system proxy settings it can read; the launcher adds the optional setting
   `updates/proxy` (`host:port`, HTTP proxy, no credentials stored). No proxy autodiscovery beyond what the engine does.
 - A failed or aborted update never changes the selected version. Disabling updates stops all requests and cancels an in-flight
@@ -217,16 +224,16 @@ rotation, sequence watermark).
 
 ## 10. Settings and UI
 
-Settings in the shared `launcher-settings.json` (`user://`), all under an `updates` object: `enabled` (default `false`),
+Settings in the shared `launcher-settings.json` (`user://`), all under an `updates` object: `enabled` (default `true` only when absent),
 `channel` (`stable`|`preview`, default `stable`), `check_on_start` (default `true` once enabled), `proxy` (default empty),
-`last_check`, `etag`, `highest_version` per channel. With `enabled` false the Updates tab shows one line and a switch; nothing
+`last_check`, `etag`, `retry_until`, `startup_notice_seen`, `highest_version` per channel. With `enabled` false the Updates tab shows one line and a switch; nothing
 else runs. When enabled: **Check now**, current/candidate version and build id, notes, **Download**, progress with Cancel,
 **Install and restart**, **Go back to version X**. Texts are plain; status uses text, keyboard and controller focus follow layout.
 
 ## 11. Delivery
 
 1. This note (PR 1, draft).
-2. Client behind the setting, off by default: version/feed/manifest/download/stage/pointer/helper and the Updates tab (PR 2).
+2. Client behind the setting (originally off by default; changed to default-on checks on 2026-11-17): version/feed/manifest/download/stage/pointer/helper and the Updates tab (PR 2).
 3. Fake release server and tests (PR 3, may be folded into PR 2 if small).
 
 ## 12. References checked

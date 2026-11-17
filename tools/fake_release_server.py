@@ -26,6 +26,7 @@ import hashlib
 import io
 import json
 import threading
+import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -33,7 +34,8 @@ TOP = "eaw-revised-0.3.2-windows-x64-player"
 ARCHIVE = f"{TOP}.zip"
 TAG = "v0.3.2"
 MODES = {"ok", "truncate_once", "ignore_range", "corrupt_archive", "flipped_file", "extra_file", "zip_slip",
-         "archive_404", "listing_403", "redirect_foreign", "redirect_ok", "preview_only"}
+         "archive_404", "listing_403", "listing_429", "listing_huge_retry", "listing_huge_reset",
+         "slow_listing", "redirect_foreign", "redirect_ok", "preview_only"}
 
 
 def tree() -> dict[str, bytes]:
@@ -139,8 +141,17 @@ class Handler(BaseHTTPRequestHandler):
 
     def _listing(self) -> None:
         state = self.state
-        if state.release.mode == "listing_403":
-            return self._send(403, b'{"message": "rate limited"}', {"Retry-After": "120"})
+        if state.release.mode in ("listing_huge_retry", "listing_huge_reset") and not state.rate_limited:
+            state.rate_limited = True
+            headers = ({"Retry-After": "3153600000"} if state.release.mode == "listing_huge_retry"
+                       else {"X-RateLimit-Reset": "999999999999999999999999999999"})
+            return self._send(429, b'{"message": "rate limited"}', headers)
+        if state.release.mode == "slow_listing":
+            time.sleep(6)  # The automatic check must give up while the UI continues processing frames.
+            return
+        if state.release.mode in ("listing_403", "listing_429"):
+            status = 429 if state.release.mode == "listing_429" else 403
+            return self._send(status, b'{"message": "rate limited"}', {"Retry-After": "120"})
         if self.headers.get("If-None-Match") == '"L1"':
             return self._send(304, b"", {"ETag": '"L1"'})
         base = f"http://127.0.0.1:{state.server_address[1]}/dl/{TAG}"
@@ -194,6 +205,7 @@ class FakeServer(ThreadingHTTPServer):
         self.release = Release(mode)
         self.requests: list[dict] = []
         self.truncated = False
+        self.rate_limited = False
 
 
 def start(mode: str) -> tuple[FakeServer, threading.Thread]:

@@ -1,10 +1,11 @@
 class_name UpdateSettings
 extends RefCounted
 ## The "updates" object of launcher-settings.json (shared with the other launcher settings, which it keeps).
-## Updates are OFF until the player turns them on; while off the updater makes no network request at all.
+## Checks default on; an explicit player opt-out is preserved. Off means no update network requests.
 
 const SETTINGS_PATH: String = "user://launcher-settings.json"
 const CHECK_INTERVAL_SECONDS: int = 43200
+const MAX_BACKOFF_SECONDS: int = 3600
 
 var _path: String
 
@@ -14,7 +15,7 @@ func _init(settings_path: String = SETTINGS_PATH) -> void:
 
 
 func enabled() -> bool:
-	return _updates().get("enabled") == true
+	return _updates().get("enabled", true) == true
 
 
 func set_enabled(value: bool) -> bool:
@@ -68,7 +69,31 @@ func record_check(now: int, etag_value: String) -> bool:
 
 
 func check_due(now: int) -> bool:
-	return enabled() and now - last_check() >= CHECK_INTERVAL_SECONDS
+	return enabled() and now >= retry_until(now) and now - last_check() >= CHECK_INTERVAL_SECONDS
+
+
+func retry_until(now: int = 0) -> int:
+	var stamp: int = now if now > 0 else int(Time.get_unix_time_from_system())
+	var saved: float = UpdateData.number(_updates().get("retry_until", 0))
+	if not is_finite(saved) or saved <= float(stamp):
+		return 0
+	var bounded: int = int(minf(saved, float(stamp + MAX_BACKOFF_SECONDS)))
+	if saved > float(bounded):
+		# Repair older excessive deadlines once, so the cap does not slide on each restart.
+		_store("retry_until", bounded)
+	return bounded
+
+
+func defer_checks_until(stamp: int, now: int = 0) -> bool:
+	var clock_stamp: int = now if now > 0 else int(Time.get_unix_time_from_system())
+	return _store("retry_until", mini(stamp, clock_stamp + MAX_BACKOFF_SECONDS) if stamp > clock_stamp else 0)
+
+
+## Mark only when the enabled panel displays the note; it remains visible for that session.
+func take_startup_notice() -> bool:
+	if not enabled() or _updates().get("startup_notice_seen") == true:
+		return false
+	return _store("startup_notice_seen", true)
 
 
 func _store(key: String, value: Variant) -> bool:

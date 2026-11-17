@@ -13,6 +13,8 @@ var allow_loopback: bool = false
 ## Optional "host:port" HTTP(S) proxy from the updates settings.
 var proxy: String = ""
 var timeout_seconds: float = 30.0
+## Optional deadline shared by the listing and manifest requests of a startup check.
+var deadline_msec: int = 0
 
 var _cancelled: bool = false
 
@@ -230,6 +232,10 @@ func _read_body(client: HTTPClient, status: int, file_path: String, max_bytes: i
 	var total: int = 0
 	var idle_since: int = Time.get_ticks_msec()
 	while client.get_status() == HTTPClient.STATUS_BODY:
+		if _cancelled or _deadline_passed():
+			if file != null:
+				file.close()
+			return false
 		client.poll()
 		var chunk: PackedByteArray = client.read_response_body_chunk()
 		if chunk.size() > 0:
@@ -262,10 +268,14 @@ func _wait_while(client: HTTPClient, states: Array[int]) -> bool:
 	var started: int = Time.get_ticks_msec()
 	while states.has(client.get_status()):
 		client.poll()
-		if _cancelled or float(Time.get_ticks_msec() - started) > timeout_seconds * 1000.0:
+		if _cancelled or _deadline_passed() or float(Time.get_ticks_msec() - started) > timeout_seconds * 1000.0:
 			return false
 		await get_tree().process_frame
 	return true
+
+
+func _deadline_passed() -> bool:
+	return deadline_msec > 0 and Time.get_ticks_msec() >= deadline_msec
 
 
 func _apply_proxy(client: HTTPClient) -> void:

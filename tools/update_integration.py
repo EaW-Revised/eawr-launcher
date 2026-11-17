@@ -38,6 +38,55 @@ def _expect(condition: bool, text: str) -> str:
 
 
 SCENARIOS: dict[str, Scenario] = {
+    "huge_retry_after_allows_manual_check_after_one_hour": ("listing_huge_retry", "bounded_backoff", "stable", lambda r, q: _expect(
+        not ok(r, "check") and r["delay"] == 3600 and not ok(r, "during") and ok(r, "after")
+        and r["after"].get("update") and len(q) == 3 and untouched(r),
+        "a persisted 100-year Retry-After must still allow a real manual request after one hour")),
+    "huge_reset_allows_manual_check_after_one_hour": ("listing_huge_reset", "bounded_backoff", "stable", lambda r, q: _expect(
+        not ok(r, "check") and r["delay"] == 3600 and not ok(r, "during") and ok(r, "after")
+        and r["after"].get("update") and len(q) == 3 and untouched(r),
+        "an overflowing reset header must still allow a real manual request after one hour")),
+    "legacy_saved_backoff_does_not_slide_on_restart": ("ok", "legacy_backoff", "stable", lambda r, q: _expect(
+        r["check"].get("skipped") and r["delay"] == 3600 and not ok(r, "during") and ok(r, "after")
+        and r["after"].get("update") and len(q) == 2 and untouched(r),
+        "an old excessive saved deadline must be persisted with a finite cap and allow manual recovery")),
+    "startup_panel_offers_without_downloading": ("ok", "panel_startup", "stable", lambda r, q: _expect(
+        untouched(r) and r["responsive"] and not r["busy"] and r["download_offered"]
+        and r["status"] == "Version 0.3.2 is available." and "GitHub" in r["notice"]
+        and len(q) == 2 and not archive_requests(q),
+        "startup should offer the version once without blocking the panel or downloading")),
+    "startup_offline_is_silent": ("ok", "auto_offline", "stable", lambda r, q: _expect(
+        not ok(r, "check") and r["messages"] == [] and untouched(r) and q == [],
+        "offline automatic checks must emit no error status or requests to the release server")),
+    "startup_panel_offline_is_silent": ("ok", "panel_offline", "stable", lambda r, q: _expect(
+        r["status"] == "" and r["responsive"] and not r["busy"] and untouched(r) and q == [],
+        "offline startup leaves the panel usable and silent")),
+    "startup_timeout_keeps_ui_responsive": ("slow_listing", "panel_timeout", "stable", lambda r, q: _expect(
+        r["status"] == "" and r["responsive"] and not r["busy"] and r["deadline"] == 0
+        and r["frames"] > 10 and 4500 <= r["elapsed_ms"] < 6500 and len(q) == 1 and untouched(r),
+        "a slow startup check must end in five seconds while UI frames continue")),
+    "startup_switch_off_cancels_check": ("slow_listing", "panel_cancel", "stable", lambda r, q: _expect(
+        r["status"] == "Updates are off." and r["responsive"] and not r["busy"] and not r["enabled"]
+        and r["elapsed_ms"] < 2000 and len(q) <= 1 and untouched(r),
+        "switching off during a check must cancel it without further requests or an error status")),
+    "startup_explicit_opt_out": ("ok", "panel_opt_out", "stable", lambda r, q: _expect(
+        r["status"] == "Updates are off." and r["notice"] == "" and untouched(r) and q == [],
+        "explicit off must suppress both startup traffic and the first-run note")),
+    "startup_check_on_start_opt_out": ("ok", "panel_no_start", "stable", lambda r, q: _expect(
+        r["status"] == "" and untouched(r) and q == [],
+        "an explicit check-on-start opt-out must suppress startup traffic")),
+    "startup_spacing_and_etag_cache": ("ok", "auto_twice", "stable", lambda r, q: _expect(
+        ok(r, "check") and r["check2"].get("skipped") and ok(r, "check3")
+        and any(x["if_none_match"] for x in q) and untouched(r) and not archive_requests(q),
+        "automatic checks respect spacing and manual checks reuse the listing etag")),
+    "startup_403_backs_off_even_manual": ("listing_403", "auto_rate", "stable", lambda r, q: _expect(
+        not ok(r, "check") and r["messages"] == [] and r["check2"].get("skipped")
+        and not ok(r, "check3") and r["retry_until"] > 0 and len(q) == 1 and untouched(r),
+        "403 should be silent at startup and prevent both automatic and manual retry storms")),
+    "startup_429_backs_off_even_manual": ("listing_429", "auto_rate", "stable", lambda r, q: _expect(
+        not ok(r, "check") and r["messages"] == [] and r["check2"].get("skipped")
+        and not ok(r, "check3") and r["retry_until"] > 0 and len(q) == 1 and untouched(r),
+        "429 should be silent at startup and prevent both automatic and manual retry storms")),
     "recover_complete_part_without_sidecar": ("ok", "recover_part", "stable", lambda r, q: _expect(
         ok(r, "fetch") and installed(r) and len(archive_requests(q)) == 1 and r["staging"] == [],
         "a manifest-matching part needs no sidecar and no second archive request")),
