@@ -190,8 +190,10 @@ a game-repository dependency tracked outside this note; the launcher never rewri
   manifest requests share a five-second deadline. Offline, DNS failure, timeout, TLS error, rate limit and missing manifest
   are silent during an automatic check; a successful offer uses the normal update-available line. Manual checks show errors
   in that line, never a modal. Automatic checks keep the 12-hour spacing and cached listing/ETag. HTTP 403/429 defer both
-  manual and automatic checks until Retry-After and X-RateLimit-Reset expire (one hour if neither is usable), persisted
-  across restarts. Transcript playback never starts an automatic check.
+  manual and automatic checks until Retry-After and X-RateLimit-Reset expire, capped at one hour (also the fallback when
+  neither header is usable). Invalid or past values are ignored. Excessive deadlines saved by older launchers are shortened
+  and persisted on load so the cap does not slide on restart; manual checks can always retry after that hour. Transcript
+  playback never starts an automatic check.
 - Proxy: Godot `HTTPRequest` honours the system proxy settings it can read; the launcher adds the optional setting
   `updates/proxy` (`host:port`, HTTP proxy, no credentials stored). No proxy autodiscovery beyond what the engine does.
 - A failed or aborted update never changes the selected version. Disabling updates stops all requests and cancels an in-flight

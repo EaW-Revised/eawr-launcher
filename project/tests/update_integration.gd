@@ -64,6 +64,18 @@ func _run(server: String, flow: String, channel: String) -> void:
 		_result["current"] = store.resolve()
 		return
 	add_child(client)
+	if flow in ["bounded_backoff", "legacy_backoff"]:
+		var stamp: int = int(Time.get_unix_time_from_system())
+		if flow == "legacy_backoff":
+			UpdateJsonFile.write(work.path_join("settings.json"), {"updates": {"retry_until": stamp + 3153600000}})
+		_result["check"] = await client.check(false, stamp)
+		client.settings = UpdateSettings.new(work.path_join("settings.json"))
+		_result["delay"] = client.settings.retry_until() - stamp
+		_result["during"] = await client.check(true, stamp + 3599)
+		_result["after"] = await client.check(true, stamp + 3601)
+		_result["versions"] = Array(store.installed_versions())
+		_result["current"] = store.resolve()
+		return
 	if flow.begins_with("auto"):
 		var messages: Array[String] = []
 		client.status_changed.connect(func(text: String) -> void: messages.append(text))

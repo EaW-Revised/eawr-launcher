@@ -38,6 +38,18 @@ def _expect(condition: bool, text: str) -> str:
 
 
 SCENARIOS: dict[str, Scenario] = {
+    "huge_retry_after_allows_manual_check_after_one_hour": ("listing_huge_retry", "bounded_backoff", "stable", lambda r, q: _expect(
+        not ok(r, "check") and r["delay"] == 3600 and not ok(r, "during") and ok(r, "after")
+        and r["after"].get("update") and len(q) == 3 and untouched(r),
+        "a persisted 100-year Retry-After must still allow a real manual request after one hour")),
+    "huge_reset_allows_manual_check_after_one_hour": ("listing_huge_reset", "bounded_backoff", "stable", lambda r, q: _expect(
+        not ok(r, "check") and r["delay"] == 3600 and not ok(r, "during") and ok(r, "after")
+        and r["after"].get("update") and len(q) == 3 and untouched(r),
+        "an overflowing reset header must still allow a real manual request after one hour")),
+    "legacy_saved_backoff_does_not_slide_on_restart": ("ok", "legacy_backoff", "stable", lambda r, q: _expect(
+        r["check"].get("skipped") and r["delay"] == 3600 and not ok(r, "during") and ok(r, "after")
+        and r["after"].get("update") and len(q) == 2 and untouched(r),
+        "an old excessive saved deadline must be persisted with a finite cap and allow manual recovery")),
     "startup_panel_offers_without_downloading": ("ok", "panel_startup", "stable", lambda r, q: _expect(
         untouched(r) and r["responsive"] and not r["busy"] and r["download_offered"]
         and r["status"] == "Version 0.3.2 is available." and "GitHub" in r["notice"]

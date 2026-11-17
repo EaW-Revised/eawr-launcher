@@ -42,9 +42,10 @@ func check(manual: bool, now: int = 0) -> Dictionary:
 	var stamp: int = now if now > 0 else int(Time.get_unix_time_from_system())
 	if _checking:
 		return {"ok": true, "error": "", "update": false, "skipped": true}
-	if stamp < settings.retry_until():
+	var retry_until: int = settings.retry_until(stamp)
+	if stamp < retry_until:
 		if manual:
-			return _fail("GitHub asked us to wait. Try again in %d s." % (settings.retry_until() - stamp))
+			return _fail("GitHub asked us to wait. Try again in %d s." % (retry_until - stamp))
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	if not manual and not settings.check_due(stamp):
 		return {"ok": true, "error": "", "update": false, "skipped": true}
@@ -241,7 +242,8 @@ func _write_text(path: String, text: String) -> void:
 
 func _network_fail(answer: Dictionary) -> Dictionary:
 	var retry: String = str(UpdateData.dict(answer["headers"]).get("retry-after", ""))
-	var extra: String = " Try again in %s s." % retry if retry.is_valid_int() else ""
+	var wait: int = _bounded_header(retry, UpdateSettings.MAX_BACKOFF_SECONDS)
+	var extra: String = " Try again in %d s." % wait if wait > 0 else ""
 	return _fail("Could not reach the update server: %s.%s" % [answer["error"], extra])
 
 
@@ -252,13 +254,25 @@ func _record_backoff(answer: Dictionary, stamp: int) -> void:
 	var headers: Dictionary = UpdateData.dict(answer["headers"])
 	var retry: String = str(headers.get("retry-after", ""))
 	var reset: String = str(headers.get("x-ratelimit-reset", ""))
-	var retry_seconds: int = int(retry) if retry.is_valid_int() else 0
-	var until: int = stamp + 3600
-	if retry_seconds > 0:
-		until = stamp + retry_seconds
-	if reset.is_valid_int() and int(reset) > stamp:
-		until = maxi(until, int(reset)) if retry_seconds > 0 else int(reset)
-	settings.defer_checks_until(until)
+	var delay: int = _bounded_header(retry, UpdateSettings.MAX_BACKOFF_SECONDS)
+	var reset_stamp: int = _bounded_header(reset, stamp + UpdateSettings.MAX_BACKOFF_SECONDS)
+	if reset_stamp > stamp:
+		delay = maxi(delay, reset_stamp - stamp)
+	if delay == 0:
+		delay = UpdateSettings.MAX_BACKOFF_SECONDS
+	settings.defer_checks_until(stamp + delay, stamp)
+
+
+## Validate all digits while saturating before conversion, including values beyond a signed integer.
+static func _bounded_header(value: String, maximum: int) -> int:
+	var digits: String = value.strip_edges().trim_prefix("+")
+	var bounded: int = 0
+	for index: int in digits.length():
+		var digit: int = digits.unicode_at(index) - 48
+		if digit < 0 or digit > 9:
+			return 0
+		bounded = mini(maximum, bounded * 10 + digit)
+	return bounded
 
 
 func _fail(message: String) -> Dictionary:

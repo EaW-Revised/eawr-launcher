@@ -176,7 +176,7 @@ func test_settings_new_install_and_startup_note_once() -> void:
 	check(settings.take_startup_notice(), "first run displays the explanation")
 	check(not settings.take_startup_notice(), "note is shown once in this session")
 	check(not UpdateSettings.new(path).take_startup_notice(), "note stays seen after restart")
-	settings.defer_checks_until(1000120)
+	settings.defer_checks_until(1000120, 1000000)
 	check(not settings.check_due(1000000), "rate limit delays automatic checks")
 	check(UpdateSettings.new(path).check_due(1000120), "rate limit expires and persists across restart")
 	settings.set_enabled(false)
@@ -194,9 +194,37 @@ func test_rate_limit_reset_and_default_backoff() -> void:
 	var client: UpdateClient = UpdateClient.new(settings, UpdateStore.new(""), download)
 	client.add_child(download)
 	client._record_backoff({"status": 403, "headers": {"x-ratelimit-reset": "1000300"}}, 1000000)
-	check_equal(settings.retry_until(), 1000300, "GitHub reset timestamp is used")
+	check_equal(settings.retry_until(1000000), 1000300, "GitHub reset timestamp is used")
 	client._record_backoff({"status": 429, "headers": {"retry-after": "120", "x-ratelimit-reset": "1000400"}}, 1000000)
-	check_equal(settings.retry_until(), 1000400, "both rate limit headers must expire")
+	check_equal(settings.retry_until(1000000), 1000400, "both rate limit headers must expire")
 	client._record_backoff({"status": 403, "headers": {}}, 1000000)
-	check_equal(settings.retry_until(), 1003600, "missing headers wait an hour")
+	check_equal(settings.retry_until(1000000), 1003600, "missing headers wait an hour")
 	client.free()
+
+
+func test_huge_or_invalid_rate_limit_headers_cannot_lock_out_manual_checks() -> void:
+	var path: String = UpdateFixture.temp_dir("bounded-rate-limit").path_join("settings.json")
+	var settings: UpdateSettings = UpdateSettings.new(path)
+	var download: UpdateDownload = UpdateDownload.new()
+	var client: UpdateClient = UpdateClient.new(settings, UpdateStore.new(""), download)
+	client.add_child(download)
+	for headers: Dictionary in [{"retry-after": "3153600000"},
+			{"x-ratelimit-reset": "999999999999999999999999999999"},
+			{"retry-after": "120oops", "x-ratelimit-reset": "999999"},
+			{"retry-after": "-7", "x-ratelimit-reset": "-8"}]:
+		client._record_backoff({"status": 429, "headers": headers}, 1000000)
+		check_equal(settings.retry_until(1000000), 1003600, "backoff is at most an hour: " + str(headers))
+		check_equal(UpdateSettings.new(path).retry_until(1003601), 0, "persisted backoff expires after the cap")
+	client._record_backoff({"status": 429, "headers": {"retry-after": "00000120"}}, 1000000)
+	check_equal(settings.retry_until(1000000), 1000120, "leading zeros retain ordinary delays")
+	client.free()
+
+
+func test_existing_excessive_saved_backoff_is_repaired_once() -> void:
+	var path: String = UpdateFixture.temp_dir("old-rate-limit").path_join("settings.json")
+	UpdateJsonFile.write(path, {"updates": {"retry_until": 3154600000}})
+	var settings: UpdateSettings = UpdateSettings.new(path)
+	check_equal(settings.retry_until(1000000), 1003600, "legacy excessive deadline is capped on load")
+	check_equal(UpdateData.integer(UpdateData.dict(UpdateJsonFile.read(path)["updates"])["retry_until"]), 1003600,
+		"repaired deadline is persisted instead of sliding on restart")
+	check_equal(UpdateSettings.new(path).retry_until(1003601), 0, "restart after the repaired cap can check again")
