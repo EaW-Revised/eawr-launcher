@@ -39,11 +39,11 @@ static func relaunch_arguments(arguments: PackedStringArray, old_root: String, n
 
 ## The helper's command line (after the script path). `launcher_arguments` are the new launcher's arguments.
 static func helper_arguments(root: String, parent_pid: int, godot: String, launcher_arguments: PackedStringArray,
-		old_launcher_arguments: PackedStringArray) -> PackedStringArray:
+		old_launcher_arguments: PackedStringArray, old_executable: String = "") -> PackedStringArray:
 	var result: PackedStringArray = PackedStringArray(["--", "--root", root, "--wait-pid", str(parent_pid), "--exe", godot])
 	for argument: String in launcher_arguments:
 		result.append_array(["--arg", argument])
-	result.append_array(["--old-exe", godot])
+	result.append_array(["--old-exe", godot if old_executable.is_empty() else old_executable])
 	for argument: String in old_launcher_arguments:
 		result.append_array(["--old-arg", argument])
 	return result
@@ -51,13 +51,19 @@ static func helper_arguments(root: String, parent_pid: int, godot: String, launc
 
 ## Copies the helper into `root/helper/` and starts it. Returns the helper's process id (> 0) or -1.
 static func start_helper(root: String, godot: String, helper_args: PackedStringArray) -> int:
+	var command: PackedStringArray = prepare_helper(root, helper_args)
+	return OS.create_process(godot, command, false) if not command.is_empty() else -1
+
+
+## A contained manager asks its native parent to start this command after the manager exits.
+static func prepare_helper(root: String, helper_args: PackedStringArray) -> PackedStringArray:
 	var folder: String = root.path_join("helper")
 	DirAccess.make_dir_recursive_absolute(folder)
 	var copy: String = folder.path_join("apply_update_helper.gd")
 	var copied: Error = DirAccess.copy_absolute(ProjectSettings.globalize_path(HELPER_SOURCE), copy)
 	if copied != OK:
 		print("eawr-updater: helper copy failed: Error %d (%s)" % [copied, error_string(copied)])
-		return -1
+		return PackedStringArray()
 	var command: PackedStringArray = PackedStringArray(["--headless", "--script", copy])
 	command.append_array(helper_args)
-	return OS.create_process(godot, command, false)
+	return command

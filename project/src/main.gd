@@ -29,6 +29,8 @@ var _stale_dialog: ConfirmationDialog = null
 var _queued_profile: Dictionary = {}
 var _queued_root: String = ""
 var _idle: IdleGovernor = IdleGovernor.new()
+var _watchdog: SessionWatchdog = null
+var _session_handoff: bool = false
 
 @onready var _status_label: MiddleLabel = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
@@ -39,6 +41,7 @@ func _ready() -> void:
 	get_window().title = AboutText.title()
 	(%TitleLabel as Label).text = AboutText.title()
 	var arguments: Dictionary = _parse_arguments()
+	_watchdog = SessionWatchdog.new(arguments)
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
 	MainWindowGeometry.restore(get_window(), _model.names)
@@ -60,7 +63,7 @@ func _ready() -> void:
 		_running_panel = RunningPanel.new()
 		_running_panel.name = "RunningPanel"
 		_manager.add_child(_running_panel)
-		_running_panel.bind(_model)
+		_running_panel.bind(_model, _watchdog)
 		var clean: Button = Button.new()
 		clean.name = "CleanInstances"
 		clean.text = "Clean instance folders"
@@ -176,9 +179,14 @@ func _scan_instances() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _model != null:
 		MainWindowGeometry.save(get_window(), _model.names)
+		# Ask the native loop before Godot teardown: a hung GPU call must not delay tree termination.
+		if _watchdog != null and not _session_handoff:
+			_watchdog.force_close()
 
 
 func _exit_tree() -> void:
+	if _watchdog != null and not _session_handoff:
+		_watchdog.force_close()
 	if _model != null and get_window() != null:
 		MainWindowGeometry.save(get_window(), _model.names)
 	if _presence != null:
@@ -249,9 +257,20 @@ func _restart_into(version: String) -> void:
 	var new_arguments: PackedStringArray = UpdateApply.relaunch_arguments(old_arguments, old_root, new_root)
 	var new_godot: String = UpdateApply.remap_arguments(PackedStringArray([godot]), old_root, new_root)[0]
 	var helper: PackedStringArray = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_godot, new_arguments, old_arguments)
-	if UpdateApply.start_helper(store.root, godot, helper) <= 0:
+	var started: bool = false
+	if _watchdog != null and _watchdog.configured():
+		# Restart through EAWR.exe so the new session gets native containment again.
+		var native_args: PackedStringArray = ["--mods", "--user-data", str(_launcher.options.get("--user-data", "")),
+			"--game-root", str(_launcher.options.get("--eawr-game-root", ""))]
+		helper = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_root.path_join("EAWR.exe"), native_args,
+			native_args, old_root.path_join("EAWR.exe"))
+		started = _launcher.handoff_update(godot, UpdateApply.prepare_helper(store.root, helper))
+	else:
+		started = UpdateApply.start_helper(store.root, godot, helper) > 0
+	if not started:
 		_updates.show_message("The update could not be started; nothing was changed.")
 		return
+	_session_handoff = true
 	_client.shutdown()
 	get_tree().quit(0)
 
@@ -285,6 +304,7 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		_model.game_profile = _launcher.locked_profile()
 		_model.changed.emit()
 	else:
+		_session_handoff = true
 		_client.shutdown()
 		get_tree().quit(0)
 

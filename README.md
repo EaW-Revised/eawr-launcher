@@ -54,6 +54,14 @@ Play samples the manager window's current monitor. Direct launches and additiona
 its window on that monitor and fits its whole frame to the usable area, falling back to its current screen
 if the hint is absent or that monitor is no longer connected. The hint is never saved in a profile.
 
+In the Windows player package, closing the manager ends its session's games, mods service and helpers.
+If a window stops responding, **Force close** appears in the Running panel and in a separate native window;
+it ends the whole session and loses unsaved progress. The separate window remains usable if the manager's
+own window hangs. A game that exits with GPU-reset code 74 reports **The game stopped: GPU reset**.
+The native supervisor supplies `--eawr-watchdog` and `--eawr-watchdog-token`; standalone Godot development
+runs do not have this process containment. Update restarts pass through the native supervisor so the
+replacement session is contained too.
+
 While a game is starting or running (a stay-open launch, or any other instance) and this window is not
 focused or is minimized, the launcher idles (`src/idle_governor.gd`): the main loop runs in low-processor mode and
 wakes four times a second, nothing is redrawn unless something changes, and the Workshop change poll
@@ -352,7 +360,7 @@ The Running panel shows game instances and their profiles. Play another instance
 instance; the default limit is four, configurable through `max_instances` in `launcher-settings.json` (1-8).
 Profiles in use are read-only but can be played again. A second manager window can launch games; when another
 window is present the first game from that window can start as instance 2 instead of instance 1. Close games
-in their own windows. Clean instance folders removes stopped folders only when no claim or launcher state file
+in their own windows, or close their manager to end its whole session. Clean instance folders removes stopped folders only when no claim or launcher state file
 remains; settings, logs, replays and caches in removed folders are lost, while shared saves and fonts remain.
 
 Manager presence uses a short heartbeat. Opening two windows and immediately pressing Play within the heartbeat
