@@ -32,7 +32,9 @@ func poll() -> void:
 	if not pending_profile.is_empty() and FileAccess.file_exists(result_path):
 		var result: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(result_path)))
 		if str(result.get("profile", "")) == pending_profile and str(result.get("status", "")) in ["finished", "failed"]:
-			if str(result["status"]) == "failed":
+			if int(str(result.get("exit_code", 0))) == 74:
+				error_message = "The game stopped: GPU reset."
+			elif str(result["status"]) == "failed":
 				error_message = "The game could not be launched (exit code %s)." % str(result.get("exit_code", 0))
 			pending_profile = ""
 	var state: Dictionary = {}
@@ -171,3 +173,10 @@ func instance_arguments(profile_id: String, user_data: String, game_root: String
 		"--user-data", user_data, "--game-root", game_root, "--"]
 	arguments.append_array(_screen_arguments())
 	return arguments
+
+
+func handoff_update(executable: String, arguments: PackedStringArray) -> bool:
+	var action: String = str(options.get("--eawr-launch-loop", ""))
+	if action.is_empty() or not locked_profile().is_empty() or arguments.is_empty():
+		return false
+	return UpdateJsonFile.write(action, {"action": "apply-update", "executable": executable, "arguments": Array(arguments)})

@@ -1,0 +1,47 @@
+class_name SessionWatchdog
+extends RefCounted
+## Native supervisor IPC. No synchronous process waits or window messages on the manager thread.
+
+var path: String = ""
+var token: String = ""
+var hung: bool = false
+var closing: bool = false
+var error_message: String = ""
+
+
+func _init(options: Dictionary = {}) -> void:
+	path = str(options.get("--eawr-watchdog", ""))
+	token = str(options.get("--eawr-watchdog-token", ""))
+
+
+func configured() -> bool:
+	return not path.is_empty() and not token.is_empty()
+
+
+func poll() -> void:
+	hung = false
+	if not configured():
+		return
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return
+	var text: String = file.get_buffer(4097).get_string_from_utf8()
+	file.close()
+	if text.length() > 4096:
+		return
+	var json: JSON = JSON.new()
+	if json.parse(text) != OK or not json.data is Dictionary:
+		return
+	var status: Dictionary = json.data
+	hung = status.get("version") == 1.0 and str(status.get("token", "")) == token and status.get("hung") == true
+
+
+func force_close() -> bool:
+	if not configured():
+		return false
+	var request: String = path.get_base_dir().path_join("force-close.json")
+	if not UpdateJsonFile.write(request, {"action": "force-close", "token": token}):
+		error_message = "Could not request Force close. End the EAWR process in Task Manager."
+		return false
+	closing = true
+	return true

@@ -1,0 +1,78 @@
+extends TestCase
+
+
+func test_watchdog_ignores_stale_malformed_and_oversized_status() -> void:
+	var path: String = "user://test-watchdog.json"
+	var watchdog: SessionWatchdog = SessionWatchdog.new({"--eawr-watchdog": path, "--eawr-watchdog-token": "current"})
+	check(watchdog.configured(), "native arguments enable the adapter")
+	for document: Dictionary in [{"version": 1, "token": "old", "hung": true},
+			{"version": 2, "token": "current", "hung": true}, {"version": 1, "token": "current", "hung": "true"}]:
+		check(UpdateJsonFile.write(path, document), "synthetic status written")
+		watchdog.poll()
+		check(not watchdog.hung, "only this session and a boolean warning are accepted")
+	check(UpdateJsonFile.write(path, {"version": 1, "token": "current", "hung": true}), "live status written")
+	watchdog.poll()
+	check(watchdog.hung, "native hung detection reaches the UI")
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("{".repeat(5000))
+	file.close()
+	watchdog.poll()
+	check(not watchdog.hung, "oversized status ignored")
+	DirAccess.remove_absolute(path)
+
+
+func test_force_close_names_only_the_owned_native_session() -> void:
+	var path: String = "user://test-watchdog.json"
+	var watchdog: SessionWatchdog = SessionWatchdog.new({"--eawr-watchdog": path, "--eawr-watchdog-token": "current"})
+	check(watchdog.force_close(), "force request written without waiting for any process")
+	check(watchdog.closing, "UI shows the closing state")
+	check_equal(UpdateJsonFile.read("user://force-close.json"), {"action": "force-close", "token": "current"}, "exact session request")
+	DirAccess.remove_absolute("user://force-close.json")
+	var standalone: SessionWatchdog = SessionWatchdog.new()
+	check(not standalone.force_close(), "standalone launch cannot kill an unrelated native session")
+
+
+func test_gpu_reset_result_is_clear_and_releases_profile() -> void:
+	var state_path: String = "user://test-gpu-state/game-running.json"
+	DirAccess.make_dir_recursive_absolute(state_path.get_base_dir())
+	var result_path: String = state_path.get_base_dir().path_join("launch-result.json")
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop-stay-open": state_path})
+	launcher.pending_profile = "profile"
+	check(UpdateJsonFile.write(result_path, {"profile": "profile", "status": "failed", "exit_code": 74}), "GPU reset result")
+	launcher.poll()
+	check_equal(launcher.error_message, "The game stopped: GPU reset.", "agreed viewer exit code")
+	check_equal(launcher.locked_profile(), "", "profile unlocked")
+	DirAccess.remove_absolute(result_path)
+	DirAccess.remove_absolute(state_path.get_base_dir())
+
+
+func test_update_handoff_uses_native_parent_and_correct_fallback() -> void:
+	var path: String = "user://test-update-action.json"
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": path})
+	check(launcher.handoff_update("runtime", ["--headless", "--script", "helper"]), "native handoff published")
+	check_equal(UpdateJsonFile.read(path), {"action": "apply-update", "executable": "runtime",
+		"arguments": ["--headless", "--script", "helper"]}, "native restart command")
+	launcher.pending_profile = "starting"
+	check(not launcher.handoff_update("runtime", ["helper"]), "no update during launch")
+	var args: PackedStringArray = UpdateApply.helper_arguments("updates", 123, "new/EAWR.exe", ["--mods"],
+		["--mods"], "old/EAWR.exe")
+	check_equal(args[args.find("--old-exe") + 1], "old/EAWR.exe", "fallback stays in the old version")
+	check_equal(args[args.find("--exe") + 1], "new/EAWR.exe", "new session starts through native containment")
+	DirAccess.remove_absolute(path)
+
+
+func test_running_panel_shows_force_close_only_for_hung_session() -> void:
+	var path: String = "user://test-watchdog-panel.json"
+	var watchdog: SessionWatchdog = SessionWatchdog.new({"--eawr-watchdog": path, "--eawr-watchdog-token": "panel"})
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var panel: RunningPanel = RunningPanel.new()
+	panel.bind(model, watchdog)
+	check(not panel.force_button.visible, "healthy session has no force button")
+	check(UpdateJsonFile.write(path, {"version": 1, "token": "panel", "hung": true}), "hung status")
+	panel.render()
+	check(panel.force_button.visible, "force button remains available even without instance rows")
+	panel.force_button.pressed.emit()
+	check(panel.force_button.disabled and watchdog.closing, "force request sent and button disabled")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute("user://force-close.json")
+	panel.free()
