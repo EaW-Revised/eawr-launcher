@@ -33,7 +33,9 @@ func poll() -> void:
 	if json.parse(text) != OK or not json.data is Dictionary:
 		return
 	var status: Dictionary = json.data
-	hung = status.get("version") == 1.0 and str(status.get("token", "")) == token and status.get("hung") == true
+	var version: Variant = status.get("version")
+	var warning: Variant = status.get("hung")
+	hung = (version is float or version is int) and version == 1 and str(status.get("token", "")) == token and warning is bool and warning == true
 
 
 func force_close() -> bool:

@@ -31,7 +31,7 @@ func bind(state: ManagerModel, session: SessionWatchdog = null) -> void:
 	render()
 
 func _process(delta: float) -> void:
-	if model == null:
+	if model == null or ((model.instances == null or model.instances.rows.is_empty()) and (watchdog == null or not watchdog.configured())):
 		_elapsed = 0.0
 		return
 	_elapsed += delta
