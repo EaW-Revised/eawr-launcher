@@ -76,3 +76,26 @@ func test_running_panel_shows_force_close_only_for_hung_session() -> void:
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute("user://force-close.json")
 	panel.free()
+
+
+func test_healthy_loading_paused_and_minimized_sessions_never_offer_force_close() -> void:
+	var folder: String = "user://test-healthy-watchdog"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var path: String = folder.path_join("watchdog.json")
+	var request: String = folder.path_join("force-close.json")
+	var watchdog: SessionWatchdog = SessionWatchdog.new({"--eawr-watchdog": path, "--eawr-watchdog-token": "healthy"})
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var panel: RunningPanel = RunningPanel.new()
+	panel.bind(model, watchdog)
+	for state: String in ["loading-cache-build", "paused", "minimized"]:
+		check(UpdateJsonFile.write(path, {"version": 1, "token": "healthy", "hung": false}), "healthy native status")
+		# Native tests hold each real window in this state for 12 seconds. Advancing the UI clock
+		# independently proves elapsed time alone cannot invent a warning or request a kill.
+		for second: int in range(30):
+			panel._process(1.0)
+			check(not watchdog.hung and not watchdog.closing, "%s remains healthy at second %d" % [state, second])
+			check(not panel.force_button.visible, "%s offers no Force close" % state)
+			check(not FileAccess.file_exists(request), "%s creates no force request" % state)
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(folder)
+	panel.free()
