@@ -129,8 +129,7 @@ func _build_text() -> String:
 		lines.append("")
 		lines.append("A: %d, B: %d, C: %d; showing first %d of %d notes (most severe first)." % [
 			counts[0], counts[1], counts[2], shown_notes, total_notes])
-	return "
-".join(lines)
+	return "\n".join(lines)
 
 
 static func _rank(note_class: String) -> int:
