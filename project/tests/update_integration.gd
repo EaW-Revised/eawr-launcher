@@ -4,6 +4,11 @@ extends Node
 ##   INTEGRATION-RESULT {json}
 ## User arguments: --server=<http://127.0.0.1:port> --flow=<full|twice|disabled> --channel=<stable|preview>
 
+## The dummy credentials of the private-channel scenarios (tools/fake_release_server.py holds the same token).
+## No real token exists anywhere in this repository.
+const DUMMY_TOKEN: String = "dummy_test_token_0123456789abcdef"
+const DUMMY_REPO: String = "example-owner/example-private-repo"
+
 var _result: Dictionary = {}
 
 
@@ -47,6 +52,11 @@ func _run(server: String, flow: String, channel: String) -> void:
 	if flow == "panel_no_start":
 		settings.set_check_on_start(false)
 	settings.set_channel(channel)
+	var private_flow: bool = flow.begins_with("private")
+	if private_flow and flow != "private_no_token":
+		settings.set_private_access(DUMMY_REPO, DUMMY_TOKEN)
+	if private_flow:
+		settings.set_channel("private")
 	var store: UpdateStore = UpdateStore.new(work.path_join("updates"))
 	var download: UpdateDownload = UpdateDownload.new()
 	download.allow_loopback = true
@@ -56,6 +66,11 @@ func _run(server: String, flow: String, channel: String) -> void:
 	client.listing_url = server + "/repos/EaW-Revised/EaW-Revised/releases?per_page=30"
 	client.installed_version = "0.3.1"
 	client.retry_delays = [0.05, 0.05, 0.05]
+	if private_flow:
+		client.private_listing_override = server + "/repos/" + DUMMY_REPO + "/releases?per_page=30"
+		client.listing_url = server + "/repos/EaW-Revised/EaW-Revised/releases?per_page=30"
+		await _private(client, store, work, flow)
+		return
 	if flow.ends_with("offline"):
 		client.listing_url = "http://127.0.0.1:1/offline"
 	if flow.begins_with("panel"):
@@ -118,6 +133,47 @@ func _run(server: String, flow: String, channel: String) -> void:
 	_result["current"] = store.resolve()
 	_result["staging"] = Array(DirAccess.get_files_at(store.staging_dir()))
 	_result["state"] = store.read_state()
+
+
+## One private-channel scenario. Besides what the client reports it records every status line and scans the whole
+## updater folder for the dummy token: it may live in settings.json and nowhere else.
+func _private(client: UpdateClient, store: UpdateStore, work: String, flow: String) -> void:
+	add_child(client)
+	var messages: Array[String] = []
+	client.status_changed.connect(func(text: String) -> void: messages.append(text))
+	_result["check"] = await client.check(true)
+	_result["kits"] = client.kits.map(func(kit: Dictionary) -> String: return str(kit["tag"]))
+	_result["channel"] = client.settings.channel()
+	if UpdateData.flag(UpdateData.dict(_result["check"]).get("update")):
+		if flow == "private_older":
+			_result["gate"] = await client.fetch_and_stage()
+			_result["leave_before"] = client.leave_reason()
+		var confirmed: bool = flow == "private_older"
+		_result["fetch"] = await client.fetch_and_stage(confirmed)
+		if UpdateData.flag(UpdateData.dict(_result["fetch"]).get("ok")):
+			_result["activate"] = client.activate()
+	_result["leave_after"] = client.leave_reason()
+	_result["on_kit"] = client.on_kit()
+	_result["messages"] = messages
+	_result["leaks"] = _files_with_token(work)
+	_result["settings_has_token"] = FileAccess.get_file_as_string(work.path_join("settings.json")).contains(DUMMY_TOKEN)
+	_result["versions"] = Array(store.installed_versions())
+	_result["current"] = store.resolve()
+	_result["staging"] = Array(DirAccess.get_files_at(store.staging_dir()))
+
+
+## Files under `folder` (other than the settings file) that contain the dummy token.
+func _files_with_token(folder: String) -> Array[String]:
+	var found: Array[String] = []
+	for name: String in DirAccess.get_files_at(folder):
+		if name.begins_with("settings.json"):
+			continue
+		if FileAccess.get_file_as_string(folder.path_join(name)).contains(DUMMY_TOKEN):
+			found.append(name)
+	for name: String in DirAccess.get_directories_at(folder):
+		for inner: String in _files_with_token(folder.path_join(name)):
+			found.append(name + "/" + inner)
+	return found
 
 
 func _panel_startup(client: UpdateClient, flow: String) -> void:

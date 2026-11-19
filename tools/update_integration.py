@@ -25,6 +25,19 @@ def untouched(result: dict) -> bool:
     return result["versions"] == [] and result["current"] == {}
 
 
+def kit_installed(result: dict) -> bool:
+    return installed(result, fake.KIT_TAG)
+
+
+def only_token_where_allowed(requests: list[dict]) -> bool:
+    """The bearer token goes to the API origin and never to the second (download) origin."""
+    bearer = "Bearer " + fake.DUMMY_TOKEN
+    api = [r for r in requests if r["origin"] == "api"]
+    cdn = [r for r in requests if r["origin"] == "cdn"]
+    return bool(api) and all(r["authorization"] == bearer for r in api) and bool(cdn) \
+        and all(r["authorization"] is None for r in cdn)
+
+
 def archive_requests(requests: list[dict]) -> list[dict]:
     return [r for r in requests if r["path"].endswith(fake.ARCHIVE)]
 
@@ -37,6 +50,7 @@ def _expect(condition: bool, text: str) -> str:
     return "" if condition else text
 
 
+PRIVATE_PATH = fake.PRIVATE_SLUG
 SCENARIOS: dict[str, Scenario] = {
     "huge_retry_after_allows_manual_check_after_one_hour": ("listing_huge_retry", "bounded_backoff", "stable", lambda r, q: _expect(
         not ok(r, "check") and r["delay"] == 3600 and not ok(r, "during") and ok(r, "after")
@@ -136,6 +150,37 @@ SCENARIOS: dict[str, Scenario] = {
         "a failed connection keeps the partial file and a refused host is flagged non-retryable")),
     "disabled_makes_no_request": ("ok", "disabled", "stable", lambda r, q: _expect(
         not ok(r, "check") and q == [] and untouched(r), "with updates off the client must send nothing")),
+    "private_lists_kits_and_installs": ("private_ok", "private_full", "stable", lambda r, q: _expect(
+        ok(r, "check") and ok(r, "fetch") and ok(r, "activate") and kit_installed(r)
+        and r["kits"] == [fake.KIT_TAG, "kit-0.3.3-kit.1"] and only_token_where_allowed(q)
+        and q[0]["path"].startswith(f"/repos/{fake.PRIVATE_SLUG}/releases") and r["channel"] == "private"
+        and r["leaks"] == [] and r["settings_has_token"] and r["on_kit"] and r["leave_after"] != ""
+        and any("Private test kit" in m for m in r["messages"]) and r["staging"] == [],
+        "only kit-* tags are listed newest first, the kit installs, the token reaches only the API origin and is stored only in settings")),
+    "private_older_kit_asks_first": ("private_older", "private_older", "stable", lambda r, q: _expect(
+        ok(r, "check") and r["gate"].get("confirm") and not r["gate"]["ok"] and r["leave_before"] == ""
+        and ok(r, "fetch") and ok(r, "activate") and installed(r, "kit-0.3.0-kit.1") and r["leaks"] == [],
+        "a kit older than the installed version must ask before it downloads, then install")),
+    "private_bad_token_refused": ("private_bad_token", "private_full", "stable", lambda r, q: _expect(
+        not ok(r, "check") and "did not accept" in r["check"]["error"] and untouched(r) and len(q) == 1
+        and r["leaks"] == [] and "fetch" not in r,
+        "a token the server rejects must show a plain message, install nothing and not leak")),
+    "private_wrong_channel_manifest_refused": ("private_wrong_channel", "private_full", "stable", lambda r, q: _expect(
+        not ok(r, "check") and untouched(r) and "fetch" not in r,
+        "a kit whose manifest says another channel must be refused before any download")),
+    "private_corrupt_archive_refused": ("private_corrupt_archive", "private_full", "stable", lambda r, q: _expect(
+        ok(r, "check") and not ok(r, "fetch") and untouched(r) and "activate" not in r and r["leaks"] == [],
+        "a kit archive that does not match the manifest hash must install nothing")),
+    "private_flipped_file_refused": ("private_flipped_file", "private_full", "stable", lambda r, q: _expect(
+        ok(r, "check") and not ok(r, "fetch") and untouched(r) and "activate" not in r,
+        "a kit file that differs from its per-file hash must install nothing")),
+    "private_empty_listing": ("private_empty", "private_full", "stable", lambda r, q: _expect(
+        ok(r, "check") and not r["check"].get("update") and r["kits"] == [] and untouched(r),
+        "a repository without kit-* releases offers nothing, even with a newer public-looking tag")),
+    "private_unselectable_without_token": ("private_ok", "private_no_token", "stable", lambda r, q: _expect(
+        r["channel"] == "stable" and all(x["authorization"] is None for x in q) and untouched(r)
+        and not any(PRIVATE_PATH in x["path"] for x in q),
+        "without a saved repository and token the channel stays Stable and nothing private is requested")),
     "second_check_uses_etag": ("ok", "twice", "stable", lambda r, q: _expect(
         ok(r, "check2") and not r["check2"].get("update") and any(x["if_none_match"] for x in q),
         "a second check is conditional (If-None-Match) and offers nothing already installed")),
@@ -154,6 +199,8 @@ def run_all(godot: str, project, run_godot, results) -> None:
                 results.add(f"update_integration::{name}", False, f"exit {code}, no result line: {output[-300:]}")
                 continue
             failure = check(json.loads(match.group(1)), list(server.requests))
+            if fake.DUMMY_TOKEN in output or fake.DUMMY_TOKEN in match.group(1):
+                failure = "the dummy token appeared in the output or the result: " + failure
             if failure:
                 failure += ' | ' + ' / '.join(l for l in output.splitlines() if 'UPDATE-DEBUG' in l) + f" | result {match.group(1)[:700]} | requests {[(r['path'][-30:], r['range']) for r in server.requests]}"
             results.add(f"update_integration::{name}", failure == "", failure)

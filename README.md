@@ -111,6 +111,16 @@ known-chain hints on every request. Service diagnostics appear beside warnings a
 diagnostics cannot be accepted. Warning acceptance rechecks the exact order with the service before saving.
 A protocol 1.1 service retains the explicit "order not checked" Play confirmation.
 
+### Private test channel
+
+The Updates strip has a third channel, **Private**, for invited testers. **Private test kits...** opens a box for the
+repository (`owner/name`) and the read-only access token the owner gave you; both are stored only in the launcher's
+local settings, the Private choice is greyed out until both are saved, and **Remove access** forgets them. Private lists
+only releases tagged `kit-<version>` of that repository, newest first, downloads with the token (never sent to any
+other host), and verifies the manifest, the archive and every file hash before installing. It is labelled "Private test
+kit" with a warning, and asks before a kit older than your version is installed, before a public build replaces a kit, and
+before you leave the channel while a kit is in use. Design: `docs/design/updater.md` section 13.
+
 ## Lint, test, release
 
 All three need only Python 3 and, for the Godot steps, the Godot 4.7.2 console binary (`--godot <exe>` or the

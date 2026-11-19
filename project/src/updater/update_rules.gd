@@ -6,6 +6,11 @@ const HOSTS: PackedStringArray = ["api.github.com", "github.com", "objects.githu
 	"release-assets.githubusercontent.com"]
 const MAX_REDIRECTS: int = 5
 const NAME_LENGTH: int = 64
+## The only host that ever sees the private-channel token (never a redirect target, never plain http).
+const TOKEN_HOST: String = "api.github.com"
+## Tags of the private channel, and the folder of an installed kit is its whole tag, so a kit can never share
+## a folder name (and therefore a ".verified" marker) with a public version.
+const KIT_PREFIX: String = "kit-"
 
 
 ## A path inside a player folder: relative, forward slashes, no empty / "." / ".." segment, no drive,
@@ -34,6 +39,68 @@ static func is_safe_name(name: String) -> bool:
 		if not ok:
 			return false
 	return true
+
+
+## "owner/name" of the private repository, as GitHub spells it. Entered by the player, never part of the source.
+static func is_repo_slug(text: String) -> bool:
+	var parts: PackedStringArray = text.split("/")
+	if parts.size() != 2 or text.length() > 140:
+		return false
+	for part: String in parts:
+		if part.is_empty() or part.length() > 100 or part == "." or part == ".." or part.begins_with("-"):
+			return false
+		for index: int in part.length():
+			var code: int = part.unicode_at(index)
+			var ok: bool = (code >= 48 and code <= 57) or (code >= 65 and code <= 90) or (code >= 97 and code <= 122) 				or code == 45 or code == 46 or code == 95
+			if not ok:
+				return false
+	return true
+
+
+## A GitHub access token: letters, digits, "_" and "-" only, so it can never carry a line break or a space into a
+## header, a URL or a log line.
+static func is_token(text: String) -> bool:
+	if text.length() < 20 or text.length() > 255:
+		return false
+	for index: int in text.length():
+		var code: int = text.unicode_at(index)
+		var ok: bool = (code >= 48 and code <= 57) or (code >= 65 and code <= 90) or (code >= 97 and code <= 122) 			or code == 45 or code == 95
+		if not ok:
+			return false
+	return true
+
+
+## True for the private channel's tags ("kit-<version>").
+static func is_kit_name(name: String) -> bool:
+	return name.begins_with(KIT_PREFIX)
+
+
+## The token may go only to https://api.github.com (the loopback fake server in tests): never to another host,
+## never over plain http.
+static func token_allowed(url: String, allow_loopback: bool = false) -> bool:
+	var parts: Dictionary = split_url(url)
+	if parts.is_empty():
+		return false
+	var scheme: String = UpdateData.text(parts["scheme"])
+	var host: String = UpdateData.text(parts["host"])
+	if scheme == "https":
+		return host == TOKEN_HOST
+	return allow_loopback and scheme == "http" and host == "127.0.0.1"
+
+
+## "scheme://host:port" of a URL, or "" when it is not a plain http(s) address.
+static func origin_of(url: String) -> String:
+	var parts: Dictionary = split_url(url)
+	if parts.is_empty():
+		return ""
+	return UpdateData.text(parts["scheme"]) + "://" + UpdateData.text(parts["host"]) + ":" + str(UpdateData.integer(parts["port"]))
+
+
+## `text` with every occurrence of `secret` replaced, for any message that could reach a log or the screen.
+static func redact(text: String, secret: String) -> String:
+	if secret.is_empty():
+		return text
+	return text.replace(secret, "[token removed]")
 
 
 static func is_sha256(text: String) -> bool:

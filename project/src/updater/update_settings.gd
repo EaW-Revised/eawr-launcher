@@ -22,13 +22,62 @@ func set_enabled(value: bool) -> bool:
 	return _store("enabled", value)
 
 
-## "stable" (default) or "preview".
+## "stable" (default), "preview", or "private" (only while a repository and a token are both saved).
 func channel() -> String:
-	return "preview" if _updates().get("channel") == "preview" else "stable"
+	var saved: Variant = _updates().get("channel")
+	if saved == "private" and private_ready():
+		return "private"
+	return "preview" if saved == "preview" else "stable"
 
 
+## Refuses "private" (returns false, nothing stored) until a repository and a token are saved.
 func set_channel(value: String) -> bool:
+	if value == "private":
+		return private_ready() and _store("channel", "private")
 	return _store("channel", "preview" if value == "preview" else "stable")
+
+
+## The private channel's repository ("owner/name") and access token. They live only in this file: the repository
+## because the public source must not name it, the token because it is a secret. Nothing else ever stores or
+## prints either one.
+func private_repo() -> String:
+	var value: String = UpdateData.text(_updates().get("private_repo"))
+	return value if UpdateRules.is_repo_slug(value) else ""
+
+
+func private_token() -> String:
+	var value: String = UpdateData.text(_updates().get("private_token"))
+	return value if UpdateRules.is_token(value) else ""
+
+
+func private_ready() -> bool:
+	return not private_repo().is_empty() and not private_token().is_empty()
+
+
+## Saves both values (trimmed) or neither: false when either is malformed.
+func set_private_access(repo: String, token: String) -> bool:
+	var slug: String = repo.strip_edges()
+	var secret: String = token.strip_edges()
+	if not UpdateRules.is_repo_slug(slug) or not UpdateRules.is_token(secret):
+		return false
+	var document: Dictionary = _document()
+	var updates: Dictionary = _updates_of(document)
+	updates["private_repo"] = slug
+	updates["private_token"] = secret
+	document["updates"] = updates
+	return _write(document)
+
+
+## Forgets the repository and the token and leaves the private channel.
+func clear_private_access() -> bool:
+	var document: Dictionary = _document()
+	var updates: Dictionary = _updates_of(document)
+	updates.erase("private_repo")
+	updates.erase("private_token")
+	if updates.get("channel") == "private":
+		updates["channel"] = "stable"
+	document["updates"] = updates
+	return _write(document)
 
 
 ## Check once when the launcher starts (only while enabled). Default on.

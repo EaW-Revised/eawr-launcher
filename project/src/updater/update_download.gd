@@ -23,14 +23,17 @@ func cancel() -> void:
 	_cancelled = true
 
 
-func get_bytes(url: String, request_headers: PackedStringArray, max_bytes: int) -> Dictionary:
+## `token` (private channel only) is sent as a bearer header to the first address if it is the token host, and to no
+## other address: a redirect to a different origin (the signed download address) never carries it.
+func get_bytes(url: String, request_headers: PackedStringArray, max_bytes: int, token: String = "") -> Dictionary:
 	_cancelled = false
-	return await _fetch(url, request_headers, "", max_bytes)
+	return await _fetch(url, request_headers, "", max_bytes, token)
 
 
 ## Downloads `url` to `part_path`, resuming a partial file of an unchanged archive. expected_size and
 ## expected_sha256 describe the archive from the manifest; a part from another archive is discarded.
-func download_archive(url: String, part_path: String, expected_size: int, expected_sha256: String) -> Dictionary:
+func download_archive(url: String, part_path: String, expected_size: int, expected_sha256: String,
+		token: String = "", accept: String = "") -> Dictionary:
 	var sidecar: String = part_path + ".json"
 	_cancelled = false
 	# Recover a complete download before sidecar cleanup or opening another response file.
@@ -49,11 +52,13 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 		DirAccess.remove_absolute(part_path)
 		have = 0
 	var headers: PackedStringArray = PackedStringArray()
+	if not accept.is_empty():
+		headers.append("Accept: " + accept)
 	if have > 0:
 		headers.append("Range: bytes=%d-" % have)
 	var next: String = part_path + ".next"
 	DirAccess.remove_absolute(next)
-	var answer: Dictionary = await _fetch(url, headers, next, expected_size + 1)
+	var answer: Dictionary = await _fetch(url, headers, next, expected_size + 1, token)
 	var status: int = UpdateData.integer(answer["status"])
 	if status != 0 and status != 200 and status != 206:
 		DirAccess.remove_absolute(next)
@@ -168,12 +173,15 @@ static func _size_of(path: String) -> int:
 	return size
 
 
-func _fetch(first_url: String, request_headers: PackedStringArray, file_path: String, max_bytes: int) -> Dictionary:
+func _fetch(first_url: String, request_headers: PackedStringArray, file_path: String, max_bytes: int,
+		token: String = "") -> Dictionary:
 	var url: String = first_url
+	var origin: String = UpdateRules.origin_of(first_url)
 	for hop: int in UpdateRules.MAX_REDIRECTS + 1:
 		if not UpdateRules.url_allowed(url, allow_loopback):
 			return _refuse("the address is not an allowed update host")
-		var answer: Dictionary = await _once(url, request_headers, file_path, max_bytes)
+		var bearer: String = token if UpdateRules.origin_of(url) == origin and UpdateRules.token_allowed(url, allow_loopback) else ""
+		var answer: Dictionary = await _once(url, request_headers, file_path, max_bytes, bearer)
 		var status: int = UpdateData.integer(answer["status"])
 		if not REDIRECT_CODES.has(status):
 			return answer
@@ -181,7 +189,8 @@ func _fetch(first_url: String, request_headers: PackedStringArray, file_path: St
 	return _fail(0, "too many redirects")
 
 
-func _once(url: String, request_headers: PackedStringArray, file_path: String, max_bytes: int) -> Dictionary:
+func _once(url: String, request_headers: PackedStringArray, file_path: String, max_bytes: int,
+		bearer: String = "") -> Dictionary:
 	var parts: Dictionary = UpdateRules.split_url(url)
 	if parts.is_empty():
 		return _refuse("the address is not valid")
@@ -201,6 +210,8 @@ func _once(url: String, request_headers: PackedStringArray, file_path: String, m
 	all_headers.append("User-Agent: eawr-launcher/" + ServiceProtocol.client_version())
 	all_headers.append("Accept-Encoding: identity")
 	all_headers.append("Host: " + UpdateData.text(parts["host"]))
+	if not bearer.is_empty():
+		all_headers.append("Authorization: Bearer " + bearer)
 	if client.request(HTTPClient.METHOD_GET, UpdateData.text(parts["path"]), all_headers) != OK \
 			or not await _wait_while(client, [HTTPClient.STATUS_REQUESTING]) or not client.has_response():
 		client.close()

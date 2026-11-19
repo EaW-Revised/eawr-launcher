@@ -18,8 +18,15 @@ var retry_delays: Array[float] = [2.0, 8.0, 30.0]
 ## The newest release this check found (empty when none) and its parsed manifest.
 var candidate: Dictionary = {}
 var manifest: Dictionary = {}
+## Private channel: the kits the last check listed (newest first), and the folder name the running launcher lives in.
+var kits: Array[Dictionary] = []
+var running_folder: String = ""
+## Tests point the private listing at the local fake server; otherwise it is built from the saved repository.
+var private_listing_override: String = ""
 
 var _manifest_sha256: String = ""
+## The folder the player already said yes to (a kit older than the installed version, a public build over a kit).
+var _confirmed: String = ""
 var _checking: bool = false
 var _quiet_check: bool = false
 
@@ -70,6 +77,10 @@ func check(manual: bool, now: int = 0) -> Dictionary:
 func _check_listing(stamp: int) -> Dictionary:
 	candidate = {}
 	manifest = {}
+	kits = []
+	_confirmed = ""
+	if settings.channel() == "private":
+		return await _check_private(stamp)
 	_say("Checking for updates...")
 	var headers: PackedStringArray = PackedStringArray()
 	if not settings.etag().is_empty() and FileAccess.file_exists(_listing_cache()):
@@ -99,7 +110,9 @@ func _check_listing(stamp: int) -> Dictionary:
 
 
 func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
-	var answer: Dictionary = await download.get_bytes(str(release["manifest_url"]), PackedStringArray(), UpdateManifest.MAX_BYTES)
+	var private: bool = UpdateData.flag(release.get("private"))
+	var answer: Dictionary = await download.get_bytes(str(release["manifest_url"]), _asset_headers(private),
+		UpdateManifest.MAX_BYTES, _token_for(private))
 	if not settings.enabled():
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	if not answer["ok"]:
@@ -116,16 +129,21 @@ func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 	candidate = release
 	manifest = data
 	_manifest_sha256 = body.sha256_text()
-	_say("Version %s is available." % release["version"])
+	_say("%s %s is available." % ["Private test kit" if private else "Version", release["version"]])
 	return {"ok": true, "error": "", "update": true}
 
 
 ## Downloads the archive (resuming a partial file), verifies it and every file in it, and leaves a verified
 ## folder in versions/. Does not switch. Free space is checked before anything is written.
-func fetch_and_stage() -> Dictionary:
+func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 	if manifest.is_empty() or not settings.enabled():
 		return _fail("There is no update to download.")
-	var version: String = str(manifest["version"])
+	var reason: String = confirm_reason()
+	if not reason.is_empty() and not confirmed:
+		return {"ok": false, "error": reason, "confirm": reason, "update": false}
+	var version: String = folder_name()
+	if confirmed and not reason.is_empty():
+		_confirmed = version
 	DirAccess.make_dir_recursive_absolute(store.staging_dir())
 	DirAccess.make_dir_recursive_absolute(store.versions_dir())
 	if store.is_verified(version):
@@ -177,18 +195,93 @@ func fetch_and_stage() -> Dictionary:
 
 
 ## Switches to the staged version. The caller must have confirmed that no game or manager is running.
-func activate() -> Dictionary:
+func activate(confirmed: bool = false) -> Dictionary:
 	if manifest.is_empty():
 		return _fail("There is no update to install.")
-	var version: String = str(manifest["version"])
+	var reason: String = confirm_reason()
+	if not reason.is_empty() and not confirmed:
+		return {"ok": false, "error": reason, "confirm": reason, "update": false}
+	var version: String = folder_name()
+	if confirmed and not reason.is_empty():
+		_confirmed = version
 	if not store.activate(version, str(manifest["build_id"])):
 		return _fail("The new version could not be selected; the current version is unchanged.")
-	var state: Dictionary = store.read_state()
-	var highest: Dictionary = _highest()
-	highest[settings.channel()] = version
-	state["highest"] = highest
-	store.write_state(state)
+	if settings.channel() != "private":
+		var state: Dictionary = store.read_state()
+		var highest: Dictionary = _highest()
+		highest[settings.channel()] = version
+		state["highest"] = highest
+		store.write_state(state)
 	return {"ok": true, "error": "", "version": version}
+
+
+## The folder (and pointer name) of the candidate: its version, or for a private kit its whole tag.
+func folder_name() -> String:
+	return str(candidate.get("folder", manifest.get("version", "")))
+
+
+## True while the selected or running version is a private kit.
+func on_kit() -> bool:
+	return UpdateRules.is_kit_name(str(store.read_pointer("current.json").get("version", ""))) \
+		or UpdateRules.is_kit_name(running_folder)
+
+
+## Why the candidate needs an explicit yes (a kit older than the installed version, or a public build replacing a
+## kit), or "".
+func confirm_reason() -> String:
+	if not _confirmed.is_empty() and _confirmed == folder_name():
+		return ""
+	return UpdateGuard.confirm_reason(candidate, installed_version, on_kit())
+
+
+## Why leaving the Private channel needs an explicit yes, or "".
+func leave_reason() -> String:
+	return UpdateGuard.leave_reason(on_kit())
+
+
+## Private channel: look at another listed kit instead of the newest one.
+func select_kit(tag: String) -> Dictionary:
+	for kit: Dictionary in kits:
+		if str(kit["tag"]) == tag:
+			manifest = {}
+			candidate = {}
+			return await _load_manifest(kit, int(Time.get_unix_time_from_system()))
+	return _fail("That test kit is not in the list.")
+
+
+func _check_private(stamp: int) -> Dictionary:
+	_say("Checking for private test kits...")
+	var headers: PackedStringArray = PackedStringArray(["Accept: application/vnd.github+json", "X-GitHub-Api-Version: 2022-11-28"])
+	var url: String = private_listing_override if not private_listing_override.is_empty() \
+		else "https://api.github.com/repos/%s/releases?per_page=30" % settings.private_repo()
+	var answer: Dictionary = await download.get_bytes(url, headers, UpdateFeed.MAX_BYTES, settings.private_token())
+	if not settings.enabled():
+		return {"ok": true, "error": "", "update": false, "skipped": true}
+	if not answer["ok"]:
+		_record_backoff(answer, stamp)
+		var status: int = UpdateData.integer(answer["status"])
+		if status == 401 or status == 404:
+			return _fail("GitHub did not accept the saved repository and token (the token may have expired or been revoked).")
+		return _network_fail(answer)
+	settings.record_check(stamp, settings.etag())
+	var chosen: Dictionary = UpdateFeed.choose_private(UpdateData.bytes(answer["body"]).get_string_from_utf8(),
+		installed_version, download.allow_loopback)
+	if not chosen["ok"]:
+		return _fail(str(chosen["error"]))
+	for kit: Variant in UpdateData.list(chosen["kits"]):
+		kits.append(UpdateData.dict(kit))
+	if kits.is_empty():
+		_say("No private test kits are published.")
+		return {"ok": true, "error": "", "update": false}
+	return await _load_manifest(kits[0], stamp)
+
+
+func _asset_headers(private: bool) -> PackedStringArray:
+	return PackedStringArray(["Accept: application/octet-stream"]) if private else PackedStringArray()
+
+
+func _token_for(private: bool) -> String:
+	return settings.private_token() if private else ""
 
 
 func _download_with_retries(url: String, part: String, size: int, sha256: String) -> Dictionary:
@@ -197,7 +290,9 @@ func _download_with_retries(url: String, part: String, size: int, sha256: String
 		if not settings.enabled():
 			return _fail("Updates are off.")
 		_say("Downloading...")
-		last = await download.download_archive(url, part, size, sha256)
+		var private: bool = UpdateData.flag(candidate.get("private"))
+		last = await download.download_archive(url, part, size, sha256, _token_for(private),
+			"application/octet-stream" if private else "")
 		if last["ok"]:
 			return last
 		if UpdateData.flag(last.get("refused")):
@@ -276,10 +371,11 @@ static func _bounded_header(value: String, maximum: int) -> int:
 
 
 func _fail(message: String) -> Dictionary:
-	_say(message)
-	return {"ok": false, "error": message, "update": false}
+	var clean: String = UpdateRules.redact(message, settings.private_token())
+	_say(clean)
+	return {"ok": false, "error": clean, "update": false}
 
 
 func _say(text: String) -> void:
 	if not _quiet_check:
-		status_changed.emit(text)
+		status_changed.emit(UpdateRules.redact(text, settings.private_token()))
