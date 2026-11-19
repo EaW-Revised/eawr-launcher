@@ -388,3 +388,9 @@ Requires the paired game placement update; no service protocol change.
 Play grants Windows foreground permission before publishing the game launch request, including when the
 manager stays open. The paired game activates its window once at startup and keeps the loading window responsive.
 No service protocol change.
+
+## 0.1.28
+
+The Load check no longer shows a false "not responding" dialog: the check is bounded and its result cached, and the
+notes list is built once per change. The paired game keeps its loading window responsive and reports a sustained hang
+through the native watchdog. No service protocol change.
