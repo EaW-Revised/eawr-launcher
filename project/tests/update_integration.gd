@@ -138,6 +138,9 @@ func _run(server: String, flow: String, channel: String) -> void:
 ## One private-channel scenario. Besides what the client reports it records every status line and scans the whole
 ## updater folder for the dummy token: it may live in settings.json and nowhere else.
 func _private(client: UpdateClient, store: UpdateStore, work: String, flow: String) -> void:
+	if flow == "private_panel_leave":
+		await _panel_leave(client)
+		return
 	add_child(client)
 	var messages: Array[String] = []
 	client.status_changed.connect(func(text: String) -> void: messages.append(text))
@@ -160,6 +163,38 @@ func _private(client: UpdateClient, store: UpdateStore, work: String, flow: Stri
 	_result["versions"] = Array(store.installed_versions())
 	_result["current"] = store.resolve()
 	_result["staging"] = Array(DirAccess.get_files_at(store.staging_dir()))
+
+
+## The panel while a kit is in use: leaving Private asks first, a no keeps Private, a yes leaves it.
+func _panel_leave(client: UpdateClient) -> void:
+	var panel: UpdatesPanel = UpdatesPanel.new(client)
+	add_child(panel)
+	client.running_folder = "kit-0.3.3-kit.2"
+	panel._refresh()
+	_result["private_enabled"] = not panel._channel.is_item_disabled(2)
+	_result["selected_before"] = panel._channel.selected
+	panel._on_channel(0)
+	await get_tree().process_frame
+	_result["asked"] = panel._confirm.visible
+	_result["channel_while_asking"] = client.settings.channel()
+	panel._confirm.canceled.emit()
+	_result["channel_after_no"] = client.settings.channel()
+	_result["selected_after_no"] = panel._channel.selected
+	panel._on_channel(0)
+	await get_tree().process_frame
+	panel._confirm.confirmed.emit()
+	_result["channel_after_yes"] = client.settings.channel()
+	client.running_folder = ""
+	panel._on_channel(2)
+	while panel._busy:
+		await get_tree().process_frame
+	_result["channel_without_kit"] = client.settings.channel()
+	panel._confirm.hide()
+	panel._on_channel(0)
+	_result["asked_without_kit"] = panel._confirm.visible
+	_result["channel_left_freely"] = client.settings.channel()
+	_result["versions"] = Array(client.store.installed_versions())
+	_result["current"] = client.store.resolve()
 
 
 ## Files under `folder` (other than the settings file) that contain the dummy token.

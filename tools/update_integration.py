@@ -157,6 +157,11 @@ SCENARIOS: dict[str, Scenario] = {
         and r["leaks"] == [] and r["settings_has_token"] and r["on_kit"] and r["leave_after"] != ""
         and any("Private test kit" in m for m in r["messages"]) and r["staging"] == [],
         "only kit-* tags are listed newest first, the kit installs, the token reaches only the API origin and is stored only in settings")),
+    "private_panel_asks_before_leaving_a_kit": ("private_ok", "private_panel_leave", "stable", lambda r, q: _expect(
+        r["private_enabled"] and r["selected_before"] == 2 and r["asked"] and r["channel_while_asking"] == "private"
+        and r["channel_after_no"] == "private" and r["selected_after_no"] == 2 and r["channel_after_yes"] == "stable"
+        and r["channel_without_kit"] == "private" and untouched(r),
+        "leaving Private while a kit is in use must ask; no keeps Private, yes leaves it; with no kit in use it does not ask")),
     "private_older_kit_asks_first": ("private_older", "private_older", "stable", lambda r, q: _expect(
         ok(r, "check") and r["gate"].get("confirm") and not r["gate"]["ok"] and r["leave_before"] == ""
         and ok(r, "fetch") and ok(r, "activate") and installed(r, "kit-0.3.0-kit.1") and r["leaks"] == [],
