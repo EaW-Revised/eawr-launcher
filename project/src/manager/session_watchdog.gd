@@ -34,7 +34,9 @@ func poll() -> void:
 		return
 	var status: Dictionary = json.data
 	var version: Variant = status.get("version")
-	var warning: Variant = status.get("hung")
+	# The native supervisor raises "prompt" only for a hang that lasts; "hung" alone is a short stall that
+	# usually recovers. An older supervisor sends no "prompt", and then "hung" is all there is.
+	var warning: Variant = status.get("prompt", status.get("hung"))
 	hung = (version is float or version is int) and version == 1 and str(status.get("token", "")) == token and warning is bool and warning == true
 
 

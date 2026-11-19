@@ -55,7 +55,7 @@ its window on that monitor and fits its whole frame to the usable area, falling 
 if the hint is absent or that monitor is no longer connected. The hint is never saved in a profile.
 
 In the Windows player package, closing the manager ends its session's games, mods service and helpers.
-If a window stops responding, **Force close** appears in the Running panel and in a separate native window;
+If a window stops responding for about fifteen seconds (a shorter stall that recovers raises nothing), **Force close** appears in the Running panel and in a separate native window;
 it ends the whole session and loses unsaved progress. The separate window remains usable if the manager's
 own window hangs. A game that exits with GPU-reset code 74 reports **The game stopped: GPU reset**.
 The native supervisor supplies `--eawr-watchdog` and `--eawr-watchdog-token`; standalone Godot development

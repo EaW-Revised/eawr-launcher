@@ -5,6 +5,7 @@ extends VBoxContainer
 var model: ManagerModel
 var check_model: LoadCheckModel
 var draft_dirty: bool = false
+var _notes_revision: int = -1
 
 @onready var _status: Label = %LoadCheckStatus
 @onready var _run: Button = %RunLoadCheck
@@ -39,6 +40,8 @@ func bind(state: ManagerModel) -> void:
 	_confirm.confirmed.connect(check_model.confirm_play)
 	_confirm.canceled.connect(check_model.decline_play)
 	model.changed.connect(render)
+	visibility_changed.connect(_render_notes_when_shown)
+	_notes_text.visibility_changed.connect(_render_notes_when_shown)
 	check_model.progress.connect(func() -> void: _status.text = check_model.status())
 	render()
 
@@ -84,23 +87,23 @@ func render() -> void:
 		_text.text = text
 
 
+func _render_notes_when_shown() -> void:
+	if model != null and is_inside_tree() and _notes_text.is_visible_in_tree():
+		_render_notes()
+
+
 func _render_notes() -> void:
 	var notes: LoadNotesModel = check_model.load_notes
 	_notes.visible = notes.available() and (not notes.report.is_empty() or not notes.banner.is_empty())
 	_notes_banner.text = notes.banner if not notes.banner.is_empty() else notes.verification
 	_notes_banner.visible = not _notes_banner.text.is_empty()
 	_notes_text.visible = not notes.report.is_empty()
-	var lines: PackedStringArray = PackedStringArray()
-	if notes.report.get("truncated", false) == true:
-		lines.append("Some notes or fields were truncated.")
-	for group: Dictionary in ManagerState.rows(notes.report.get("groups")):
-		var layer: Dictionary = ManagerState.object(group.get("layer"))
-		lines.append("%s — %s%s" % [str(layer.get("mod_id", "Stock")), str(group.get("file", "")),
-			" (truncated)" if group.get("truncated", false) == true else ""])
-		for row: Dictionary in ManagerState.rows(group.get("notes")):
-			lines.append("  %s [%s] %s: %s" % [row.get("code", ""), row.get("class", ""),
-				row.get("action", ""), row.get("message", "")])
-			lines.append("    %s / %s, line %s | authored: %s | effective: %s | retail: %s | phase: %s" % [
-				row.get("object", ""), row.get("tag", ""), row.get("line", ""), row.get("authored_value", ""),
-				row.get("effective_value", ""), row.get("retail", ""), row.get("phase", "")])
-	_notes_text.text = "\n".join(lines)
+	# The notes text box lays out every line it holds, which is the one expensive thing on this tab: fill it only
+	# while the tab is showing, and only when the notes changed (profile switches and manager refreshes re-render
+	# this view many times).
+	if not _notes_text.is_visible_in_tree() or _notes_revision == notes.revision:
+		return
+	_notes_revision = notes.revision
+	var text: String = notes.display_text()
+	if _notes_text.text != text:
+		_notes_text.text = text
