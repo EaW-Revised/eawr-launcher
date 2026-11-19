@@ -58,3 +58,87 @@ func test_notes_states_and_profile_race() -> void:
 	check(not panel.visible, "legacy service has no notes panel")
 	view.free()
 	client.shutdown()
+
+
+func _many_notes(groups: int, per_group: int) -> Dictionary:
+	var rows: Array = []
+	for group_index: int in groups:
+		var notes: Array = []
+		for note_index: int in per_group:
+			notes.append({"code": "EAWR-LOAD-0100", "class": "C", "action": "clamped", "message": "example %d" % note_index,
+				"object": "unit%d" % group_index, "tag": "Tag", "authored_value": "99", "effective_value": "10"})
+		rows.append({"layer": {"mod_id": "mod"}, "file": "data/file%d.xml" % group_index, "notes": notes})
+	return {"chain_fingerprint": "abc", "truncated": true, "groups": rows}
+
+
+func test_a_huge_notes_report_shows_a_bounded_text_and_says_how_many_more() -> void:
+	_open()
+	var notes: LoadNotesModel = LoadNotesModel.new(client)
+	notes.report = _many_notes(40, 100)
+	var text: String = notes.display_text()
+	var lines: PackedStringArray = text.split("\n", false)
+	check_equal(notes.total_notes, 4000, "all notes are counted")
+	check_equal(notes.shown_notes, LoadNotesModel.MAX_SHOWN_NOTES, "only the first notes are listed")
+	check_contains(text, "Showing the first %d of 4000 notes." % LoadNotesModel.MAX_SHOWN_NOTES, "the cut is announced")
+	check_contains(text, "Some notes or fields were truncated.", "the writer's own truncation line stays")
+	check(lines.size() < LoadNotesModel.MAX_SHOWN_NOTES * 2 + 20, "the text holds a few hundred lines, not thousands")
+	# A report that fits is shown whole, with no announcement.
+	notes.report = _many_notes(2, 5)
+	notes.revision += 1
+	text = notes.display_text()
+	check_equal(notes.shown_notes, 10, "a small report is whole")
+	check(not text.contains("Showing the first"), "no cut line for a small report")
+	client.shutdown()
+
+
+func test_the_notes_text_is_built_once_per_change() -> void:
+	_open()
+	var notes: LoadNotesModel = LoadNotesModel.new(client)
+	notes.report = _many_notes(1, 3)
+	var first: String = notes.display_text()
+	notes.report = _many_notes(1, 6)  # Not announced to the model: the cached text is reused.
+	check_equal(notes.display_text(), first, "an unchanged revision reuses the text")
+	check_equal(notes.shown_notes, 3, "and does not recount")
+	notes.revision += 1
+	check(notes.display_text() != first, "a new revision rebuilds the text")
+	check_equal(notes.shown_notes, 6, "the rebuilt text lists the new notes")
+	client.shutdown()
+
+
+func test_the_view_fills_the_notes_box_once_per_change_and_only_while_shown() -> void:
+	_open()
+	var capabilities: Array = client.hello_result["capabilities"]
+	capabilities.append("loadnotes.read")
+	var model: ManagerModel = ManagerModel.new(client)
+	var notes: LoadNotesModel = model.load_check.load_notes
+	var scene: PackedScene = load("res://scenes/load_check.tscn")
+	var view: LoadCheckView = scene.instantiate() as LoadCheckView
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	var tab: Control = Control.new()  # Stands for the tab container page: hiding it hides the whole view.
+	tree.root.get_child(0).add_child(tab)
+	tab.add_child(view)
+	view.bind(model)
+	var text: TextEdit = view.get_node("%LoadNotesText") as TextEdit
+	var fills: Array[int] = [0]
+	text.text_set.connect(func() -> void: fills[0] += 1)
+	# Another tab is showing: the notes arrive, and the box stays untouched.
+	tab.hide()
+	notes.select_profile("big")
+	_answer(_latest_id(), {"report": _many_notes(20, 50), "current_chain_fingerprint": "abc"})
+	check_equal(fills[0], 0, "a hidden tab does not lay out the notes")
+	check(text.text.is_empty(), "the box is still empty")
+	# The tab is shown: one fill, bounded.
+	tab.show()
+	check_equal(fills[0], 1, "showing the tab fills the box once")
+	check_contains(text.text, "Showing the first", "the shown text is the bounded one")
+	# Many re-renders with the same notes (profile refreshes, status changes) do not touch the box again.
+	for index: int in 25:
+		model.changed.emit()
+		view.render()
+	check_equal(fills[0], 1, "re-rendering unchanged notes does not set the text again")
+	# New notes: one more fill.
+	notes.select_profile("big")
+	_answer(_latest_id(), {"report": _many_notes(1, 2), "current_chain_fingerprint": "abc"})
+	check_equal(fills[0], 2, "changed notes fill the box once more")
+	tab.free()
+	client.shutdown()
