@@ -6,7 +6,7 @@ signal changed()
 
 ## A profile on a big chain can carry thousands of notes. A wrapped text box lays out every line it holds, so
 ## showing them all froze the window for seconds (the native watchdog then called it not responding). The panel
-## shows the first notes and says how many more exist.
+## shows the most severe notes (class A always in full, then B, then C) and says how many more exist.
 const MAX_SHOWN_NOTES: int = 300
 
 var client: ModsServiceClient
@@ -91,25 +91,54 @@ func _build_text() -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	if report.get("truncated", false) == true:
 		lines.append("Some notes or fields were truncated.")
-	var groups: Array[Dictionary] = ManagerState.rows(report.get("groups"))
-	for group: Dictionary in groups:
-		total_notes += ManagerState.rows(group.get("notes")).size()
-	for group: Dictionary in groups:
-		if shown_notes >= MAX_SHOWN_NOTES:
-			break
+	# Every note with its group, so the severity order can cut across groups.
+	var entries: Array[Dictionary] = []
+	var counts: Array[int] = [0, 0, 0]
+	for group: Dictionary in ManagerState.rows(report.get("groups")):
 		var layer: Dictionary = ManagerState.object(group.get("layer"))
-		lines.append("%s — %s%s" % [str(layer.get("mod_id", "Stock")), str(group.get("file", "")),
-			" (truncated)" if group.get("truncated", false) == true else ""])
+		var place: String = "%s — %s%s" % [str(layer.get("mod_id", "Stock")), str(group.get("file", "")),
+			" (truncated)" if group.get("truncated", false) == true else ""]
 		for row: Dictionary in ManagerState.rows(group.get("notes")):
-			if shown_notes >= MAX_SHOWN_NOTES:
-				break
-			shown_notes += 1
-			lines.append("  %s [%s] %s: %s" % [row.get("code", ""), row.get("class", ""),
-				row.get("action", ""), row.get("message", "")])
-			lines.append("    %s / %s, line %s | authored: %s | effective: %s | retail: %s | phase: %s" % [
-				row.get("object", ""), row.get("tag", ""), row.get("line", ""), row.get("authored_value", ""),
-				row.get("effective_value", ""), row.get("retail", ""), row.get("phase", "")])
+			var rank: int = _rank(str(row.get("class", "")))
+			if rank < counts.size():
+				counts[rank] += 1
+			entries.append({"rank": rank, "place": place, "row": row})
+	total_notes = entries.size()
+	# Class A first, then B, then C (stable inside a class). Every class A note is shown even past the cap.
+	var ordered: Array[Dictionary] = []
+	for rank: int in 4:
+		for entry: Dictionary in entries:
+			if entry["rank"] == rank:
+				ordered.append(entry)
+	var limit: int = maxi(MAX_SHOWN_NOTES, counts[0])
+	var last_place: String = ""
+	for entry: Dictionary in ordered:
+		if shown_notes >= limit:
+			break
+		shown_notes += 1
+		var row: Dictionary = entry["row"]
+		if entry["place"] != last_place:
+			last_place = entry["place"]
+			lines.append(last_place)
+		lines.append("  %s [%s] %s: %s" % [row.get("code", ""), row.get("class", ""),
+			row.get("action", ""), row.get("message", "")])
+		lines.append("    %s / %s, line %s | authored: %s | effective: %s | retail: %s | phase: %s" % [
+			row.get("object", ""), row.get("tag", ""), row.get("line", ""), row.get("authored_value", ""),
+			row.get("effective_value", ""), row.get("retail", ""), row.get("phase", "")])
 	if total_notes > shown_notes:
 		lines.append("")
-		lines.append("Showing the first %d of %d notes." % [shown_notes, total_notes])
-	return "\n".join(lines)
+		lines.append("A: %d, B: %d, C: %d; showing first %d of %d notes (most severe first)." % [
+			counts[0], counts[1], counts[2], shown_notes, total_notes])
+	return "
+".join(lines)
+
+
+static func _rank(note_class: String) -> int:
+	match note_class:
+		"A":
+			return 0
+		"B":
+			return 1
+		"C":
+			return 2
+	return 3
