@@ -409,3 +409,8 @@ No service protocol change.
 The Load check no longer shows a false "not responding" dialog: the check is bounded and its result cached, and the
 notes list is built once per change. The paired game keeps its loading window responsive and reports a sustained hang
 through the native watchdog. No service protocol change.
+
+## 0.1.29
+
+The idle manager window is no longer reported by Windows as "not responding": accessibility support stays on, so the
+game's "EAWR Mods is busy" prompt no longer appears for an idle manager. No service protocol change.
