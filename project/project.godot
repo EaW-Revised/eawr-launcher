@@ -3,6 +3,10 @@
 
 config_version=5
 
+[accessibility]
+
+general/accessibility_support=1
+
 [application]
 
 config/name="EAWR Mods"
