@@ -18,6 +18,17 @@ that the server builds itself. No real network is ever used. `mode` makes it mis
   redirect_foreign the archive redirects to a host that is not allowed
   redirect_ok      the archive redirects once to another path on the same server
   preview_only     only a preview release exists
+
+Private-channel modes (the private repository of invited testers; the listing and every asset need
+"Authorization: Bearer <DUMMY_TOKEN>", assets answer 302 to a second origin that must never see the token):
+
+  private_ok               listing with decoys (a public-looking tag, a draft, a bad kit tag, an older kit), kit installs
+  private_corrupt_archive  archive bytes differ from the manifest's archive hash
+  private_flipped_file     archive hash is right but one file inside differs from its per-file hash
+  private_bad_token        the server expects another token: listing answers 401
+  private_wrong_channel    the manifest of the kit says channel "stable"
+  private_older            the only kit is older than the installed version
+  private_empty            no kit-* release exists
 """
 from __future__ import annotations
 
@@ -33,7 +44,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 TOP = "eaw-revised-0.3.2-windows-x64-player"
 ARCHIVE = f"{TOP}.zip"
 TAG = "v0.3.2"
-MODES = {"ok", "truncate_once", "ignore_range", "corrupt_archive", "flipped_file", "extra_file", "zip_slip",
+# The private-channel fixtures. The token is a dummy: no real credential exists in this repository or its tests.
+# (project/tests/update_integration.gd holds the same dummy string.)
+DUMMY_TOKEN = "dummy_test_token_0123456789abcdef"
+PRIVATE_SLUG = "example-owner/example-private-repo"
+KIT_TAG = "kit-0.3.3-kit.2"
+KIT_TOP = "eaw-revised-kit-0.3.3-kit.2-windows-x64-player"
+KIT_ARCHIVE = f"{KIT_TOP}.zip"
+PRIVATE_MODES = {"private_ok", "private_corrupt_archive", "private_flipped_file", "private_bad_token",
+                 "private_wrong_channel", "private_older", "private_empty"}
+MODES = PRIVATE_MODES | {"ok", "truncate_once", "ignore_range", "corrupt_archive", "flipped_file", "extra_file", "zip_slip",
          "archive_404", "listing_403", "listing_429", "listing_huge_retry", "listing_huge_reset",
          "slow_listing", "redirect_foreign", "redirect_ok", "preview_only"}
 
@@ -59,11 +79,11 @@ def component(path: str) -> str:
     return "game"
 
 
-def build_zip(files: dict[str, bytes], extra: dict[str, bytes] | None = None) -> bytes:
+def build_zip(files: dict[str, bytes], extra: dict[str, bytes] | None = None, top: str = TOP) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
         for name, data in {**files, **(extra or {})}.items():
-            archive.writestr(zipfile.ZipInfo(f"{TOP}/{name}", (1980, 1, 1, 0, 0, 0)), data)
+            archive.writestr(zipfile.ZipInfo(f"{top}/{name}", (1980, 1, 1, 0, 0, 0)), data)
     return buffer.getvalue()
 
 
@@ -72,31 +92,40 @@ class Release:
 
     def __init__(self, mode: str) -> None:
         self.mode = mode
+        self.private = mode in PRIVATE_MODES
+        self.tag = TAG
+        if self.private:
+            self.tag = "kit-0.3.0-kit.1" if mode == "private_older" else KIT_TAG
+        self.archive = KIT_ARCHIVE if self.private else ARCHIVE
+        self.top = KIT_TOP if self.private else TOP
         files = tree()
         self.manifest_files = files
         served = dict(files)
         extra = None
-        if mode == "flipped_file":
+        if mode in ("flipped_file", "private_flipped_file"):
             served["launcher/src/main.gd"] = b"extends Node  # not what the manifest says"
         if mode == "extra_file":
             extra = {"unlisted.txt": b"surprise"}
         if mode == "zip_slip":
             extra = {"../escape.txt": b"x"}
-        self.zip_bytes = build_zip(served, extra)
+        self.zip_bytes = build_zip(served, extra, self.top)
         # archive hash in the manifest: of the served bytes, except corrupt_archive, which lies
         self.archive_sha = hashlib.sha256(self.zip_bytes).hexdigest()
         self.served_zip = self.zip_bytes
-        if mode == "corrupt_archive":
+        if mode in ("corrupt_archive", "private_corrupt_archive"):
             damaged = bytearray(self.zip_bytes)
             damaged[len(damaged) // 2] ^= 0xFF
             self.served_zip = bytes(damaged)
 
     def manifest(self) -> dict:
+        channel = "preview" if self.mode == "preview_only" else "stable"
+        if self.private:
+            channel = "stable" if self.mode == "private_wrong_channel" else "private"
         return {
-            "schema": 1, "project": "eaw-revised", "tag": TAG, "version": TAG[1:],
-            "channel": "preview" if self.mode == "preview_only" else "stable",
+            "schema": 1, "project": "eaw-revised", "tag": self.tag,
+            "version": self.tag.removeprefix("kit-").removeprefix("v"), "channel": channel,
             "build_id": "build-abc", "min_updater": 1, "signature": "",
-            "archive": {"name": ARCHIVE, "size": len(self.zip_bytes), "sha256": self.archive_sha},
+            "archive": {"name": self.archive, "size": len(self.zip_bytes), "sha256": self.archive_sha},
             "files": [{"path": path, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
                        "component": component(path)} for path, data in self.manifest_files.items()],
             "notes": "Fake release notes.",
@@ -112,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
 
     @property
     def state(self) -> "FakeServer":
-        return self.server  # type: ignore[return-value]
+        return getattr(self.server, "main", self.server)  # type: ignore[return-value]
 
     def _send(self, code: int, body: bytes = b"", headers: dict[str, str] | None = None) -> None:
         self.send_response(code)
@@ -127,8 +156,14 @@ class Handler(BaseHTTPRequestHandler):
         state = self.state
         state.requests.append({"path": self.path, "range": self.headers.get("Range"),
                                "if_none_match": self.headers.get("If-None-Match"),
-                               "user_agent": self.headers.get("User-Agent")})
+                               "user_agent": self.headers.get("User-Agent"),
+                               "authorization": self.headers.get("Authorization"),
+                               "origin": "cdn" if self.server is not state else "api"})
         release = state.release
+        if self.path.startswith("/cdn/"):
+            return self._cdn()
+        if self.path.startswith(f"/repos/{PRIVATE_SLUG}/"):
+            return self._private()
         if self.path.startswith("/repos/EaW-Revised/EaW-Revised/releases"):
             return self._listing()
         if self.path == f"/dl/{TAG}/update-manifest.json":
@@ -136,6 +171,65 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == f"/dl/{TAG}/{ARCHIVE}":
             return self._archive()
         if self.path == "/dl/real/" + ARCHIVE:
+            return self._serve_bytes(release.served_zip)
+        self._send(404, b"not found")
+
+    def _private(self) -> None:
+        """The private repository: bearer token required; assets redirect to the second origin."""
+        state = self.state
+        mode = state.release.mode
+        expected = "Bearer " + ("another_dummy_token_0123456789abc" if mode == "private_bad_token" else DUMMY_TOKEN)
+        if self.headers.get("Authorization") != expected:
+            return self._send(401, b'{"message": "Bad credentials"}', {"Content-Type": "application/json"})
+        path = self.path.split("?")[0]
+        base = f"/repos/{PRIVATE_SLUG}/releases"
+        if path == base:
+            return self._private_listing()
+        if path.startswith(base + "/assets/"):
+            if "octet-stream" not in (self.headers.get("Accept") or ""):
+                return self._send(415, b'{"message": "asset needs Accept: application/octet-stream"}')
+            asset = path.rsplit("/", 1)[1]
+            cdn = f"http://127.0.0.1:{state.cdn.server_address[1]}/cdn"
+            if asset == "1":
+                return self._send(302, b"", {"Location": f"{cdn}/manifest"})
+            if asset == "2":
+                return self._send(302, b"", {"Location": f"{cdn}/archive"})
+        self._send(404, b'{"message": "Not Found"}')
+
+    def _private_listing(self) -> None:
+        state = self.state
+        mode = state.release.mode
+        api = f"http://127.0.0.1:{state.server_address[1]}/repos/{PRIVATE_SLUG}/releases/assets"
+
+        def entry(tag: str, published: str, manifest_id: int, archive_id: int, **extra: object) -> dict:
+            name = state.release.archive if archive_id == 2 else "stub.zip"
+            return {"tag_name": tag, "draft": False, "prerelease": True, "body": "Kit notes for " + tag,
+                    "published_at": published,
+                    "assets": [{"name": "update-manifest.json", "url": f"{api}/{manifest_id}",
+                                "browser_download_url": f"https://github.com/x/y/releases/download/{tag}/update-manifest.json"},
+                               {"name": name, "url": f"{api}/{archive_id}"}],
+                    **extra}
+
+        if mode == "private_empty":
+            releases = [entry("v0.9.9", "2026-11-19T10:00:00Z", 11, 12)]
+        elif mode == "private_older":
+            releases = [entry(state.release.tag, "2026-11-01T10:00:00Z", 1, 2)]
+        else:
+            releases = [
+                entry("v0.9.9", "2026-11-19T10:00:00Z", 11, 12),                   # not a kit tag: ignored even if newest
+                entry("kit-0.9.9", "2026-11-19T11:00:00Z", 11, 12, draft=True),    # draft: ignored
+                entry("kit-bad", "2026-11-19T12:00:00Z", 11, 12),                  # not a version: ignored
+                entry("kit-0.3.3-kit.1", "2026-11-10T10:00:00Z", 11, 12),          # an older kit, listed
+                entry(KIT_TAG, "2026-11-12T10:00:00Z", 1, 2),                      # the newest kit, the one that installs
+            ]
+        self._send(200, json.dumps(releases).encode("utf-8"), {"Content-Type": "application/json"})
+
+    def _cdn(self) -> None:
+        """The second origin (it stands for GitHub's signed download host): it never needs the token and must never get it."""
+        release = self.state.release
+        if self.path == "/cdn/manifest":
+            return self._send(200, json.dumps(release.manifest()).encode("utf-8"), {"Content-Type": "application/json"})
+        if self.path == "/cdn/archive":
             return self._serve_bytes(release.served_zip)
         self._send(404, b"not found")
 
@@ -197,6 +291,15 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, data, {"Accept-Ranges": "bytes"})
 
 
+class CdnServer(ThreadingHTTPServer):
+    """A second listener on another port: another origin for the redirect of a private asset."""
+    daemon_threads = True
+
+    def __init__(self, main: "FakeServer") -> None:
+        super().__init__(("127.0.0.1", 0), Handler)
+        self.main = main
+
+
 class FakeServer(ThreadingHTTPServer):
     daemon_threads = True
 
@@ -206,6 +309,13 @@ class FakeServer(ThreadingHTTPServer):
         self.requests: list[dict] = []
         self.truncated = False
         self.rate_limited = False
+        self.cdn = CdnServer(self)
+        threading.Thread(target=self.cdn.serve_forever, daemon=True).start()
+
+    def shutdown(self) -> None:
+        self.cdn.shutdown()
+        self.cdn.server_close()
+        super().shutdown()
 
 
 def start(mode: str) -> tuple[FakeServer, threading.Thread]:

@@ -4,6 +4,7 @@ extends RefCounted
 
 const MANIFEST_ASSET: String = "update-manifest.json"
 const MAX_BYTES: int = 2097152
+const MAX_KITS: int = 20
 
 
 ## {"ok": bool, "error": String, "update": bool, "candidate": Dictionary}
@@ -67,6 +68,73 @@ static func _candidate(release: Dictionary, tag: String, allow_loopback: bool) -
 	answer["update"] = true
 	answer["candidate"] = candidate
 	return answer
+
+
+## The private channel's listing: only non-draft releases whose tag is "kit-<version>", newest first (by version, then
+## publish time). Unlike choose() nothing is filtered by what is installed: every kit is listed, and a kit that is
+## older than the installed version is flagged `older` so the caller can ask before it goes backwards.
+## {"ok", "error", "kits": Array of candidate dictionaries}. A candidate has tag, version, folder (the tag), notes,
+## manifest_url, assets {name: API url}, private = true. Asset URLs are the API's `url` (they need the token), never
+## browser_download_url (which does not work for a private repository).
+static func choose_private(listing_text: String, installed: String, allow_loopback: bool = false) -> Dictionary:
+	if listing_text.to_utf8_buffer().size() > MAX_BYTES:
+		return _kits(false, "release list is too large", [])
+	var json: JSON = JSON.new()
+	if json.parse(listing_text) != OK or not json.data is Array:
+		return _kits(false, "release list is not a JSON array", [])
+	var kits: Array[Dictionary] = []
+	var seen: Dictionary = {}
+	for entry: Variant in json.data:
+		if not entry is Dictionary:
+			continue
+		var release: Dictionary = entry
+		var tag: String = str(release.get("tag_name", ""))
+		if release.get("draft") == true or not UpdateRules.is_kit_name(tag) or seen.has(tag):
+			continue
+		var version: String = tag.trim_prefix(UpdateRules.KIT_PREFIX)
+		if not UpdateVersion.is_valid(version) or version.begins_with("v") or not UpdateRules.is_safe_name(tag):
+			continue
+		seen[tag] = true
+		var kit: Dictionary = _kit(release, tag, version, installed, allow_loopback)
+		if not kit.is_empty():
+			kits.append(kit)
+	kits.sort_custom(_newer_kit)
+	return _kits(true, "", kits.slice(0, MAX_KITS))
+
+
+static func _kit(release: Dictionary, tag: String, version: String, installed: String, allow_loopback: bool) -> Dictionary:
+	var assets: Dictionary = {}
+	var list_value: Variant = release.get("assets", [])
+	for entry: Variant in list_value if list_value is Array else []:
+		if not entry is Dictionary:
+			continue
+		var asset: Dictionary = entry
+		var name: String = str(asset.get("name", ""))
+		var url: String = str(asset.get("url", ""))
+		if name.is_empty() or assets.has(name) or not UpdateRules.url_allowed(url, allow_loopback):
+			return {}
+		assets[name] = url
+	if not assets.has(MANIFEST_ASSET):
+		return {}
+	return {
+		"tag": tag, "version": version, "folder": tag, "private": true, "prerelease": false,
+		"published": str(release.get("published_at", "")), "notes": str(release.get("body", "")).left(20000),
+		"manifest_url": assets[MANIFEST_ASSET], "assets": assets,
+		"older": UpdateVersion.compare(version, installed) < 0,
+	}
+
+
+static func _newer_kit(a: Dictionary, b: Dictionary) -> bool:
+	var order: int = UpdateVersion.compare(str(a["version"]), str(b["version"]))
+	if order != 0:
+		return order > 0
+	if str(a["published"]) != str(b["published"]):
+		return str(a["published"]) > str(b["published"])
+	return str(a["tag"]) > str(b["tag"])
+
+
+static func _kits(ok: bool, error: String, kits: Array[Dictionary]) -> Dictionary:
+	return {"ok": ok, "error": error, "kits": kits}
 
 
 static func _result(ok: bool, error: String) -> Dictionary:

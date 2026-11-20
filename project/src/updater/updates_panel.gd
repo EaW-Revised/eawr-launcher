@@ -13,6 +13,11 @@ var startup_checks_allowed: bool = true
 
 var _switch: CheckButton = CheckButton.new()
 var _channel: OptionButton = OptionButton.new()
+var _kit: OptionButton = OptionButton.new()
+var _access: PrivateAccessBox = null
+var _access_button: Button = Button.new()
+var _private_note: Label = Label.new()
+var _confirm: ConfirmationDialog = ConfirmationDialog.new()
 var _status: Label = Label.new()
 var _notes: Label = Label.new()
 var _check: Button = Button.new()
@@ -39,9 +44,11 @@ func _ready() -> void:
 	row.add_child(_switch)
 	_channel.add_item("Stable")
 	_channel.add_item("Preview")
-	_channel.selected = 1 if client.settings.channel() == "preview" else 0
+	_channel.add_item("Private")
 	_channel.item_selected.connect(_on_channel)
 	row.add_child(_channel)
+	_kit.item_selected.connect(_on_kit)
+	row.add_child(_kit)
 	for pair: Array in [[_check, "Check now", _on_check], [_fetch, "Download", _on_fetch],
 			[_install, "Install and restart", _on_install], [_back, "Go back to the previous version", _on_back]]:
 		var button: Button = pair[0]
@@ -49,7 +56,18 @@ func _ready() -> void:
 		var handler: Callable = pair[2]
 		button.pressed.connect(handler)
 		row.add_child(button)
+	_access_button.text = "Private test kits..."
+	_access_button.pressed.connect(func() -> void: _access.toggle())
+	row.add_child(_access_button)
 	row.add_child(_status)
+	_access = PrivateAccessBox.new(client.settings)
+	_access.saved.connect(_refresh)
+	_access.remove_requested.connect(_on_remove_access)
+	add_child(_access)
+	_private_note.text = "Private test kit: builds for invited testers only. They may be broken, are not supported, and may not " 		+ "load profiles or saves of the public builds. Do not share them."
+	_private_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_private_note)
+	add_child(_confirm)
 	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_notes)
 	_startup_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -64,6 +82,7 @@ func set_installed(version: String, player_root: String) -> void:
 	if UpdateVersion.is_valid(version):
 		client.installed_version = version.trim_prefix("v")
 	var running: String = client.store.running_version(player_root)
+	client.running_folder = running
 	if not running.is_empty():
 		client.store.confirm(running)
 		# The confirmed version is running: everything except it, the selected version and N-1 can go.
@@ -88,9 +107,19 @@ func _refresh() -> void:
 	var on: bool = client.settings.enabled()
 	var ready: bool = not client.manifest.is_empty()
 	_channel.visible = on
+	_channel.set_item_disabled(2, not client.settings.private_ready())
+	_channel.selected = ["stable", "preview", "private"].find(client.settings.channel())
+	var private: bool = on and client.settings.channel() == "private"
+	_private_note.visible = private
+	_access_button.visible = on
+	if not on:
+		_access.visible = false
+	_fill_kits(private)
 	_check.visible = on
-	_fetch.visible = on and ready and not client.store.is_verified(str(client.manifest.get("version", "")))
-	_install.visible = on and ready and client.store.is_verified(str(client.manifest.get("version", "")))
+	# A kit lives in a folder named by its whole tag, so ask the client for the folder, never the bare version.
+	var staged: bool = ready and client.store.is_verified(client.folder_name())
+	_fetch.visible = on and ready and not staged
+	_install.visible = on and ready and staged
 	_back.visible = on and not client.store.read_pointer("previous.json").is_empty()
 	_channel.disabled = _busy
 	_startup_notice.visible = on and not _startup_notice.text.is_empty()
@@ -123,9 +152,97 @@ func _show_startup_notice() -> void:
 
 
 func _on_channel(index: int) -> void:
-	client.settings.set_channel("preview" if index == 1 else "stable")
+	var target: String = ["stable", "preview", "private"][index]
+	if target == "private" and not client.settings.private_ready():
+		_refresh()
+		return
+	var reason: String = client.leave_reason() if client.settings.channel() == "private" and target != "private" else ""
+	if reason.is_empty():
+		_apply_channel(target)
+	else:
+		_ask(reason, func() -> void: _apply_channel(target))
+
+
+func _apply_channel(target: String) -> void:
+	client.settings.set_channel(target)
 	client.manifest = {}
+	client.candidate = {}
+	client.kits = []
+	_notes.text = ""
 	_refresh()
+	if target == "private":
+		_run_check(true)
+
+
+func _on_remove_access() -> void:
+	var reason: String = client.leave_reason() if client.settings.channel() == "private" else ""
+	var forget: Callable = func() -> void:
+		client.settings.clear_private_access()
+		client.manifest = {}
+		client.candidate = {}
+		client.kits = []
+		_notes.text = ""
+		_access.refresh()
+		_refresh()
+	if reason.is_empty():
+		forget.call()
+	else:
+		_ask(reason, forget)
+
+
+func _on_kit(index: int) -> void:
+	if _busy or index < 0 or index >= client.kits.size():
+		return
+	_busy = true
+	_refresh()
+	var result: Dictionary = await client.select_kit(str(client.kits[index]["tag"]))
+	_busy = false
+	if result.get("update") == true:
+		_show_notes()
+	_refresh()
+
+
+func _fill_kits(private: bool) -> void:
+	_kit.clear()
+	_kit.visible = private and client.kits.size() > 1
+	var selected: int = 0
+	for index: int in client.kits.size():
+		var kit: Dictionary = client.kits[index]
+		_kit.add_item("Private test kit %s%s" % [kit["version"], " (older than yours)" if UpdateData.flag(kit.get("older")) else ""])
+		if str(kit["tag"]) == str(client.candidate.get("tag", "")):
+			selected = index
+	if _kit.item_count > 0:
+		_kit.selected = selected
+	_kit.disabled = _busy
+
+
+## Asks `question`; `on_yes` runs only on an explicit yes. A no leaves everything as it was and, when `declined` is
+## given, says so in the status line.
+func _ask(question: String, on_yes: Callable, declined: String = "") -> void:
+	_disconnect_all(_confirm.confirmed)
+	_disconnect_all(_confirm.canceled)
+	_confirm.dialog_text = question
+	_confirm.confirmed.connect(on_yes, CONNECT_ONE_SHOT)
+	var on_no: Callable = func() -> void:
+		if not declined.is_empty():
+			_status.text = declined
+		_refresh()
+	_confirm.canceled.connect(on_no, CONNECT_ONE_SHOT)
+	_confirm.popup_centered()
+
+
+static func _disconnect_all(target: Signal) -> void:
+	for connection: Dictionary in target.get_connections():
+		var handler: Variant = connection["callable"]
+		if handler is Callable:
+			var callable: Callable = handler
+			target.disconnect(callable)
+
+
+func _show_notes() -> void:
+	var private: bool = UpdateData.flag(client.candidate.get("private"))
+	_notes.text = "%s%s
+%s" % ["Private test kit " if private else "", client.manifest["version"], str(client.manifest["notes"]).left(2000)]
 
 
 func _on_check() -> void:
@@ -148,21 +265,35 @@ func _run_check(manual: bool) -> void:
 
 
 func _on_fetch() -> void:
+	await _fetch_confirmed(false)
+
+
+## Downloads; when the client wants an explicit yes first (an older kit, a public build over a kit) it asks and,
+## on a yes, downloads again as confirmed.
+func _fetch_confirmed(confirmed: bool) -> void:
 	_busy = true
 	_refresh()
-	await client.fetch_and_stage()
+	var result: Dictionary = await client.fetch_and_stage(confirmed)
 	_busy = false
+	if result.get("confirm") != null:
+		_ask(str(result["confirm"]), func() -> void: _fetch_confirmed(true), "Download cancelled. Nothing was changed.")
 	_refresh()
 
 
 func _on_install() -> void:
+	_install_confirmed(false)
+
+
+func _install_confirmed(confirmed: bool) -> void:
 	var blocker: String = str(activation_blocker.call()) if activation_blocker.is_valid() else ""
 	if not blocker.is_empty():
 		_status.text = blocker
 		return
-	var result: Dictionary = client.activate()
+	var result: Dictionary = client.activate(confirmed)
 	if result["ok"]:
 		restart_requested.emit(str(result["version"]))
+	elif result.get("confirm") != null:
+		_ask(str(result["confirm"]), func() -> void: _install_confirmed(true), "Install cancelled. Nothing was changed.")
 	_refresh()
 
 

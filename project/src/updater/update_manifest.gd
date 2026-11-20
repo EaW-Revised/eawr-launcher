@@ -10,7 +10,7 @@ const MAX_BYTES: int = 2097152
 const MAX_FILES: int = 20000
 const MAX_EXPANDED: int = 4294967296
 const COMPONENTS: PackedStringArray = ["game", "launcher", "service", "layers"]
-const CHANNELS: PackedStringArray = ["stable", "preview"]
+const CHANNELS: PackedStringArray = ["stable", "preview", "private"]
 
 
 ## {"ok": bool, "error": String, "manifest": Dictionary}. Tag and channel, when given, must match the listing.
@@ -46,8 +46,14 @@ static func _check_header(data: Dictionary, expected_tag: String, expected_chann
 		if not data.get(key) is String:
 			return "manifest field %s is missing" % key
 	var tag: String = data["tag"]
-	if not UpdateVersion.is_valid(tag) or UpdateVersion.compare(tag, str(data["version"])) != 0:
+	var is_kit: bool = str(data["channel"]) == "private"
+	if is_kit != UpdateRules.is_kit_name(tag):
+		return "manifest channel and tag do not agree"
+	var tag_version: String = tag.trim_prefix(UpdateRules.KIT_PREFIX) if is_kit else tag
+	if not UpdateVersion.is_valid(tag_version) or UpdateVersion.compare(tag_version, str(data["version"])) != 0:
 		return "manifest tag and version do not agree"
+	if is_kit and not UpdateRules.is_safe_name(tag):
+		return "manifest tag is not a plain name"
 	if not UpdateRules.is_safe_name(str(data["version"])) or not UpdateRules.is_safe_name(str(data["build_id"])):
 		return "manifest version or build id is not a plain name"
 	if not CHANNELS.has(str(data["channel"])):

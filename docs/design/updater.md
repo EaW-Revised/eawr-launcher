@@ -9,7 +9,7 @@ keeps the choice that is still open (section 9) explicitly open.
 The launcher can check for a newer release, show what changes, download it after the player agrees, verify it and switch to
 it, and can go back to the previous version. It is a **consumer** of releases and never publishes anything.
 
-- Update source: **GitHub Releases of the public repository** `EaW-Revised/EaW-Revised`, read over HTTPS, no token, no login.
+- Update source: **GitHub Releases of the public repository** `EaW-Revised/EaW-Revised`, read over HTTPS, no token, no login (the opt-in private test channel of section 13 is the only exception).
 - Releases stay unsigned (owner 2026-10-16); integrity comes from hashes (section 9 is the open question about how far).
 - Checks default **on** for a missing setting; existing explicit choices are preserved (owner 2026-11-17;
   `updates/enabled`, section 10). A first-run note explains GitHub checks and the off switch. Off means no network
@@ -241,3 +241,41 @@ else runs. When enabled: **Check now**, current/candidate version and build id, 
 Velopack `apply_windows_impl.rs` and `start_windows_impl.rs` (MIT): two-rename swap with restore, parent-wait stub.
 MO2 `selfupdater.cpp` (GPL-3.0-or-later): downloads an installer, runs it, quits; no helper. GitHub REST Releases and rate-limit
 documentation. Nothing from these is copied in this change.
+
+## 13. Private test channel (owner decision 2026-11-20)
+
+Invited testers can receive test kits that are not public. Kits are published as releases of a private repository (the
+owner decides which one); each tester gets a read-only access token for that repository, created and handed out privately.
+The launcher side is a third channel, **Private**, next to Stable and Preview; Stable and Preview behave exactly as before.
+
+- **Setup.** The Updates strip has a **Private test kits...** button. It opens a box for the repository (`owner/name`) and
+  the token. Both are stored only in the `updates` object of `launcher-settings.json` (`private_repo`, `private_token`).
+  The public source names no private repository and holds no token. The Private choice stays greyed out until both are
+  saved and valid; **Remove access** forgets both and returns to Stable. The token field hides its input and is emptied when
+  saved; the saved token is never shown again.
+- **Listing.** `GET /repos/<repo>/releases?per_page=30` with `Authorization: Bearer <token>`. Only non-draft releases whose
+  tag is `kit-<version>` count (`<version>` parses like any release version, no leading `v`; use `<next version>-kit.<n>`).
+  They are listed newest first by version, then publish time. Nothing else in the repository is ever offered, even a newer
+  public-looking tag. Not cached on disk (no ETag): one request per check.
+- **Assets.** The release's `url` (API asset address) is requested with `Accept: application/octet-stream`. GitHub answers
+  302 to a signed download address on another host; that hop never carries the token. The token goes only to the first
+  address and only when it is `https://api.github.com` (the loopback fake server in tests), never to another origin, never
+  over plain http.
+- **Manifest and verification.** Same `update-manifest.json` schema 1 as the public channel, with `channel: "private"` and
+  `tag: "kit-<version>"`; channel and tag must agree with each other and with the listing, so a public manifest cannot be
+  installed as a kit and the other way round. The whole archive hash, size and every file's hash are checked before
+  anything is installed, and a mismatch refuses the install (section 5).
+- **Folder.** A kit is stored under `versions/kit-<version>/` (its whole tag), so it can never share a folder, or a
+  `.verified` marker, with a public version of the same number.
+- **Warning and downgrade guards.** While Private is selected the strip shows "Private test kit" and a warning (not
+  supported, may not load public saves or profiles, do not share). The player must answer an explicit yes before: a kit older
+  than the installed version is downloaded or installed; a public build replaces an installed kit; the channel moves from
+  Private back to Stable or Preview (or the access is removed) while a kit is the selected version. A public build that is
+  older than the installed kit is never offered (the existing installed-version floor).
+- **The token never appears** in a URL, a command line, a log or status line (every status and error text is redacted), the
+  listing cache, staging files, pointers, the helper's arguments, or a crash report (the launcher writes none). It lives in
+  `launcher-settings.json` in the launcher's user data folder, plain text, like every other launcher setting, so it is as
+  private as that folder; a tester who stops using the channel presses Remove access, and the owner revokes it per tester.
+- **Tests** use the fake release server's `private_*` modes (a dummy token and repository, a second origin for the
+  redirect) and assert that the dummy token reaches only the API origin and appears in no output, status line or file but
+  the settings file.

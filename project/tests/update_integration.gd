@@ -4,6 +4,11 @@ extends Node
 ##   INTEGRATION-RESULT {json}
 ## User arguments: --server=<http://127.0.0.1:port> --flow=<full|twice|disabled> --channel=<stable|preview>
 
+## The dummy credentials of the private-channel scenarios (tools/fake_release_server.py holds the same token).
+## No real token exists anywhere in this repository.
+const DUMMY_TOKEN: String = "dummy_test_token_0123456789abcdef"
+const DUMMY_REPO: String = "example-owner/example-private-repo"
+
 var _result: Dictionary = {}
 
 
@@ -47,6 +52,11 @@ func _run(server: String, flow: String, channel: String) -> void:
 	if flow == "panel_no_start":
 		settings.set_check_on_start(false)
 	settings.set_channel(channel)
+	var private_flow: bool = flow.begins_with("private")
+	if private_flow and flow != "private_no_token":
+		settings.set_private_access(DUMMY_REPO, DUMMY_TOKEN)
+	if private_flow:
+		settings.set_channel("private")
 	var store: UpdateStore = UpdateStore.new(work.path_join("updates"))
 	var download: UpdateDownload = UpdateDownload.new()
 	download.allow_loopback = true
@@ -56,6 +66,11 @@ func _run(server: String, flow: String, channel: String) -> void:
 	client.listing_url = server + "/repos/EaW-Revised/EaW-Revised/releases?per_page=30"
 	client.installed_version = "0.3.1"
 	client.retry_delays = [0.05, 0.05, 0.05]
+	if private_flow:
+		client.private_listing_override = server + "/repos/" + DUMMY_REPO + "/releases?per_page=30"
+		client.listing_url = server + "/repos/EaW-Revised/EaW-Revised/releases?per_page=30"
+		await _private(client, store, work, flow)
+		return
 	if flow.ends_with("offline"):
 		client.listing_url = "http://127.0.0.1:1/offline"
 	if flow.begins_with("panel"):
@@ -118,6 +133,133 @@ func _run(server: String, flow: String, channel: String) -> void:
 	_result["current"] = store.resolve()
 	_result["staging"] = Array(DirAccess.get_files_at(store.staging_dir()))
 	_result["state"] = store.read_state()
+
+
+## One private-channel scenario. Besides what the client reports it records every status line and scans the whole
+## updater folder for the dummy token: it may live in settings.json and nowhere else.
+func _private(client: UpdateClient, store: UpdateStore, work: String, flow: String) -> void:
+	if flow == "private_panel_leave":
+		await _panel_leave(client)
+		return
+	if flow.begins_with("private_panel_"):
+		await _panel_kit(client, flow)
+		return
+	add_child(client)
+	var messages: Array[String] = []
+	client.status_changed.connect(func(text: String) -> void: messages.append(text))
+	_result["check"] = await client.check(true)
+	_result["kits"] = client.kits.map(func(kit: Dictionary) -> String: return str(kit["tag"]))
+	_result["channel"] = client.settings.channel()
+	if UpdateData.flag(UpdateData.dict(_result["check"]).get("update")):
+		if flow == "private_older":
+			_result["gate"] = await client.fetch_and_stage()
+			_result["leave_before"] = client.leave_reason()
+		var confirmed: bool = flow == "private_older"
+		_result["fetch"] = await client.fetch_and_stage(confirmed)
+		if UpdateData.flag(UpdateData.dict(_result["fetch"]).get("ok")):
+			_result["activate"] = client.activate()
+	_result["leave_after"] = client.leave_reason()
+	_result["on_kit"] = client.on_kit()
+	_result["messages"] = messages
+	_result["leaks"] = _files_with_token(work)
+	_result["settings_has_token"] = FileAccess.get_file_as_string(work.path_join("settings.json")).contains(DUMMY_TOKEN)
+	_result["versions"] = Array(store.installed_versions())
+	_result["current"] = store.resolve()
+	_result["staging"] = Array(DirAccess.get_files_at(store.staging_dir()))
+
+
+## The panel while a kit is in use: leaving Private asks first, a no keeps Private, a yes leaves it.
+func _panel_leave(client: UpdateClient) -> void:
+	var panel: UpdatesPanel = UpdatesPanel.new(client)
+	add_child(panel)
+	client.running_folder = "kit-0.3.3-kit.2"
+	panel._refresh()
+	_result["private_enabled"] = not panel._channel.is_item_disabled(2)
+	_result["selected_before"] = panel._channel.selected
+	panel._on_channel(0)
+	await get_tree().process_frame
+	_result["asked"] = panel._confirm.visible
+	_result["channel_while_asking"] = client.settings.channel()
+	panel._confirm.canceled.emit()
+	_result["channel_after_no"] = client.settings.channel()
+	_result["selected_after_no"] = panel._channel.selected
+	panel._on_channel(0)
+	await get_tree().process_frame
+	panel._confirm.confirmed.emit()
+	_result["channel_after_yes"] = client.settings.channel()
+	client.running_folder = ""
+	panel._on_channel(2)
+	while panel._busy:
+		await get_tree().process_frame
+	_result["channel_without_kit"] = client.settings.channel()
+	panel._confirm.hide()
+	panel._on_channel(0)
+	_result["asked_without_kit"] = panel._confirm.visible
+	_result["channel_left_freely"] = client.settings.channel()
+	_result["versions"] = Array(client.store.installed_versions())
+	_result["current"] = client.store.resolve()
+
+
+## The kit buttons of the panel, pressed the way a player does. `private_panel_kit`: Download, then Install.
+## `private_panel_older`: the kit is older than the installed version, so Download asks first; a no does nothing
+## and says so, a yes downloads.
+func _panel_kit(client: UpdateClient, flow: String) -> void:
+	var panel: UpdatesPanel = UpdatesPanel.new(client)
+	add_child(panel)
+	var restarts: Array[String] = []
+	panel.restart_requested.connect(func(version: String) -> void: restarts.append(version))
+	panel._on_check()
+	await _settled(panel)
+	_result["offered"] = not client.manifest.is_empty()
+	_result["fetch_before"] = panel._fetch.visible
+	_result["install_before"] = panel._install.visible
+	if flow == "private_panel_older":
+		panel._on_fetch()
+		await _settled(panel)
+		_result["asked"] = panel._confirm.visible
+		_result["ask_text"] = panel._confirm.dialog_text
+		panel._confirm.canceled.emit()
+		_result["status_after_no"] = panel._status.text
+		_result["fetch_after_no"] = panel._fetch.visible
+		_result["install_after_no"] = panel._install.visible
+		_result["versions_after_no"] = Array(client.store.installed_versions())
+		_result["staging_after_no"] = Array(DirAccess.get_files_at(client.store.staging_dir()))
+		panel._on_fetch()
+		await _settled(panel)
+		panel._confirm.confirmed.emit()
+	else:
+		panel._on_fetch()
+	await _settled(panel)
+	_result["fetch_after"] = panel._fetch.visible
+	_result["install_after"] = panel._install.visible
+	_result["status_after"] = panel._status.text
+	panel._on_install()
+	_result["restarts"] = restarts
+	_result["leaks"] = _files_with_token(client.store.root.get_base_dir())
+	_result["versions"] = Array(client.store.installed_versions())
+	_result["current"] = client.store.resolve()
+
+
+## Waits until the panel is not busy (a few frames first, so a press that only asks has shown its question).
+func _settled(panel: UpdatesPanel) -> void:
+	var started: int = Time.get_ticks_msec()
+	await get_tree().process_frame
+	while panel._busy and Time.get_ticks_msec() - started < 15000:
+		await get_tree().process_frame
+
+
+## Files under `folder` (other than the settings file) that contain the dummy token.
+func _files_with_token(folder: String) -> Array[String]:
+	var found: Array[String] = []
+	for name: String in DirAccess.get_files_at(folder):
+		if name.begins_with("settings.json"):
+			continue
+		if FileAccess.get_file_as_string(folder.path_join(name)).contains(DUMMY_TOKEN):
+			found.append(name)
+	for name: String in DirAccess.get_directories_at(folder):
+		for inner: String in _files_with_token(folder.path_join(name)):
+			found.append(name + "/" + inner)
+	return found
 
 
 func _panel_startup(client: UpdateClient, flow: String) -> void:
