@@ -141,6 +141,9 @@ func _private(client: UpdateClient, store: UpdateStore, work: String, flow: Stri
 	if flow == "private_panel_leave":
 		await _panel_leave(client)
 		return
+	if flow.begins_with("private_panel_"):
+		await _panel_kit(client, flow)
+		return
 	add_child(client)
 	var messages: Array[String] = []
 	client.status_changed.connect(func(text: String) -> void: messages.append(text))
@@ -195,6 +198,54 @@ func _panel_leave(client: UpdateClient) -> void:
 	_result["channel_left_freely"] = client.settings.channel()
 	_result["versions"] = Array(client.store.installed_versions())
 	_result["current"] = client.store.resolve()
+
+
+## The kit buttons of the panel, pressed the way a player does. `private_panel_kit`: Download, then Install.
+## `private_panel_older`: the kit is older than the installed version, so Download asks first; a no does nothing
+## and says so, a yes downloads.
+func _panel_kit(client: UpdateClient, flow: String) -> void:
+	var panel: UpdatesPanel = UpdatesPanel.new(client)
+	add_child(panel)
+	var restarts: Array[String] = []
+	panel.restart_requested.connect(func(version: String) -> void: restarts.append(version))
+	panel._on_check()
+	await _settled(panel)
+	_result["offered"] = not client.manifest.is_empty()
+	_result["fetch_before"] = panel._fetch.visible
+	_result["install_before"] = panel._install.visible
+	if flow == "private_panel_older":
+		panel._on_fetch()
+		await _settled(panel)
+		_result["asked"] = panel._confirm.visible
+		_result["ask_text"] = panel._confirm.dialog_text
+		panel._confirm.canceled.emit()
+		_result["status_after_no"] = panel._status.text
+		_result["fetch_after_no"] = panel._fetch.visible
+		_result["install_after_no"] = panel._install.visible
+		_result["versions_after_no"] = Array(client.store.installed_versions())
+		_result["staging_after_no"] = Array(DirAccess.get_files_at(client.store.staging_dir()))
+		panel._on_fetch()
+		await _settled(panel)
+		panel._confirm.confirmed.emit()
+	else:
+		panel._on_fetch()
+	await _settled(panel)
+	_result["fetch_after"] = panel._fetch.visible
+	_result["install_after"] = panel._install.visible
+	_result["status_after"] = panel._status.text
+	panel._on_install()
+	_result["restarts"] = restarts
+	_result["leaks"] = _files_with_token(client.store.root.get_base_dir())
+	_result["versions"] = Array(client.store.installed_versions())
+	_result["current"] = client.store.resolve()
+
+
+## Waits until the panel is not busy (a few frames first, so a press that only asks has shown its question).
+func _settled(panel: UpdatesPanel) -> void:
+	var started: int = Time.get_ticks_msec()
+	await get_tree().process_frame
+	while panel._busy and Time.get_ticks_msec() - started < 15000:
+		await get_tree().process_frame
 
 
 ## Files under `folder` (other than the settings file) that contain the dummy token.

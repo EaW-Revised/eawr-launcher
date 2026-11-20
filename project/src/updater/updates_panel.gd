@@ -116,8 +116,10 @@ func _refresh() -> void:
 		_access.visible = false
 	_fill_kits(private)
 	_check.visible = on
-	_fetch.visible = on and ready and not client.store.is_verified(str(client.manifest.get("version", "")))
-	_install.visible = on and ready and client.store.is_verified(str(client.manifest.get("version", "")))
+	# A kit lives in a folder named by its whole tag, so ask the client for the folder, never the bare version.
+	var staged: bool = ready and client.store.is_verified(client.folder_name())
+	_fetch.visible = on and ready and not staged
+	_install.visible = on and ready and staged
 	_back.visible = on and not client.store.read_pointer("previous.json").is_empty()
 	_channel.disabled = _busy
 	_startup_notice.visible = on and not _startup_notice.text.is_empty()
@@ -214,13 +216,18 @@ func _fill_kits(private: bool) -> void:
 	_kit.disabled = _busy
 
 
-## Asks `question`; `on_yes` runs only on an explicit yes.
-func _ask(question: String, on_yes: Callable) -> void:
+## Asks `question`; `on_yes` runs only on an explicit yes. A no leaves everything as it was and, when `declined` is
+## given, says so in the status line.
+func _ask(question: String, on_yes: Callable, declined: String = "") -> void:
 	_disconnect_all(_confirm.confirmed)
 	_disconnect_all(_confirm.canceled)
 	_confirm.dialog_text = question
 	_confirm.confirmed.connect(on_yes, CONNECT_ONE_SHOT)
-	_confirm.canceled.connect(_refresh, CONNECT_ONE_SHOT)
+	var on_no: Callable = func() -> void:
+		if not declined.is_empty():
+			_status.text = declined
+		_refresh()
+	_confirm.canceled.connect(on_no, CONNECT_ONE_SHOT)
 	_confirm.popup_centered()
 
 
@@ -258,10 +265,18 @@ func _run_check(manual: bool) -> void:
 
 
 func _on_fetch() -> void:
+	await _fetch_confirmed(false)
+
+
+## Downloads; when the client wants an explicit yes first (an older kit, a public build over a kit) it asks and,
+## on a yes, downloads again as confirmed.
+func _fetch_confirmed(confirmed: bool) -> void:
 	_busy = true
 	_refresh()
-	await client.fetch_and_stage()
+	var result: Dictionary = await client.fetch_and_stage(confirmed)
 	_busy = false
+	if result.get("confirm") != null:
+		_ask(str(result["confirm"]), func() -> void: _fetch_confirmed(true), "Download cancelled. Nothing was changed.")
 	_refresh()
 
 
@@ -278,7 +293,7 @@ func _install_confirmed(confirmed: bool) -> void:
 	if result["ok"]:
 		restart_requested.emit(str(result["version"]))
 	elif result.get("confirm") != null:
-		_ask(str(result["confirm"]), func() -> void: _install_confirmed(true))
+		_ask(str(result["confirm"]), func() -> void: _install_confirmed(true), "Install cancelled. Nothing was changed.")
 	_refresh()
 
 

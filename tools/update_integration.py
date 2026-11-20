@@ -162,6 +162,19 @@ SCENARIOS: dict[str, Scenario] = {
         and r["channel_after_no"] == "private" and r["selected_after_no"] == 2 and r["channel_after_yes"] == "stable"
         and r["channel_without_kit"] == "private" and untouched(r),
         "leaving Private while a kit is in use must ask; no keeps Private, yes leaves it; with no kit in use it does not ask")),
+    "private_panel_shows_install_after_a_kit_download": ("private_ok", "private_panel_kit", "stable", lambda r, q: _expect(
+        r["offered"] and r["fetch_before"] and not r["install_before"]
+        and not r["fetch_after"] and r["install_after"] and r["restarts"] == [fake.KIT_TAG]
+        and kit_installed(r) and only_token_where_allowed(q) and r["leaks"] == [],
+        "after a kit is downloaded the panel hides Download and shows Install, and Install selects the kit folder")),
+    "private_panel_older_kit_asks_on_download": ("private_older", "private_panel_older", "stable", lambda r, q: _expect(
+        r["offered"] and r["fetch_before"] and r["asked"] and "older" in r["ask_text"]
+        and "cancel" in r["status_after_no"].lower() and r["fetch_after_no"] and not r["install_after_no"]
+        and r["versions_after_no"] == [] and r["staging_after_no"] == []
+        and r["install_after"] and not r["fetch_after"] and r["restarts"] == ["kit-0.3.0-kit.1"]
+        and installed(r, "kit-0.3.0-kit.1")
+        and len([x for x in q if x["path"].endswith("/cdn/archive")]) == 1 and r["leaks"] == [],
+        "Download of an older kit asks first; a no downloads nothing and says so, a yes downloads once and Install appears")),
     "private_older_kit_asks_first": ("private_older", "private_older", "stable", lambda r, q: _expect(
         ok(r, "check") and r["gate"].get("confirm") and not r["gate"]["ok"] and r["leave_before"] == ""
         and ok(r, "fetch") and ok(r, "activate") and installed(r, "kit-0.3.0-kit.1") and r["leaks"] == [],
