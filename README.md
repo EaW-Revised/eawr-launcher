@@ -57,7 +57,12 @@ if the hint is absent or that monitor is no longer connected. The hint is never 
 In the Windows player package, closing the manager ends its session's games, mods service and helpers.
 If a window stops responding for about fifteen seconds (a shorter stall that recovers raises nothing), **Force close** appears in the Running panel and in a separate native window;
 it ends the whole session and loses unsaved progress. The separate window remains usable if the manager's
-own window hangs. A game that exits with GPU-reset code 74 reports **The game stopped: GPU reset**.
+own window hangs. The native supervisor decides a window is hung with Windows' `IsHungAppWindow`. Godot 4.7
+pumps messages with filtered `PeekMessage` ranges, which Windows does not count while the queue is empty, so an idle
+manager window used to be reported as hung (and, after fifteen seconds, as busy) although it answered at once;
+`project.godot` therefore sets `accessibility/general/accessibility_support=1` (always on), which makes the engine idle
+in a `MsgWaitForMultipleObjects` wait that Windows treats as waiting for input. Keep that setting
+(`tests/test_window_responsiveness.gd`): the prompt then means a stall that really lasts. A game that exits with GPU-reset code 74 reports **The game stopped: GPU reset**.
 The native supervisor supplies `--eawr-watchdog` and `--eawr-watchdog-token`; standalone Godot development
 runs do not have this process containment. Update restarts pass through the native supervisor so the
 replacement session is contained too.
