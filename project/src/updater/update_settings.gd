@@ -89,6 +89,15 @@ func set_check_on_start(value: bool) -> bool:
 	return _store("check_on_start", value)
 
 
+## The version the player answered No to at the startup prompt ("" = none). Only a newer version asks again.
+func dismissed_version() -> String:
+	return UpdateData.text(_updates().get("dismissed_version"))
+
+
+func set_dismissed_version(value: String) -> bool:
+	return _store("dismissed_version", value)
+
+
 ## "host:port" or empty.
 func proxy() -> String:
 	var value: Variant = _updates().get("proxy")
