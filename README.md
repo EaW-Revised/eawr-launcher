@@ -176,7 +176,10 @@ stdio protocol.
 
 With protocol 1.3 services, the manager shows load check status, cancellable stage progress and
 copyable details with grouped diagnostics, requirements and a space skirmish content code for the
-current game version. PLAY asks the service whether its cached report still matches the chain and
+current game version. The load check is OFF by default: Play launches directly and never asks about an unchecked order. The Launch
+tab checkbox "Check mods before playing" (saved as `check_mods_before_playing` in `launcher-settings.json`; a
+missing or malformed value means off) turns the pre-Play check on, and the Load check tab's Run button runs it
+on demand. With the checkbox on, PLAY asks the service whether its cached report still matches the chain and
 runs a fresh check when needed; load errors or an internal check failure offer **Play anyway**
 (with Return to manager focused by default), warnings continue, and Cancel returns
 to the manager. During a Play check, **Skip and Play** cancels the check and launches without its

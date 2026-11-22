@@ -1,5 +1,5 @@
 extends LoadCheckTestCase
-## The per-launcher "Check mods before playing" setting (default on).
+## The per-launcher "Check mods before playing" setting (default OFF; opt-in).
 
 const SETTINGS: String = "user://test-check-before-play.json"
 
@@ -8,10 +8,14 @@ func _clean() -> void:
 	DirAccess.remove_absolute(SETTINGS)
 
 
-func _model(order_source: String = "chain") -> ManagerModel:
+## `check_on` false leaves the setting unsaved, i.e. the default.
+func _model(order_source: String = "chain", check_on: bool = true) -> ManagerModel:
 	_clean()
 	_open()
-	var model: ManagerModel = ManagerModel.new(client, LayerNames.new(SETTINGS))
+	var names: LayerNames = LayerNames.new(SETTINGS)
+	if check_on:
+		names.set_check_mods_before_playing(true)
+	var model: ManagerModel = ManagerModel.new(client, names)
 	model.selected = {"id": "fixture", "layers": [], "order_source": order_source}
 	model.game = {"root": "synthetic-game"}
 	model.loaded = true
@@ -28,18 +32,41 @@ func _methods() -> Array[String]:
 	return methods
 
 
-func test_default_is_on_and_toggle_persists_across_restart() -> void:
+func test_default_is_off_and_toggle_persists_across_restart() -> void:
 	_clean()
 	var names: LayerNames = LayerNames.new(SETTINGS)
-	check(names.check_mods_before_playing(), "default on")
+	check(not names.check_mods_before_playing(), "missing value means off")
+	check(names.set_check_mods_before_playing(true), "on saved")
+	check(LayerNames.new(SETTINGS).check_mods_before_playing(), "saved true stays on after restart")
 	check(names.set_check_mods_before_playing(false), "off saved")
 	check(not LayerNames.new(SETTINGS).check_mods_before_playing(), "off survives restart")
-	check(names.set_check_mods_before_playing(true), "on saved")
-	check(LayerNames.new(SETTINGS).check_mods_before_playing(), "on survives restart")
-	var file: FileAccess = FileAccess.open(SETTINGS, FileAccess.WRITE)
-	file.store_string("{\"check_mods_before_playing\": \"nope\"}")
-	file.close()
-	check(LayerNames.new(SETTINGS).check_mods_before_playing(), "malformed value means on")
+	for malformed: String in ["\"nope\"", "1", "null", "\"true\""]:
+		var file: FileAccess = FileAccess.open(SETTINGS, FileAccess.WRITE)
+		file.store_string("{\"check_mods_before_playing\": %s}" % malformed)
+		file.close()
+		check(not LayerNames.new(SETTINGS).check_mods_before_playing(), "malformed value %s means off" % malformed)
+	var empty: FileAccess = FileAccess.open(SETTINGS, FileAccess.WRITE)
+	empty.store_string("{}")
+	empty.close()
+	check(not LayerNames.new(SETTINGS).check_mods_before_playing(), "document without the key means off")
+	_clean()
+
+
+func test_default_play_does_not_start_the_load_check_or_prompt() -> void:
+	var model: ManagerModel = _model("player", false)
+	model.order_check.unchecked = true
+	var asked: Array[bool] = []
+	var launches: Array[bool] = []
+	model.unchecked_play_requested.connect(func(_profile: Dictionary) -> void: asked.append(true))
+	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
+	model.save_launch("front-end", "safe", 120, true)
+	check(asked.is_empty(), "default: no unchecked-order prompt")
+	check_equal(transport.sent.back()["method"], "profile.save", "default: Play goes straight to save")
+	_answer(_latest_id(), {"profile": model.selected})
+	check_equal(launches, [true], "default: Play launches directly")
+	check(not _methods().any(func(method: String) -> bool: return method.begins_with("loadcheck.")), "default: no loadcheck request: %s" % [_methods()])
+	check(not model.load_check.active, "default: no check running")
+	client.shutdown()
 	_clean()
 
 
@@ -115,8 +142,14 @@ func test_unchecked_order_confirmation_follows_the_setting() -> void:
 
 
 func test_options_checkbox_reflects_and_saves_the_setting() -> void:
-	var model: ManagerModel = _model()
-	model.names.set_check_mods_before_playing(false)
+	var model: ManagerModel = _model("chain", false)
+	var scene_default: PackedScene = load("res://scenes/manager.tscn")
+	var fresh: ManagerScreen = scene_default.instantiate() as ManagerScreen
+	var root: SceneTree = Engine.get_main_loop() as SceneTree
+	root.root.get_child(0).add_child(fresh)
+	fresh.bind(model)
+	check(not (fresh.get_node("%CheckBeforePlay") as CheckBox).button_pressed, "checkbox is unchecked by default")
+	fresh.free()
 	var scene: PackedScene = load("res://scenes/manager.tscn")
 	var screen: ManagerScreen = scene.instantiate() as ManagerScreen
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree

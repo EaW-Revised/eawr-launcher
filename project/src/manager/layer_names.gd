@@ -46,10 +46,10 @@ func remember_launched_profile(id: String) -> bool:
 	return _write_document(document)
 
 
-## Per-launcher (not per-profile) setting; a missing or malformed value means ON.
+## Per-launcher (not per-profile) setting; a missing or malformed value means OFF (the load check is opt-in).
 func check_mods_before_playing() -> bool:
-	var value: Variant = _document().get("check_mods_before_playing", true)
-	return value if value is bool else true
+	var value: Variant = _document().get("check_mods_before_playing", false)
+	return value is bool and value
 
 
 func set_check_mods_before_playing(value: bool) -> bool:
