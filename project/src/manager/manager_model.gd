@@ -382,7 +382,6 @@ func _new_profile(name: String) -> Dictionary:
 
 func _load_check_changed() -> void:
 	changed.emit()
-
 func _load_check_finished(launch: bool) -> void:
 	if launch and not selected.is_empty() and not refuse_download():
 		play_requested.emit(selected, game_root())

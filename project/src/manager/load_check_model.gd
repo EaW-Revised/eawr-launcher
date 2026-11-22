@@ -109,7 +109,6 @@ func run() -> void:
 	_request = _send("loadcheck.start", {"profile": profile_id}, -1)
 	changed.emit()
 
-
 func cancel() -> void:
 	if not active:
 		return
