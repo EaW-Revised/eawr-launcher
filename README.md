@@ -176,7 +176,10 @@ stdio protocol.
 
 With protocol 1.3 services, the manager shows load check status, cancellable stage progress and
 copyable details with grouped diagnostics, requirements and a space skirmish content code for the
-current game version. PLAY asks the service whether its cached report still matches the chain and
+current game version. The load check is OFF by default: Play launches directly and never asks about an unchecked order. The Launch
+tab checkbox "Check mods before playing" (saved as `check_mods_before_playing` in `launcher-settings.json`; a
+missing or malformed value means off) turns the pre-Play check on, and the Load check tab's Run button runs it
+on demand. With the checkbox on, PLAY asks the service whether its cached report still matches the chain and
 runs a fresh check when needed; load errors or an internal check failure offer **Play anyway**
 (with Return to manager focused by default), warnings continue, and Cancel returns
 to the manager. During a Play check, **Skip and Play** cancels the check and launches without its
@@ -315,7 +318,7 @@ With a protocol 1.8 service, every profile shows the built-in Revised layer abov
 
 ## 0.1.14
 
-**Check mods before playing** (Launch tab, on by default) is a per-launcher setting stored in `launcher-settings.json` beside the other launcher settings, not in a profile. When it is on, Play runs the load check first, as before, and the Skip and Play button on the Check panel still works. When it is off, Play saves the profile and starts the game directly: Play does not run or wait for a check (selecting a profile still reads the service's cached check result for the Check tab status, which is read-only) and there is no "this order was not checked, play anyway?" question. The Check panel can still be run by hand.
+**Check mods before playing** (Launch tab, off by default) is a per-launcher setting stored in `launcher-settings.json` beside the other launcher settings, not in a profile. When it is on (a missing or malformed value means off), Play runs the load check first, and the Skip and Play button on the Check panel still works. When it is off, Play saves the profile and starts the game directly: Play does not run or wait for a check (selecting a profile still reads the service's cached check result for the Check tab status, which is read-only; if that read fails while the setting is off, it stays silent: no note, no error) and there is no "this order was not checked, play anyway?" question. The Check panel can still be run by hand.
 
 Versions: the window title and header show the launcher version, read from `config/version` in `project.godot` (one source, also sent to the service as `client_version`). The line below the header shows what the service reports in hello: the game build (`engine_build`, as the game reports it), the service version, the protocol, and the game release only when it differs from the service version. Today the service fills `game_release` from its own version, so it is hidden rather than shown as a game version. The launcher cannot read the Revised layer manifest; the built-in Revised row shows a version in its Version column only when the service sends one in the row's `version` field.
 

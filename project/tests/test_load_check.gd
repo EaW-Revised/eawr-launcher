@@ -141,7 +141,11 @@ func test_legacy_service_hides_controls_and_play_has_no_check() -> void:
 
 func test_manager_play_checks_saved_profile_and_details_are_copyable() -> void:
 	_open()
-	var model: ManagerModel = ManagerModel.new(client)
+	var settings_path: String = "user://test-load-check-on.json"
+	DirAccess.remove_absolute(settings_path)
+	var names: LayerNames = LayerNames.new(settings_path)
+	check(names.set_check_mods_before_playing(true), "check before play switched on (default is off)")
+	var model: ManagerModel = ManagerModel.new(client, names)
 	model.selected = {"id": "fixture", "layers": []}
 	model.game = {"root": "synthetic-game"}
 	model.loaded = true
@@ -160,6 +164,7 @@ func test_manager_play_checks_saved_profile_and_details_are_copyable() -> void:
 	var code: LineEdit = view.get_node("%ContentCode") as LineEdit
 	var details: TextEdit = view.get_node("%LoadCheckText") as TextEdit
 	check_equal(code.text, "ABCDEFGHIJ", "copyable service content code")
+	DirAccess.remove_absolute(settings_path)
 	check(not code.editable and code.selecting_enabled, "content code read only and selectable")
 	check_contains(details.text, "SYNTHETIC-CODE (12)", "grouped code count")
 	check_contains(details.text, "needs FoC", "requirements visible")

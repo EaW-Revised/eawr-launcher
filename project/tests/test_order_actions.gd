@@ -11,6 +11,10 @@ func test_unchecked_play_requires_confirmation_and_cancel_does_not_arm_save() ->
 	_player_reload(plan)
 	_add(plan, "profile.save", {"profile": profile}, 5)
 	var model: ManagerModel = _open(plan, true, false, 4, _player_bootstrap(profile))
+	var settings_path: String = "user://test-order-actions-settings.json"
+	DirAccess.remove_absolute(settings_path)
+	model.names = LayerNames.new(settings_path)
+	check(model.names.set_check_mods_before_playing(true), "check before play switched on (default is off)")
 	var screen: ManagerScreen = _screen(model)
 	var played: Array[Dictionary] = []
 	model.play_requested.connect(func(saved: Dictionary, _root: String) -> void: played.append(saved))

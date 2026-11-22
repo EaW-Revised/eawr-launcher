@@ -192,3 +192,8 @@ func show_error(message: String) -> void:
 
 func on_state_changed(_state: ModsServiceClient.State) -> void:
 	changed.emit()
+
+
+## Whether the player switched the pre-Play load check on (the load check model asks, so it stays silent otherwise).
+func check_enabled() -> bool:
+	return names.check_mods_before_playing()

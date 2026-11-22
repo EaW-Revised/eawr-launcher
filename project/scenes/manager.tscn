@@ -392,8 +392,7 @@ text = "Save launch settings"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Check mods before playing"
-tooltip_text = "On: Play runs the load check first. Off: Play starts the game directly. This applies to every profile."
-button_pressed = true
+tooltip_text = "On: Play runs the load check first. Off (the default): Play starts the game directly. This applies to every profile."
 
 [node name="ThreadWarningOption" type="CheckBox" parent="ProfilesAndPlay/Details/Launch"]
 unique_name_in_owner = true

@@ -30,6 +30,7 @@ var _times: Dictionary = {}
 var _seen: Dictionary = {}
 var _cursors: Dictionary = {}
 var _result_state: String = ""
+var check_enabled: Callable = Callable() # unset (standalone use) counts as on
 
 func _init(service: ModsServiceClient) -> void:
 	client = service
@@ -107,7 +108,6 @@ func run() -> void:
 	note = "running"
 	_request = _send("loadcheck.start", {"profile": profile_id}, -1)
 	changed.emit()
-
 
 func cancel() -> void:
 	if not active:
@@ -333,6 +333,8 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 			note = "Cancel failed: " + message
 		changed.emit()
 		return
+	if str(entry["method"]) == "loadcheck.result" and not _play and check_enabled.is_valid() and check_enabled.call() != true:
+		return _abort_query() # an automatic cached read, check off: silent
 	var offer_override: bool = _play and not _cancelled and code == "EAWR-MODS-SVC-0011"
 	_request = -1
 	active = false
@@ -381,7 +383,6 @@ func _empty_report_note() -> String:
 	if _result_state == "not_run":
 		return "not run"
 	return "out of date" if _seen.has(profile_id) else "not run"
-
 
 func duration_text() -> String:
 	var value: Variant = report.get("elapsed_ms")
