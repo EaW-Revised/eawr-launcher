@@ -218,12 +218,14 @@ func _fill_kits(private: bool) -> void:
 
 ## Asks `question`; `on_yes` runs only on an explicit yes. A no leaves everything as it was and, when `declined` is
 ## given, says so in the status line.
-func _ask(question: String, on_yes: Callable, declined: String = "") -> void:
+func _ask(question: String, on_yes: Callable, declined: String = "", on_decline: Callable = Callable()) -> void:
 	_disconnect_all(_confirm.confirmed)
 	_disconnect_all(_confirm.canceled)
 	_confirm.dialog_text = question
 	_confirm.confirmed.connect(on_yes, CONNECT_ONE_SHOT)
 	var on_no: Callable = func() -> void:
+		if on_decline.is_valid():
+			on_decline.call()
 		if not declined.is_empty():
 			_status.text = declined
 		_refresh()
@@ -261,7 +263,25 @@ func _run_check(manual: bool) -> void:
 	_busy = false
 	if result.get("update") == true:
 		_notes.text = "%s\n%s" % [client.manifest["version"], str(client.manifest["notes"]).left(2000)]
+		if not manual:
+			_offer_startup_update()
 	_refresh()
+
+
+## After the startup check found a newer version on the selected channel: one question. Yes downloads and installs
+## through the normal flow; No remembers this version so only a newer one asks again. A manual check never asks.
+func _offer_startup_update() -> void:
+	var version: String = str(client.manifest.get("version", ""))
+	if version.is_empty() or client.settings.dismissed_version() == version:
+		return
+	var question: String = "Update ready: %s on %s. Update now?" % [version, client.settings.channel()]
+	_ask(question, _update_now, "", func() -> void: client.settings.set_dismissed_version(version))
+
+
+func _update_now() -> void:
+	await _fetch_confirmed(false)
+	if not client.manifest.is_empty() and client.store.is_verified(client.folder_name()):
+		_install_confirmed(false)
 
 
 func _on_fetch() -> void:

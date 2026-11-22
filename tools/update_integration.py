@@ -69,6 +69,18 @@ SCENARIOS: dict[str, Scenario] = {
         and r["status"] == "Version 0.3.2 is available." and "GitHub" in r["notice"]
         and len(q) == 2 and not archive_requests(q),
         "startup should offer the version once without blocking the panel or downloading")),
+    "startup_prompt_shows_once_and_no_does_not_install": ("ok", "panel_prompt_no", "stable", lambda r, q: _expect(
+        r["prompt_visible"] and r["prompt_text"] == "Update ready: 0.3.2 on stable. Update now?"
+        and r["dismissed"] == "0.3.2" and not r["prompt_again"] and untouched(r) and not archive_requests(q),
+        "startup asks once; No remembers the version, asks no more for it and downloads nothing")),
+    "startup_prompt_yes_downloads_and_installs": ("ok", "panel_prompt_yes", "stable", lambda r, q: _expect(
+        r["prompt_visible"] and r["restarts"] == ["0.3.2"] and installed(r),
+        "Yes runs the normal download and install and asks for the restart")),
+    "startup_prompt_never_for_manual_check": ("ok", "panel_manual", "stable", lambda r, q: _expect(
+        not r["prompt_visible"] and r["download_offered"] and untouched(r),
+        "a manual Check now keeps its old behaviour and never pops the question")),
+    "startup_prompt_offline_is_silent": ("ok", "panel_offline", "stable", lambda r, q: _expect(
+        not r["prompt_visible"] and q == [], "offline startup shows no question")),
     "startup_offline_is_silent": ("ok", "auto_offline", "stable", lambda r, q: _expect(
         not ok(r, "check") and r["messages"] == [] and untouched(r) and q == [],
         "offline automatic checks must emit no error status or requests to the release server")),

@@ -49,7 +49,7 @@ func _run(server: String, flow: String, channel: String) -> void:
 		settings.set_enabled(flow != "disabled")
 	if flow == "panel_opt_out":
 		settings.set_enabled(false)
-	if flow == "panel_no_start":
+	if flow == "panel_no_start" or flow == "panel_manual":
 		settings.set_check_on_start(false)
 	settings.set_channel(channel)
 	var private_flow: bool = flow.begins_with("private")
@@ -266,8 +266,12 @@ func _panel_startup(client: UpdateClient, flow: String) -> void:
 	var panel: UpdatesPanel = UpdatesPanel.new(client)
 	add_child(panel)
 	var started: int = Time.get_ticks_msec()
+	var restarts: Array[String] = []
+	panel.restart_requested.connect(func(version: String) -> void: restarts.append(version))
 	panel.set_installed("0.3.1", "")
 	panel.set_installed("0.3.1", "")
+	if flow == "panel_manual":
+		panel._on_check()
 	_result["responsive"] = not panel._switch.disabled
 	if flow == "panel_cancel":
 		await get_tree().create_timer(0.1).timeout
@@ -285,3 +289,19 @@ func _panel_startup(client: UpdateClient, flow: String) -> void:
 	_result["download_offered"] = panel._fetch.visible
 	_result["enabled"] = client.settings.enabled()
 	_result["flow"] = flow
+	_result["prompt_visible"] = panel._confirm.visible
+	_result["prompt_text"] = panel._confirm.dialog_text
+	if flow == "panel_prompt_no":
+		panel._confirm.canceled.emit()
+		panel._confirm.hide()
+		_result["dismissed"] = client.settings.dismissed_version()
+		client.settings.record_check(0, "")
+		panel._run_check(false)
+		while panel._busy and Time.get_ticks_msec() - started < 16000:
+			await get_tree().process_frame
+		_result["prompt_again"] = panel._confirm.visible
+	if flow == "panel_prompt_yes":
+		panel._confirm.confirmed.emit()
+		while restarts.is_empty() and Time.get_ticks_msec() - started < 16000:
+			await get_tree().process_frame
+		_result["restarts"] = restarts
