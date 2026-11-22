@@ -19,6 +19,7 @@ import argparse
 import ctypes
 import json
 import queue
+import re
 import os
 import shutil
 import signal
@@ -210,6 +211,34 @@ def idle_smoke(godot: str, results: Results, transcript: str) -> None:
         shutil.rmtree(work, ignore_errors=True)
 
 
+def idle_rate_smoke(godot: str, results: Results, transcript: str) -> None:
+    """Issue 64: a 5 s replay run with no game and no open request keeps the loop at idle rates.
+
+    Headless has no drawing window (the dummy display never draws), so frames drawn per second need a windowed
+    run; the launcher.log idle-stats line reports them there. Only the loop iterations are asserted here.
+    """
+    limits = {"attended": 70.0, "unattended": 5.0}
+    for name, limit in limits.items():
+        work = Path(tempfile.mkdtemp(prefix="eawr-rate-"))
+        try:
+            launcher_folder = work / "launcher"
+            launcher_folder.mkdir()
+            if name == "unattended":
+                (launcher_folder / "game-running.json").write_text('{"profile":"idle-probe","pid":4}', encoding="utf-8")
+            arguments = ["--eawr-mods-replay", transcript, "--user-data", str(work),
+                         "--eawr-launch-loop", str(launcher_folder / "next-action.json"),
+                         "--eawr-launch-loop-stay-open", str(launcher_folder / "game-running.json")]
+            code, output = run_godot(godot, PROJECT, ["--", "--quit-after-seconds", "5", *arguments])
+            errors = script_errors(output)
+            match = re.search(r"idle-stats seconds=([\d.]+) iterations_per_s=([\d.]+) drawn_per_s=([\d.]+).* requests=(\d+)", output)
+            rate = float(match.group(2)) if match else -1.0
+            passed = code == 0 and not errors and match is not None and rate <= limit
+            reason = errors[0] if errors else f"exit {code}, {rate} iterations/s (limit {limit}), line {match.group(0) if match else 'missing'}"
+            results.add("smoke::idle_rate_" + name, passed, reason)
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+
 def idle_exit_smoke(godot: str, results: Results, transcript: str) -> None:
     """A manager that idles with a running game wakes (attended again) once the game's state file is gone."""
     work = Path(tempfile.mkdtemp(prefix="eawr-idle-exit-"))
@@ -263,6 +292,7 @@ def smoke_tests(godot: str, results: Results) -> None:
     transcript = str(PROJECT / "tests" / "transcripts" / "hello.jsonl")
     idle_smoke(godot, results, transcript)
     idle_exit_smoke(godot, results, transcript)
+    idle_rate_smoke(godot, results, transcript)
     smoke(godot, results, "no_service", PROJECT, [], "service not found")
     smoke(godot, results, "missing_service", PROJECT, ["--eawr-mods-service", str(PROJECT / "no-such.exe")], "error")
     smoke(godot, results, "hello_replay", PROJECT, ["--eawr-mods-replay", transcript], "ready")
