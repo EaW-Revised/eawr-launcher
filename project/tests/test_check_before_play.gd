@@ -176,3 +176,37 @@ func test_off_selecting_a_profile_only_reads_the_cached_result() -> void:
 	check_equal(methods, ["loadcheck.result"], "only the read-only cached lookup, never loadcheck.start")
 	client.shutdown()
 	_clean()
+
+
+func _fail_latest(code: String) -> void:
+	transport.replies.append(JSON.stringify({"id": _latest_id(), "error": {
+		"code": "EAWR-MODS-SVC-" + code, "message": "synthetic failure",
+		"data": {"diagnostics": [{"code": "HELPER", "count": 1, "examples": ["helper failed"]}]}}}))
+	client.poll()
+
+
+func test_off_failed_cached_read_on_select_stays_silent() -> void:
+	var model: ManagerModel = _model("chain", false)
+	model.load_check.select_profile("other")
+	check_equal(_methods().back(), "loadcheck.result", "select sent the read-only cached lookup")
+	_fail_latest("0011")
+	check_equal(model.load_check.note, "not run", "off: failed cached read leaves no error note")
+	check(model.load_check.groups.is_empty(), "off: no diagnostics rows")
+	check(not model.load_check.active, "off: not left active")
+	check(model.banner.is_empty(), "off: no banner")
+	check(not _methods().any(func(method: String) -> bool: return method == "loadcheck.start"), "off: never started a check")
+	# Pressing the check button is the user's own request: its failure is still shown.
+	model.load_check.run()
+	_fail_latest("0011")
+	check_contains(model.load_check.note, "0011", "user-started run still reports its failure")
+	client.shutdown()
+	_clean()
+
+
+func test_on_failed_cached_read_still_reports() -> void:
+	var model: ManagerModel = _model("chain", true)
+	model.load_check.select_profile("other")
+	_fail_latest("0011")
+	check_contains(model.load_check.note, "0011", "on: failure shown as before")
+	client.shutdown()
+	_clean()

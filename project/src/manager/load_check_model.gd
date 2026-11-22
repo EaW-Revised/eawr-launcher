@@ -30,6 +30,8 @@ var _times: Dictionary = {}
 var _seen: Dictionary = {}
 var _cursors: Dictionary = {}
 var _result_state: String = ""
+## Returns whether the player switched the pre-Play check on. Unset (tests, standalone use) counts as on.
+var check_enabled: Callable = Callable()
 
 func _init(service: ModsServiceClient) -> void:
 	client = service
@@ -333,6 +335,15 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 			note = "Cancel failed: " + message
 		changed.emit()
 		return
+	if _is_automatic_read(entry):
+		# The read-only cached lookup made on profile select, with the check off and not asked for: stay silent.
+		_pending.clear()
+		_cursors.clear()
+		_request = -1
+		active = false
+		stage = ""
+		changed.emit()
+		return
 	var offer_override: bool = _play and not _cancelled and code == "EAWR-MODS-SVC-0011"
 	_request = -1
 	active = false
@@ -347,6 +358,10 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 		play_question = "The load check could not run (%s). Play anyway?" % message
 		confirmation_requested.emit()
 	changed.emit()
+
+
+func _is_automatic_read(entry: Dictionary) -> bool:
+	return str(entry["method"]) == "loadcheck.result" and not _play and not _cancelled 		and check_enabled.is_valid() and check_enabled.call() != true
 
 
 func continue_after_warnings() -> void:

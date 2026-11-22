@@ -18,6 +18,7 @@ func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	order_check.labeler = label_for_key
 	load_check = LoadCheckModel.new(service)
 	load_check.play_blocker = download_note
+	load_check.check_enabled = func() -> bool: return names.check_mods_before_playing()
 	workshop_watch = WorkshopWatchModel.new(self)
 	load_check.changed.connect(_load_check_changed)
 	load_check.finished.connect(_load_check_finished)
