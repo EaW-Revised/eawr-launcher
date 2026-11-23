@@ -419,3 +419,8 @@ through the native watchdog. No service protocol change.
 
 The idle manager window is no longer reported by Windows as "not responding": accessibility support stays on, so the
 game's "EAWR Mods is busy" prompt no longer appears for an idle manager. No service protocol change.
+
+## 0.1.30
+
+The launcher asks before installing an available update, leaves Load check off by default, and uses less CPU while idle.
+No service protocol change.
