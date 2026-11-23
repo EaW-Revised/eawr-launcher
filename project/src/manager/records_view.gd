@@ -26,7 +26,7 @@ const HOW_COLORS: Dictionary = {
 @onready var _matches: Label = %RecordsMatches
 @onready var _object_search: LineEdit = %ObjectSearch
 @onready var _tag_search: LineEdit = %TagSearch
-@onready var _layer_filter: OptionButton = %LayerFilter
+@onready var _layer_filter: MiddleOptionButton = %LayerFilter
 @onready var _same_tag: CheckBox = %SameTagFilter
 @onready var _dropped: CheckBox = %DroppedFilter
 @onready var _clear: Button = %ClearFilters
@@ -279,6 +279,7 @@ func _reset_inputs() -> void:
 	_object_search.text = ""
 	_tag_search.text = ""
 	_layer_filter.selected = 0
+	_layer_filter.refit()
 	_same_tag.set_pressed_no_signal(false)
 	_dropped.set_pressed_no_signal(false)
 
@@ -300,6 +301,7 @@ func _update_layers() -> void:
 		_layer_filter.add_item(key)
 		if key == wanted:
 			_layer_filter.selected = _layer_filter.item_count - 1
+	_layer_filter.refit()
 
 
 func _matches_text() -> String:

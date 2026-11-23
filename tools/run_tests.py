@@ -18,9 +18,9 @@ from __future__ import annotations
 import argparse
 import ctypes
 import json
+import os
 import queue
 import re
-import os
 import shutil
 import signal
 import subprocess

@@ -1,7 +1,6 @@
 class_name ManagerScreen
 extends VBoxContainer
 ## Layout is in manager.tscn; this script binds finished rows and profile editing actions.
-
 var model: ManagerModel
 var _files_started: bool = false
 var _dialog_action: String = ""
@@ -39,7 +38,7 @@ var processor_count: int = OS.get_processor_count()
 @onready var _no_fog: CheckBox = %NoFog
 @onready var _dialog: ConfirmationDialog = %ProfileDialog
 @onready var _name: LineEdit = %NameInput
-@onready var _leaf: OptionButton = %Leaf
+@onready var _leaf: MiddleOptionButton = %Leaf
 @onready var _delete: ConfirmationDialog = %DeleteDialog
 @onready var _unsaved: ConfirmationDialog = %UnsavedOrderDialog
 @onready var _unchecked: ConfirmationDialog = %UncheckedOrderDialog
@@ -275,6 +274,7 @@ func _edit(action: String) -> void:
 	_dialog_suggestions = model.suggestions()
 	for item: Dictionary in _dialog_suggestions:
 		_leaf.add_item(str(item.get("label", item.get("name", ""))))
+	_leaf.refit()
 	_dialog.popup_centered()
 	_name.grab_focus()
 
