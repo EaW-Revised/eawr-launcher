@@ -437,3 +437,7 @@ Open mod folder now explains when a mod's folder is missing. No service protocol
 ## 0.1.32
 
 Play now refuses to launch when an enabled mod is missing. No service protocol change.
+
+## 0.1.33
+
+On Windows, the launcher uses ANGLE so a GPU reset does not freeze it. No service protocol change.
