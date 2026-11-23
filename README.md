@@ -63,6 +63,11 @@ manager window used to be reported as hung (and, after fifteen seconds, as busy)
 `project.godot` therefore sets `accessibility/general/accessibility_support=1` (always on), which makes the engine idle
 in a `MsgWaitForMultipleObjects` wait that Windows treats as waiting for input. Keep that setting
 (`tests/test_window_responsiveness.gd`): the prompt then means a stall that really lasts. A game that exits with GPU-reset code 74 reports **The game stopped: GPU reset**.
+On Windows the launcher draws through ANGLE (`rendering/gl_compatibility/driver.windows="opengl3_angle"`): the same
+Compatibility renderer on Direct3D 11. After a GPU timeout the engine's native OpenGL driver could block in its next
+buffer swap and never return, which froze the window; through ANGLE a removed device is reported instead.
+`gl_compatibility/fallback_to_native=true` keeps native OpenGL as the fallback, so a machine where ANGLE cannot start
+still opens the launcher. Keep both settings (`tests/test_renderer_settings.gd`).
 The native supervisor supplies `--eawr-watchdog` and `--eawr-watchdog-token`; standalone Godot development
 runs do not have this process containment. Update restarts pass through the native supervisor so the
 replacement session is contained too.

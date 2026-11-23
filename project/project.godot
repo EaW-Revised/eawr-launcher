@@ -36,5 +36,7 @@ theme/custom="res://theme/launcher_theme.tres"
 
 [rendering]
 
+gl_compatibility/driver.windows="opengl3_angle"
+gl_compatibility/fallback_to_native=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
