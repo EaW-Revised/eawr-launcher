@@ -424,3 +424,7 @@ game's "EAWR Mods is busy" prompt no longer appears for an idle manager. No serv
 
 The launcher asks before installing an available update, leaves Load check off by default, and uses less CPU while idle.
 No service protocol change.
+
+## 0.1.31
+
+Open mod folder now explains when a mod's folder is missing. No service protocol change.
