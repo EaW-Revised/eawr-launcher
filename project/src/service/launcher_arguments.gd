@@ -24,4 +24,4 @@ static func service_arguments(options: Dictionary) -> PackedStringArray:
 
 
 static func _accepted(key: String) -> bool:
-	return key.begins_with("--eawr-") or key == "--quit-after-frames" or key == "--user-data"
+	return key.begins_with("--eawr-") or key == "--quit-after-frames" or key == "--quit-after-seconds" or key == "--user-data"

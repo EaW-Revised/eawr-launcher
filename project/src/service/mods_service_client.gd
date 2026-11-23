@@ -106,6 +106,15 @@ func pending_count() -> int:
 	return _pending.size()
 
 
+## Methods of the open requests (for the idle diagnostic line).
+func pending_methods() -> PackedStringArray:
+	var methods: PackedStringArray = PackedStringArray()
+	for id: Variant in _pending:
+		var entry: Dictionary = _pending[id]
+		methods.append(str(entry.get("method", "")))
+	return methods
+
+
 func has_capability(method: String) -> bool:
 	var capabilities: Variant = hello_result.get("capabilities", [])
 	if not capabilities is Array:

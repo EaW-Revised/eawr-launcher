@@ -6,9 +6,12 @@ extends Control
 ##   --eawr-mods-replay <jsonl>  replay a transcript instead of starting the service (tests, demos)
 ##   --user-data <folder>       forward this exact user-data folder to the service
 ##   --quit-after-frames <n>     quit with exit code 0 after n frames (headless smoke test)
+##   --quit-after-seconds <n>    quit with exit code 0 after n seconds, printing one idle-stats line for the run
 
 var _client: ModsServiceClient = ModsServiceClient.new()
 var _quit_after_frames: int = -1
+var _quit_after_msec: int = -1
+var _diagnostics: IdleDiagnostics = null
 var _frames: int = 0
 var _launch_poll_time: float = 1.0
 ## Seconds (of launcher polls) between `profile.locks` requests.
@@ -93,6 +96,9 @@ func _ready() -> void:
 	_stale_dialog.confirmed.connect(_clear_stale_state)
 	_model.clear_stale_requested.connect(func() -> void: _stale_dialog.popup_centered())
 	_quit_after_frames = int(str(arguments.get("--quit-after-frames", "-1")))
+	var quit_seconds: int = int(str(arguments.get("--quit-after-seconds", "-1")))
+	_quit_after_msec = Time.get_ticks_msec() + quit_seconds * 1000 if quit_seconds >= 0 else -1
+	_diagnostics = IdleDiagnostics.new(Time.get_ticks_msec(), Engine.get_process_frames(), Engine.get_frames_drawn())
 	get_window().focus_entered.connect(_update_idle)
 	_update_idle()
 	_client.state_changed.connect(_on_state_changed)
@@ -146,10 +152,30 @@ func _process(delta: float) -> void:
 		_model.workshop_watch.tick(delta, _idle.workshop_watching(get_window().visible, get_window().has_focus()))
 	PipeTransport.reap_exited()
 	_idle.note_requests(_client.pending_count() > 0)
+	var now_msec: int = Time.get_ticks_msec()
+	_idle.note_time(now_msec)
+	if _diagnostics.due(now_msec):
+		print(_diagnostics.sample(now_msec, Engine.get_process_frames(), Engine.get_frames_drawn(), _idle_state()))
 	_frames += 1
+	if _quit_after_msec >= 0 and now_msec >= _quit_after_msec:
+		print(_diagnostics.sample(now_msec, Engine.get_process_frames(), Engine.get_frames_drawn(), _idle_state()))
+		_client.shutdown()
+		get_tree().quit(0)
 	if _quit_after_frames >= 0 and _frames >= _quit_after_frames:
 		_client.shutdown()
 		get_tree().quit(0)
+
+
+func _input(_event: InputEvent) -> void:
+	_idle.note_input(Time.get_ticks_msec())
+
+
+## What the per-minute idle-stats line reports (issue 64).
+func _idle_state() -> Dictionary:
+	var window: Window = get_window()
+	return {"low_processor": OS.low_processor_usage_mode, "sleep_usec": OS.low_processor_usage_mode_sleep_usec,
+		"mode": "unattended" if _idle.is_unattended() else "attended", "requests": _client.pending_methods(),
+		"focused": window.has_focus(), "minimized": window.mode == Window.MODE_MINIMIZED}
 
 
 ## A game is starting or running (this window's own, or another instance).

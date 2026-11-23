@@ -20,11 +20,18 @@ enum Mode { ATTENDED, UNATTENDED }
 
 ## Loop sleep (microseconds) in low-processor mode while someone is using the window: about one 60 Hz frame.
 const ATTENDED_SLEEP_USEC: int = 16000
+## Loop sleep while attended but quiet (no input for QUIET_AFTER_MSEC and no request open): 20 wakeups per second.
+const QUIET_SLEEP_USEC: int = 50000
+## Milliseconds without input before an attended window counts as quiet.
+const QUIET_AFTER_MSEC: int = 10000
 ## Loop sleep while a game runs, the window is unfocused or minimized, and no request is open: 4 wakeups per second.
 const UNATTENDED_SLEEP_USEC: int = 250000
 
 var mode: Mode = Mode.ATTENDED
 var _requests_open: bool = false
+## True while attended and no input arrived for QUIET_AFTER_MSEC; any input clears it at once.
+var _quiet: bool = false
+var _last_input_msec: int = 0
 ## False until update() ran once; the first update always writes the engine settings.
 var _applied: bool = false
 
@@ -36,8 +43,12 @@ static func choose(window_focused: bool, window_minimized: bool, game_active: bo
 	return Mode.ATTENDED
 
 
-static func sleep_usec(for_mode: Mode, requests_open: bool = false) -> int:
-	return UNATTENDED_SLEEP_USEC if for_mode == Mode.UNATTENDED and not requests_open else ATTENDED_SLEEP_USEC
+static func sleep_usec(for_mode: Mode, requests_open: bool = false, quiet: bool = false) -> int:
+	if requests_open:
+		return ATTENDED_SLEEP_USEC
+	if for_mode == Mode.UNATTENDED:
+		return UNATTENDED_SLEEP_USEC
+	return QUIET_SLEEP_USEC if quiet else ATTENDED_SLEEP_USEC
 
 
 ## Re-chooses the mode and writes the engine settings. Returns true when the mode changed (or on the first call).
@@ -60,7 +71,25 @@ func note_requests(requests_open: bool) -> void:
 
 ## The loop sleep in force now.
 func current_sleep_usec() -> int:
-	return sleep_usec(mode, _requests_open)
+	return sleep_usec(mode, _requests_open, _quiet)
+
+
+## Any input (key, mouse, touch) ends the quiet state: the normal attended sleep is back before the next frame.
+func note_input(now_msec: int) -> void:
+	_last_input_msec = now_msec
+	if _quiet:
+		_quiet = false
+		if _applied:
+			_write()
+
+
+## Called every frame: after QUIET_AFTER_MSEC without input an attended window sleeps longer between loops.
+func note_time(now_msec: int) -> void:
+	var quiet: bool = now_msec - _last_input_msec >= QUIET_AFTER_MSEC
+	if quiet != _quiet:
+		_quiet = quiet
+		if _applied:
+			_write()
 
 
 func is_unattended() -> bool:

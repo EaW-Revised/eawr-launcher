@@ -43,6 +43,11 @@ func test_middle_label_and_option_button_show_full_text_on_hover() -> void:
 	check_contains(option.text, "…", "option face is shortened")
 	check_equal(option.get_item_text(0), "French Fried Taters EAW Remake + Clone Wars Hybrid: Extended Edition", "list keeps the full item")
 	check_contains(option.tooltip_text, "Extended Edition", "tooltip full")
+	option.clear()
+	option.add_item("Another very long layer or profile name that cannot fit the narrow picker face")
+	option.refit()
+	check_contains(option.text, "\u2026", "repopulated picker is cut again after refit")
+	check_contains(option.tooltip_text, "narrow picker", "repopulated picker keeps its tooltip")
 	option.free()
 
 

@@ -12,8 +12,9 @@ func _init() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_DRAW:
-		refit.call_deferred()
+	# Not NOTIFICATION_DRAW: a refit that runs on every draw can re-queue a draw each frame (issue 64).
+	if what == NOTIFICATION_THEME_CHANGED:
+		refit()
 
 
 func refit() -> void:

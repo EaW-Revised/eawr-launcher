@@ -11,7 +11,7 @@ var _layer_key: String = ""
 var _row_items: Array[Dictionary] = []
 
 @onready var _status: Label = %ConflictStatus
-@onready var _layer: OptionButton = %ConflictLayer
+@onready var _layer: MiddleOptionButton = %ConflictLayer
 @onready var _role: OptionButton = %ConflictRole
 @onready var _type: LineEdit = %ConflictType
 @onready var _path: LineEdit = %ConflictPath
@@ -142,6 +142,7 @@ func _sync_controls() -> void:
 		_layer.set_item_metadata(index, id)
 		if id == selected:
 			_layer.select(index)
+	_layer.refit()
 
 
 func _apply_filters() -> void:
