@@ -1,0 +1,168 @@
+extends ManagerTestCase
+## Copy/Rename/Delete/Play against a service that stores profiles by id (launcher issue: Play used another profile's list).
+
+var _launched: Array[Dictionary] = []
+
+
+func _model(service: FakeProfileService, preferred: String) -> ManagerModel:
+	_transport = null
+	var client: ModsServiceClient = ModsServiceClient.new()
+	DirAccess.remove_absolute(NAMES_PATH)
+	var names: LayerNames = LayerNames.new(NAMES_PATH)
+	if not preferred.is_empty():
+		names.remember_launched_profile(preferred)
+	var model: ManagerModel = ManagerModel.new(client, names)
+	model.profile_lists.state.directory = "user://test-profile-copy-" + Crypto.new().generate_random_bytes(8).hex_encode()
+	model.play_requested.connect(func(profile: Dictionary, _root: String) -> void: _launched.append(profile.duplicate(true)))
+	check(client.start(service), "fake service opens")
+	client.poll()
+	model.begin()
+	_pump(model)
+	check(model.loaded and not model.busy, "bootstrap finished")
+	return model
+
+
+func _service() -> FakeProfileService:
+	var service: FakeProfileService = FakeProfileService.new()
+	service.add_profile("alpha", "Alpha", ["mods:A1"])
+	service.add_profile("bravo", "Bravo", ["mods:B1"])
+	return service
+
+
+func _keys(profile: Dictionary) -> Array[String]:
+	var keys: Array[String] = []
+	for entry: Dictionary in ManagerModel.rows(profile.get("layers")):
+		keys.append(str(entry.get("key")))
+	return keys
+
+
+func _stored_keys(service: FakeProfileService, id: String) -> Array[String]:
+	return _keys(ManagerModel.object(service.store.get(id)))
+
+
+func _cleanup(model: ManagerModel) -> void:
+	var directory: String = model.profile_lists.state.directory
+	if DirAccess.dir_exists_absolute(directory):
+		for file: String in DirAccess.get_files_at(directory):
+			DirAccess.remove_absolute(directory.path_join(file))
+		DirAccess.remove_absolute(directory)
+	model.client.shutdown()
+
+
+func test_copy_selects_and_plays_the_copy_and_leaves_other_profiles_alone() -> void:
+	var service: FakeProfileService = _service()
+	var model: ManagerModel = _model(service, "alpha")
+	check_equal(str(model.selected.get("id")), "alpha", "starts on alpha")
+	model.copy_profile("Alpha copy")
+	_pump(model)
+	var copy_id: String = str(model.selected.get("id"))
+	check(copy_id != "alpha" and copy_id != "bravo", "the copy has its own id")
+	check_equal(str(model.selected.get("name")), "Alpha copy", "the copy is selected")
+	check_equal(_stored_keys(service, copy_id), ["mods:A1"] as Array[String], "copy holds the source list")
+	check_equal(_stored_keys(service, "alpha"), ["mods:A1"] as Array[String], "source keeps its list")
+	check_equal(_stored_keys(service, "bravo"), ["mods:B1"] as Array[String], "other profile keeps its list")
+	var screen: ManagerScreen = _screen(model)
+	var picker: OptionButton = screen.get_node("%ProfilePicker") as OptionButton
+	check_equal(picker.get_item_text(picker.selected).begins_with("Alpha copy"), true, "picker highlights the selected copy")
+	model.save_launch("front-end", "separate", 60, true)
+	_pump(model)
+	check_equal(_launched.size(), 1, "Play launched once")
+	check_equal(str(_launched[0].get("id")), copy_id, "Play launches the copy")
+	check_equal(_keys(_launched[0]), ["mods:A1"] as Array[String], "Play uses the copy's list")
+	screen.free()
+	_cleanup(model)
+
+
+func test_copy_then_change_the_copy_then_reload_keeps_each_list() -> void:
+	var service: FakeProfileService = _service()
+	var model: ManagerModel = _model(service, "alpha")
+	model.copy_profile("Alpha copy")
+	_pump(model)
+	var copy_id: String = str(model.selected.get("id"))
+	# Give the copy another mod through the same path the order editor uses.
+	var edited: Dictionary = model.selected.duplicate(true)
+	edited["layers"] = [FakeProfileService.layer("mods:C1")]
+	model.save_order(edited)
+	_pump(model)
+	check_equal(_stored_keys(service, copy_id), ["mods:C1"] as Array[String], "copy edited")
+	check_equal(_stored_keys(service, "alpha"), ["mods:A1"] as Array[String], "source untouched by the edit")
+	_cleanup(model)
+	# "Restart": a fresh model over the same stored profiles.
+	var again: ManagerModel = _model(service, copy_id)
+	check_equal(str(again.selected.get("id")), copy_id, "restart selects the copy")
+	check_equal(_keys(again.selected), ["mods:C1"] as Array[String], "restart shows the copy's list")
+	var screen: ManagerScreen = _screen(again)
+	var picker: OptionButton = screen.get_node("%ProfilePicker") as OptionButton
+	check(picker.get_item_text(picker.selected).begins_with("Alpha copy"), "picker matches after restart")
+	screen.free()
+	_cleanup(again)
+
+
+func test_select_other_profile_then_copy_copies_that_profile() -> void:
+	var service: FakeProfileService = _service()
+	var model: ManagerModel = _model(service, "alpha")
+	model.select_profile("bravo")
+	_pump(model)
+	model.copy_profile("Bravo copy")
+	_pump(model)
+	check_equal(_stored_keys(service, str(model.selected.get("id"))), ["mods:B1"] as Array[String], "copy of bravo holds bravo's list")
+	check_equal(_stored_keys(service, "alpha"), ["mods:A1"] as Array[String], "alpha untouched")
+	_cleanup(model)
+
+
+func test_rename_and_delete_keep_the_selection_and_other_lists() -> void:
+	var service: FakeProfileService = _service()
+	var model: ManagerModel = _model(service, "bravo")
+	model.rename_profile("Bravo renamed")
+	_pump(model)
+	check_equal(str(model.selected.get("id")), "bravo", "rename keeps the id selected")
+	check_equal(_stored_keys(service, "bravo"), ["mods:B1"] as Array[String], "rename keeps the list")
+	check_equal(_stored_keys(service, "alpha"), ["mods:A1"] as Array[String], "rename leaves alpha alone")
+	model.delete_profile()
+	_pump(model)
+	check(not service.store.has("bravo"), "bravo deleted")
+	check_equal(str(model.selected.get("id")), "alpha", "the remaining profile is selected")
+	check_equal(_keys(model.selected), ["mods:A1"] as Array[String], "and shows its own list")
+	_cleanup(model)
+
+
+func test_screen_copy_dialog_selects_the_copy_and_play_uses_it() -> void:
+	var service: FakeProfileService = _service()
+	var model: ManagerModel = _model(service, "alpha")
+	var screen: ManagerScreen = _screen(model)
+	var picker: OptionButton = screen.get_node("%ProfilePicker") as OptionButton
+	# Pick Bravo through the dropdown, then copy it through the dialog.
+	picker.select(1)
+	picker.item_selected.emit(1)
+	_pump(model)
+	check_equal(str(model.selected.get("id")), "bravo", "dropdown selected bravo")
+	screen._edit("Copy")
+	(screen.get_node("%NameInput") as LineEdit).text = "Bravo MP Fix"
+	screen._confirm_edit()
+	_pump(model)
+	var copy_id: String = str(model.selected.get("id"))
+	check_equal(str(model.selected.get("name")), "Bravo MP Fix", "copy selected")
+	check(picker.get_item_text(picker.selected).begins_with("Bravo MP Fix"), "dropdown highlights the copy, got " + picker.get_item_text(picker.selected))
+	check_equal((screen.get_node("%Profiles") as ItemList).get_selected_items(), PackedInt32Array([picker.selected]), "list and dropdown agree")
+	model.save_launch("front-end", "separate", 60, true)
+	_pump(model)
+	check_equal(_launched.size(), 1, "launched")
+	check_equal(str(_launched[0].get("id")), copy_id, "launched the copy")
+	check_equal(_keys(_launched[0]), ["mods:B1"] as Array[String], "with the copy's list")
+	check_equal(_stored_keys(service, "alpha"), ["mods:A1"] as Array[String], "alpha untouched")
+	screen.free()
+	_cleanup(model)
+
+
+func test_play_refuses_an_enabled_missing_mod_instead_of_playing_without_it() -> void:
+	var service: FakeProfileService = _service()
+	service.add_profile("gone", "With missing fix", ["mods:A1", "mods:GONE"])
+	var model: ManagerModel = _model(service, "gone")
+	check_equal(str(model.selected.get("id")), "gone", "profile selected")
+	check(not model.can_request_play(), "Play is not offered")
+	model.save_launch("front-end", "separate", 60, true)
+	_pump(model)
+	check_equal(_launched.size(), 0, "nothing launched")
+	check_contains(model.banner, "GONE", "the banner names the missing mod")
+	check_contains(model.banner, "not installed", "and says why")
+	_cleanup(model)
