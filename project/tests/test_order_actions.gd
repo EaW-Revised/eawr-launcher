@@ -178,6 +178,29 @@ func test_vetoed_guard_save_keeps_draft_and_cancels_pending_refresh() -> void:
 	_finish(model)
 
 
+func test_open_mod_folder_handles_missing_and_installed_rows() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var opened: Array[String] = []
+	editor.shell_open = func(path: String) -> int:
+		opened.append(path)
+		return ERR_CANT_OPEN if path == "<fixture>/error" else OK
+	check_equal(editor.extras.menu.get_item_text(1), "Open mod folder", "folder action has a clear label")
+	editor.add_layer({"key": "workshop:123", "root": ""})
+	editor.extras._context_action(1)
+	check(opened.is_empty(), "missing folder never reaches the shell")
+	check_equal(model.banner, "This mod is not installed: there is no folder to open.", "missing folder explains why it cannot open")
+	check(not editor.workshop_url().is_empty(), "missing Workshop item retains its page action")
+	for record: Dictionary in [{"key": "workshop:456", "root": "<fixture>/workshop"}, {"key": "mods:Local", "root": "<fixture>/local"}, {"key": "mods:Error", "root": "<fixture>/error"}]:
+		editor.add_layer(record)
+		editor.extras._context_action(1)
+	check_equal(opened, ["<fixture>/workshop", "<fixture>/local", "<fixture>/error"], "installed roots reach the shell")
+	check_contains(model.banner, "Could not open the mod folder", "shell errors remain visible")
+	screen.free()
+	_finish(model)
+
+
 func test_workshop_rejects_bad_ids_without_opening_shell() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)

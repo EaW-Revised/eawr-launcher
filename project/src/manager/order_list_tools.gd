@@ -20,7 +20,7 @@ func _init(owner_editor: LoadOrderEditor) -> void:
 	filter.text_changed.connect(func(_value: String) -> void: apply_filter())
 	menu = PopupMenu.new()
 	editor.add_child(menu)
-	for title: String in ["Rename display name", "Open folder (read-only manager)", "Open Workshop page", "Remove from profile", "Collapse / expand separator"]:
+	for title: String in ["Rename display name", "Open mod folder", "Open Workshop page", "Remove from profile", "Collapse / expand separator"]:
 		menu.add_item(title)
 	menu.id_pressed.connect(_context_action)
 	editor._tree.item_activated.connect(func() -> void: _context_action(4))
@@ -94,7 +94,9 @@ func _context_action(id: int) -> void:
 			var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
 			if editor._selected >= 0 and editor._selected < layers.size():
 				var root: String = str(layers[editor._selected].get("root", ""))
-				if not root.is_empty():
+				if root.is_empty():
+					editor.model.show_error("This mod is not installed: there is no folder to open.")
+				else:
 					var error: int = editor.shell_open.call(root)
 					if error != OK:
 						editor.model.show_error("Could not open the mod folder (%s)." % error)
