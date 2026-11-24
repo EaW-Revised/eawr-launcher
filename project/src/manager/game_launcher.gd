@@ -7,6 +7,10 @@ var error_message: String = ""
 var should_quit: bool = false
 var pending_profile: String = ""
 var running_profile: String = ""
+## The game process of the last direct start (no launch loop), else 0.
+var direct_pid: int = 0
+## Keeps the manager window out of the games' way (#8382).
+var room: PlayRoom = PlayRoom.new()
 func owns_state(path: String) -> bool:
 	var own: String = str(options.get("--eawr-launch-loop-stay-open", "")).replace("\\", "/").simplify_path()
 	var requested: String = path.replace("\\", "/").simplify_path()
@@ -25,6 +29,28 @@ func clear_stale_state() -> bool:
 
 
 func poll() -> void:
+	_poll_state()
+	room.poll(_game_running)
+
+
+## Play started this manager's own game: get the window out of its way.
+func make_room() -> void:
+	var game: Variant = "primary"
+	if direct_pid > 0:
+		game = direct_pid
+	room.for_game(game)
+
+
+## `game` is "primary" (this manager's instance 1 through the launch loop) or a PID: a directly started game, or an
+## extra instance's native launcher (it lives as long as that instance's game).
+func _game_running(game: Variant) -> bool:
+	if game is int:
+		var pid: int = game
+		return OS.is_process_running(pid)
+	return not locked_profile().is_empty()
+
+
+func _poll_state() -> void:
 	var state_path: String = str(options.get("--eawr-launch-loop-stay-open", ""))
 	if state_path.is_empty():
 		return
@@ -54,21 +80,12 @@ func _init(arguments: Dictionary = {}) -> void:
 	options = arguments
 
 
-func _current_screen() -> int:
-	return DisplayServer.window_get_current_screen()
-
-
 func _allow_game_foreground() -> void:
 	# The native launch loop waits for our request while this manager owns focus.
 	# Windows ASFW_ANY lets that loop pass permission to the new game PID.
 	# This grants permission only; never activate the manager after Play.
 	if OS.get_name() == "Windows":
 		DisplayServer.enable_for_stealing_focus(-1)
-
-
-func _screen_arguments() -> PackedStringArray:
-	var screen: int = _current_screen()
-	return PackedStringArray(["--eawr-launcher-screen", str(screen)]) if screen >= 0 else PackedStringArray()
 
 
 func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
@@ -80,7 +97,6 @@ func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
 	var arguments: PackedStringArray = ["--path", str(options.get("--eawr-game-project", "")),
 		"--render-thread", str(launch["render_thread"]), "--", "--eawr-front-end",
 		"--eawr-game-root", game_root]
-	arguments.append_array(_screen_arguments())
 	if LaunchFlags.enabled(launch, "no_fog"):
 		arguments.append("--eawr-no-fog")  # "Fog of war: off": single player only, the game refuses it in multiplayer
 	var roots: PackedStringArray = PackedStringArray()
@@ -98,6 +114,7 @@ func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
 func play(profile: Dictionary, game_root: String) -> bool:
 	error_message = ""
 	should_quit = false
+	direct_pid = 0
 	var next_action: String = str(options.get("--eawr-launch-loop", ""))
 	if not next_action.is_empty():
 		poll()
@@ -113,9 +130,11 @@ func play(profile: Dictionary, game_root: String) -> bool:
 	if arguments.is_empty():
 		return false
 	_allow_game_foreground()
-	if OS.create_process(executable, arguments, false) < 0:
+	var pid: int = OS.create_process(executable, arguments, false)
+	if pid < 0:
 		error_message = "The game could not be started. Check the runtime and game project."
 		return false
+	direct_pid = pid
 	return true
 
 
@@ -135,9 +154,6 @@ func _write_action(path: String, profile_id: String) -> bool:
 		error_message = "Could not write the launch request."
 		return false
 	var action: Dictionary = {"action": "launch-profile", "profile": profile_id}
-	var screen: int = _current_screen()
-	if screen >= 0:
-		action["screen"] = screen
 	if stay_open:
 		action["stay_open"] = true
 	file.store_string(JSON.stringify(action))
@@ -171,7 +187,6 @@ func play_instance(profile_id: String, user_data: String, game_root: String) -> 
 func instance_arguments(profile_id: String, user_data: String, game_root: String) -> PackedStringArray:
 	var arguments: PackedStringArray = ["--instance", "auto", "--profile", profile_id,
 		"--user-data", user_data, "--game-root", game_root, "--"]
-	arguments.append_array(_screen_arguments())
 	return arguments
 
 

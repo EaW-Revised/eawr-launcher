@@ -183,3 +183,39 @@ func test_unreadable_primary_requires_clear_before_primary_play() -> void:
 	DirAccess.remove_absolute(next_action)
 	DirAccess.remove_absolute(directory)
 	DirAccess.remove_absolute(root)
+
+func test_extra_instance_reads_its_own_game_window_place() -> void:
+	# #8382: an extra instance's game runs with APPDATA = instances/<n>/appdata, so Play for it reads THAT window place,
+	# found through the slot its native launcher claimed; without a file there the game opens on the primary.
+	var root: String = "user://instance-window-place-test"
+	var slot: String = root.path_join("instances/3")
+	DirAccess.make_dir_recursive_absolute(slot)
+	var claim: FileAccess = FileAccess.open(slot.path_join(".claim"), FileAccess.WRITE)
+	claim.store_string(JSON.stringify({"pid": 4242, "process_start_time": "1"}))
+	claim.close()
+	var state: InstanceState = InstanceState.new(root)
+	check_equal(state.claimed_id(4242), 3, "the slot whose claim names the PID")
+	check_equal(state.claimed_id(5151), 0, "no claim yet")
+	var folder: String = state.game_folder(3)
+	check_equal(folder, root.path_join("instances/3/appdata/Godot/app_userdata/EAWR Viewer"), "the instance's own game folder")
+	var monitors: Array[Rect2i] = [Rect2i(0, 0, 1920, 1080), Rect2i(1920, 0, 2560, 1440)]
+	check_equal(MainWindowGeometry.avoid_index(GameWindowPlace.monitor(folder), monitors, 0), 0,
+		"no window place there yet: a first run, on the primary")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var place: FileAccess = FileAccess.open(folder.path_join(GameWindowPlace.FILE), FileAccess.WRITE)
+	place.store_string("eawr-window 1
+screen=1920,0,2560,1440
+position=2400,200
+")
+	place.close()
+	check_equal(MainWindowGeometry.avoid_index(GameWindowPlace.monitor(folder), monitors, 0), 1,
+		"its own last monitor, not instance 1's")
+	DirAccess.remove_absolute(folder.path_join(GameWindowPlace.FILE))
+	var parts: PackedStringArray = ["instances/3/appdata/Godot/app_userdata/EAWR Viewer", "instances/3/appdata/Godot/app_userdata",
+		"instances/3/appdata/Godot", "instances/3/appdata"]
+	for part: String in parts:
+		DirAccess.remove_absolute(root.path_join(part))
+	DirAccess.remove_absolute(slot.path_join(".claim"))
+	DirAccess.remove_absolute(slot)
+	DirAccess.remove_absolute(root.path_join("instances"))
+	DirAccess.remove_absolute(root)

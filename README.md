@@ -49,10 +49,14 @@ The main scene takes these arguments (after `--`):
 <godot> --path project -- --eawr-mods-service <path to eawr_mods_service>
 ```
 
-Play samples the manager window's current monitor. Direct launches and additional instances pass
-`--eawr-launcher-screen <index>`; launch-loop requests carry the same index as `screen`. The game centres
-its window on that monitor and fits its whole frame to the usable area, falling back to its current screen
-if the hint is absent or that monitor is no longer connected. The hint is never saved in a profile.
+The manager and the game each keep only their own window place; Play passes the game no screen hint. The manager
+saves its rectangle under `window:main` in its own settings and restores it at the next start; the only thing it
+takes from the game is the monitor the game last used (the monitor line of the game's `eawr-window.cfg`, never its
+size or position). With two or more monitors the manager opens on another monitor than that one (the primary one
+stands in until the game has run, or when its monitor is gone), and Play moves it off the game's monitor when it sits
+there. An additional instance's game keeps its own window place in that instance's folder, and Play for it reads that
+one. With one monitor Play minimizes the manager so it never sits over the game, and the manager comes back by itself
+when the game it minimized for exits.
 
 In the Windows player package, closing the manager ends its session's games, mods service and helpers.
 If a window stops responding for about fifteen seconds (a shorter stall that recovers raises nothing), **Force close** appears in the Running panel and in a separate native window;

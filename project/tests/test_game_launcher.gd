@@ -1,47 +1,36 @@
 extends TestCase
 
 
-class ScreenLauncher extends GameLauncher:
-	var screen: int = 0
+class GrantLauncher extends GameLauncher:
 	var grants: int = 0
 	var action_existed_at_grant: bool = false
-
-	func _current_screen() -> int:
-		return screen
 
 	func _allow_game_foreground() -> void:
 		grants += 1
 		action_existed_at_grant = FileAccess.file_exists(str(options.get("--eawr-launch-loop", "")))
 
 
-func test_launch_uses_the_screen_at_play_time_for_direct_and_loop_handoffs() -> void:
-	var launcher: ScreenLauncher = ScreenLauncher.new({"--eawr-game-project": "synthetic project"})
+func test_launch_never_tells_the_game_where_to_open() -> void:
+	# #8382: the game keeps its own window place; no monitor hint goes to it, direct, extra instance or loop handoff.
+	var launcher: GrantLauncher = GrantLauncher.new({"--eawr-game-project": "synthetic project"})
 	var profile: Dictionary = {"id": "screen-profile", "launch": {"render_thread": "safe", "frame_rate_limit": 60}}
-	for screen: int in [0, 2]:
-		launcher.screen = screen
-		var args: PackedStringArray = launcher.arguments_for(profile, "game")
-		var index: int = args.find("--eawr-launcher-screen")
-		check(index > args.find("--"), "screen is a game startup argument")
-		check_equal(args[index + 1], str(screen), "reads the current screen each time")
-		var extra: PackedStringArray = launcher.instance_arguments("profile", "data", "game")
-		check_equal(extra.slice(extra.find("--")), PackedStringArray(["--", "--eawr-launcher-screen", str(screen)]),
-			"additional instance carries the same current screen")
+	var args: PackedStringArray = launcher.arguments_for(profile, "game")
+	check(not args.has("--eawr-launcher-screen"), "no screen hint in the direct arguments")
+	var extra: PackedStringArray = launcher.instance_arguments("profile", "data", "game")
+	check_equal(extra.slice(extra.find("--")), PackedStringArray(["--"]), "additional instance carries nothing after the separator")
 	var path: String = "user://test-screen-action.json"
 	launcher.options["--eawr-launch-loop"] = path
 	for stay_open: String in ["", "user://screen-running.json"]:
 		DirAccess.remove_absolute(path)
 		launcher.options["--eawr-launch-loop-stay-open"] = stay_open
-		launcher.screen = 1
 		check(launcher.play(profile, "game"), "loop handoff succeeds")
 		check(not launcher.action_existed_at_grant, "foreground permission precedes publishing the request")
 		var action: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(path)))
-		check_equal(action.get("screen"), 1.0, "both loop modes carry the launcher's screen")
+		check(not action.has("screen"), "the loop request carries no screen")
 		check_equal(launcher.should_quit, stay_open.is_empty(), "existing exit behaviour retained")
 		launcher.pending_profile = ""
 	check_equal(launcher.grants, 2, "each Play grants once, polling never grants")
 	DirAccess.remove_absolute(path)
-	launcher.screen = -1
-	check(not launcher.arguments_for(profile, "game").has("--eawr-launcher-screen"), "no screen hint when unavailable")
 
 
 func test_direct_argument_vector_preserves_leaf_order_and_spaces() -> void:
