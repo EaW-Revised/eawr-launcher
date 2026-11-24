@@ -445,3 +445,7 @@ Play now refuses to launch when an enabled mod is missing. No service protocol c
 ## 0.1.33
 
 On Windows, the launcher uses ANGLE so a GPU reset does not freeze it. No service protocol change.
+
+## 0.1.34
+
+The manager and the game each keep their own window place: Play no longer tells the game which screen to use, and the manager opens on a different monitor than the game (one monitor: it minimizes while the game runs). No service protocol version change.
