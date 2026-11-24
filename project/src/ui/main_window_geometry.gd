@@ -6,6 +6,10 @@ extends RefCounted
 ## at its own size (DEFAULT_SIZE, scaled by the screen's DPI) the first time and then where the player left it.
 ## plan() is pure (saved value, scale and screen rectangles in, rectangle out) so the rules can be tested without
 ## a window; the visible screen area is the clamp on every start.
+##
+## The one thing taken from the game is WHICH MONITOR it last used (never its size or position), so that with two
+## or more monitors the manager does not open on it, and with one monitor it gets out of the game's way at Play
+## (#8382): see GameWindowPlace and make_room().
 
 const KEY: String = "window:main"
 const DEFAULT_SIZE: Vector2i = Vector2i(1200, 800)
@@ -17,7 +21,12 @@ const MIN_VISIBLE: Vector2i = Vector2i(120, 80)
 ## Returns {"position": Vector2i, "size": Vector2i, "maximized": bool}. screens are the usable rectangles in
 ## pixels; primary indexes the one a first run centres on. saved is the stored value (anything: a malformed or
 ## missing value means first run).
-static func plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int) -> Dictionary:
+static func plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int, avoid: int = -1) -> Dictionary:
+	return away_from(_own_plan(saved, scale, screens, primary), screens, primary, avoid)
+
+
+## The manager's own rectangle, ignoring the game completely.
+static func _own_plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int) -> Dictionary:
 	var home: Rect2i = screens[clampi(primary, 0, screens.size() - 1)] if not screens.is_empty() else Rect2i(0, 0, 1920, 1080)
 	var rect: Variant = _saved_rect(saved)
 	if rect != null:
@@ -32,8 +41,48 @@ static func plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: 
 	return _centered(Vector2i(roundi(DEFAULT_SIZE.x * factor), roundi(DEFAULT_SIZE.y * factor)), home, false)
 
 
-## Applies the saved (or default) geometry to window. A headless run keeps what the engine gave it.
-static func restore(window: Window, store: LayerNames) -> void:
+## With two or more screens, a rectangle that sits mostly on screen `avoid` (the monitor the game last used) moves
+## to another screen, centred, keeping its size (fitted); anything else, and any single-screen desktop, is unchanged.
+## `result` is {"position", "size", "maximized"}; the other screen is the primary one unless that is the avoided one.
+static func away_from(result: Dictionary, screens: Array[Rect2i], primary: int, avoid: int) -> Dictionary:
+	if screens.size() < 2 or avoid < 0 or avoid >= screens.size():
+		return result
+	var position: Vector2i = result["position"]
+	var size: Vector2i = result["size"]
+	if _best_screen(Rect2i(position, size), screens) != screens[avoid]:
+		return result
+	var other: int = clampi(primary, 0, screens.size() - 1)
+	if other == avoid:
+		other = 1 if avoid == 0 else 0
+	var maximized: bool = result["maximized"] == true
+	return _centered(size, screens[other], maximized)
+
+
+## The index of the screen to keep clear of: the monitor the game last used (its whole rectangle, from
+## GameWindowPlace) among `monitors` (the whole rectangles, same order as the usable ones); without a saved place
+## the game's first start goes to the primary screen, so that one. -1 when nothing matches.
+static func avoid_index(game_monitor: Rect2i, monitors: Array[Rect2i], primary: int) -> int:
+	if not game_monitor.has_area():
+		return clampi(primary, 0, monitors.size() - 1) if not monitors.is_empty() else -1
+	for index: int in monitors.size():
+		if monitors[index] == game_monitor:
+			return index
+	for index: int in monitors.size():
+		if monitors[index].position == game_monitor.position:
+			return index
+	return -1
+
+
+static func _monitors() -> Array[Rect2i]:
+	var monitors: Array[Rect2i] = []
+	for index: int in DisplayServer.get_screen_count():
+		monitors.append(Rect2i(DisplayServer.screen_get_position(index), DisplayServer.screen_get_size(index)))
+	return monitors
+
+
+## Applies the saved (or default) geometry to window, kept off the monitor the game last used (game_folder is the
+## game's user-data folder, read for that monitor only). A headless run keeps what the engine gave it.
+static func restore(window: Window, store: LayerNames, game_folder: String = "") -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var screens: Array[Rect2i] = []
@@ -42,7 +91,8 @@ static func restore(window: Window, store: LayerNames) -> void:
 	var primary: int = DisplayServer.get_primary_screen()
 	var scale: float = DisplayServer.screen_get_dpi(primary) / 96.0 if primary >= 0 else 1.0
 	var saved: Variant = store.ui_value(KEY) if store != null else null
-	var result: Dictionary = plan(saved, scale, screens, primary)
+	var avoid: int = avoid_index(GameWindowPlace.monitor(game_folder), _monitors(), primary)
+	var result: Dictionary = plan(saved, scale, screens, primary, avoid)
 	var size: Vector2i = result["size"]
 	var position: Vector2i = result["position"]
 	window.mode = Window.MODE_WINDOWED
@@ -50,6 +100,36 @@ static func restore(window: Window, store: LayerNames) -> void:
 	window.position = position
 	if result["maximized"] == true:
 		window.mode = Window.MODE_MAXIMIZED
+
+
+## At Play: gets the manager out of the game's way. One monitor: the manager minimizes (it never sits under or over
+## the game; the player brings it back from the taskbar). Two or more: it moves to another monitor when it is on the
+## one the game last used. Returns true when it changed the window.
+static func make_room(window: Window, game_folder: String = "") -> bool:
+	if DisplayServer.get_name() == "headless" or window.mode == Window.MODE_MINIMIZED:
+		return false
+	var count: int = DisplayServer.get_screen_count()
+	if count <= 1:
+		window.mode = Window.MODE_MINIMIZED
+		return true
+	var screens: Array[Rect2i] = []
+	for index: int in count:
+		screens.append(DisplayServer.screen_get_usable_rect(index))
+	var primary: int = DisplayServer.get_primary_screen()
+	var avoid: int = avoid_index(GameWindowPlace.monitor(game_folder), _monitors(), primary)
+	var maximized: bool = window.mode == Window.MODE_MAXIMIZED
+	var now: Dictionary = {"position": window.position, "size": window.size, "maximized": maximized}
+	var moved: Dictionary = away_from(now, screens, primary, avoid)
+	if moved == now:
+		return false
+	var moved_size: Vector2i = moved["size"]
+	var moved_position: Vector2i = moved["position"]
+	window.mode = Window.MODE_WINDOWED
+	window.size = moved_size
+	window.position = moved_position
+	if maximized:
+		window.mode = Window.MODE_MAXIMIZED
+	return true
 
 
 ## Stores the window's rectangle. A minimized window keeps the earlier value; a maximized one stores its

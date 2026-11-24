@@ -54,21 +54,12 @@ func _init(arguments: Dictionary = {}) -> void:
 	options = arguments
 
 
-func _current_screen() -> int:
-	return DisplayServer.window_get_current_screen()
-
-
 func _allow_game_foreground() -> void:
 	# The native launch loop waits for our request while this manager owns focus.
 	# Windows ASFW_ANY lets that loop pass permission to the new game PID.
 	# This grants permission only; never activate the manager after Play.
 	if OS.get_name() == "Windows":
 		DisplayServer.enable_for_stealing_focus(-1)
-
-
-func _screen_arguments() -> PackedStringArray:
-	var screen: int = _current_screen()
-	return PackedStringArray(["--eawr-launcher-screen", str(screen)]) if screen >= 0 else PackedStringArray()
 
 
 func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
@@ -80,7 +71,6 @@ func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
 	var arguments: PackedStringArray = ["--path", str(options.get("--eawr-game-project", "")),
 		"--render-thread", str(launch["render_thread"]), "--", "--eawr-front-end",
 		"--eawr-game-root", game_root]
-	arguments.append_array(_screen_arguments())
 	if LaunchFlags.enabled(launch, "no_fog"):
 		arguments.append("--eawr-no-fog")  # "Fog of war: off": single player only, the game refuses it in multiplayer
 	var roots: PackedStringArray = PackedStringArray()
@@ -135,9 +125,6 @@ func _write_action(path: String, profile_id: String) -> bool:
 		error_message = "Could not write the launch request."
 		return false
 	var action: Dictionary = {"action": "launch-profile", "profile": profile_id}
-	var screen: int = _current_screen()
-	if screen >= 0:
-		action["screen"] = screen
 	if stay_open:
 		action["stay_open"] = true
 	file.store_string(JSON.stringify(action))
@@ -171,7 +158,6 @@ func play_instance(profile_id: String, user_data: String, game_root: String) -> 
 func instance_arguments(profile_id: String, user_data: String, game_root: String) -> PackedStringArray:
 	var arguments: PackedStringArray = ["--instance", "auto", "--profile", profile_id,
 		"--user-data", user_data, "--game-root", game_root, "--"]
-	arguments.append_array(_screen_arguments())
 	return arguments
 
 

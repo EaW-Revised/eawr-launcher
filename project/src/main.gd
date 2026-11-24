@@ -10,6 +10,7 @@ extends Control
 
 var _client: ModsServiceClient = ModsServiceClient.new()
 var _quit_after_frames: int = -1
+var _play_hook: ReplayPlayHook = null
 var _quit_after_msec: int = -1
 var _diagnostics: IdleDiagnostics = null
 var _frames: int = 0
@@ -96,6 +97,7 @@ func _ready() -> void:
 	_stale_dialog.confirmed.connect(_clear_stale_state)
 	_model.clear_stale_requested.connect(func() -> void: _stale_dialog.popup_centered())
 	_quit_after_frames = int(str(arguments.get("--quit-after-frames", "-1")))
+	_play_hook = ReplayPlayHook.new(arguments)
 	var quit_seconds: int = int(str(arguments.get("--quit-after-seconds", "-1")))
 	_quit_after_msec = Time.get_ticks_msec() + quit_seconds * 1000 if quit_seconds >= 0 else -1
 	_diagnostics = IdleDiagnostics.new(Time.get_ticks_msec(), Engine.get_process_frames(), Engine.get_frames_drawn())
@@ -157,6 +159,7 @@ func _process(delta: float) -> void:
 	if _diagnostics.due(now_msec):
 		print(_diagnostics.sample(now_msec, Engine.get_process_frames(), Engine.get_frames_drawn(), _idle_state()))
 	_frames += 1
+	if _play_hook.due(_frames): _play(_play_hook.profile(), _play_hook.root)
 	if _quit_after_msec >= 0 and now_msec >= _quit_after_msec:
 		print(_diagnostics.sample(now_msec, Engine.get_process_frames(), Engine.get_frames_drawn(), _idle_state()))
 		_client.shutdown()
@@ -325,6 +328,7 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		return
 	_model.names.remember_launched_profile(str(profile.get("id", "")))
 	if not _launcher.should_quit:
+		MainWindowGeometry.make_room(get_window())  # #8382: one monitor: minimize; two or more: leave the game's monitor
 		if _instances != null:
 			_instances.primary_pending = true
 		_model.game_profile = _launcher.locked_profile()
@@ -353,6 +357,7 @@ func _play_extra(profile: Dictionary, game_root: String) -> void:
 		_model.show_error(_launcher.error_message)
 		return
 	_instances.pending[pid] = {"profile": str(profile.get("id", ""))}
+	MainWindowGeometry.make_room(get_window())
 	_model.names.remember_launched_profile(str(profile.get("id", "")))
 	_model.changed.emit()
 
