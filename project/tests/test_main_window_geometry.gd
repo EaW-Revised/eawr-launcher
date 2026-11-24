@@ -168,7 +168,7 @@ func test_game_monitor_is_found_among_the_monitors() -> void:
 	var monitors: Array[Rect2i] = [Rect2i(0, 0, 1920, 1080), Rect2i(1920, 0, 2560, 1440)]
 	check_equal(MainWindowGeometry.avoid_index(Rect2i(1920, 0, 2560, 1440), monitors, 0), 1, "exact monitor")
 	check_equal(MainWindowGeometry.avoid_index(Rect2i(1920, 0, 3840, 2160), monitors, 0), 1, "same origin, new resolution")
-	check_equal(MainWindowGeometry.avoid_index(Rect2i(5000, 0, 1920, 1080), monitors, 0), -1, "a monitor that is gone: nothing to avoid")
+	check_equal(MainWindowGeometry.avoid_index(Rect2i(5000, 0, 1920, 1080), monitors, 0), 0, "a monitor that is gone: the game opens on the primary")
 	check_equal(MainWindowGeometry.avoid_index(Rect2i(), monitors, 1), 1, "the game never ran: its first start takes the primary monitor")
 	var none: Array[Rect2i] = []
 	check_equal(MainWindowGeometry.avoid_index(Rect2i(), none, 0), -1, "no monitors")
@@ -190,3 +190,39 @@ func test_game_window_place_reads_the_monitor_only() -> void:
 	check_equal(GameWindowPlace.monitor(folder), Rect2i(1920, 0, 2560, 1440), "read from the folder")
 	DirAccess.remove_absolute(folder.path_join(GameWindowPlace.FILE))
 	DirAccess.remove_absolute(folder)
+
+
+func test_a_gone_game_monitor_keeps_the_manager_off_the_primary() -> void:
+	# The game's saved monitor was unplugged: the game falls back to the monitor the engine creates it on, the
+	# primary one, so the manager avoids the primary as on a first run (#8382).
+	var monitors: Array[Rect2i] = [Rect2i(0, 0, 1920, 1080), Rect2i(1920, 0, 2560, 1440)]
+	var gone: Rect2i = Rect2i(-1920, 0, 1920, 1080)
+	check_equal(MainWindowGeometry.avoid_index(gone, monitors, 1), 1, "the primary, whichever index it has")
+	var screens: Array[Rect2i] = [SCREEN, SECOND]
+	var on_primary: Dictionary = {"x": 100, "y": 50, "w": 900, "h": 600}
+	var start: Dictionary = MainWindowGeometry.plan(on_primary, 1.0, screens, 0, MainWindowGeometry.avoid_index(gone, monitors, 0))
+	var start_position: Vector2i = start["position"]
+	check(start_position.x >= 1920, "at start the manager leaves the primary for the other monitor")
+	var room: Dictionary = MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), false, screens, 0,
+		MainWindowGeometry.avoid_index(gone, monitors, 0))
+	check_equal(room["action"], "move", "at Play too")
+
+
+func test_room_plan_at_play() -> void:
+	var one: Array[Rect2i] = [SCREEN]
+	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), false, one, 0, 0),
+		{"action": "minimize"}, "one monitor: minimize")
+	var none: Array[Rect2i] = []
+	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), false, none, 0, -1)["action"], "minimize",
+		"no monitors reported: minimize too")
+	var screens: Array[Rect2i] = [SCREEN, SECOND]
+	var moved: Dictionary = MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), false, screens, 0, 0)
+	check_equal(moved, {"action": "move", "position": Vector2i(1920 + 830, 400), "size": Vector2i(900, 600), "maximized": false},
+		"two monitors, on the game's one: centred on the other, same size")
+	var maximized: Dictionary = MainWindowGeometry.room_plan(Rect2i(0, 0, 1920, 1040), true, screens, 0, 0)
+	check_equal(maximized["action"], "move", "a maximized manager on the game's monitor moves")
+	check_equal(maximized["maximized"], true, "and is maximized again there")
+	check_equal(MainWindowGeometry.room_plan(Rect2i(2500, 100, 900, 600), false, screens, 0, 0), {"action": "keep"},
+		"already on another monitor: kept")
+	check_equal(MainWindowGeometry.room_plan(Rect2i(2500, 100, 900, 600), false, screens, 1, 1)["position"], Vector2i(510, 220),
+		"the game on the primary (index 1): the manager goes to the other one")

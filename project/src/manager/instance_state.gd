@@ -67,15 +67,23 @@ func count() -> int:
 		if int(str(row["id"])) != 1 or row.get("verified", false) == true:
 			ids[int(str(row["id"]))] = true
 	for pid: Variant in pending:
-		var represented: bool = false
-		for id: int in range(2, 9):
-			var claim: String = root.path_join("instances").path_join(str(id)).path_join(".claim")
-			var data: Dictionary = _read_object(FileAccess.get_file_as_string(claim)) if FileAccess.file_exists(claim) else {}
-			if int(str(data.get("pid", 0))) == int(str(pid)) and ids.has(id):
-				represented = true
-		if not represented:
+		var id: int = claimed_id(int(str(pid)))
+		if id == 0 or not ids.has(id):
 			ids[-int(str(pid))] = true
 	return ids.size()
+
+## The slot (2..8) whose instances/<n>/.claim names pid (the native launcher started for an extra instance
+## claims its slot before it starts the game), or 0 while none does.
+func claimed_id(pid: int) -> int:
+	for id: int in range(2, 9):
+		var claim: String = root.path_join("instances").path_join(str(id)).path_join(".claim")
+		if FileAccess.file_exists(claim) and int(str(_read_object(FileAccess.get_file_as_string(claim)).get("pid", 0))) == pid:
+			return id
+	return 0
+
+## The game's own user-data folder of instance id >= 2: its game runs with APPDATA = instances/<n>/appdata.
+func game_folder(id: int) -> String:
+	return GameWindowPlace.folder_under_appdata(root.path_join("instances").path_join(str(id)).path_join("appdata"))
 
 func profile_pending(profile: String) -> bool:
 	for entry: Variant in pending.values():

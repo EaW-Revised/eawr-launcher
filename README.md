@@ -53,8 +53,10 @@ The manager and the game each keep only their own window place; Play passes the 
 saves its rectangle under `window:main` in its own settings and restores it at the next start; the only thing it
 takes from the game is the monitor the game last used (the monitor line of the game's `eawr-window.cfg`, never its
 size or position). With two or more monitors the manager opens on another monitor than that one (the primary one
-stands in until the game has run), and Play moves it off the game's monitor when it sits there. With one monitor Play
-minimizes the manager so it never sits over the game; bring it back from the taskbar.
+stands in until the game has run, or when its monitor is gone), and Play moves it off the game's monitor when it sits
+there. An additional instance's game keeps its own window place in that instance's folder, and Play for it reads that
+one. With one monitor Play minimizes the manager so it never sits over the game, and the manager comes back by itself
+when the game it minimized for exits.
 
 In the Windows player package, closing the manager ends its session's games, mods service and helpers.
 If a window stops responding for about fifteen seconds (a shorter stall that recovers raises nothing), **Force close** appears in the Running panel and in a separate native window;
