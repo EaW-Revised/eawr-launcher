@@ -1,8 +1,9 @@
 class_name PlayRoom
 extends RefCounted
-## Gets the manager window out of the game's way at Play (#8382; the rules are MainWindowGeometry.make_room): with
-## two or more monitors it leaves the monitor the game will use; with one it minimizes, and comes back by itself when
-## the game(s) it minimized for have exited. Only Play's own minimize counts; a player's minimize never does.
+## Gets the manager window out of the game's way at Play (#8382; the rules are MainWindowGeometry.make_room): it
+## minimizes when it sits on the monitor the game will use (always with one monitor) and comes back in place by
+## itself when the game(s) it minimized for have exited; on another monitor it stays. It never moves to another
+## monitor. Only Play's own minimize counts; a player's minimize never does.
 ##
 ## A game is "primary" (this manager's instance 1 through the launch loop) or a PID: a directly started game, or the
 ## native launcher started for an extra instance, which lives as long as that instance's game.

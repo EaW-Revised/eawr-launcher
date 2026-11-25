@@ -52,11 +52,12 @@ The main scene takes these arguments (after `--`):
 The manager and the game each keep only their own window place; Play passes the game no screen hint. The manager
 saves its rectangle under `window:main` in its own settings and restores it at the next start; the only thing it
 takes from the game is the monitor the game last used (the monitor line of the game's `eawr-window.cfg`, never its
-size or position). With two or more monitors the manager opens on another monitor than that one (the primary one
-stands in until the game has run, or when its monitor is gone), and Play moves it off the game's monitor when it sits
-there. An additional instance's game keeps its own window place in that instance's folder, and Play for it reads that
-one. With one monitor Play minimizes the manager so it never sits over the game, and the manager comes back by itself
-when the game it minimized for exits.
+size or position). The manager never moves itself to another monitor: a saved place is restored where it was, and
+only a first run (or a saved place whose monitor is gone) with two or more monitors opens on another monitor than
+the game's (the primary one stands in until the game has run, or when its monitor is gone). At Play the manager
+minimizes when it sits on the monitor the game will use (always with one monitor), so it never sits over or under
+the game, and it comes back in place by itself when the game it minimized for exits; on another monitor it stays.
+An additional instance's game keeps its own window place in that instance's folder, and Play for it reads that one.
 
 In the Windows player package, closing the manager ends its session's games, mods service and helpers.
 If a window stops responding for about fifteen seconds (a shorter stall that recovers raises nothing), **Force close** appears in the Running panel and in a separate native window;
@@ -449,3 +450,7 @@ On Windows, the launcher uses ANGLE so a GPU reset does not freeze it. No servic
 ## 0.1.34
 
 The manager and the game each keep their own window place: Play no longer tells the game which screen to use, and the manager opens on a different monitor than the game (one monitor: it minimizes while the game runs). No service protocol version change.
+
+## 0.1.35
+
+Play no longer moves the manager to another monitor: on the game's monitor it minimizes and comes back in place when the game exits, and the manager reopens where it was left. No service protocol version change.

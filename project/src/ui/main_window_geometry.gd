@@ -7,9 +7,10 @@ extends RefCounted
 ## plan() is pure (saved value, scale and screen rectangles in, rectangle out) so the rules can be tested without
 ## a window; the visible screen area is the clamp on every start.
 ##
-## The one thing taken from the game is WHICH MONITOR it last used (never its size or position), so that with two
-## or more monitors the manager does not open on it, and with one monitor it gets out of the game's way at Play
-## (#8382): see GameWindowPlace, make_room() and PlayRoom.
+## The one thing taken from the game is WHICH MONITOR it last used (never its size or position), so that a first run
+## with two or more monitors does not open on it, and at Play the manager gets out of the game's way by minimizing
+## when it shares the game's monitor (#8382): see GameWindowPlace, make_room() and PlayRoom. The manager never moves
+## itself to another monitor: a place the player gave it is kept (owner, kit2: it jumped screens at every Play).
 
 const KEY: String = "window:main"
 const DEFAULT_SIZE: Vector2i = Vector2i(1200, 800)
@@ -20,9 +21,17 @@ const MIN_VISIBLE: Vector2i = Vector2i(120, 80)
 
 ## Returns {"position": Vector2i, "size": Vector2i, "maximized": bool}. screens are the usable rectangles in
 ## pixels; primary indexes the one a first run centres on. saved is the stored value (anything: a malformed or
-## missing value means first run).
+## missing value means first run). A saved rectangle still visible on a screen is the player's own place and stays
+## there, also on the game's monitor; only a window placed afresh (first run, or its monitor gone) keeps off screen
+## `avoid` (the monitor the game last used).
 static func plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int, avoid: int = -1) -> Dictionary:
-	return away_from(_own_plan(saved, scale, screens, primary), screens, primary, avoid)
+	var own: Dictionary = _own_plan(saved, scale, screens, primary)
+	var rect: Variant = _saved_rect(saved)
+	if rect is Rect2i:
+		var wanted: Rect2i = rect
+		if _best_screen(wanted, screens).has_area():
+			return own
+	return away_from(own, screens, primary, avoid)
 
 
 ## The manager's own rectangle, ignoring the game completely.
@@ -41,8 +50,8 @@ static func _own_plan(saved: Variant, scale: float, screens: Array[Rect2i], prim
 	return _centered(Vector2i(roundi(DEFAULT_SIZE.x * factor), roundi(DEFAULT_SIZE.y * factor)), home, false)
 
 
-## With two or more screens, a rectangle that sits mostly on screen `avoid` (the monitor the game last used) moves
-## to another screen, centred, keeping its size (fitted); anything else, and any single-screen desktop, is unchanged.
+## With two or more screens, a rectangle placed afresh that sits mostly on screen `avoid` (the monitor the game last
+## used) goes to another screen, centred, keeping its size (fitted); anything else, and any single-screen desktop, is unchanged.
 ## `result` is {"position", "size", "maximized"}; the other screen is the primary one unless that is the avoided one.
 static func away_from(result: Dictionary, screens: Array[Rect2i], primary: int, avoid: int) -> Dictionary:
 	if screens.size() < 2 or avoid < 0 or avoid >= screens.size():
@@ -82,8 +91,9 @@ static func _monitors() -> Array[Rect2i]:
 	return monitors
 
 
-## Applies the saved (or default) geometry to window, kept off the monitor the game last used (game_folder is the
-## game's user-data folder, read for that monitor only). A headless run keeps what the engine gave it.
+## Applies the saved geometry to window where the player left it; a window placed afresh keeps off the monitor the
+## game last used (game_folder is the game's user-data folder, read for that monitor only). A headless run keeps
+## what the engine gave it.
 static func restore(window: Window, store: LayerNames, game_folder: String = "") -> void:
 	if DisplayServer.get_name() == "headless":
 		return
@@ -104,10 +114,11 @@ static func restore(window: Window, store: LayerNames, game_folder: String = "")
 		window.mode = Window.MODE_MAXIMIZED
 
 
-## At Play: gets the manager out of the game's way. One monitor: the manager minimizes (it never sits under or over
-## the game; PlayRoom brings it back when that game exits). Two or more: it moves to another monitor when it is on
-## the one the game will use (game_monitor: GameWindowPlace.monitor() of that game's own folder; empty for a first
-## run). Returns the room_plan() action it took, or "" when the window is headless or already minimized.
+## At Play: gets the manager out of the game's way without ever moving it to another monitor. It minimizes when it
+## sits on the monitor the game will use (always with one monitor; game_monitor: GameWindowPlace.monitor() of that
+## game's own folder, empty for a first run: the primary), so it never sits under or over the game, and PlayRoom
+## brings it back in place when that game exits. On another monitor it stays. Returns the room_plan() action it
+## took, or "" when the window is headless or already minimized.
 static func make_room(window: Window, game_monitor: Rect2i) -> String:
 	if DisplayServer.get_name() == "headless" or window.mode == Window.MODE_MINIMIZED:
 		return ""
@@ -115,35 +126,23 @@ static func make_room(window: Window, game_monitor: Rect2i) -> String:
 	for index: int in DisplayServer.get_screen_count():
 		screens.append(DisplayServer.screen_get_usable_rect(index))
 	var primary: int = DisplayServer.get_primary_screen()
-	var maximized: bool = window.mode == Window.MODE_MAXIMIZED
-	var room: Dictionary = room_plan(Rect2i(window.position, window.size), maximized, screens, primary,
-		avoid_index(game_monitor, _monitors(), primary))
+	var avoid: int = avoid_index(game_monitor, _monitors(), primary)
+	var room: Dictionary = room_plan(Rect2i(window.position, window.size), screens, avoid)
 	var action: String = room["action"]
 	if action == "minimize":
 		window.mode = Window.MODE_MINIMIZED
-	elif action == "move":
-		var moved_size: Vector2i = room["size"]
-		var moved_position: Vector2i = room["position"]
-		window.mode = Window.MODE_WINDOWED
-		window.size = moved_size
-		window.position = moved_position
-		if maximized:
-			window.mode = Window.MODE_MAXIMIZED
 	return action
 
 
 ## What Play does to the manager window (pure, for tests): {"action": "minimize"} on one monitor (or none
-## reported); {"action": "move", "position", "size", "maximized"} when it sits on screen `avoid` of two or more;
-## else {"action": "keep"}.
-static func room_plan(window_rect: Rect2i, maximized: bool, screens: Array[Rect2i], primary: int, avoid: int) -> Dictionary:
+## reported) and when it sits mostly on screen `avoid` of two or more; else {"action": "keep"}. Never a move: the
+## manager stays on the monitor the player put it on.
+static func room_plan(window_rect: Rect2i, screens: Array[Rect2i], avoid: int) -> Dictionary:
 	if screens.size() <= 1:
 		return {"action": "minimize"}
-	var now: Dictionary = {"position": window_rect.position, "size": window_rect.size, "maximized": maximized}
-	var moved: Dictionary = away_from(now, screens, primary, avoid)
-	if moved == now:
-		return {"action": "keep"}
-	moved["action"] = "move"
-	return moved
+	if avoid >= 0 and avoid < screens.size() and _best_screen(window_rect, screens) == screens[avoid]:
+		return {"action": "minimize"}
+	return {"action": "keep"}
 
 
 ## Stores the window's rectangle. A minimized window keeps the earlier value; a maximized one stores its
