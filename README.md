@@ -204,6 +204,8 @@ or controller shoulders to move selected rows; Ctrl/Shift selects several rows. 
 keys and state. The context menu is available with right-click, Menu or Shift+F10. The compact toolbar and Add… popup keep the list tall; Save/Revert sit beside the filter.
 Renaming changes a manager display name only. Opening a folder never writes mod files from the manager.
 
+The divider between the list and the Details tabs (Details, Load check, Launch, Conflicts, Files, Records) is draggable: grab the line with the grip in the gap between them. The position is remembered per user (`launcher-settings.json`, key `ui`, `split:mods`, as the list's share of the width), keeps its proportion when the window is resized, and never leaves either side narrower than a usable width. Without a saved position the list takes about 42 % of the width. The buttons above the list wrap onto a second row instead of overlapping the Details tabs in a narrow window.
+
 Details, Load check, Launch settings, Conflicts and Files are tabs on the right.
 Run/cancel, advisory launch decisions and service capability checks retain their existing behavior.
 The native Tree draws visible rows without instantiating a scene or control for every mod.
@@ -454,3 +456,7 @@ The manager and the game each keep their own window place: Play no longer tells 
 ## 0.1.35
 
 Play no longer moves the manager to another monitor: on the game's monitor it minimizes and comes back in place when the game exits, and the manager reopens where it was left. No service protocol version change.
+
+## 0.1.36
+
+The mods tab has a draggable divider between the mod list and the Details tabs (Load check notes no longer truncate when you widen the right side); the position is remembered per user. The list's buttons wrap instead of overlapping the Details at small window sizes. No service protocol version change.

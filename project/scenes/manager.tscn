@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://src/manager/manager_screen.gd" id="1"]
 
@@ -10,6 +10,7 @@
 [ext_resource type="PackedScene" path="res://scenes/file_contributions.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/records.tscn" id="7"]
 [ext_resource type="Script" path="res://src/ui/middle_option_button.gd" id="8"]
+[ext_resource type="Script" path="res://src/ui/visible_split.gd" id="9"]
 
 
 [node name="Manager" type="VBoxContainer"]
@@ -158,11 +159,13 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Skip, I'll build my own"
 
-[node name="ProfilesAndPlay" type="HBoxContainer" parent="."]
+[node name="ProfilesAndPlay" type="HSplitContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 4
+theme_override_constants/separation = 12
+theme_override_constants/minimum_grab_thickness = 12
+script = ExtResource("9")
 
 [node name="LoadOrder" type="VBoxContainer" parent="ProfilesAndPlay"]
 unique_name_in_owner = true
@@ -201,7 +204,7 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Revert"
 
-[node name="OrderActions" type="HBoxContainer" parent="ProfilesAndPlay/LoadOrder"]
+[node name="OrderActions" type="HFlowContainer" parent="ProfilesAndPlay/LoadOrder"]
 unique_name_in_owner = true
 layout_mode = 2
 
