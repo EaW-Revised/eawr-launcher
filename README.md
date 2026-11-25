@@ -450,3 +450,7 @@ On Windows, the launcher uses ANGLE so a GPU reset does not freeze it. No servic
 ## 0.1.34
 
 The manager and the game each keep their own window place: Play no longer tells the game which screen to use, and the manager opens on a different monitor than the game (one monitor: it minimizes while the game runs). No service protocol version change.
+
+## 0.1.35
+
+Play no longer moves the manager to another monitor: on the game's monitor it minimizes and comes back in place when the game exits, and the manager reopens where it was left. No service protocol version change.
