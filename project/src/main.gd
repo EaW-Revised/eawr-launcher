@@ -328,7 +328,6 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		return
 	_model.names.remember_launched_profile(str(profile.get("id", "")))
 	if not _launcher.should_quit:
-		_launcher.make_room()  # #8382: on the game's monitor (or the only one): minimize; never a move
 		if _instances != null:
 			_instances.primary_pending = true
 		_model.game_profile = _launcher.locked_profile()
@@ -357,7 +356,6 @@ func _play_extra(profile: Dictionary, game_root: String) -> void:
 		_model.show_error(_launcher.error_message)
 		return
 	_instances.pending[pid] = {"profile": str(profile.get("id", ""))}
-	_launcher.room.for_instance(_instances, pid)  # #8382: that instance's own window place
 	_model.names.remember_launched_profile(str(profile.get("id", "")))
 	_model.changed.emit()
 

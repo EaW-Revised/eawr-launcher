@@ -9,8 +9,6 @@ var pending_profile: String = ""
 var running_profile: String = ""
 ## The game process of the last direct start (no launch loop), else 0.
 var direct_pid: int = 0
-## Keeps the manager window out of the games' way (#8382).
-var room: PlayRoom = PlayRoom.new()
 func owns_state(path: String) -> bool:
 	var own: String = str(options.get("--eawr-launch-loop-stay-open", "")).replace("\\", "/").simplify_path()
 	var requested: String = path.replace("\\", "/").simplify_path()
@@ -30,24 +28,6 @@ func clear_stale_state() -> bool:
 
 func poll() -> void:
 	_poll_state()
-	room.poll(_game_running)
-
-
-## Play started this manager's own game: get the window out of its way.
-func make_room() -> void:
-	var game: Variant = "primary"
-	if direct_pid > 0:
-		game = direct_pid
-	room.for_game(game)
-
-
-## `game` is "primary" (this manager's instance 1 through the launch loop) or a PID: a directly started game, or an
-## extra instance's native launcher (it lives as long as that instance's game).
-func _game_running(game: Variant) -> bool:
-	if game is int:
-		var pid: int = game
-		return OS.is_process_running(pid)
-	return not locked_profile().is_empty()
 
 
 func _poll_state() -> void:

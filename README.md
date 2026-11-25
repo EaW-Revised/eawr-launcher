@@ -55,8 +55,7 @@ takes from the game is the monitor the game last used (the monitor line of the g
 size or position). The manager never moves itself to another monitor: a saved place is restored where it was, and
 only a first run (or a saved place whose monitor is gone) with two or more monitors opens on another monitor than
 the game's (the primary one stands in until the game has run, or when its monitor is gone). At Play the manager
-minimizes when it sits on the monitor the game will use (always with one monitor), so it never sits over or under
-the game, and it comes back in place by itself when the game it minimized for exits; on another monitor it stays.
+window is left alone: it keeps its size, position, monitor and state (never moved, resized, minimized or hidden).
 An additional instance's game keeps its own window place in that instance's folder, and Play for it reads that one.
 
 In the Windows player package, closing the manager ends its session's games, mods service and helpers.
@@ -451,7 +450,7 @@ On Windows, the launcher uses ANGLE so a GPU reset does not freeze it. No servic
 
 ## 0.1.34
 
-The manager and the game each keep their own window place: Play no longer tells the game which screen to use, and the manager opens on a different monitor than the game (one monitor: it minimizes while the game runs). No service protocol version change.
+The manager and the game each keep their own window place: Play no longer tells the game which screen to use, and the manager opens on a different monitor than the game. No service protocol version change.
 
 ## 0.1.35
 
@@ -460,3 +459,7 @@ Play no longer moves the manager to another monitor: on the game's monitor it mi
 ## 0.1.36
 
 The mods tab has a draggable divider between the mod list and the Details tabs (Load check notes no longer truncate when you widen the right side); the position is remembered per user. The list's buttons wrap instead of overlapping the Details at small window sizes. No service protocol version change.
+
+## 0.1.37
+
+Play no longer minimizes the manager (0.1.34 and 0.1.35 did, on the game's monitor or with one monitor): the window keeps its size, position, monitor and state while the game runs. No service protocol version change.
