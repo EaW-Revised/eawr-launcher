@@ -231,8 +231,7 @@ func test_play_leaves_the_manager_window_alone() -> void:
 	check(start >= 0 and stop > start, "found _play")
 	var play: String = main.substr(start, stop - start)
 	var extra_start: int = main.find("func _play_extra(")
-	play += main.substr(extra_start, main.find("
-func ", extra_start + 10) - extra_start)
+	play += main.substr(extra_start, main.find("\nfunc ", extra_start + 10) - extra_start)
 	for forbidden: String in ["MODE_MINIMIZED", "MODE_MAXIMIZED", ".mode =", ".position =", ".size =", ".hide()", ".visible =",
 			"make_room", "room.", "request_attention", "move_to_foreground", "set_window"]:
 		check(not play.contains(forbidden), "Play does not touch the window: " + forbidden)
