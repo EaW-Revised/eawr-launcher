@@ -69,6 +69,7 @@ func apply() -> void:
 
 
 func _dragged() -> void:
+	_sort()
 	var available: float = left.size.x + right.size.x
 	if available <= 0.0:
 		return
