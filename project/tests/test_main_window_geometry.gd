@@ -156,7 +156,7 @@ func test_two_monitors_first_run_opens_off_the_game_monitor() -> void:
 
 func test_two_monitors_restore_the_saved_place_also_on_the_game_monitor() -> void:
 	# Owner, kit2 (0.1.34): the manager jumped to the other screen. A place the player gave it is kept at the next
-	# start, also on the monitor the game last used; Play minimizes it there instead (room_plan).
+	# start, also on the monitor the game last used.
 	var screens: Array[Rect2i] = [SCREEN, SECOND]
 	var saved: Dictionary = {"x": 100, "y": 50, "w": 900, "h": 600}
 	for avoid: int in [-1, 0, 1]:
@@ -173,7 +173,7 @@ func test_two_monitors_restore_the_saved_place_also_on_the_game_monitor() -> voi
 func test_one_monitor_never_moves_the_window_for_the_game() -> void:
 	var saved: Dictionary = {"x": 100, "y": 50, "w": 900, "h": 600}
 	check_equal(MainWindowGeometry.plan(saved, 1.0, _screens(), 0, 0), MainWindowGeometry.plan(saved, 1.0, _screens(), 0),
-		"a single monitor ignores the game's monitor (the manager minimizes at Play instead)")
+		"a single monitor ignores the game's monitor")
 	var empty: Array[Rect2i] = []
 	check_equal(MainWindowGeometry.plan(null, 1.0, empty, 0, 0)["size"], Vector2i(1200, 800), "no screens stays safe")
 
@@ -208,7 +208,7 @@ func test_game_window_place_reads_the_monitor_only() -> void:
 
 func test_a_gone_game_monitor_keeps_the_manager_off_the_primary() -> void:
 	# The game's saved monitor was unplugged: the game falls back to the monitor the engine creates it on, the
-	# primary one, so a manager placed afresh avoids the primary as on a first run, and Play on the primary minimizes.
+	# primary one, so a manager placed afresh avoids the primary as on a first run.
 	var monitors: Array[Rect2i] = [Rect2i(0, 0, 1920, 1080), Rect2i(1920, 0, 2560, 1440)]
 	var gone: Rect2i = Rect2i(-1920, 0, 1920, 1080)
 	check_equal(MainWindowGeometry.avoid_index(gone, monitors, 1), 1, "the primary, whichever index it has")
@@ -219,44 +219,27 @@ func test_a_gone_game_monitor_keeps_the_manager_off_the_primary() -> void:
 	var kept: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 900, "h": 600}, 1.0, screens, 0,
 		MainWindowGeometry.avoid_index(gone, monitors, 0))
 	check_equal(kept["position"], Vector2i(100, 50), "a saved place on the primary is kept")
-	var room: Dictionary = MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), screens,
-		MainWindowGeometry.avoid_index(gone, monitors, 0))
-	check_equal(room, {"action": "minimize"}, "at Play it minimizes on the primary")
 
 
-func test_room_plan_at_play() -> void:
-	var one: Array[Rect2i] = [SCREEN]
-	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), one, 0), {"action": "minimize"}, "one monitor: minimize")
-	var none: Array[Rect2i] = []
-	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), none, -1), {"action": "minimize"},
-		"no monitors reported: minimize too")
-	var screens: Array[Rect2i] = [SCREEN, SECOND]
-	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), screens, 0), {"action": "minimize"},
-		"two monitors, on the game's one: minimize in place")
-	check_equal(MainWindowGeometry.room_plan(Rect2i(0, 0, 1920, 1040), screens, 0), {"action": "minimize"},
-		"a maximized manager on the game's monitor minimizes too")
-	check_equal(MainWindowGeometry.room_plan(Rect2i(1700, 100, 900, 600), screens, 1), {"action": "minimize"},
-		"straddling, mostly on the game's monitor: minimize")
-	check_equal(MainWindowGeometry.room_plan(Rect2i(2500, 100, 900, 600), screens, 0), {"action": "keep"},
-		"on another monitor: kept")
-	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), screens, 1), {"action": "keep"},
-		"the game on the second monitor, the manager on the first: kept")
-	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), screens, -1), {"action": "keep"},
-		"no game monitor known: kept")
-
-
-func test_play_never_moves_the_manager_to_another_monitor() -> void:
-	# Owner, kit2 (0.1.34): "whenever I start the game, the launcher jumps to my other screen". Whatever the layout,
-	# Play only keeps or minimizes; it never hands back a position.
-	var layouts: Array = [[SCREEN], [SCREEN, SECOND], [SECOND, SCREEN], [SCREEN, SECOND, Rect2i(-1920, 0, 1920, 1080)]]
-	var windows: Array[Rect2i] = [Rect2i(100, 50, 900, 600), Rect2i(0, 0, 1920, 1040), Rect2i(2500, 100, 900, 600),
-		Rect2i(1700, 100, 900, 600), Rect2i(-1500, 100, 900, 600)]
-	for layout: Array in layouts:
-		var screens: Array[Rect2i] = []
-		screens.assign(layout)
-		for window: Rect2i in windows:
-			for avoid: int in range(-1, screens.size()):
-				var room: Dictionary = MainWindowGeometry.room_plan(window, screens, avoid)
-				var action: String = str(room.get("action", ""))
-				check(action == "minimize" or action == "keep", "only keep or minimize")
-				check_equal(room.size(), 1, "no position or size for %s avoid %d" % [window, avoid])
+func test_play_leaves_the_manager_window_alone() -> void:
+	# Owner rule (#8555): when the game starts the launcher keeps its size, position, monitor and state: never moved,
+	# enlarged, minimized or hidden. The Play path is pinned by source (it needs a real window); no window-state
+	# call may exist anywhere in the Play code, and the 0.1.34 minimize entry points are gone.
+	var main: String = FileAccess.get_file_as_string("res://src/main.gd")
+	var start: int = main.find("func _play(")
+	var stop: int = main.find("func _play_after_note")
+	check(start >= 0 and stop > start, "found _play")
+	var play: String = main.substr(start, stop - start)
+	var extra_start: int = main.find("func _play_extra(")
+	play += main.substr(extra_start, main.find("
+func ", extra_start + 10) - extra_start)
+	for forbidden: String in ["MODE_MINIMIZED", "MODE_MAXIMIZED", ".mode =", ".position =", ".size =", ".hide()", ".visible =",
+			"make_room", "room.", "request_attention", "move_to_foreground", "set_window"]:
+		check(not play.contains(forbidden), "Play does not touch the window: " + forbidden)
+	var launcher: String = FileAccess.get_file_as_string("res://src/manager/game_launcher.gd")
+	for forbidden: String in ["MODE_MINIMIZED", "make_room", "PlayRoom", "window.mode"]:
+		check(not launcher.contains(forbidden), "GameLauncher does not touch the window: " + forbidden)
+	var geometry: String = FileAccess.get_file_as_string("res://src/ui/main_window_geometry.gd")
+	check(not geometry.contains("MODE_MINIMIZED = ") and not geometry.contains("mode = Window.MODE_MINIMIZED"), "geometry never minimizes")
+	check(not geometry.contains("func make_room") and not geometry.contains("func room_plan"), "no Play room API left")
+	check(not FileAccess.file_exists("res://src/ui/play_room.gd"), "PlayRoom is gone")

@@ -8,9 +8,8 @@ extends RefCounted
 ## a window; the visible screen area is the clamp on every start.
 ##
 ## The one thing taken from the game is WHICH MONITOR it last used (never its size or position), so that a first run
-## with two or more monitors does not open on it, and at Play the manager gets out of the game's way by minimizing
-## when it shares the game's monitor (#8382): see GameWindowPlace, make_room() and PlayRoom. The manager never moves
-## itself to another monitor: a place the player gave it is kept (owner, kit2: it jumped screens at every Play).
+## with two or more monitors does not open on it (see GameWindowPlace). At Play the manager window is left alone:
+## it is never moved, resized, minimized or hidden (owner rule, #8555), and it never moves itself to another monitor.
 
 const KEY: String = "window:main"
 const DEFAULT_SIZE: Vector2i = Vector2i(1200, 800)
@@ -112,37 +111,6 @@ static func restore(window: Window, store: LayerNames, game_folder: String = "")
 	window.position = position
 	if result["maximized"] == true:
 		window.mode = Window.MODE_MAXIMIZED
-
-
-## At Play: gets the manager out of the game's way without ever moving it to another monitor. It minimizes when it
-## sits on the monitor the game will use (always with one monitor; game_monitor: GameWindowPlace.monitor() of that
-## game's own folder, empty for a first run: the primary), so it never sits under or over the game, and PlayRoom
-## brings it back in place when that game exits. On another monitor it stays. Returns the room_plan() action it
-## took, or "" when the window is headless or already minimized.
-static func make_room(window: Window, game_monitor: Rect2i) -> String:
-	if DisplayServer.get_name() == "headless" or window.mode == Window.MODE_MINIMIZED:
-		return ""
-	var screens: Array[Rect2i] = []
-	for index: int in DisplayServer.get_screen_count():
-		screens.append(DisplayServer.screen_get_usable_rect(index))
-	var primary: int = DisplayServer.get_primary_screen()
-	var avoid: int = avoid_index(game_monitor, _monitors(), primary)
-	var room: Dictionary = room_plan(Rect2i(window.position, window.size), screens, avoid)
-	var action: String = room["action"]
-	if action == "minimize":
-		window.mode = Window.MODE_MINIMIZED
-	return action
-
-
-## What Play does to the manager window (pure, for tests): {"action": "minimize"} on one monitor (or none
-## reported) and when it sits mostly on screen `avoid` of two or more; else {"action": "keep"}. Never a move: the
-## manager stays on the monitor the player put it on.
-static func room_plan(window_rect: Rect2i, screens: Array[Rect2i], avoid: int) -> Dictionary:
-	if screens.size() <= 1:
-		return {"action": "minimize"}
-	if avoid >= 0 and avoid < screens.size() and _best_screen(window_rect, screens) == screens[avoid]:
-		return {"action": "minimize"}
-	return {"action": "keep"}
 
 
 ## Stores the window's rectangle. A minimized window keeps the earlier value; a maximized one stores its
