@@ -23,7 +23,6 @@ var processor_count: int = OS.get_processor_count()
 @onready var _banner: Label = %Banner
 @onready var _warnings: Label = %Warnings
 @onready var _first: VBoxContainer = %FirstRun
-@onready var _main: HBoxContainer = %ProfilesAndPlay
 @onready var _suggested: Tree = %Suggested
 @onready var _picker: MiddleOptionButton = %ProfilePicker
 @onready var _profiles: ItemList = %Profiles
@@ -89,6 +88,7 @@ func bind(state: ManagerModel) -> void:
 	_suggested.set_column_title(1, "Leaf key")
 	_suggested.item_edited.connect(_update_create)
 	_order.bind(model)
+	(%ProfilesAndPlay as VisibleSplit).remember(model.names)
 	_load_check.bind(model)
 	if model.file_conflicts == null:
 		model.file_conflicts = FileConflictsModel.new(model.client, model.load_check)
@@ -146,7 +146,7 @@ func render() -> void:
 	_render_banner()
 	_render_warnings()
 	_first.visible = model.loaded and model.first_run
-	_main.visible = model.loaded and not model.first_run
+	(%ProfilesAndPlay as VisibleSplit).visible = model.loaded and not model.first_run
 	_button("Refresh").disabled = model.busy
 	if _first.visible:
 		_render_suggestions()
