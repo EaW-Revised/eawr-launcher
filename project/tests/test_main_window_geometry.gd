@@ -135,12 +135,9 @@ func test_start_size_ignores_any_game_window_setting() -> void:
 	_drop(names)
 
 
-func test_two_monitors_open_off_the_game_monitor() -> void:
-	# #8382: with 2+ monitors the manager never opens on the monitor the game last used.
+func test_two_monitors_first_run_opens_off_the_game_monitor() -> void:
+	# #8382: a manager placed afresh with 2+ monitors does not open on the monitor the game last used.
 	var screens: Array[Rect2i] = [SCREEN, SECOND]
-	var on_game: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 900, "h": 600}, 1.0, screens, 0, 0)
-	check_equal(on_game["position"], Vector2i(1920 + 830, 400), "its own rectangle was on the game's monitor: centred on the other one")
-	check_equal(on_game["size"], Vector2i(900, 600), "size kept")
 	var elsewhere: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 100, "w": 900, "h": 600}, 1.0, screens, 0, 0)
 	check_equal(elsewhere["position"], Vector2i(2500, 100), "already on another monitor: its own place is kept")
 	var first_run: Dictionary = MainWindowGeometry.plan(null, 1.0, screens, 0, 0)
@@ -150,10 +147,27 @@ func test_two_monitors_open_off_the_game_monitor() -> void:
 	check_equal(primary_other["position"], Vector2i(360, 120), "game on the second monitor: the primary one, centred")
 	var no_game: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 900, "h": 600}, 1.0, screens, 0)
 	check_equal(no_game["position"], Vector2i(100, 50), "no game information: nothing moves")
+	# Its own monitor is gone (saved on a third monitor left of the primary): placed afresh, so off the game's.
+	var gone_own: Dictionary = MainWindowGeometry.plan({"x": -1500, "y": 50, "w": 900, "h": 600}, 1.0, screens, 0, 0)
+	check_equal(gone_own["size"], Vector2i(900, 600), "size kept")
+	var gone_position: Vector2i = gone_own["position"]
+	check_equal(gone_position.x >= 1920, true, "and opens on the monitor the game does not use")
+
+
+func test_two_monitors_restore_the_saved_place_also_on_the_game_monitor() -> void:
+	# Owner, kit2 (0.1.34): the manager jumped to the other screen. A place the player gave it is kept at the next
+	# start, also on the monitor the game last used; Play minimizes it there instead (room_plan).
+	var screens: Array[Rect2i] = [SCREEN, SECOND]
+	var saved: Dictionary = {"x": 100, "y": 50, "w": 900, "h": 600}
+	for avoid: int in [-1, 0, 1]:
+		var result: Dictionary = MainWindowGeometry.plan(saved, 1.0, screens, 0, avoid)
+		check_equal(result["position"], Vector2i(100, 50), "own place kept, game on screen %d" % avoid)
+		check_equal(result["size"], Vector2i(900, 600), "own size kept, game on screen %d" % avoid)
+	var on_second: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 100, "w": 900, "h": 600}, 1.0, screens, 0, 1)
+	check_equal(on_second["position"], Vector2i(2500, 100), "the game's monitor is the second one: kept there too")
 	var maximized: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 900, "h": 600, "max": true}, 1.0, screens, 0, 0)
-	check_equal(maximized["maximized"], true, "a maximized window stays maximized, on the other monitor")
-	var maximized_position: Vector2i = maximized["position"]
-	check_equal(maximized_position.x >= 1920, true, "and sits on the other monitor")
+	check_equal(maximized, {"position": Vector2i(100, 50), "size": Vector2i(900, 600), "maximized": true},
+		"maximized on the game's monitor: maximized there again")
 
 
 func test_one_monitor_never_moves_the_window_for_the_game() -> void:
@@ -194,35 +208,55 @@ func test_game_window_place_reads_the_monitor_only() -> void:
 
 func test_a_gone_game_monitor_keeps_the_manager_off_the_primary() -> void:
 	# The game's saved monitor was unplugged: the game falls back to the monitor the engine creates it on, the
-	# primary one, so the manager avoids the primary as on a first run (#8382).
+	# primary one, so a manager placed afresh avoids the primary as on a first run, and Play on the primary minimizes.
 	var monitors: Array[Rect2i] = [Rect2i(0, 0, 1920, 1080), Rect2i(1920, 0, 2560, 1440)]
 	var gone: Rect2i = Rect2i(-1920, 0, 1920, 1080)
 	check_equal(MainWindowGeometry.avoid_index(gone, monitors, 1), 1, "the primary, whichever index it has")
 	var screens: Array[Rect2i] = [SCREEN, SECOND]
-	var on_primary: Dictionary = {"x": 100, "y": 50, "w": 900, "h": 600}
-	var start: Dictionary = MainWindowGeometry.plan(on_primary, 1.0, screens, 0, MainWindowGeometry.avoid_index(gone, monitors, 0))
+	var start: Dictionary = MainWindowGeometry.plan(null, 1.0, screens, 0, MainWindowGeometry.avoid_index(gone, monitors, 0))
 	var start_position: Vector2i = start["position"]
-	check(start_position.x >= 1920, "at start the manager leaves the primary for the other monitor")
-	var room: Dictionary = MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), false, screens, 0,
+	check(start_position.x >= 1920, "a first start leaves the primary for the other monitor")
+	var kept: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 900, "h": 600}, 1.0, screens, 0,
 		MainWindowGeometry.avoid_index(gone, monitors, 0))
-	check_equal(room["action"], "move", "at Play too")
+	check_equal(kept["position"], Vector2i(100, 50), "a saved place on the primary is kept")
+	var room: Dictionary = MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), screens,
+		MainWindowGeometry.avoid_index(gone, monitors, 0))
+	check_equal(room, {"action": "minimize"}, "at Play it minimizes on the primary")
 
 
 func test_room_plan_at_play() -> void:
 	var one: Array[Rect2i] = [SCREEN]
-	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), false, one, 0, 0),
-		{"action": "minimize"}, "one monitor: minimize")
+	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), one, 0), {"action": "minimize"}, "one monitor: minimize")
 	var none: Array[Rect2i] = []
-	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), false, none, 0, -1)["action"], "minimize",
+	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), none, -1), {"action": "minimize"},
 		"no monitors reported: minimize too")
 	var screens: Array[Rect2i] = [SCREEN, SECOND]
-	var moved: Dictionary = MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), false, screens, 0, 0)
-	check_equal(moved, {"action": "move", "position": Vector2i(1920 + 830, 400), "size": Vector2i(900, 600), "maximized": false},
-		"two monitors, on the game's one: centred on the other, same size")
-	var maximized: Dictionary = MainWindowGeometry.room_plan(Rect2i(0, 0, 1920, 1040), true, screens, 0, 0)
-	check_equal(maximized["action"], "move", "a maximized manager on the game's monitor moves")
-	check_equal(maximized["maximized"], true, "and is maximized again there")
-	check_equal(MainWindowGeometry.room_plan(Rect2i(2500, 100, 900, 600), false, screens, 0, 0), {"action": "keep"},
-		"already on another monitor: kept")
-	check_equal(MainWindowGeometry.room_plan(Rect2i(2500, 100, 900, 600), false, screens, 1, 1)["position"], Vector2i(510, 220),
-		"the game on the primary (index 1): the manager goes to the other one")
+	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), screens, 0), {"action": "minimize"},
+		"two monitors, on the game's one: minimize in place")
+	check_equal(MainWindowGeometry.room_plan(Rect2i(0, 0, 1920, 1040), screens, 0), {"action": "minimize"},
+		"a maximized manager on the game's monitor minimizes too")
+	check_equal(MainWindowGeometry.room_plan(Rect2i(1700, 100, 900, 600), screens, 1), {"action": "minimize"},
+		"straddling, mostly on the game's monitor: minimize")
+	check_equal(MainWindowGeometry.room_plan(Rect2i(2500, 100, 900, 600), screens, 0), {"action": "keep"},
+		"on another monitor: kept")
+	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), screens, 1), {"action": "keep"},
+		"the game on the second monitor, the manager on the first: kept")
+	check_equal(MainWindowGeometry.room_plan(Rect2i(100, 50, 900, 600), screens, -1), {"action": "keep"},
+		"no game monitor known: kept")
+
+
+func test_play_never_moves_the_manager_to_another_monitor() -> void:
+	# Owner, kit2 (0.1.34): "whenever I start the game, the launcher jumps to my other screen". Whatever the layout,
+	# Play only keeps or minimizes; it never hands back a position.
+	var layouts: Array = [[SCREEN], [SCREEN, SECOND], [SECOND, SCREEN], [SCREEN, SECOND, Rect2i(-1920, 0, 1920, 1080)]]
+	var windows: Array[Rect2i] = [Rect2i(100, 50, 900, 600), Rect2i(0, 0, 1920, 1040), Rect2i(2500, 100, 900, 600),
+		Rect2i(1700, 100, 900, 600), Rect2i(-1500, 100, 900, 600)]
+	for layout: Array in layouts:
+		var screens: Array[Rect2i] = []
+		screens.assign(layout)
+		for window: Rect2i in windows:
+			for avoid: int in range(-1, screens.size()):
+				var room: Dictionary = MainWindowGeometry.room_plan(window, screens, avoid)
+				var action: String = str(room.get("action", ""))
+				check(action == "minimize" or action == "keep", "only keep or minimize")
+				check_equal(room.size(), 1, "no position or size for %s avoid %d" % [window, avoid])

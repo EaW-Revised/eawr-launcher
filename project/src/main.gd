@@ -328,7 +328,7 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		return
 	_model.names.remember_launched_profile(str(profile.get("id", "")))
 	if not _launcher.should_quit:
-		_launcher.make_room()  # #8382: one monitor: minimize; two or more: leave the game's monitor
+		_launcher.make_room()  # #8382: on the game's monitor (or the only one): minimize; never a move
 		if _instances != null:
 			_instances.primary_pending = true
 		_model.game_profile = _launcher.locked_profile()
