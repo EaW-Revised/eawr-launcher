@@ -155,6 +155,28 @@ func test_dragging_past_a_minimum_stores_the_clamped_position() -> void:
 	_drop(names)
 
 
+func test_a_resize_during_a_drag_or_of_the_height_only_leaves_the_divider_alone() -> void:
+	var names: LayerNames = _settings()
+	var split: VisibleSplit = _split()
+	var binder: ModsSplit = _bind(split, names)
+	split.drag_started.emit()
+	split.split_offset += 150
+	split.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	var dragged_left: float = _left(split)
+	split.size = Vector2(WIDTH, 640.0)
+	split.resized.emit()
+	split.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	check_equal(_left(split), dragged_left, "a resize in the middle of a drag does not undo it")
+	split.drag_ended.emit()
+	split.size = Vector2(WIDTH, 700.0)
+	split.resized.emit()
+	split.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	check_equal(_left(split), dragged_left, "a height-only change keeps the dragged position")
+	check(absf(binder.share - dragged_left / (WIDTH - 12.0)) < 0.001, "and the share is the dragged one")
+	_free(split)
+	_drop(names)
+
+
 func test_resize_keeps_the_share_and_the_minimums() -> void:
 	var names: LayerNames = _settings()
 	names.set_ui_value(ModsSplit.KEY, 0.5)

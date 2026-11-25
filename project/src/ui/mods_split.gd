@@ -21,6 +21,9 @@ var right: Control
 var store: LayerNames
 ## The left pane's share of the shared width, always valid.
 var share: float = DEFAULT_SHARE
+var _dragging: bool = false
+## The width the divider was last placed for: a pane that only changes height (the window's other rows) leaves it alone.
+var _width: float = -1.0
 
 
 func _init(container: SplitContainer, first: Control, second: Control, settings: LayerNames) -> void:
@@ -29,7 +32,8 @@ func _init(container: SplitContainer, first: Control, second: Control, settings:
 	right = second
 	store = settings
 	share = share_from(store.ui_value(KEY) if store != null else null)
-	split.resized.connect(apply)
+	split.resized.connect(_resized)
+	split.drag_started.connect(func() -> void: _dragging = true)
 	split.drag_ended.connect(_dragged)
 	apply()
 
@@ -60,6 +64,7 @@ static func left_width(share_of: float, available: float, min_left: float, min_r
 func apply() -> void:
 	if split.size.x <= 0.0:
 		return
+	_width = split.size.x
 	split.split_offset = 0
 	_sort()
 	var available: float = left.size.x + right.size.x
@@ -68,7 +73,15 @@ func apply() -> void:
 	_sort()
 
 
+## Only a new width moves the divider, and never while the player is dragging it (the layout around it can resize the
+## pane in the middle of a drag, and putting the divider back would undo every step).
+func _resized() -> void:
+	if not _dragging and split.size.x != _width:
+		apply()
+
+
 func _dragged() -> void:
+	_dragging = false
 	_sort()
 	var available: float = left.size.x + right.size.x
 	if available <= 0.0:
