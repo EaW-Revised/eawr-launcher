@@ -187,3 +187,14 @@ func test_mods_tab_uses_the_split_and_keeps_its_node_paths() -> void:
 	check_equal((split as VisibleSplit).memory.share, ModsSplit.DEFAULT_SHARE, "no saved value on a fresh settings file")
 	screen.free()
 	_finish(model)
+
+
+func test_real_panes_stay_narrow_enough_for_small_windows() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var left: float = (screen.get_node("%LoadOrder") as Control).get_combined_minimum_size().x
+	var right: float = (screen.get_node("%Details") as Control).get_combined_minimum_size().x
+	check(left <= ModsSplit.MIN_LEFT + 60.0, "the list pane does not force itself wider than %s: %s" % [ModsSplit.MIN_LEFT + 60.0, left])
+	check(right <= ModsSplit.MIN_RIGHT, "the Details pane keeps its own minimum: %s" % right)
+	screen.free()
+	_finish(model)
