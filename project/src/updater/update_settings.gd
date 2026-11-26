@@ -126,6 +126,24 @@ func record_check(now: int, etag_value: String) -> bool:
 	return _write(document)
 
 
+## The newest version a check found and has not been installed yet ("" = none). Lets a startup check skip the
+## 12 hour spacing while a known update is pending.
+func available_version() -> String:
+	return UpdateData.text(_updates().get("available_version"))
+
+
+func set_available_version(value: String) -> bool:
+	if available_version() == value:
+		return true
+	return _store("available_version", value)
+
+
+## True while a remembered update is newer than the installed version.
+func update_pending(installed: String) -> bool:
+	var version: String = available_version()
+	return not version.is_empty() and UpdateVersion.is_valid(version) and UpdateVersion.compare(version, installed) > 0
+
+
 func check_due(now: int) -> bool:
 	return enabled() and now >= retry_until(now) and now - last_check() >= CHECK_INTERVAL_SECONDS
 

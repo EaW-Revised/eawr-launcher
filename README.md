@@ -463,3 +463,7 @@ The mods tab has a draggable divider between the mod list and the Details tabs (
 ## 0.1.37
 
 Play no longer minimizes the manager (0.1.34 and 0.1.35 did, on the game's monitor or with one monitor): the window keeps its size, position, monitor and state while the game runs. No service protocol version change.
+
+## 0.1.38
+
+The update notice is reliable: a known pending update is remembered (`available_version`) and checked again at every start until it is installed or answered No, instead of being hidden by the 12 hour spacing; the release notes fall back to the release body when the manifest has none; a failed startup check shows "Could not check for updates right now." instead of nothing. No service protocol version change.

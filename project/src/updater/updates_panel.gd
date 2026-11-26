@@ -244,7 +244,7 @@ static func _disconnect_all(target: Signal) -> void:
 func _show_notes() -> void:
 	var private: bool = UpdateData.flag(client.candidate.get("private"))
 	_notes.text = "%s%s
-%s" % ["Private test kit " if private else "", client.manifest["version"], str(client.manifest["notes"]).left(2000)]
+%s" % ["Private test kit " if private else "", client.manifest["version"], client.release_notes()]
 
 
 func _on_check() -> void:
