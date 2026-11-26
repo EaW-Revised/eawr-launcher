@@ -18,6 +18,7 @@ that the server builds itself. No real network is ever used. `mode` makes it mis
   redirect_foreign the archive redirects to a host that is not allowed
   redirect_ok      the archive redirects once to another path on the same server
   preview_only     only a preview release exists
+  empty_notes      the manifest's notes are "" and the release body carries the notes (the real v0.3.7 shape)
 
 Private-channel modes (the private repository of invited testers; the listing and every asset need
 "Authorization: Bearer <DUMMY_TOKEN>", assets answer 302 to a second origin that must never see the token):
@@ -55,7 +56,7 @@ PRIVATE_MODES = {"private_ok", "private_corrupt_archive", "private_flipped_file"
                  "private_wrong_channel", "private_older", "private_empty"}
 MODES = PRIVATE_MODES | {"ok", "truncate_once", "ignore_range", "corrupt_archive", "flipped_file", "extra_file", "zip_slip",
          "archive_404", "listing_403", "listing_429", "listing_huge_retry", "listing_huge_reset",
-         "slow_listing", "redirect_foreign", "redirect_ok", "preview_only"}
+         "slow_listing", "redirect_foreign", "redirect_ok", "preview_only", "empty_notes"}
 
 
 def tree() -> dict[str, bytes]:
@@ -128,7 +129,7 @@ class Release:
             "archive": {"name": self.archive, "size": len(self.zip_bytes), "sha256": self.archive_sha},
             "files": [{"path": path, "size": len(data), "sha256": hashlib.sha256(data).hexdigest(),
                        "component": component(path)} for path, data in self.manifest_files.items()],
-            "notes": "Fake release notes.",
+            "notes": "" if self.mode == "empty_notes" else "Fake release notes.",
         }
 
 
@@ -251,7 +252,7 @@ class Handler(BaseHTTPRequestHandler):
         base = f"http://127.0.0.1:{state.server_address[1]}/dl/{TAG}"
         release = {
             "tag_name": TAG, "draft": False, "prerelease": state.release.mode == "preview_only",
-            "body": "Fake release notes.",
+            "body": "Release body from the listing." if state.release.mode == "empty_notes" else "Fake release notes.",
             "assets": [{"name": "update-manifest.json", "browser_download_url": f"{base}/update-manifest.json"},
                        {"name": ARCHIVE, "browser_download_url": f"{base}/{ARCHIVE}"}],
         }

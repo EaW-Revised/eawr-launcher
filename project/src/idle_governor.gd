@@ -13,8 +13,9 @@ extends RefCounted
 ## 0.6%). Measured on the preview-j1 kit: `records.index` was open 15 s, `loadcheck.start` for over 120 s.
 ## It never touches the service connection or any request, only how often this process wakes up.
 ##
-## An attended window without input for DEEP_AFTER_MSEC sleeps as long as an unattended one: measured idle cost
-## was about 3.4% of a core at 20 wakeups a second (issue 8659), 4 a second costs a fifth of that.
+## A focused window never sleeps longer than QUIET_SLEEP_USEC (50 ms): the first click after a long pause waits for the
+## running sleep, and measured focused cost at 50 ms was about 1.0% of a core against 0.85% at 250 ms (issue 8659), so
+## the long sleep is kept for unfocused and minimized windows only.
 ##
 ## "Game active" is file based: this window's pending launch, or the state file / instances EAWR published. A
 ## state file left by a crashed game keeps an unfocused window slow until it is focused or the state is cleared.
@@ -29,15 +30,11 @@ const QUIET_SLEEP_USEC: int = 50000
 const QUIET_AFTER_MSEC: int = 10000
 ## Loop sleep while a game runs, the window is unfocused or minimized, and no request is open: 4 wakeups per second.
 const UNATTENDED_SLEEP_USEC: int = 250000
-## Milliseconds without input before an attended window drops to the long sleep too (a click may wait a quarter second).
-const DEEP_AFTER_MSEC: int = 60000
 
 var mode: Mode = Mode.ATTENDED
 var _requests_open: bool = false
 ## True while attended and no input arrived for QUIET_AFTER_MSEC; any input clears it at once.
 var _quiet: bool = false
-## True while attended and no input arrived for DEEP_AFTER_MSEC.
-var _deep: bool = false
 var _game_active: bool = false
 var _last_input_msec: int = 0
 ## False until update() ran once; the first update always writes the engine settings.
@@ -51,10 +48,10 @@ static func choose(window_focused: bool, window_minimized: bool, _game_active_no
 	return Mode.ATTENDED
 
 
-static func sleep_usec(for_mode: Mode, requests_open: bool = false, quiet: bool = false, deep: bool = false) -> int:
+static func sleep_usec(for_mode: Mode, requests_open: bool = false, quiet: bool = false) -> int:
 	if requests_open:
 		return ATTENDED_SLEEP_USEC
-	if for_mode == Mode.UNATTENDED or deep:
+	if for_mode == Mode.UNATTENDED:
 		return UNATTENDED_SLEEP_USEC
 	return QUIET_SLEEP_USEC if quiet else ATTENDED_SLEEP_USEC
 
@@ -80,15 +77,14 @@ func note_requests(requests_open: bool) -> void:
 
 ## The loop sleep in force now.
 func current_sleep_usec() -> int:
-	return sleep_usec(mode, _requests_open, _quiet, _deep)
+	return sleep_usec(mode, _requests_open, _quiet)
 
 
 ## Any input (key, mouse, touch) ends the quiet state: the normal attended sleep is back before the next frame.
 func note_input(now_msec: int) -> void:
 	_last_input_msec = now_msec
-	if _quiet or _deep:
+	if _quiet:
 		_quiet = false
-		_deep = false
 		if _applied:
 			_write()
 
@@ -96,10 +92,8 @@ func note_input(now_msec: int) -> void:
 ## Called every frame: after QUIET_AFTER_MSEC without input an attended window sleeps longer between loops.
 func note_time(now_msec: int) -> void:
 	var quiet: bool = now_msec - _last_input_msec >= QUIET_AFTER_MSEC
-	var deep: bool = now_msec - _last_input_msec >= DEEP_AFTER_MSEC
-	if quiet != _quiet or deep != _deep:
+	if quiet != _quiet:
 		_quiet = quiet
-		_deep = deep
 		if _applied:
 			_write()
 

@@ -286,6 +286,7 @@ func _panel_startup(client: UpdateClient, flow: String) -> void:
 	_result["busy"] = panel._busy
 	_result["deadline"] = client.download.deadline_msec
 	_result["notice"] = panel._startup_notice.text
+	_result["notes"] = panel._notes.text
 	_result["download_offered"] = panel._fetch.visible
 	_result["enabled"] = client.settings.enabled()
 	_result["flow"] = flow

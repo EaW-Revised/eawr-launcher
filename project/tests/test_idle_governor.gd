@@ -9,7 +9,7 @@ func _restore_engine() -> void:
 	OS.low_processor_usage_mode_sleep_usec = _saved_sleep
 
 
-func test_choice_is_unattended_only_while_a_game_is_active_and_the_window_is_not_in_use() -> void:
+func test_choice_is_unattended_whenever_the_window_is_not_focused_or_is_minimized() -> void:
 	check_equal(IdleGovernor.choose(true, false, false), IdleGovernor.Mode.ATTENDED, "focused, no game")
 	check_equal(IdleGovernor.choose(false, false, false), IdleGovernor.Mode.UNATTENDED, "unfocused, no game: nobody is using it")
 	check_equal(IdleGovernor.choose(false, true, false), IdleGovernor.Mode.UNATTENDED, "minimized, no game")

@@ -45,20 +45,19 @@ func test_quiet_attended_window_sleeps_longer_until_input() -> void:
 	OS.low_processor_usage_mode_sleep_usec = saved_sleep
 
 
-func test_long_idle_attended_window_drops_to_the_long_sleep_until_input() -> void:
+func test_long_idle_attended_window_keeps_the_quiet_sleep_until_input() -> void:
 	var governor: IdleGovernor = IdleGovernor.new()
 	var saved_mode: bool = OS.low_processor_usage_mode
 	var saved_sleep: int = OS.low_processor_usage_mode_sleep_usec
 	governor.update(true, false, false, false)
 	governor.note_input(1000)
-	governor.note_time(1000 + IdleGovernor.DEEP_AFTER_MSEC - 1)
-	check_equal(governor.current_sleep_usec(), IdleGovernor.QUIET_SLEEP_USEC, "quiet, not deep yet")
-	governor.note_time(1000 + IdleGovernor.DEEP_AFTER_MSEC)
-	check_equal(governor.current_sleep_usec(), IdleGovernor.UNATTENDED_SLEEP_USEC, "deep idle: about four wakeups a second")
+	governor.note_time(1000 + 600000)
+	check_equal(governor.current_sleep_usec(), IdleGovernor.QUIET_SLEEP_USEC, "ten minutes idle: a focused window still wakes 20 times a second")
+	check(governor.current_sleep_usec() <= 50000, "the first click waits at most 50 ms")
 	governor.note_requests(true)
 	check_equal(governor.current_sleep_usec(), IdleGovernor.ATTENDED_SLEEP_USEC, "an open request keeps the normal rate")
 	governor.note_requests(false)
-	governor.note_input(200000)
+	governor.note_input(700000)
 	check_equal(governor.current_sleep_usec(), IdleGovernor.ATTENDED_SLEEP_USEC, "input restores the normal rate")
 	OS.low_processor_usage_mode = saved_mode
 	OS.low_processor_usage_mode_sleep_usec = saved_sleep

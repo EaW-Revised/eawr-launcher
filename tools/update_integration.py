@@ -69,6 +69,15 @@ SCENARIOS: dict[str, Scenario] = {
         and r["status"] == "Version 0.3.2 is available." and "GitHub" in r["notice"]
         and len(q) == 2 and not archive_requests(q),
         "startup should offer the version once without blocking the panel or downloading")),
+    "startup_notes_fall_back_to_the_release_body": ("empty_notes", "panel_startup", "stable", lambda r, q: _expect(
+        r["notes"] == "0.3.2\nRelease body from the listing." and untouched(r) and not archive_requests(q),
+        "an empty manifest notes field must show the release body in the panel after the startup check")),
+    "manual_check_notes_fall_back_to_the_release_body": ("empty_notes", "panel_manual", "stable", lambda r, q: _expect(
+        r["notes"] == "0.3.2\nRelease body from the listing." and untouched(r),
+        "an empty manifest notes field must show the release body in the panel after Check now")),
+    "manifest_notes_win_over_the_release_body": ("ok", "panel_startup", "stable", lambda r, q: _expect(
+        r["notes"] == "0.3.2\nFake release notes." and untouched(r),
+        "notes from the manifest are shown as before")),
     "startup_prompt_shows_once_and_no_does_not_install": ("ok", "panel_prompt_no", "stable", lambda r, q: _expect(
         r["prompt_visible"] and r["prompt_text"] == "Update ready: 0.3.2 on stable. Update now?"
         and r["dismissed"] == "0.3.2" and not r["prompt_again"] and untouched(r) and not archive_requests(q),
