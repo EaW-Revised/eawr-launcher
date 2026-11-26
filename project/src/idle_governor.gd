@@ -1,10 +1,10 @@
 class_name IdleGovernor
 extends RefCounted
-## Keeps the manager window quiet while a game runs and nobody is looking at it.
+## Keeps the manager window quiet while nobody is looking at it (and while it sits idle).
 ##
 ## EAWR keeps this launcher open next to the game (stay-open launch). Without a governor the window redraws and
-## polls at full frame rate for the whole session. While a game is active and the window is not focused (or is
-## minimized) the governor puts the main loop in low-processor mode with a long sleep: nothing is redrawn until
+## polls at full frame rate for the whole session. While the window is not focused or is minimized (a game
+## running or not: nobody is using it) the governor puts the main loop in low-processor mode with a long sleep: nothing is redrawn until
 ## something changes and the per-second file polls still run. Focus, or the game exiting, returns the normal rate.
 ## While a request to the mods service is open the loop keeps the normal rate, so answers (and the next request
 ## of a chain) are read within one frame and a large paged answer cannot stall on a full pipe. Requests without a
@@ -12,6 +12,9 @@ extends RefCounted
 ## saving does not hold meanwhile: the window then costs what an attended idle one does (about 1.6% of a core against
 ## 0.6%). Measured on the preview-j1 kit: `records.index` was open 15 s, `loadcheck.start` for over 120 s.
 ## It never touches the service connection or any request, only how often this process wakes up.
+##
+## An attended window without input for DEEP_AFTER_MSEC sleeps as long as an unattended one: measured idle cost
+## was about 3.4% of a core at 20 wakeups a second (issue 8659), 4 a second costs a fifth of that.
 ##
 ## "Game active" is file based: this window's pending launch, or the state file / instances EAWR published. A
 ## state file left by a crashed game keeps an unfocused window slow until it is focused or the state is cleared.
@@ -26,27 +29,32 @@ const QUIET_SLEEP_USEC: int = 50000
 const QUIET_AFTER_MSEC: int = 10000
 ## Loop sleep while a game runs, the window is unfocused or minimized, and no request is open: 4 wakeups per second.
 const UNATTENDED_SLEEP_USEC: int = 250000
+## Milliseconds without input before an attended window drops to the long sleep too (a click may wait a quarter second).
+const DEEP_AFTER_MSEC: int = 60000
 
 var mode: Mode = Mode.ATTENDED
 var _requests_open: bool = false
 ## True while attended and no input arrived for QUIET_AFTER_MSEC; any input clears it at once.
 var _quiet: bool = false
+## True while attended and no input arrived for DEEP_AFTER_MSEC.
+var _deep: bool = false
+var _game_active: bool = false
 var _last_input_msec: int = 0
 ## False until update() ran once; the first update always writes the engine settings.
 var _applied: bool = false
 
 
-## UNATTENDED only while a game is active and the window has no focus or is minimized.
-static func choose(window_focused: bool, window_minimized: bool, game_active: bool) -> Mode:
-	if game_active and (window_minimized or not window_focused):
+## UNATTENDED while the window has no focus or is minimized. `game_active` only matters to the Workshop poll.
+static func choose(window_focused: bool, window_minimized: bool, _game_active_now: bool = false) -> Mode:
+	if window_minimized or not window_focused:
 		return Mode.UNATTENDED
 	return Mode.ATTENDED
 
 
-static func sleep_usec(for_mode: Mode, requests_open: bool = false, quiet: bool = false) -> int:
+static func sleep_usec(for_mode: Mode, requests_open: bool = false, quiet: bool = false, deep: bool = false) -> int:
 	if requests_open:
 		return ATTENDED_SLEEP_USEC
-	if for_mode == Mode.UNATTENDED:
+	if for_mode == Mode.UNATTENDED or deep:
 		return UNATTENDED_SLEEP_USEC
 	return QUIET_SLEEP_USEC if quiet else ATTENDED_SLEEP_USEC
 
@@ -57,6 +65,7 @@ func update(window_focused: bool, window_minimized: bool, game_active: bool, req
 	var changed: bool = not _applied or next_mode != mode
 	_applied = true
 	mode = next_mode
+	_game_active = game_active
 	_requests_open = requests_open
 	_write()
 	return changed
@@ -71,14 +80,15 @@ func note_requests(requests_open: bool) -> void:
 
 ## The loop sleep in force now.
 func current_sleep_usec() -> int:
-	return sleep_usec(mode, _requests_open, _quiet)
+	return sleep_usec(mode, _requests_open, _quiet, _deep)
 
 
 ## Any input (key, mouse, touch) ends the quiet state: the normal attended sleep is back before the next frame.
 func note_input(now_msec: int) -> void:
 	_last_input_msec = now_msec
-	if _quiet:
+	if _quiet or _deep:
 		_quiet = false
+		_deep = false
 		if _applied:
 			_write()
 
@@ -86,8 +96,10 @@ func note_input(now_msec: int) -> void:
 ## Called every frame: after QUIET_AFTER_MSEC without input an attended window sleeps longer between loops.
 func note_time(now_msec: int) -> void:
 	var quiet: bool = now_msec - _last_input_msec >= QUIET_AFTER_MSEC
-	if quiet != _quiet:
+	var deep: bool = now_msec - _last_input_msec >= DEEP_AFTER_MSEC
+	if quiet != _quiet or deep != _deep:
 		_quiet = quiet
+		_deep = deep
 		if _applied:
 			_write()
 
@@ -98,7 +110,7 @@ func is_unattended() -> bool:
 
 ## The Workshop change poll runs only while the window is visible or focused and a game is not running unattended.
 func workshop_watching(window_visible: bool, window_focused: bool) -> bool:
-	return (window_visible or window_focused) and not is_unattended()
+	return (window_visible or window_focused) and not (is_unattended() and _game_active)
 
 
 func _write() -> void:

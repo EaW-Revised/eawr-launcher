@@ -15,6 +15,10 @@ config/version="0.1.38"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7")
 
+[audio]
+
+driver/driver="Dummy"
+
 [debug]
 
 gdscript/warnings/inference_on_variant=2
@@ -40,3 +44,8 @@ gl_compatibility/driver.windows="opengl3_angle"
 gl_compatibility/fallback_to_native=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+
+[physics]
+
+2d/physics_engine="Dummy"
+3d/physics_engine="Dummy"
