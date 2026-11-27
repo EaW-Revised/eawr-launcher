@@ -69,6 +69,15 @@ SCENARIOS: dict[str, Scenario] = {
         and r["status"] == "Version 0.3.2 is available." and "GitHub" in r["notice"]
         and len(q) == 2 and not archive_requests(q),
         "startup should offer the version once without blocking the panel or downloading")),
+    "startup_notes_fall_back_to_the_release_body": ("empty_notes", "panel_startup", "stable", lambda r, q: _expect(
+        r["notes"] == "0.3.2\nRelease body from the listing." and untouched(r) and not archive_requests(q),
+        "an empty manifest notes field must show the release body in the panel after the startup check")),
+    "manual_check_notes_fall_back_to_the_release_body": ("empty_notes", "panel_manual", "stable", lambda r, q: _expect(
+        r["notes"] == "0.3.2\nRelease body from the listing." and untouched(r),
+        "an empty manifest notes field must show the release body in the panel after Check now")),
+    "manifest_notes_win_over_the_release_body": ("ok", "panel_startup", "stable", lambda r, q: _expect(
+        r["notes"] == "0.3.2\nFake release notes." and untouched(r),
+        "notes from the manifest are shown as before")),
     "startup_prompt_shows_once_and_no_does_not_install": ("ok", "panel_prompt_no", "stable", lambda r, q: _expect(
         r["prompt_visible"] and r["prompt_text"] == "Update ready: 0.3.2 on stable. Update now?"
         and r["dismissed"] == "0.3.2" and not r["prompt_again"] and untouched(r) and not archive_requests(q),
@@ -82,13 +91,13 @@ SCENARIOS: dict[str, Scenario] = {
     "startup_prompt_offline_is_silent": ("ok", "panel_offline", "stable", lambda r, q: _expect(
         not r["prompt_visible"] and q == [], "offline startup shows no question")),
     "startup_offline_is_silent": ("ok", "auto_offline", "stable", lambda r, q: _expect(
-        not ok(r, "check") and r["messages"] == [] and untouched(r) and q == [],
-        "offline automatic checks must emit no error status or requests to the release server")),
+        not ok(r, "check") and r["messages"] == ["Could not check for updates right now."] and untouched(r) and q == [],
+        "offline automatic checks say one quiet line and make no requests to the release server")),
     "startup_panel_offline_is_silent": ("ok", "panel_offline", "stable", lambda r, q: _expect(
-        r["status"] == "" and r["responsive"] and not r["busy"] and untouched(r) and q == [],
-        "offline startup leaves the panel usable and silent")),
+        r["status"] == "Could not check for updates right now." and r["responsive"] and not r["busy"] and untouched(r) and q == [],
+        "offline startup leaves the panel usable with one quiet line")),
     "startup_timeout_keeps_ui_responsive": ("slow_listing", "panel_timeout", "stable", lambda r, q: _expect(
-        r["status"] == "" and r["responsive"] and not r["busy"] and r["deadline"] == 0
+        r["status"] == "Could not check for updates right now." and r["responsive"] and not r["busy"] and r["deadline"] == 0
         and r["frames"] > 10 and 4500 <= r["elapsed_ms"] < 6500 and len(q) == 1 and untouched(r),
         "a slow startup check must end in five seconds while UI frames continue")),
     "startup_switch_off_cancels_check": ("slow_listing", "panel_cancel", "stable", lambda r, q: _expect(
@@ -102,17 +111,17 @@ SCENARIOS: dict[str, Scenario] = {
         r["status"] == "" and untouched(r) and q == [],
         "an explicit check-on-start opt-out must suppress startup traffic")),
     "startup_spacing_and_etag_cache": ("ok", "auto_twice", "stable", lambda r, q: _expect(
-        ok(r, "check") and r["check2"].get("skipped") and ok(r, "check3")
+        ok(r, "check") and ok(r, "check2") and not r["check2"].get("skipped") and ok(r, "check3")
         and any(x["if_none_match"] for x in q) and untouched(r) and not archive_requests(q),
-        "automatic checks respect spacing and manual checks reuse the listing etag")),
+        "a pending update is rechecked inside the spacing and rechecks reuse the listing etag")),
     "startup_403_backs_off_even_manual": ("listing_403", "auto_rate", "stable", lambda r, q: _expect(
-        not ok(r, "check") and r["messages"] == [] and r["check2"].get("skipped")
+        not ok(r, "check") and r["messages"] == ["Could not check for updates right now."] and r["check2"].get("skipped")
         and not ok(r, "check3") and r["retry_until"] > 0 and len(q) == 1 and untouched(r),
-        "403 should be silent at startup and prevent both automatic and manual retry storms")),
+        "403 says one quiet line at startup and prevent both automatic and manual retry storms")),
     "startup_429_backs_off_even_manual": ("listing_429", "auto_rate", "stable", lambda r, q: _expect(
-        not ok(r, "check") and r["messages"] == [] and r["check2"].get("skipped")
+        not ok(r, "check") and r["messages"] == ["Could not check for updates right now."] and r["check2"].get("skipped")
         and not ok(r, "check3") and r["retry_until"] > 0 and len(q) == 1 and untouched(r),
-        "429 should be silent at startup and prevent both automatic and manual retry storms")),
+        "429 says one quiet line at startup and prevent both automatic and manual retry storms")),
     "recover_complete_part_without_sidecar": ("ok", "recover_part", "stable", lambda r, q: _expect(
         ok(r, "fetch") and installed(r) and len(archive_requests(q)) == 1 and r["staging"] == [],
         "a manifest-matching part needs no sidecar and no second archive request")),

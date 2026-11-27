@@ -9,10 +9,10 @@ func _restore_engine() -> void:
 	OS.low_processor_usage_mode_sleep_usec = _saved_sleep
 
 
-func test_choice_is_unattended_only_while_a_game_is_active_and_the_window_is_not_in_use() -> void:
+func test_choice_is_unattended_whenever_the_window_is_not_focused_or_is_minimized() -> void:
 	check_equal(IdleGovernor.choose(true, false, false), IdleGovernor.Mode.ATTENDED, "focused, no game")
-	check_equal(IdleGovernor.choose(false, false, false), IdleGovernor.Mode.ATTENDED, "unfocused, no game keeps full rate")
-	check_equal(IdleGovernor.choose(false, true, false), IdleGovernor.Mode.ATTENDED, "minimized, no game")
+	check_equal(IdleGovernor.choose(false, false, false), IdleGovernor.Mode.UNATTENDED, "unfocused, no game: nobody is using it")
+	check_equal(IdleGovernor.choose(false, true, false), IdleGovernor.Mode.UNATTENDED, "minimized, no game")
 	check_equal(IdleGovernor.choose(true, false, true), IdleGovernor.Mode.ATTENDED, "focused with a game")
 	check_equal(IdleGovernor.choose(false, false, true), IdleGovernor.Mode.UNATTENDED, "unfocused with a game")
 	check_equal(IdleGovernor.choose(false, true, true), IdleGovernor.Mode.UNATTENDED, "minimized with a game")
@@ -44,14 +44,15 @@ func test_focus_in_wakes_the_window_at_once() -> void:
 	_restore_engine()
 
 
-func test_game_exit_wakes_an_unfocused_window() -> void:
+func test_unfocused_window_stays_slow_with_or_without_a_game() -> void:
 	var governor: IdleGovernor = IdleGovernor.new()
 	governor.update(false, false, true, false)
 	check(governor.is_unattended(), "game running, unfocused")
-	check(governor.update(false, false, false, false), "the game exited")
-	check(not governor.is_unattended(), "attended after the game exit even without focus")
+	check(not governor.update(false, false, false, false), "the game exited: nobody is using the window, still slow")
+	check(governor.is_unattended(), "unattended without a game too (issue 8659)")
+	check_equal(OS.low_processor_usage_mode_sleep_usec, IdleGovernor.UNATTENDED_SLEEP_USEC, "long sleep without a game")
+	check(governor.update(true, false, false, false), "focus brings the normal rate back")
 	check_equal(OS.low_processor_usage_mode_sleep_usec, IdleGovernor.ATTENDED_SLEEP_USEC, "normal rate restored")
-	check(governor.update(false, false, true, false), "a new game idles it again")
 	_restore_engine()
 
 

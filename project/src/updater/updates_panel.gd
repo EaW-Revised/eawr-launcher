@@ -243,8 +243,7 @@ static func _disconnect_all(target: Signal) -> void:
 
 func _show_notes() -> void:
 	var private: bool = UpdateData.flag(client.candidate.get("private"))
-	_notes.text = "%s%s
-%s" % ["Private test kit " if private else "", client.manifest["version"], str(client.manifest["notes"]).left(2000)]
+	_notes.text = "%s%s\n%s" % ["Private test kit " if private else "", client.manifest["version"], client.release_notes()]
 
 
 func _on_check() -> void:
@@ -262,7 +261,7 @@ func _run_check(manual: bool) -> void:
 	var result: Dictionary = await client.check(manual)
 	_busy = false
 	if result.get("update") == true:
-		_notes.text = "%s\n%s" % [client.manifest["version"], str(client.manifest["notes"]).left(2000)]
+		_show_notes()
 		if not manual:
 			_offer_startup_update()
 	_refresh()

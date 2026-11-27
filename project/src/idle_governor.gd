@@ -1,10 +1,10 @@
 class_name IdleGovernor
 extends RefCounted
-## Keeps the manager window quiet while a game runs and nobody is looking at it.
+## Keeps the manager window quiet while nobody is looking at it (and while it sits idle).
 ##
 ## EAWR keeps this launcher open next to the game (stay-open launch). Without a governor the window redraws and
-## polls at full frame rate for the whole session. While a game is active and the window is not focused (or is
-## minimized) the governor puts the main loop in low-processor mode with a long sleep: nothing is redrawn until
+## polls at full frame rate for the whole session. While the window is not focused or is minimized (a game
+## running or not: nobody is using it) the governor puts the main loop in low-processor mode with a long sleep: nothing is redrawn until
 ## something changes and the per-second file polls still run. Focus, or the game exiting, returns the normal rate.
 ## While a request to the mods service is open the loop keeps the normal rate, so answers (and the next request
 ## of a chain) are read within one frame and a large paged answer cannot stall on a full pipe. Requests without a
@@ -12,6 +12,10 @@ extends RefCounted
 ## saving does not hold meanwhile: the window then costs what an attended idle one does (about 1.6% of a core against
 ## 0.6%). Measured on the preview-j1 kit: `records.index` was open 15 s, `loadcheck.start` for over 120 s.
 ## It never touches the service connection or any request, only how often this process wakes up.
+##
+## A focused window never sleeps longer than QUIET_SLEEP_USEC (50 ms): the first click after a long pause waits for the
+## running sleep, and measured focused cost at 50 ms was about 1.0% of a core against 0.85% at 250 ms (issue 8659), so
+## the long sleep is kept for unfocused and minimized windows only.
 ##
 ## "Game active" is file based: this window's pending launch, or the state file / instances EAWR published. A
 ## state file left by a crashed game keeps an unfocused window slow until it is focused or the state is cleared.
@@ -31,14 +35,15 @@ var mode: Mode = Mode.ATTENDED
 var _requests_open: bool = false
 ## True while attended and no input arrived for QUIET_AFTER_MSEC; any input clears it at once.
 var _quiet: bool = false
+var _game_active: bool = false
 var _last_input_msec: int = 0
 ## False until update() ran once; the first update always writes the engine settings.
 var _applied: bool = false
 
 
-## UNATTENDED only while a game is active and the window has no focus or is minimized.
-static func choose(window_focused: bool, window_minimized: bool, game_active: bool) -> Mode:
-	if game_active and (window_minimized or not window_focused):
+## UNATTENDED while the window has no focus or is minimized. `game_active` only matters to the Workshop poll.
+static func choose(window_focused: bool, window_minimized: bool, _game_active_now: bool = false) -> Mode:
+	if window_minimized or not window_focused:
 		return Mode.UNATTENDED
 	return Mode.ATTENDED
 
@@ -57,6 +62,7 @@ func update(window_focused: bool, window_minimized: bool, game_active: bool, req
 	var changed: bool = not _applied or next_mode != mode
 	_applied = true
 	mode = next_mode
+	_game_active = game_active
 	_requests_open = requests_open
 	_write()
 	return changed
@@ -98,7 +104,7 @@ func is_unattended() -> bool:
 
 ## The Workshop change poll runs only while the window is visible or focused and a game is not running unattended.
 func workshop_watching(window_visible: bool, window_focused: bool) -> bool:
-	return (window_visible or window_focused) and not is_unattended()
+	return (window_visible or window_focused) and not (is_unattended() and _game_active)
 
 
 func _write() -> void:

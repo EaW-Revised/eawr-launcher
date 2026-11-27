@@ -228,3 +228,62 @@ func test_existing_excessive_saved_backoff_is_repaired_once() -> void:
 	check_equal(UpdateData.integer(UpdateData.dict(UpdateJsonFile.read(path)["updates"])["retry_until"]), 1003600,
 		"repaired deadline is persisted instead of sliding on restart")
 	check_equal(UpdateSettings.new(path).retry_until(1003601), 0, "restart after the repaired cap can check again")
+
+
+func _pending_client(name: String, installed: String) -> UpdateClient:
+	var settings: UpdateSettings = UpdateSettings.new(UpdateFixture.temp_dir(name).path_join("settings.json"))
+	var download: UpdateDownload = UpdateDownload.new()
+	var client: UpdateClient = UpdateClient.new(settings, UpdateStore.new(""), download)
+	client.add_child(download)
+	client.installed_version = installed
+	return client
+
+
+func test_pending_update_is_not_hidden_by_the_spacing() -> void:
+	var client: UpdateClient = _pending_client("pending-spacing", "0.3.6")
+	var settings: UpdateSettings = client.settings
+	var now: int = 1000000
+	settings.record_check(now - 3600, "")
+	check(UpdateNotice.spacing_skips(client.settings, client.installed_version, false, now), "nothing pending: an hour-old check still skips")
+	check(not UpdateNotice.spacing_skips(client.settings, client.installed_version, true, now), "a manual check never skips")
+	settings.set_available_version("0.3.7")
+	check_equal(UpdateSettings.new(settings._path).available_version(), "0.3.7", "the hit is remembered")
+	check(not UpdateNotice.spacing_skips(client.settings, client.installed_version, false, now), "a newer remembered version checks again inside the spacing")
+	client.installed_version = "0.3.7"
+	check(UpdateNotice.spacing_skips(client.settings, client.installed_version, false, now), "installed equals the remembered version: back to the spacing")
+	client.installed_version = "0.3.8"
+	check(UpdateNotice.spacing_skips(client.settings, client.installed_version, false, now), "installed is newer: back to the spacing")
+	client.installed_version = "0.3.6"
+	settings.set_available_version("")
+	check(UpdateNotice.spacing_skips(client.settings, client.installed_version, false, now), "cleared: back to the spacing")
+	settings.set_available_version("junk")
+	check(UpdateNotice.spacing_skips(client.settings, client.installed_version, false, now), "a malformed remembered version never forces a check")
+	client.free()
+
+
+func test_dismissed_version_still_wins_over_a_pending_check() -> void:
+	var client: UpdateClient = _pending_client("pending-dismissed", "0.3.6")
+	client.settings.set_available_version("0.3.7")
+	client.settings.set_dismissed_version("0.3.7")
+	check(client.settings.update_pending("0.3.6"), "the check still runs")
+	check_equal(client.settings.dismissed_version(), "0.3.7", "but No keeps the question quiet for that version")
+	client.free()
+
+
+func test_release_notes_fall_back_to_the_listing_body() -> void:
+	var client: UpdateClient = _pending_client("notes-fallback", "0.3.6")
+	client.candidate = {"notes": "Body from the listing"}
+	client.manifest = {"notes": ""}
+	check_equal(client.release_notes(), "Body from the listing", "empty manifest notes use the release body")
+	client.manifest = {"notes": "  \n"}
+	check_equal(client.release_notes(), "Body from the listing", "blank manifest notes use the release body")
+	client.manifest = {"notes": "From the manifest"}
+	check_equal(client.release_notes(), "From the manifest", "manifest notes win when present")
+	client.manifest = {"notes": ""}
+	client.candidate = {"notes": "x".repeat(5000)}
+	check_equal(client.release_notes().length(), 2000, "trimmed as before")
+	client.free()
+
+
+func test_failed_startup_check_says_one_quiet_line() -> void:
+	check_equal(UpdateNotice.FAILED_TEXT, "Could not check for updates right now.", "the one quiet line")

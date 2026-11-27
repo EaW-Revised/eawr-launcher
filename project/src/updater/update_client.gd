@@ -54,7 +54,8 @@ func check(manual: bool, now: int = 0) -> Dictionary:
 		if manual:
 			return _fail("GitHub asked us to wait. Try again in %d s." % (retry_until - stamp))
 		return {"ok": true, "error": "", "update": false, "skipped": true}
-	if not manual and not settings.check_due(stamp):
+	# A known pending update is never hidden by the spacing (a 304 revalidation of the listing is cheap).
+	if UpdateNotice.spacing_skips(settings, installed_version, manual, stamp):
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	_checking = true
 	_quiet_check = not manual
@@ -71,7 +72,14 @@ func check(manual: bool, now: int = 0) -> Dictionary:
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	if not manual and result.get("update") == true:
 		_say("Version %s is available." % candidate["version"])
+	elif not manual and result.get("ok") != true:
+		status_changed.emit(UpdateNotice.FAILED_TEXT)
 	return result
+
+
+## The manifest's notes, or the release body when the manifest has none.
+func release_notes() -> String:
+	return UpdateNotice.notes(manifest, candidate)
 
 
 func _check_listing(stamp: int) -> Dictionary:
@@ -104,6 +112,7 @@ func _check_listing(stamp: int) -> Dictionary:
 	if UpdateData.integer(answer["status"]) != 304:
 		_write_text(_listing_cache(), text)
 	if not chosen["update"]:
+		settings.set_available_version("")
 		_say("You have the latest version.")
 		return {"ok": true, "error": "", "update": false}
 	return await _load_manifest(UpdateData.dict(chosen["candidate"]), stamp)
@@ -128,6 +137,8 @@ func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 		return _fail("The release does not contain the archive its manifest names.")
 	candidate = release
 	manifest = data
+	if not private:
+		settings.set_available_version(str(release["version"]))
 	_manifest_sha256 = body.sha256_text()
 	_say("%s %s is available." % ["Private test kit" if private else "Version", release["version"]])
 	return {"ok": true, "error": "", "update": true}
