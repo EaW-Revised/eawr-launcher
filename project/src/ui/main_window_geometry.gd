@@ -118,7 +118,33 @@ static func restore(window: Window, store: LayerNames, game_folder: String = "")
 static func save(window: Window, store: LayerNames) -> void:
 	if store == null or DisplayServer.get_name() == "headless" or window.mode == Window.MODE_MINIMIZED:
 		return
-	remember(store, Rect2i(window.position, window.size), window.mode == Window.MODE_MAXIMIZED)
+	# Hardening (#8852): a full-screen window is never the manager's own place, and a stored rectangle is first
+	# clamped to the work area of the screen showing it.
+	if window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
+		return
+	var maximized: bool = window.mode == Window.MODE_MAXIMIZED
+	var rect: Rect2i = Rect2i(window.position, window.size)
+	if not maximized:
+		var screens: Array[Rect2i] = []
+		for index: int in DisplayServer.get_screen_count():
+			screens.append(DisplayServer.screen_get_usable_rect(index))
+		var clamped: Variant = storable(rect, screens)
+		if clamped == null:
+			return
+		rect = clamped
+	remember(store, rect, maximized)
+
+
+## The rectangle to store for a normal (windowed) manager window: clamped to the work area of the screen showing
+## most of it. Null (store nothing, keep the earlier value) when no screen shows enough of it, or when it covers
+## a whole work area (a borderless full-screen look-alike is not a place the player chose).
+static func storable(rect: Rect2i, screens: Array[Rect2i]) -> Variant:
+	var screen: Rect2i = _best_screen(rect, screens)
+	if not screen.has_area():
+		return null
+	if rect.size.x >= screen.size.x and rect.size.y >= screen.size.y:
+		return null
+	return Rect2i(_inside(rect.position, rect.size, screen), _fit(rect.size, screen))
 
 
 ## Writes the rectangle (only KEY, nothing else) unless unchanged. A maximized window keeps the earlier
