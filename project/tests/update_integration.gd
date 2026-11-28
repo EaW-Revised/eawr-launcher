@@ -208,7 +208,7 @@ func _panel_kit(client: UpdateClient, flow: String) -> void:
 	add_child(panel)
 	var restarts: Array[String] = []
 	panel.restart_requested.connect(func(version: String) -> void: restarts.append(version))
-	panel._on_check()
+	panel.check_now()
 	await _settled(panel)
 	_result["offered"] = not client.manifest.is_empty()
 	_result["fetch_before"] = panel._fetch.visible
@@ -271,7 +271,7 @@ func _panel_startup(client: UpdateClient, flow: String) -> void:
 	panel.set_installed("0.3.1", "")
 	panel.set_installed("0.3.1", "")
 	if flow == "panel_manual":
-		panel._on_check()
+		panel.check_now()
 	_result["responsive"] = not panel._switch.disabled
 	if flow == "panel_cancel":
 		await get_tree().create_timer(0.1).timeout

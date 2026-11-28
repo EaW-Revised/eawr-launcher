@@ -23,6 +23,7 @@ var _replay_has_manager: bool = true
 var _model: ManagerModel = null
 var _launcher: GameLauncher = null
 var _updates: UpdatesPanel = null
+var _header: HeaderController = null
 var _instances: InstanceState = null
 var _running_panel: RunningPanel = null
 var _instance_note: AcceptDialog = null
@@ -43,7 +44,6 @@ var _session_handoff: bool = false
 
 func _ready() -> void:
 	get_window().title = AboutText.title()
-	(%TitleLabel as Label).text = AboutText.title()
 	var arguments: Dictionary = _parse_arguments()
 	_watchdog = SessionWatchdog.new(arguments)
 	_launcher = GameLauncher.new(arguments)
@@ -241,6 +241,7 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 
 func _show_hello(result: Dictionary) -> void:
 	_updates.set_installed(str(result.get("game_release", "")), _player_root())
+	_header.show_hello(result)
 	var details: String = AboutText.details(result)
 	_show("ready", "Connected to the EAWR mods service", details)
 	if _replaying and not _replay_has_manager:
@@ -260,8 +261,9 @@ func _add_updates_panel(startup_checks_allowed: bool) -> void:
 	_updates.startup_checks_allowed = startup_checks_allowed
 	_updates.activation_blocker = _update_blocker
 	_updates.restart_requested.connect(_restart_into)
-	$Margin/Column.add_child(_updates)
-	$Margin/Column.move_child(_updates, 2)
+	_header = HeaderController.new()
+	add_child(_header)
+	_header.setup(_updates, self)
 
 
 ## "" when the version may be switched now, else the reason.
@@ -388,6 +390,7 @@ func _clear_stale_state() -> void:
 func _show(state_word: String, title: String, details: String) -> void:
 	_status_label.full_text = title
 	_details_label.text = details
+	_header.set_connection(state_word, title)
 	print("eawr-mods: state=%s %s" % [state_word, details])
 
 

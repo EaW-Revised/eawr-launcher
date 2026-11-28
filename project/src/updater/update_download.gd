@@ -5,6 +5,9 @@ extends Node
 ## Both calls are coroutines (await them); neither throws, each returns a result dictionary:
 ##   {"ok": bool, "status": int, "headers": {lower-case name: value}, "body": PackedByteArray, "error": String}
 
+## Emitted while the archive arrives: the share of the expected size that is on disk (0.0 to 1.0).
+signal progressed(fraction: float)
+
 const REDIRECT_CODES: Array[int] = [301, 302, 303, 307, 308]
 const CHUNK: int = 1048576
 
@@ -17,6 +20,8 @@ var timeout_seconds: float = 30.0
 var deadline_msec: int = 0
 
 var _cancelled: bool = false
+var _have_before: int = 0
+var _expected_total: int = 0
 
 
 func cancel() -> void:
@@ -58,6 +63,8 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 		headers.append("Range: bytes=%d-" % have)
 	var next: String = part_path + ".next"
 	DirAccess.remove_absolute(next)
+	_have_before = have
+	_expected_total = expected_size
 	var answer: Dictionary = await _fetch(url, headers, next, expected_size + 1, token)
 	var status: int = UpdateData.integer(answer["status"])
 	if status != 0 and status != 200 and status != 206:
@@ -252,6 +259,8 @@ func _read_body(client: HTTPClient, status: int, file_path: String, max_bytes: i
 		if chunk.size() > 0:
 			idle_since = Time.get_ticks_msec()
 			total += chunk.size()
+			if file != null and _expected_total > 0:
+				progressed.emit(clampf(float(_have_before + total) / float(_expected_total), 0.0, 1.0))
 			if total > max_bytes:
 				if file != null:
 					file.close()

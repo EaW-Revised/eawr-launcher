@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/manager.tscn" id="2_manager"]
 [ext_resource type="Script" path="res://src/ui/middle_label.gd" id="3_middle"]
+[ext_resource type="Script" path="res://src/ui/about_button.gd" id="4_about"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -33,20 +34,44 @@ theme_override_constants/separation = 4
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="TitleLabel" type="Label" parent="Margin/Column/Header"]
+[node name="Titles" type="VBoxContainer" parent="Margin/Column/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="TitleLabel" type="Label" parent="Margin/Column/Header/Titles"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 24
 text = "EAWR Mods"
 
-[node name="StatusLabel" type="Label" parent="Margin/Column/Header"]
+[node name="SubtitleLabel" type="Label" parent="Margin/Column/Header/Titles"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.6)
+theme_override_font_sizes/font_size = 13
+
+[node name="AboutButton" type="Button" parent="Margin/Column/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 0
+focus_mode = 2
+text = "About"
+script = ExtResource("4_about")
+
+[node name="Problem" type="VBoxContainer" parent="Margin/Column"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="Margin/Column/Problem"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 script = ExtResource("3_middle")
 text = "Starting..."
 
-[node name="DetailsLabel" type="Label" parent="Margin/Column"]
+[node name="DetailsLabel" type="Label" parent="Margin/Column/Problem"]
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3
