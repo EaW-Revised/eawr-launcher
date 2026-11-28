@@ -119,6 +119,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var wait_usec: int = _idle.wait_usec(Time.get_ticks_usec())
+	if wait_usec > 0:
+		OS.delay_usec(wait_usec)
+	_idle.loop_done(Time.get_ticks_usec())
 	_client.poll()
 	_launch_poll_time += delta
 	if _launcher != null and _model != null and _launch_poll_time >= 1.0:

@@ -39,6 +39,8 @@ var _game_active: bool = false
 var _last_input_msec: int = 0
 ## False until update() ran once; the first update always writes the engine settings.
 var _applied: bool = false
+## When the previous loop ended (microseconds); 0 before the first loop.
+var _last_loop_usec: int = 0
 
 
 ## UNATTENDED while the window has no focus or is minimized. `game_active` only matters to the Workshop poll.
@@ -96,6 +98,20 @@ func note_time(now_msec: int) -> void:
 		_quiet = quiet
 		if _applied:
 			_write()
+
+
+## Microseconds this loop still has to wait so loops stay `current_sleep_usec()` apart. The engine's own sleep ends
+## early whenever the window system posts a message, and some machines post them without pause (issue 8860: one
+## owner PC ran 35000 loops/s with a 250 ms sleep set); this wait does not depend on the engine.
+func wait_usec(now_usec: int) -> int:
+	if _last_loop_usec == 0:
+		return 0
+	return clampi(_last_loop_usec + current_sleep_usec() - now_usec, 0, current_sleep_usec())
+
+
+## Records the end of a loop (after any wait).
+func loop_done(now_usec: int) -> void:
+	_last_loop_usec = now_usec
 
 
 func is_unattended() -> bool:
