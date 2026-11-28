@@ -1,13 +1,14 @@
-extends SceneTree
+extends Node
 ## Offline, synthetic pictures of the header, the four update strip states and the About panel at 1200x800, plus a
 ## sheet that shows every new button in its normal, hover, pressed and disabled look.
-##   godot --path project --resolution 1200x800 res://tests/capture_header.gd -- --out=<folder>
+##   godot --path project --resolution 1200x800 res://tests/capture_header.tscn -- --out=<folder>
 ## Needs a real renderer (not --headless). Writes <folder>/strip-*.png, about.png and button-states.png.
 
 var _out: String = ""
+var _main: Control = null
 
 
-func _initialize() -> void:
+func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--out="):
 			_out = argument.trim_prefix("--out=")
@@ -17,12 +18,13 @@ func _initialize() -> void:
 func _capture() -> void:
 	if _out.is_empty() or DisplayServer.get_name() == "headless":
 		print("CAPTURE-NEEDS --out=<folder> and a renderer")
-		quit(2)
+		get_tree().quit(2)
 		return
 	DirAccess.make_dir_recursive_absolute(_out)
 	var main: Control = (load("res://main.tscn") as PackedScene).instantiate() as Control
-	root.add_child(main)
-	root.size = Vector2i(1200, 800)
+	_main = main
+	get_tree().root.add_child(main)
+	get_tree().root.size = Vector2i(1200, 800)
 	var manager: ManagerScreen = main.get_node("%Manager") as ManagerScreen
 	_fill_manager(manager)
 	var updates: UpdatesPanel = main.get("_updates")
@@ -33,13 +35,15 @@ func _capture() -> void:
 	var listing: String = JSON.stringify([{"tag_name": "v0.3.8", "published_at": "2026-11-27T10:00:00Z"}])
 	DirAccess.make_dir_recursive_absolute(client.store.root)
 	var file: FileAccess = FileAccess.open(client.store.root.path_join("listing.json"), FileAccess.WRITE)
-	file.store_string(listing)
-	file.close()
+	if file != null:
+		file.store_string(listing)
+		file.close()
 	client.settings.record_check(int(Time.get_unix_time_from_system()) - 3600, "")
 	header.show_hello({"game_release": "0.3.8", "service_version": "0.3.8", "engine_build": "0.3.8+956f27101690+gcsync2",
 		"protocol": {"major": 1, "minor": 14}})
 	header.set_connection("ready", "")
 	await _frames()
+	print("CAPTURE-READY")
 	client.manifest = {"version": "0.1.38"}
 	await _shot(updates, "strip-1-available")
 	updates.phase = "downloading"
@@ -56,6 +60,8 @@ func _capture() -> void:
 	client.settings.set_enabled(true)
 	client.manifest = {"version": "0.1.38"}
 	updates._refresh()
+	_hide_dialogs()
+	updates.show_message("")
 	header.open_about()
 	await _frames()
 	await _save("about")
@@ -63,7 +69,7 @@ func _capture() -> void:
 	# The pictures are synthetic: leave no settings or release listing behind in the user-data folder.
 	DirAccess.remove_absolute(UpdateSettings.SETTINGS_PATH)
 	DirAccess.remove_absolute(client.store.root.path_join("listing.json"))
-	quit(0)
+	get_tree().quit(0)
 
 
 func _fill_manager(manager: ManagerScreen) -> void:
@@ -89,33 +95,40 @@ func _fill_manager(manager: ManagerScreen) -> void:
 	manager.render()
 
 
+## Other dialogs of the synthetic screen (the Steam names note) would sit on top of the pictures.
+func _hide_dialogs() -> void:
+	for node: Node in _main.find_children("*", "Window", true, false):
+		(node as Window).hide()
+
+
 func _frames() -> void:
 	for frame: int in 6:
-		await process_frame
+		await get_tree().process_frame
 
 
 func _shot(updates: UpdatesPanel, name: String) -> void:
+	_hide_dialogs()
+	updates.show_message("")
 	updates._refresh()
 	await _frames()
 	await _save(name)
 
 
 func _save(name: String) -> void:
-	await RenderingServer.frame_post_draw
-	var error: Error = root.get_texture().get_image().save_png(_out.path_join(name + ".png"))
+	# The launcher sleeps between frames when idle, so draw on demand instead of waiting for the next frame.
+	RenderingServer.force_draw()
+	var error: Error = get_tree().root.get_texture().get_image().save_png(_out.path_join(name + ".png"))
 	print("CAPTURE-PNG ", name, " ", error)
 
 
 ## Every new button, four times: normal, hover, pressed, disabled. The hover and pressed copies show the style the
 ## button really uses for those states (read from the button's own theme), because a still picture cannot hold a mouse.
 func _sheet(main: Control) -> void:
-	for child: Node in main.get_children():
-		if child is Window:
-			(child as Window).hide()
+	_hide_dialogs()
 	var sheet: Control = ColorRect.new()
 	(sheet as ColorRect).color = Color("2e2e2e")
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(sheet)
+	get_tree().root.add_child(sheet)
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 5
 	grid.position = Vector2(24, 24)
