@@ -232,3 +232,36 @@ func test_restart_arguments_move_into_the_new_version() -> void:
 	check_equal(result.count("--path"), 1, "only one --path")
 	var helper: PackedStringArray = UpdateApply.helper_arguments("/data", 42, "/g/godot", ["--path", "n"], ["--path", "o"])
 	check(helper.has("--wait-pid") and helper.has("42") and helper.has("--old-exe"), "helper arguments name the wait pid and the fallback")
+
+
+func test_prune_never_follows_a_link_out_of_a_version_folder() -> void:
+	var store: UpdateStore = _store_with("store-link", ["0.2.0", "0.3.1", "0.3.2"])
+	var outside: String = UpdateFixture.temp_dir("store-link-outside")
+	var keep_file: FileAccess = FileAccess.open(outside.path_join("mods.txt"), FileAccess.WRITE)
+	keep_file.store_string("player data")
+	keep_file.close()
+	DirAccess.make_dir_recursive_absolute(outside.path_join("sub"))
+	var link: String = store.version_dir("0.2.0").path_join("mods-link")
+	if not LinkMaker.make(link, outside):
+		print("SKIP test_prune_never_follows_a_link_out_of_a_version_folder: this platform cannot make a directory link")
+		return
+	check(UpdateStore.is_link(link), "the test link is recognised as a link")
+	store.activate("0.3.1", "b1")
+	store.activate("0.3.2", "b2")
+	store.confirm("0.3.2")
+	check(store.cleanup().has("0.2.0"), "the old version folder is pruned")
+	check(not DirAccess.dir_exists_absolute(store.version_dir("0.2.0")), "the version folder and the link are gone")
+	check(DirAccess.dir_exists_absolute(outside.path_join("sub")), "the folder the link pointed at still exists")
+	check_equal(FileAccess.get_file_as_string(outside.path_join("mods.txt")), "player data", "its files are untouched")
+
+
+func test_remove_version_tree_refuses_paths_outside_versions() -> void:
+	var store: UpdateStore = _store_with("store-outside", ["0.3.1"])
+	var other: String = store.root.path_join("elsewhere")
+	DirAccess.make_dir_recursive_absolute(other)
+	check(not store.remove_version_tree(other), "a sibling of versions/ is refused")
+	check(not store.remove_version_tree(store.versions_dir().path_join("..").path_join("elsewhere")), "a .. path is refused")
+	check(not store.remove_version_tree(store.versions_dir()), "versions/ itself is refused")
+	check(not store.remove_version_tree(store.version_dir("0.3.1").path_join("deeper")), "a nested path is refused")
+	check(DirAccess.dir_exists_absolute(other) and store.is_verified("0.3.1"), "nothing was removed")
+	check(store.remove_version_tree(store.version_dir("0.3.1")), "a direct child of versions/ is removed")
