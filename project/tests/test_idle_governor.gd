@@ -131,3 +131,15 @@ func test_main_scene_feeds_the_governor_at_the_three_call_sites() -> void:
 	check_contains(source, "_idle.update(window.has_focus(), minimized, _game_active(), _client.pending_count() > 0)", "mode update inputs")
 	var update_calls: int = source.count("_update_idle()") - 1 # the definition itself
 	check(update_calls >= 2, "mode is re-chosen in _ready and in the 1 s block (found %d calls)" % update_calls)
+
+
+func test_loop_wait_keeps_loops_one_sleep_apart_whatever_wakes_the_engine() -> void:
+	var governor: IdleGovernor = IdleGovernor.new()
+	governor.update(false, false, false, false)
+	check_equal(governor.wait_usec(1000), 0, "no wait before the first loop")
+	governor.loop_done(1000)
+	check_equal(governor.wait_usec(1030), IdleGovernor.UNATTENDED_SLEEP_USEC - 30, "a loop 30 us later waits out the rest")
+	check_equal(governor.wait_usec(1000 + IdleGovernor.UNATTENDED_SLEEP_USEC), 0, "a loop one sleep later waits for nothing")
+	check_equal(governor.wait_usec(1000 + 3 * IdleGovernor.UNATTENDED_SLEEP_USEC), 0, "a late loop does not wait")
+	governor.update(true, false, false, true)
+	check_equal(governor.wait_usec(1030), IdleGovernor.ATTENDED_SLEEP_USEC - 30, "an open request keeps the short sleep")
