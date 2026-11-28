@@ -9,6 +9,8 @@ extends RefCounted
 ## deleted by a switch. Every read validates the pointer, so a torn or hostile file selects nothing.
 
 const VERIFIED: String = ".verified"
+## Above this total the log says so; the two kept versions are never removed to get under it.
+const DISK_CAP_BYTES: int = 6 * 1024 * 1024 * 1024
 
 var root: String
 
@@ -135,21 +137,58 @@ func write_state(state: Dictionary) -> bool:
 	return UpdateJsonFile.write(root.path_join("state.json"), state)
 
 
-## Removes verified or leftover version folders other than current and previous (and `keep`). Returns the names.
-## Only folders directly under versions/ with a safe name are touched.
+## Prunes old version folders: only current, previous (N-1), `keep` and verified folders newer than current
+## (a downloaded update waiting to be installed) stay. Returns the removed names.
+## Never deletes anything while an update is unconfirmed (the last good version must survive a failed start),
+## and only folders the updater owns: verified version folders and "<valid version>.new" extraction leftovers.
+## Other folders under versions/ are not ours and stay untouched. A disk cap only logs: current + N-1 stay.
 func cleanup(keep: PackedStringArray = PackedStringArray()) -> PackedStringArray:
+	var removed: PackedStringArray = PackedStringArray()
+	if not pending_confirm().is_empty():
+		return removed
 	var keepers: PackedStringArray = keep.duplicate()
+	var current_version: String = ""
 	for file_name: String in ["current.json", "previous.json"]:
 		var pointer: Dictionary = read_pointer(file_name)
 		if not pointer.is_empty():
 			keepers.append(str(pointer["version"]))
-	var removed: PackedStringArray = PackedStringArray()
+			if file_name == "current.json":
+				current_version = str(pointer["version"])
+	if current_version.is_empty():
+		return removed
 	for name: String in DirAccess.get_directories_at(versions_dir()):
-		if keepers.has(name) or not UpdateRules.is_safe_name(name):
+		if keepers.has(name) or not _owned(name):
 			continue
+		if is_verified(name) and UpdateVersion.compare(name, current_version) > 0:
+			continue
+		var bytes: int = tree_size(version_dir(name))
 		if remove_tree(version_dir(name)):
 			removed.append(name)
+			print("eawr-updater: removed old version %s (%d bytes)" % [name, bytes])
+	var total: int = tree_size(versions_dir())
+	if total > DISK_CAP_BYTES:
+		print("eawr-updater: versions folder is %d bytes, over the %d byte cap; current + previous are kept" % [total, DISK_CAP_BYTES])
 	return removed
+
+
+## A folder the updater made: a verified version folder, or the leftover of an interrupted extraction.
+func _owned(name: String) -> bool:
+	if not UpdateRules.is_safe_name(name):
+		return false
+	if is_verified(name):
+		return true
+	return name.ends_with(".new") and UpdateVersion.is_valid(name.trim_suffix(".new"))
+
+
+static func tree_size(path: String) -> int:
+	var total: int = 0
+	for sub: String in DirAccess.get_directories_at(path):
+		total += tree_size(path.path_join(sub))
+	for file_name: String in DirAccess.get_files_at(path):
+		var file: FileAccess = FileAccess.open(path.path_join(file_name), FileAccess.READ)
+		if file != null:
+			total += file.get_length()
+	return total
 
 
 static func remove_tree(path: String) -> bool:

@@ -130,11 +130,83 @@ func test_cleanup_keeps_current_and_previous_only() -> void:
 	store.activate("0.3.2", "b2")
 	DirAccess.make_dir_recursive_absolute(store.version_dir("0.2.9"))
 	store.mark_verified("0.2.9", "m")
+	store.confirm("0.3.2")
 	var removed: PackedStringArray = store.cleanup(PackedStringArray(["0.2.9"]))
 	check(removed.has("0.3.0") and removed.has("0.3.3.new"), "old and half-extracted folders removed")
 	check(store.is_verified("0.2.9"), "an explicitly kept (running) version stays")
 	check(store.is_verified("0.3.1") and store.is_verified("0.3.2"), "current and N-1 kept")
 	check(FileAccess.file_exists(store.root.path_join("current.json")), "pointers untouched")
+
+
+func _exists(store: UpdateStore, name: String) -> bool:
+	return DirAccess.dir_exists_absolute(store.version_dir(name))
+
+
+func test_three_versions_keep_two() -> void:
+	var store: UpdateStore = _store_with("store-r1", ["0.3.1", "0.3.2", "0.3.3"])
+	store.activate("0.3.1", "b1")
+	store.activate("0.3.2", "b2")
+	store.activate("0.3.3", "b3")
+	store.confirm("0.3.3")
+	var removed: PackedStringArray = store.cleanup(PackedStringArray(["0.3.3"]))
+	check_equal(removed, PackedStringArray(["0.3.1"]), "only the oldest goes")
+	check(_exists(store, "0.3.2") and _exists(store, "0.3.3"), "current + N-1 kept")
+	check(not _exists(store, "0.3.1"), "older than N-1 removed")
+
+
+func test_unconfirmed_update_keeps_everything() -> void:
+	var store: UpdateStore = _store_with("store-r2", ["0.3.1", "0.3.2", "0.3.3"])
+	store.activate("0.3.1", "b1")
+	store.activate("0.3.2", "b2")
+	store.activate("0.3.3", "b3")
+	check_equal(store.pending_confirm(), "0.3.3", "the new version is unconfirmed")
+	check_equal(store.cleanup(PackedStringArray(["0.3.3"])).size(), 0, "nothing removed while unconfirmed")
+	check(_exists(store, "0.3.1") and _exists(store, "0.3.2") and _exists(store, "0.3.3"), "all three folders stay")
+	var no_pointer: UpdateStore = _store_with("store-r2b", ["0.3.1", "0.3.2"])
+	check_equal(no_pointer.cleanup().size(), 0, "no valid current pointer, nothing removed")
+
+
+func test_unknown_folders_and_waiting_update_untouched() -> void:
+	var store: UpdateStore = _store_with("store-r3", ["0.3.0", "0.3.1", "0.3.2", "0.3.4"])
+	DirAccess.make_dir_recursive_absolute(store.versions_dir().path_join("my-notes"))
+	DirAccess.make_dir_recursive_absolute(store.versions_dir().path_join("0.3.0.bak"))
+	DirAccess.make_dir_recursive_absolute(store.versions_dir().path_join("0.3.5.new"))
+	store.activate("0.3.1", "b1")
+	store.activate("0.3.2", "b2")
+	store.confirm("0.3.2")
+	var removed: PackedStringArray = store.cleanup()
+	check(removed.has("0.3.0") and removed.has("0.3.5.new"), "old version and extraction leftover removed")
+	check(_exists(store, "my-notes") and _exists(store, "0.3.0.bak"), "unknown folders untouched")
+	check(_exists(store, "0.3.4"), "a verified update newer than current (waiting to install) stays")
+	check(_exists(store, "0.3.1") and _exists(store, "0.3.2"), "current + N-1 stay")
+
+
+func test_first_run_prune_of_old_folders() -> void:
+	var store: UpdateStore = _store_with("store-r4", ["0.2.0", "0.2.1", "0.3.1", "0.3.2"])
+	store.activate("0.3.1", "b1")
+	store.activate("0.3.2", "b2")
+	store.confirm("0.3.2")
+	check_equal(store.cleanup().size(), 2, "the two leftovers of earlier updates go on the first run")
+	check_equal(store.cleanup().size(), 0, "a second run has nothing to do")
+	check(_exists(store, "0.3.1") and _exists(store, "0.3.2"), "current + N-1 stay")
+
+
+func test_crash_recovery_with_only_n_minus_1() -> void:
+	var store: UpdateStore = _store_with("store-r5", ["0.3.1", "0.3.2", "0.3.3"])
+	store.activate("0.3.1", "b1")
+	store.activate("0.3.2", "b2")
+	store.confirm("0.3.2")
+	store.cleanup()
+	store.activate("0.3.3", "b3")
+	# The new version does not start: the helper puts previous.json back as current.json.
+	var previous: String = FileAccess.get_file_as_string(store.root.path_join("previous.json"))
+	var file: FileAccess = FileAccess.open(store.root.path_join("current.json"), FileAccess.WRITE)
+	file.store_string(previous)
+	file.close()
+	check_equal(store.resolve()["version"], "0.3.2", "the last good version starts again")
+	check(store.is_verified("0.3.2"), "its folder is intact")
+	store.confirm("0.3.2")
+	check_equal(store.cleanup(PackedStringArray(["0.3.2"])).size(), 0, "after recovery nothing else is lost")
 
 
 func test_running_version_and_handoff_count() -> void:
