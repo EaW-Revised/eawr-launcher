@@ -1,0 +1,153 @@
+extends SceneTree
+## Offline, synthetic pictures of the header, the four update strip states and the About panel at 1200x800, plus a
+## sheet that shows every new button in its normal, hover, pressed and disabled look.
+##   godot --path project --resolution 1200x800 res://tests/capture_header.gd -- --out=<folder>
+## Needs a real renderer (not --headless). Writes <folder>/strip-*.png, about.png and button-states.png.
+
+var _out: String = ""
+
+
+func _initialize() -> void:
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--out="):
+			_out = argument.trim_prefix("--out=")
+	_capture.call_deferred()
+
+
+func _capture() -> void:
+	if _out.is_empty() or DisplayServer.get_name() == "headless":
+		print("CAPTURE-NEEDS --out=<folder> and a renderer")
+		quit(2)
+		return
+	DirAccess.make_dir_recursive_absolute(_out)
+	var main: Control = (load("res://main.tscn") as PackedScene).instantiate() as Control
+	root.add_child(main)
+	root.size = Vector2i(1200, 800)
+	var manager: ManagerScreen = main.get_node("%Manager") as ManagerScreen
+	_fill_manager(manager)
+	var updates: UpdatesPanel = main.get("_updates")
+	var header: HeaderController = main.get("_header")
+	var client: UpdateClient = updates.client
+	client.installed_version = "0.3.8"
+	client.settings.set_enabled(true)
+	var listing: String = JSON.stringify([{"tag_name": "v0.3.8", "published_at": "2026-11-27T10:00:00Z"}])
+	DirAccess.make_dir_recursive_absolute(client.store.root)
+	var file: FileAccess = FileAccess.open(client.store.root.path_join("listing.json"), FileAccess.WRITE)
+	file.store_string(listing)
+	file.close()
+	client.settings.record_check(int(Time.get_unix_time_from_system()) - 3600, "")
+	header.show_hello({"game_release": "0.3.8", "service_version": "0.3.8", "engine_build": "0.3.8+956f27101690+gcsync2",
+		"protocol": {"major": 1, "minor": 14}})
+	header.set_connection("ready", "")
+	await _frames()
+	client.manifest = {"version": "0.1.38"}
+	await _shot(updates, "strip-1-available")
+	updates.phase = "downloading"
+	updates.progress = 0.42
+	await _shot(updates, "strip-2-downloading")
+	updates.phase = "idle"
+	updates.progress = -1.0
+	updates.failure = "Update failed: Could not reach the update server: connection timed out"
+	await _shot(updates, "strip-3-failed")
+	updates.failure = ""
+	client.manifest = {}
+	client.settings.set_enabled(false)
+	await _shot(updates, "strip-4-checks-off")
+	client.settings.set_enabled(true)
+	client.manifest = {"version": "0.1.38"}
+	updates._refresh()
+	header.open_about()
+	await _frames()
+	await _save("about")
+	await _sheet(main)
+	# The pictures are synthetic: leave no settings or release listing behind in the user-data folder.
+	DirAccess.remove_absolute(UpdateSettings.SETTINGS_PATH)
+	DirAccess.remove_absolute(client.store.root.path_join("listing.json"))
+	quit(0)
+
+
+func _fill_manager(manager: ManagerScreen) -> void:
+	var model: ManagerModel = manager.model
+	model.client.state = ModsServiceClient.State.READY
+	model.game = {"root": "<synthetic>/game", "kind": "synthetic"}
+	model.game_checked = true
+	model.discovery_complete = true
+	model.loaded = true
+	model.selected_status = "ok"
+	model.selected_launchable = true
+	var layers: Array[Dictionary] = []
+	for index: int in 3:
+		var key: String = "mods:Demo%s" % index
+		var name: String = ["Empire at War: Remake 4.0", "Remake 4.0 FFT patch", "Thrawns Revenge 3.1"][index]
+		model.records.append({"key": key, "name": name, "root": "<synthetic>/Demo%s" % index, "kind": "mods-folder",
+			"state": "installed", "version": "1.0", "why": "player", "parents": [], "modinfo": {"name": name}})
+		layers.append({"key": key, "root": "<synthetic>/Demo%s" % index})
+	model.layer_rows = model.records.duplicate(true)
+	model.selected = {"id": "synthetic", "name": "Remake 4.0 + FFT - Patched", "layers": layers, "order_source": "player",
+		"separators": [], "launch": {"mode": "front-end", "render_thread": "safe", "frame_rate_limit": null}}
+	model.profiles = [{"id": "synthetic", "name": "Remake 4.0 + FFT - Patched", "status": "ok"}]
+	manager.render()
+
+
+func _frames() -> void:
+	for frame: int in 6:
+		await process_frame
+
+
+func _shot(updates: UpdatesPanel, name: String) -> void:
+	updates._refresh()
+	await _frames()
+	await _save(name)
+
+
+func _save(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var error: Error = root.get_texture().get_image().save_png(_out.path_join(name + ".png"))
+	print("CAPTURE-PNG ", name, " ", error)
+
+
+## Every new button, four times: normal, hover, pressed, disabled. The hover and pressed copies show the style the
+## button really uses for those states (read from the button's own theme), because a still picture cannot hold a mouse.
+func _sheet(main: Control) -> void:
+	for child: Node in main.get_children():
+		if child is Window:
+			(child as Window).hide()
+	var sheet: Control = ColorRect.new()
+	(sheet as ColorRect).color = Color("2e2e2e")
+	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(sheet)
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 5
+	grid.position = Vector2(24, 24)
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 14)
+	sheet.add_child(grid)
+	for heading: String in ["Button", "Normal", "Hover", "Pressed", "Disabled"]:
+		var label: Label = Label.new()
+		label.text = heading
+		grid.add_child(label)
+	var rows: Array[Array] = [["Update now", true, true], ["What is new", false, true], ["Check now", false, true],
+		["Retry", true, true], ["Cancel", false, true], ["About", false, false]]
+	for row: Array in rows:
+		var strip_button: bool = row[2]
+		var primary: bool = row[1]
+		var caption: Label = Label.new()
+		caption.text = str(row[0])
+		grid.add_child(caption)
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			var bar: PanelContainer = PanelContainer.new()
+			bar.add_theme_stylebox_override("panel", StripStyle.background(UpdateStripModel.KIND_AVAILABLE if strip_button else ""))
+			var button: Button = Button.new()
+			button.text = str(row[0])
+			if strip_button:
+				StripStyle.style_button(button, primary)
+			button.disabled = state == "disabled"
+			bar.add_child(button)
+			grid.add_child(bar)
+			if state == "hover" or state == "pressed":
+				var look: StyleBox = button.get_theme_stylebox(state)
+				button.add_theme_stylebox_override("normal", look)
+				for colour: String in ["font_color"]:
+					button.add_theme_color_override(colour, button.get_theme_color("font_" + state + "_color"))
+	await _frames()
+	await _save("button-states")

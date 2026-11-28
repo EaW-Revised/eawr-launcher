@@ -242,8 +242,7 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 func _show_hello(result: Dictionary) -> void:
 	_updates.set_installed(str(result.get("game_release", "")), _player_root())
 	_header.show_hello(result)
-	var details: String = AboutText.details(result)
-	_show("ready", "Connected to the EAWR mods service", details)
+	_show("ready", "Connected to the EAWR mods service", AboutText.details(result))
 	if _replaying and not _replay_has_manager:
 		return
 	if _client.has_capability("game.find"):
