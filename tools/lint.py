@@ -34,7 +34,8 @@ PY_MAX_LINES = 600
 
 # Process boundaries: service pipes and the game's direct-launch fallback.
 PROCESS_ALLOWED = {"project/src/service/pipe_transport.gd", "project/src/manager/game_launcher.gd",
-                   "project/src/updater/update_apply.gd", "project/src/updater/apply_update_helper.gd"}
+                   "project/src/updater/update_apply.gd", "project/src/updater/apply_update_helper.gd",
+                   "project/tests/link_maker.gd"}
 PROCESS_PATTERN = re.compile(r"\bOS\s*\.\s*(execute\w*|create_process|create_instance|kill)\b")
 
 # Network access is reserved for the Workshop (W2) code and the updater transport.
