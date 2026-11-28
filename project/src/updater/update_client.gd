@@ -24,6 +24,9 @@ var running_folder: String = ""
 ## Tests point the private listing at the local fake server; otherwise it is built from the saved repository.
 var private_listing_override: String = ""
 
+## Check now with automatic checks off lets this session check, download and install on request.
+var manual_while_off: bool = false
+
 var _manifest_sha256: String = ""
 ## The folder the player already said yes to (a kit older than the installed version, a public build over a kit).
 var _confirmed: String = ""
@@ -42,9 +45,13 @@ func _ready() -> void:
 		add_child(download)
 
 
+func _allowed() -> bool:
+	return settings.enabled() or manual_while_off
+
+
 ## Looks for a newer release of the chosen channel. `manual` skips the 12 hour spacing of automatic checks.
 func check(manual: bool, now: int = 0) -> Dictionary:
-	if not settings.enabled():
+	if not _allowed():
 		return _fail("Updates are off.")
 	var stamp: int = now if now > 0 else int(Time.get_unix_time_from_system())
 	if _checking:
@@ -66,7 +73,7 @@ func check(manual: bool, now: int = 0) -> Dictionary:
 	download.deadline_msec = previous_deadline
 	_quiet_check = false
 	_checking = false
-	if not settings.enabled():
+	if not _allowed():
 		candidate = {}
 		manifest = {}
 		return {"ok": true, "error": "", "update": false, "skipped": true}
@@ -94,7 +101,7 @@ func _check_listing(stamp: int) -> Dictionary:
 	if not settings.etag().is_empty() and FileAccess.file_exists(_listing_cache()):
 		headers.append("If-None-Match: " + settings.etag())
 	var answer: Dictionary = await download.get_bytes(listing_url, headers, UpdateFeed.MAX_BYTES)
-	if not settings.enabled():
+	if not _allowed():
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	var text: String = ""
 	if UpdateData.integer(answer["status"]) == 304:
@@ -122,7 +129,7 @@ func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 	var private: bool = UpdateData.flag(release.get("private"))
 	var answer: Dictionary = await download.get_bytes(str(release["manifest_url"]), _asset_headers(private),
 		UpdateManifest.MAX_BYTES, _token_for(private))
-	if not settings.enabled():
+	if not _allowed():
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	if not answer["ok"]:
 		_record_backoff(answer, stamp)
@@ -147,7 +154,7 @@ func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 ## Downloads the archive (resuming a partial file), verifies it and every file in it, and leaves a verified
 ## folder in versions/. Does not switch. Free space is checked before anything is written.
 func fetch_and_stage(confirmed: bool = false) -> Dictionary:
-	if manifest.is_empty() or not settings.enabled():
+	if manifest.is_empty() or not _allowed():
 		return _fail("There is no update to download.")
 	var reason: String = confirm_reason()
 	if not reason.is_empty() and not confirmed:
@@ -166,7 +173,7 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 	var part: String = store.staging_dir().path_join(str(archive["name"]) + ".part")
 	var url: String = str(UpdateData.dict(candidate["assets"])[str(archive["name"])])
 	var got: Dictionary = await _download_with_retries(url, part, UpdateData.integer(archive["size"]), str(archive["sha256"]))
-	if not settings.enabled():
+	if not _allowed():
 		return _fail("Updates are off.")
 	if not got["ok"]:
 		return got
@@ -266,7 +273,7 @@ func _check_private(stamp: int) -> Dictionary:
 	var url: String = private_listing_override if not private_listing_override.is_empty() \
 		else "https://api.github.com/repos/%s/releases?per_page=30" % settings.private_repo()
 	var answer: Dictionary = await download.get_bytes(url, headers, UpdateFeed.MAX_BYTES, settings.private_token())
-	if not settings.enabled():
+	if not _allowed():
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	if not answer["ok"]:
 		_record_backoff(answer, stamp)
@@ -298,7 +305,7 @@ func _token_for(private: bool) -> String:
 func _download_with_retries(url: String, part: String, size: int, sha256: String) -> Dictionary:
 	var last: Dictionary = {}
 	for attempt: int in retry_delays.size() + 1:
-		if not settings.enabled():
+		if not _allowed():
 			return _fail("Updates are off.")
 		_say("Downloading...")
 		var private: bool = UpdateData.flag(candidate.get("private"))

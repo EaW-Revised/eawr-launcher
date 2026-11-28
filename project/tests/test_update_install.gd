@@ -74,7 +74,7 @@ func _store_with(name: String, versions: PackedStringArray) -> UpdateStore:
 	return store
 
 
-func test_activate_rollback_and_confirm() -> void:
+func test_activate_and_confirm() -> void:
 	var store: UpdateStore = _store_with("store-a", ["0.3.1", "0.3.2"])
 	var fallback: String = UpdateData.text(store.resolve().get("version"))
 	check(fallback == "0.3.2", "with no pointer the newest verified folder is used")
@@ -85,11 +85,8 @@ func test_activate_rollback_and_confirm() -> void:
 	check_equal(store.pending_confirm(), "0.3.2", "new version is on probation")
 	store.confirm("0.3.2")
 	check_equal(store.pending_confirm(), "", "confirmed")
-	check(store.rollback(), "rollback")
-	check_equal(store.resolve()["version"], "0.3.1", "rolled back")
-	check_equal(store.read_pointer("previous.json")["version"], "0.3.2", "the failed version becomes N-1")
 	check(not store.activate("9.9.9", "x"), "an unverified version cannot be selected")
-	check_equal(store.resolve()["version"], "0.3.1", "refused activation changes nothing")
+	check_equal(store.resolve()["version"], "0.3.2", "refused activation changes nothing")
 
 
 func test_torn_or_hostile_pointer_selects_nothing() -> void:

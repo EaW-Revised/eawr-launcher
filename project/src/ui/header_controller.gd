@@ -1,0 +1,63 @@
+class_name HeaderController
+extends Node
+## The main window's header: "Game <version>", the launcher version and release date line, the About button with
+## its badge, the always-visible update strip, and the About panel.
+
+var _updates: UpdatesPanel = null
+var _about: AboutPanel = null
+var _title: Label = null
+var _subtitle: Label = null
+var _button: AboutButton = null
+var _problem: Control = null
+var _status: Label = null
+var _hello: Dictionary = {}
+var _state_text: String = ""
+
+
+## Builds the strip (right under the header) and the About panel around `updates`. The nodes come from the main
+## scene (`root`), by their unique names.
+func setup(updates: UpdatesPanel, root: Control) -> void:
+	_updates = updates
+	_title = root.get_node("%TitleLabel") as Label
+	_subtitle = root.get_node("%SubtitleLabel") as Label
+	_button = root.get_node("%AboutButton") as AboutButton
+	_problem = root.get_node("%Problem") as Control
+	_status = root.get_node("%StatusLabel") as Label
+	var column: Control = root.get_node("Margin/Column") as Control
+	_title.text = AboutText.TITLE
+	_subtitle.text = AboutText.subtitle("")
+	_about = AboutPanel.new()
+	add_child(_about)
+	_about.bind(updates)
+	var strip: UpdateStrip = UpdateStrip.new()
+	strip.bind(updates)
+	strip.notes_requested.connect(open_about)
+	column.add_child(strip)
+	column.move_child(strip, 1)
+	_button.pressed.connect(open_about)
+	updates.state_changed.connect(refresh)
+	refresh()
+
+
+func show_hello(hello: Dictionary) -> void:
+	_hello = hello
+	_title.text = AboutText.game_title(hello)
+	refresh()
+
+
+## How the service connection stands. A healthy one is only in About; anything else gets a red line under the header.
+func set_connection(state_word: String, title: String) -> void:
+	_state_text = "connected to the EAWR mods service" if state_word == "ready" else title
+	_problem.visible = state_word != "ready" and state_word != "connecting"
+	_status.add_theme_color_override("font_color", Color.WHITE if state_word == "ready" else Color("e5534b"))
+
+
+func open_about() -> void:
+	_about.show_info(_hello, _state_text, UpdateStripSnapshot.release_date(_updates))
+	_about.popup_centered_clamped(Vector2i(640, 560), 0.9)
+
+
+## The second line and the badge follow what the updates panel knows.
+func refresh() -> void:
+	_subtitle.text = AboutText.subtitle(UpdateStripSnapshot.release_date(_updates))
+	_button.badge = UpdateStripSnapshot.update_known(_updates)

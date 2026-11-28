@@ -1,0 +1,26 @@
+class_name UpdatePanelHelpers
+extends RefCounted
+## Small helpers of the updates panel, kept apart so the panel stays under the file length cap.
+
+
+## The private channel's kit list: one entry per kit the last check listed, the shown candidate selected.
+static func fill_kits(picker: OptionButton, client: UpdateClient, private: bool, busy: bool) -> void:
+	picker.clear()
+	picker.visible = private and client.kits.size() > 1
+	var selected: int = 0
+	for index: int in client.kits.size():
+		var kit: Dictionary = client.kits[index]
+		picker.add_item("Private test kit %s%s" % [kit["version"], " (older than yours)" if UpdateData.flag(kit.get("older")) else ""])
+		if str(kit["tag"]) == str(client.candidate.get("tag", "")):
+			selected = index
+	if picker.item_count > 0:
+		picker.selected = selected
+	picker.disabled = busy
+
+
+static func disconnect_all(target: Signal) -> void:
+	for connection: Dictionary in target.get_connections():
+		var handler: Variant = connection["callable"]
+		if handler is Callable:
+			var callable: Callable = handler
+			target.disconnect(callable)

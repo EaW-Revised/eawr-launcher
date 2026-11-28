@@ -28,6 +28,22 @@ static func details(hello: Dictionary) -> String:
 	return " | ".join(parts)
 
 
+## The header's top line: "Game 0.3.8", or the product name until the service has said which game it is.
+static func game_title(hello: Dictionary) -> String:
+	var release: String = _text(hello.get("game_release"))
+	return TITLE if release == UNKNOWN else "Game " + release
+
+
+## The header's second line: the launcher version and, when known, the release date of the game build.
+static func subtitle(release_date: String) -> String:
+	var text: String = "Launcher " + ServiceProtocol.client_version()
+	return text + " - game build released " + release_date if not release_date.is_empty() else text
+
+
+static func field(source: Dictionary, key: String) -> String:
+	return _text(source.get(key))
+
+
 static func _text(value: Variant) -> String:
 	var text: String = str(value) if value != null else ""
 	return text if not text.is_empty() else UNKNOWN

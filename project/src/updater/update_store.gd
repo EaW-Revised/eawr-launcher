@@ -96,25 +96,6 @@ func activate(version: String, build_id: String) -> bool:
 	return write_state(state)
 
 
-## Swaps current and previous. False when there is no previous version.
-func rollback() -> bool:
-	var current: Dictionary = read_pointer("current.json")
-	var previous: Dictionary = read_pointer("previous.json")
-	if previous.is_empty():
-		return false
-	var state: Dictionary = read_state()
-	state["journal"] = {"op": "rollback", "from": str(current.get("version", "")), "to": str(previous["version"])}
-	if not write_state(state):
-		return false
-	if not UpdateJsonFile.write(root.path_join("current.json"), previous):
-		return false
-	if not current.is_empty() and not UpdateJsonFile.write(root.path_join("previous.json"), current):
-		return false
-	state["journal"] = {}
-	state["pending_confirm"] = ""
-	return write_state(state)
-
-
 ## The new version reached its main screen: it is no longer on probation.
 func confirm(version: String) -> void:
 	var state: Dictionary = read_state()

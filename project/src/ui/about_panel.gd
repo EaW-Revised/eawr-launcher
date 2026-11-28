@@ -1,0 +1,90 @@
+class_name AboutPanel
+extends AcceptDialog
+## About EAWR Mods: the versions and the connection, then everything about updates that used to sit in the
+## header (the repeated strip, the switch, the channel, Check now, kits and the way back). The panel keeps one
+## button of its own: Copy details.
+
+const CAPTION_SIZE: int = 12
+
+var details_text: String = ""
+var _values: Dictionary = {}
+var _grid: GridContainer = GridContainer.new()
+var _strip: UpdateStrip = UpdateStrip.new()
+
+
+func bind(updates: UpdatesPanel) -> void:
+	title = "About EAWR Mods"
+	ok_button_text = "Close"
+	min_size = Vector2i(640, 520)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(scroll)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 10)
+	scroll.add_child(column)
+	var heading: Label = Label.new()
+	heading.text = "About EAWR Mods"
+	heading.add_theme_font_size_override("font_size", 20)
+	column.add_child(heading)
+	_grid.columns = 2
+	_grid.add_theme_constant_override("h_separation", 24)
+	column.add_child(_grid)
+	for row: String in ["Game", "Launcher", "Game build", "Service", "Protocol"]:
+		var caption: Label = Label.new()
+		caption.text = row
+		caption.modulate = Color(1, 1, 1, 0.7)
+		_grid.add_child(caption)
+		var value: Label = Label.new()
+		value.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		value.name = row.replace(" ", "") + "Value"
+		_grid.add_child(value)
+		_values[row] = value
+	column.add_child(_caption("UPDATES"))
+	_strip.bind(updates)
+	column.add_child(_strip)
+	column.add_child(updates)
+	add_button("Copy details", false, "copy")
+	custom_action.connect(_on_action)
+
+
+## Fills the rows from the service hello. `state_text` says how the service connection stands.
+func show_info(hello: Dictionary, state_text: String, release_date: String) -> void:
+	var release: String = UpdateData.text(hello.get("game_release", ""))
+	var date_part: String = " (released %s)" % release_date if not release_date.is_empty() else ""
+	_put("Game", (release + date_part) if not release.is_empty() else AboutText.UNKNOWN)
+	_put("Launcher", ServiceProtocol.client_version())
+	_put("Game build", AboutText.field(hello, "engine_build"))
+	_put("Service", "%s - %s" % [AboutText.field(hello, "service_version"), state_text])
+	var protocol: Dictionary = UpdateData.dict(hello.get("protocol", {}))
+	_put("Protocol", "%s.%s" % [AboutText.field(protocol, "major"), AboutText.field(protocol, "minor")])
+	details_text = AboutText.details(hello)
+
+
+func value_of(row: String) -> String:
+	var label: Label = _values[row]
+	return label.text
+
+
+func refresh_strip() -> void:
+	_strip.render()
+
+
+func _put(row: String, text: String) -> void:
+	var label: Label = _values[row]
+	label.text = text
+
+
+func _caption(text: String) -> Label:
+	var label: Label = Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", CAPTION_SIZE)
+	label.modulate = Color(1, 1, 1, 0.6)
+	return label
+
+
+func _on_action(action: StringName) -> void:
+	if action == &"copy" and not details_text.is_empty():
+		DisplayServer.clipboard_set(details_text)
