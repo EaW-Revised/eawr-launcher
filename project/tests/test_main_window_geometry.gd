@@ -242,3 +242,16 @@ func test_play_leaves_the_manager_window_alone() -> void:
 	check(not geometry.contains("MODE_MINIMIZED = ") and not geometry.contains("mode = Window.MODE_MINIMIZED"), "geometry never minimizes")
 	check(not geometry.contains("func make_room") and not geometry.contains("func room_plan"), "no Play room API left")
 	check(not FileAccess.file_exists("res://src/ui/play_room.gd"), "PlayRoom is gone")
+
+
+func test_storable_clamps_to_the_work_area_and_skips_full_screen_look_alikes() -> void:
+	# Hardening (#8852): what is stored is always a normal window inside one screen's work area.
+	var ok: Variant = MainWindowGeometry.storable(Rect2i(100, 50, 900, 600), _screens())
+	check_equal(ok, Rect2i(100, 50, 900, 600), "a normal rectangle is stored as is")
+	var hanging: Variant = MainWindowGeometry.storable(Rect2i(1500, 900, 800, 500), _screens())
+	check_equal(hanging, Rect2i(1120, 540, 800, 500), "pulled back inside the work area")
+	check_equal(MainWindowGeometry.storable(Rect2i(0, 0, 1920, 1040), _screens()), null, "a whole work area is not stored")
+	check_equal(MainWindowGeometry.storable(Rect2i(-8, -8, 2560, 1400), _screens()), null, "bigger than the screen is not stored")
+	check_equal(MainWindowGeometry.storable(Rect2i(5000, 5000, 900, 600), _screens()), null, "off every screen is not stored")
+	var two: Array[Rect2i] = [SCREEN, SECOND]
+	check_equal(MainWindowGeometry.storable(Rect2i(2000, 100, 1200, 800), two), Rect2i(2000, 100, 1200, 800), "second screen kept")
