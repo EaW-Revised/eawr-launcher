@@ -230,6 +230,16 @@ Settings in the shared `launcher-settings.json` (`user://`), all under an `updat
 else runs. When enabled: **Check now**, current/candidate version and build id, notes, **Download**, progress with Cancel,
 **Install and restart**, **Go back to version X**. Texts are plain; status uses text, keyboard and controller focus follow layout.
 
+**Where it sits (0.1.38, #8851).** The header shows `Game <version>`, then the launcher version and the game build's release date
+(from the cached release listing; no date is shown when it is not cached), and an **About** button with an orange dot while an update
+is known. Everything above (switch, channel Stable / Preview / Private, Check now, Download, Install, Go back, Private test kits) lives
+in the About panel. Under the header an **update strip** is always on the main window and cannot be dismissed: *Update available: <version>*
+with **Update now** and **What is new** (the channel is named when it is not Stable); a download with progress and **Cancel**; a failure with
+its reason and **Retry**; and, with automatic checks off, the last known result with its date and **Check now**
+(*No update known - last checked 28 Nov 2026*). With the switch off, **Check now** is a manual request for this session: it may check,
+download and install on request, and nothing runs by itself; toggling the switch ends that. Checks on and nothing to report shows no strip.
+Changing the channel checks the new channel at once, so the strip follows it.
+
 ## 11. Delivery
 
 1. This note (PR 1, draft).
