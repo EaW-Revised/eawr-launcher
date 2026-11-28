@@ -8,73 +8,67 @@
       "parents": [
         "2794270450",
         "1770851727"
-      ]
+      ],
+      "source": "owner-profile:4ff7c61e",
+      "evidence": "launcher/modlists/4ff7c61e73f3e692723c3e7f821db23aa6e904ecdf1ad2c67e0498dfe5b75e89.json"
     },
     {
       "id": "2794270450",
       "name": "Empire at War Remake: Clone Wars Holdout Factions Submod",
       "parents": [
         "1770851727"
-      ]
+      ],
+      "source": "owner-profile:4ff7c61e",
+      "evidence": "launcher/modlists/4ff7c61e73f3e692723c3e7f821db23aa6e904ecdf1ad2c67e0498dfe5b75e89.json"
     },
     {
       "id": "1770851727",
       "name": "Empire at War: Remake 4.0 – [OFFICIAL]",
-      "parents": []
-    },
-    {
-      "id": "3643661236",
-      "name": "Thrawn's Revenge 3.5.1: The Art of War (EAWX Submod)",
-      "parents": [
-        "1125571106"
-      ]
+      "parents": [],
+      "source": "owner-profile:4ff7c61e",
+      "evidence": "launcher/modlists/4ff7c61e73f3e692723c3e7f821db23aa6e904ecdf1ad2c67e0498dfe5b75e89.json"
     },
     {
       "id": "1125571106",
       "name": "EaWX: Thrawn's Revenge 3.5.1 (Updated Feb 6th 2026)",
-      "parents": []
-    },
-    {
-      "id": "3080006196",
-      "name": "AOTR: Buildable Republic Era units (For 2.11.9)",
-      "parents": [
-        "1397421866"
-      ]
-    },
-    {
-      "id": "1397421866",
-      "name": "Awakening of the Rebellion 2.11.9: Jump To Hyperspace",
-      "parents": []
+      "parents": [],
+      "source": "owner-profile:8502c895",
+      "evidence": "launcher/modlists/8502c895175d6b751620be663b4640f6d69d7a914fd8adab951842999069bf66.json"
     },
     {
       "id": "3689306867",
       "name": "Empire at War: Remake 5.0 – [OFFICIAL]",
-      "parents": []
+      "parents": [],
+      "source": "owner-profile:41e2d558",
+      "evidence": "launcher/modlists/41e2d5585950e01ac8fcadcad7fac8a00d9c6081bbadba5c54a17a822816971c.json"
     },
     {
       "id": "2191440256",
       "name": "Alliance at War",
-      "parents": []
+      "parents": [],
+      "source": "owner-profile:b105de44",
+      "evidence": "launcher/modlists/b105de4448ba8b75ee8dcadb82611086f738abe2e2aaa350a557635024ccd5fa.json"
     },
     {
       "id": "1145741406",
       "name": "Stargate - Empire at War: Pegasus Chronicles [Open Beta]",
-      "parents": []
-    },
-    {
-      "id": "1126880602",
-      "name": "Stargate - Empire at War: Pegasus Chronicles",
-      "parents": []
+      "parents": [],
+      "source": "owner-profile:97578afb",
+      "evidence": "launcher/modlists/97578afb030b5c8249fba5fe126e9bae2551635ad5b1dc05999749ddbb8ef05d.json"
     },
     {
       "id": "1129810972",
       "name": "Republic at War",
-      "parents": []
+      "parents": [],
+      "source": "owner-profile:4e892e2d",
+      "evidence": "launcher/modlists/4e892e2d8b40ceb4807aee1602d9ac14754221e4f3926da44f93e7b5c18a6a1f.json"
     },
     {
       "id": "1976399102",
       "name": "Empire at War Expanded: Fall of the Republic 1.5 (Updated July 26th)",
-      "parents": []
+      "parents": [],
+      "source": "owner-profile:2bd6aefd",
+      "evidence": "launcher/modlists/2bd6aefdb34d640e6d1ee408b213a54e90f303747696851c020f78989ac65ce2.json"
     }
   ]
 }
