@@ -7,7 +7,7 @@ keeps the choice that is still open (section 9) explicitly open.
 ## 1. Goal and boundaries
 
 The launcher can check for a newer release, show what changes, download it after the player agrees, verify it and switch to
-it, and can go back to the previous version. It is a **consumer** of releases and never publishes anything.
+it, and recovers on its own if the new version does not start. It is a **consumer** of releases and never publishes anything.
 
 - Update source: **GitHub Releases of the public repository** `EaW-Revised/EaW-Revised`, read over HTTPS, no token, no login (the opt-in private test channel of section 13 is the only exception).
 - Releases stay unsigned (owner 2026-10-16); integrity comes from hashes (section 9 is the open question about how far).
@@ -147,8 +147,7 @@ folder, and **switching = replacing one small pointer file**.
 
 **Rollback** = swap the two pointers (`previous` becomes `current`, the failed one becomes `previous`) with the same primitive.
 It is offered after a failed start (the new version did not reach "ready" within 60 s, or crashed on the first run: a
-`pending-confirm` flag in `state.json` that the new launcher clears when its main screen is ready) and as a button
-(**Go back to version X**) as long as N-1 exists. Rollback never lowers the "highest accepted version" watermark, so a rolled-back
+`pending-confirm` flag in `state.json` that the new launcher clears when its main screen is ready) (the manual **Go back** button was removed, owner decision game#8883; the store keeps N-1 for that recovery). Rollback never lowers the "highest accepted version" watermark, so a rolled-back
 version is not offered again automatically (the player can re-select it).
 
 Crash points are the testable set: after download, after extraction, after `.verified`, after writing `current.json.tmp`, after
@@ -228,11 +227,11 @@ Settings in the shared `launcher-settings.json` (`user://`), all under an `updat
 `channel` (`stable`|`preview`, default `stable`), `check_on_start` (default `true` once enabled), `proxy` (default empty),
 `last_check`, `etag`, `retry_until`, `startup_notice_seen`, `highest_version` per channel. With `enabled` false the Updates tab shows one line and a switch; nothing
 else runs. When enabled: **Check now**, current/candidate version and build id, notes, **Download**, progress with Cancel,
-**Install and restart**, **Go back to version X**. Texts are plain; status uses text, keyboard and controller focus follow layout.
+**Install and restart**. There is no manual go-back button (owner, game#8883); N-1 and the helper recovery stay. Texts are plain; status uses text, keyboard and controller focus follow layout.
 
 **Where it sits (0.1.38, #8851).** The header shows `Game <version>`, then the launcher version and the game build's release date
 (from the cached release listing; no date is shown when it is not cached), and an **About** button with an orange dot while an update
-is known. Everything above (switch, channel Stable / Preview / Private, Check now, Download, Install, Go back, Private test kits) lives
+is known. Everything above (switch, channel Stable / Preview / Private, Check now, Download, Install, Private test kits) lives
 in the About panel. Under the header an **update strip** is always on the main window and cannot be dismissed: *Update available: <version>*
 with **Update now** and **What is new** (the channel is named when it is not Stable); a download with progress and **Cancel**; a failure with
 its reason and **Retry**; and, with automatic checks off, the last known result with its date and **Check now**

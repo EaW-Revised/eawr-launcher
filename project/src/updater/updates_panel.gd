@@ -25,7 +25,6 @@ var _notes: Label = Label.new()
 var _check: Button = Button.new()
 var _fetch: Button = Button.new()
 var _install: Button = Button.new()
-var _back: Button = Button.new()
 var _busy: bool = false
 ## "idle", "checking", "downloading" or "installing": what the strip shows while work is running.
 var phase: String = "idle"
@@ -63,7 +62,7 @@ func _ready() -> void:
 	row.add_child(_kit)
 	var actions: HBoxContainer = HBoxContainer.new()
 	for pair: Array in [[_check, "Check now", check_now, row], [_fetch, "Download", _on_fetch, actions],
-			[_install, "Install and restart", _on_install, actions], [_back, "Go back to the previous version", _on_back, actions]]:
+			[_install, "Install and restart", _on_install, actions]]:
 		var button: Button = pair[0]
 		button.text = str(pair[1])
 		var handler: Callable = pair[2]
@@ -140,10 +139,9 @@ func _refresh() -> void:
 	var live: bool = on or client.manual_while_off
 	_fetch.visible = live and ready and not staged
 	_install.visible = live and ready and staged
-	_back.visible = on and not client.store.read_pointer("previous.json").is_empty()
 	_channel.disabled = _busy
 	_startup_notice.visible = on and not _startup_notice.text.is_empty()
-	for button: Button in [_check, _fetch, _install, _back]:
+	for button: Button in [_check, _fetch, _install]:
 		button.disabled = _busy
 	if not live:
 		_status.text = "Updates are off."
@@ -349,16 +347,6 @@ func _install_confirmed(confirmed: bool) -> void:
 		failure = "Update failed: %s" % str(result.get("error", "")).trim_suffix(".")
 		_retry = func() -> void: _install_confirmed(false)
 	_refresh()
-
-
-func _on_back() -> void:
-	var blocker: String = str(activation_blocker.call()) if activation_blocker.is_valid() else ""
-	if not blocker.is_empty():
-		_status.text = blocker
-	elif client.store.rollback():
-		restart_requested.emit(str(client.store.read_pointer("current.json").get("version", "")))
-	else:
-		_status.text = "There is no previous version to go back to."
 
 
 ## The strip's Check now. With automatic checks off this grants the session one manual round (check, then
