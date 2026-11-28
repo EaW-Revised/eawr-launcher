@@ -16,7 +16,9 @@ Each entry describes one Workshop item:
 | `id` | string | The item's decimal Workshop id. |
 | `name` | string | Display name. |
 | `parents` | array of strings | Parent Workshop ids, in precedence order. |
+| `source` | string | Required. `modinfo`, `owner-profile:<name>` or `workshop-page:<yyyy-mm-dd>`. |
+| `evidence` | string | Required. Path or note showing the source (see `known-chains.sources.md`). The service ignores both fields. |
 | `role` | optional string | `playable`, `parent-only` or `unknown`. |
 
-Every entry is reviewed before merging. Store Workshop ids and display names only, never Workshop
+Every entry needs a source; nothing is added from memory or from Steam 'Required items'. Every entry is reviewed before merging. Store Workshop ids and display names only, never Workshop
 page description text. The service's protocol 1.1 and known-chain parser are authoritative.
