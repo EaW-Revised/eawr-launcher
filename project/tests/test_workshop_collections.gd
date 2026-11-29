@@ -138,7 +138,7 @@ func test_collection_dialog_preview_and_setting_gate() -> void:
 	var view: WorkshopCollectionsView = WorkshopCollectionsView.new()
 	screen.add_child(view)
 	view.bind(model, screen, lookup)
-	(screen.get_node("%ImportCollection") as Button).pressed.emit()
+	screen.menus.trigger(TopMenus.IMPORT_COLLECTION)
 	var dialog: ConfirmationDialog = screen.get_node("%CollectionDialog") as ConfirmationDialog
 	check(dialog.visible, "collection import opens a preview dialog")
 	(screen.get_node("%CollectionURL") as LineEdit).text = "123"
@@ -149,7 +149,7 @@ func test_collection_dialog_preview_and_setting_gate() -> void:
 	check(not dialog.get_ok_button().disabled, "preview enables saving a draft with missing rows")
 	lookup.set_enabled(false)
 	check(dialog.get_ok_button().disabled, "off disables dialog confirmation")
-	check((screen.get_node("%ImportCollection") as Button).disabled, "off disables collection action")
+	check(screen.menus.is_disabled(TopMenus.IMPORT_COLLECTION), "off disables collection action")
 	screen.get_parent().free()
 	fake.free()
 	_finish(model)
@@ -163,7 +163,7 @@ func test_unavailable_and_malformed_collections_show_clear_note() -> void:
 	var view: WorkshopCollectionsView = WorkshopCollectionsView.new()
 	screen.add_child(view)
 	view.bind(model, screen, lookup)
-	(screen.get_node("%ImportCollection") as Button).pressed.emit()
+	screen.menus.trigger(TopMenus.IMPORT_COLLECTION)
 	(screen.get_node("%CollectionURL") as LineEdit).text = "123"
 	var dialog: ConfirmationDialog = screen.get_node("%CollectionDialog") as ConfirmationDialog
 	var preview: TextEdit = screen.get_node("%CollectionPreview") as TextEdit

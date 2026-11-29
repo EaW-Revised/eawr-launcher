@@ -24,20 +24,21 @@ layout_mode = 2
 
 [node name="ProfilePicker" type="OptionButton" parent="TopBar"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(520, 36)
 layout_mode = 2
-size_flags_horizontal = 3
 script = ExtResource("8")
 
-[node name="ImportCollection" type="Button" parent="TopBar"]
+[node name="ProfileMenu" type="MenuButton" parent="TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Import Workshop collection"
+text = "Profile"
+flat = false
 
-[node name="BrowseWorkshop" type="Button" parent="TopBar"]
+[node name="WorkshopMenu" type="MenuButton" parent="TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Browse EaW Workshop"
-tooltip_text = "Open Steam. Use Refresh after downloads finish."
+text = "Workshop"
+flat = false
 
 [node name="Refresh" type="Button" parent="TopBar"]
 unique_name_in_owner = true
@@ -49,29 +50,13 @@ unique_name_in_owner = true
 layout_mode = 2
 visible = false
 
-[node name="New" type="Button" parent="TopBar"]
-unique_name_in_owner = true
+[node name="PlaySpacer" type="Control" parent="TopBar"]
 layout_mode = 2
-text = "New"
-
-[node name="Copy" type="Button" parent="TopBar"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Copy"
-
-[node name="Rename" type="Button" parent="TopBar"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Rename"
-
-[node name="Delete" type="Button" parent="TopBar"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Delete profile"
+size_flags_horizontal = 3
 
 [node name="Play" type="Button" parent="TopBar"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 36)
+custom_minimum_size = Vector2(170, 52)
 layout_mode = 2
 text = "PLAY"
 
@@ -323,32 +308,6 @@ text = "Select a profile"
 [node name="Settings" type="HFlowContainer" parent="ProfilesAndPlay/Details/Launch"]
 layout_mode = 2
 
-[node name="ModeLabel" type="Label" parent="ProfilesAndPlay/Details/Launch/Settings"]
-layout_mode = 2
-text = "Mode"
-
-[node name="Mode" type="OptionButton" parent="ProfilesAndPlay/Details/Launch/Settings"]
-unique_name_in_owner = true
-layout_mode = 2
-item_count = 1
-selected = 0
-popup/item_0/text = "Front end"
-popup/item_0/id = 0
-
-[node name="RenderLabel" type="Label" parent="ProfilesAndPlay/Details/Launch/Settings"]
-layout_mode = 2
-text = "Render thread"
-
-[node name="RenderThread" type="OptionButton" parent="ProfilesAndPlay/Details/Launch/Settings"]
-unique_name_in_owner = true
-layout_mode = 2
-item_count = 2
-selected = 0
-popup/item_0/text = "Safe (unsupported, may be slow or wrong)"
-popup/item_0/id = 0
-popup/item_1/text = "Separate"
-popup/item_1/id = 1
-
 [node name="FPSLabel" type="Label" parent="ProfilesAndPlay/Details/Launch/Settings"]
 layout_mode = 2
 text = "FPS"
@@ -378,13 +337,6 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Fog of war: off"
 tooltip_text = "Draws every unit in battles and the whole galaxy. A convenience, not how the original game plays. Single player only: multiplayer games refuse it."
-
-[node name="RenderWarning" type="Label" parent="ProfilesAndPlay/Details/Launch"]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-text = "Safe render thread is unsupported and may be slow or wrong. Use it only if the default Separate mode crashes."
-autowrap_mode = 3
 
 [node name="SaveLaunch" type="Button" parent="ProfilesAndPlay/Details/Launch"]
 unique_name_in_owner = true

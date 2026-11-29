@@ -128,13 +128,15 @@ func test_profile_switch_asks_save_discard_cancel() -> void:
 
 
 func test_other_profile_actions_guard_unsaved_order() -> void:
-	for name: String in ["Refresh", "Copy", "Rename", "New", "Delete"]:
+	for name: String in ["Refresh", TopMenus.NEW_COPY, TopMenus.RENAME, TopMenus.NEW_PROFILE, TopMenus.DELETE]:
 		var model: ManagerModel = _open([], true)
 		var screen: ManagerScreen = _screen(model)
 		var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 		editor.add_layer(model.records[1])
-		var button: Button = screen.get_node("%" + name) as Button
-		button.pressed.emit()
+		if name == "Refresh":
+			(screen.get_node("%Refresh") as Button).pressed.emit()
+		else:
+			screen.menus.trigger(name)
 		var dialog: ConfirmationDialog = screen.get_node("%UnsavedOrderDialog") as ConfirmationDialog
 		check(dialog.visible, name + " asks before replacing a draft")
 		dialog.canceled.emit()

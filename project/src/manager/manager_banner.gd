@@ -27,3 +27,17 @@ static func copy(banner: Label, game: Label) -> void:
 		if not text.is_empty():
 			parts.append(text)
 	DisplayServer.clipboard_set("\n".join(parts))
+
+
+## Discovery and per-mod warnings, one per line; hidden when there are none.
+static func render_warnings(model: ManagerModel, label: Label) -> void:
+	var messages: PackedStringArray = PackedStringArray()
+	for warning: Dictionary in model.discovery_warnings:
+		messages.append("%s: %s" % [str(warning.get("code", "")), str(warning.get("message", ""))])
+	for record: Dictionary in model.records:
+		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
+			messages.append("%s - %s: %s" % [model.layer_name(str(record.get("key", ""))),
+				str(warning.get("code", "")), str(warning.get("message", ""))])
+	label.text = "
+".join(messages)
+	label.visible = not messages.is_empty()
