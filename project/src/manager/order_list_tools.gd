@@ -5,6 +5,10 @@ extends RefCounted
 var editor: LoadOrderEditor
 var filter: LineEdit
 var details: TextEdit
+var icons: ModIconStore = ModIconStore.new()
+var picture: TextureRect
+var picture_name: Label
+var picture_note: Label
 var menu: PopupMenu
 var exchange: AcceptDialog
 var text: TextEdit
@@ -18,6 +22,11 @@ func _init(owner_editor: LoadOrderEditor) -> void:
 	filter = editor.get_node("%Filter") as LineEdit
 	details = editor.get_node("%LayerDetails") as TextEdit
 	filter.text_changed.connect(func(_value: String) -> void: apply_filter())
+	_build_picture_header()
+	editor.add_child(icons)
+	icons.icon_ready.connect(func(_key: String) -> void:
+		editor.rows_view.apply_icons(editor)
+		refresh_picture())
 	menu = PopupMenu.new()
 	editor.add_child(menu)
 	for title: String in ["Rename display name", "Open mod folder", "Open Workshop page", "Remove from profile", "Collapse / expand separator"]:
@@ -73,6 +82,47 @@ func _init(owner_editor: LoadOrderEditor) -> void:
 	(editor.get_node("%ImportModlist") as Button).pressed.connect(func() -> void: _exchange(true))
 	(editor.get_node("%ExportModlist") as Button).pressed.connect(func() -> void: _exchange(false))
 
+
+
+func _build_picture_header() -> void:
+	var header: HBoxContainer = HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	picture = TextureRect.new()
+	picture.custom_minimum_size = Vector2(ModIconStore.LARGE, ModIconStore.LARGE)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	header.add_child(picture)
+	var texts: VBoxContainer = VBoxContainer.new()
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picture_name = Label.new()
+	picture_name.add_theme_font_size_override("font_size", 18)
+	picture_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	picture_note = Label.new()
+	picture_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	picture_note.modulate = Color(1, 1, 1, 0.65)
+	texts.add_child(picture_name)
+	texts.add_child(picture_note)
+	header.add_child(texts)
+	header.visible = false
+	details.get_parent().add_child(header)
+	details.get_parent().move_child(header, 0)
+
+
+## Header of the Details tab: the picture (or initials tile), the name and where the picture came from.
+func refresh_picture() -> void:
+	var key: String = selected_key()
+	picture.get_parent().visible = not key.is_empty()
+	if key.is_empty():
+		return
+	var info: Dictionary = editor._info(key)
+	var shown: String = editor.model.layer_name(key)
+	picture.texture = icons.large_texture(key, shown)
+	picture_name.text = shown
+	var origin: String = icons.source_of(key)
+	picture_note.text = "Picture: " + origin if not origin.is_empty() else "No picture found: initials tile"
+	if str(info.get("root", "")).is_empty():
+		picture_note.text = "Not installed: initials tile"
 
 
 func popup(position: Vector2) -> void:
@@ -168,6 +218,7 @@ func apply_filter() -> void:
 
 func show_details() -> void:
 	var key: String = selected_key()
+	refresh_picture()
 	if key.is_empty():
 		details.text = "Select a layer to view its source, parents and modinfo.\nNo conflict or file results are available yet."
 		return

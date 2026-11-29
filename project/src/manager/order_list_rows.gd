@@ -51,6 +51,7 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_editable(1, editable)
 		row.set_checked(1, enabled)
 		row.set_text(2, editor.model.names.display(key, str(info.get("name", ""))))
+		_icon(editor, row, key, info)
 		var state: String = str(info.get("state", "missing" if editor.model.discovery_complete else "unknown"))
 		row.set_text(3, "unmanaged, not loaded" if unmanaged else _state_text(state))
 		if state == "missing" and not unmanaged and layers[index].get("collection_missing", false) != true:
@@ -114,6 +115,32 @@ func render(editor: LoadOrderEditor) -> void:
 		var selected: int = new_keys.find(old_key)
 		if selected >= 0:
 			editor._add.select(selected)
+
+
+## Icon before the name: the mod's own picture when it has one, else the initials tile.
+## Asking is free after the first time; nothing here reads a file.
+func _icon(editor: LoadOrderEditor, row: TreeItem, key: String, info: Dictionary) -> void:
+	editor.extras.icons.request(key, str(info.get("root", "")), icon_name(info))
+	row.set_icon_max_width(2, ModIconStore.SMALL)
+	row.set_icon(2, editor.extras.icons.small_texture(key, row.get_text(2)))
+	row.set_metadata(2, key)
+
+
+func apply_icons(editor: LoadOrderEditor) -> void:
+	var row: TreeItem = editor._tree.get_root().get_first_child() if editor._tree.get_root() != null else null
+	while row != null:
+		var key: Variant = row.get_metadata(2)
+		if key is String:
+			row.set_icon(2, editor.extras.icons.small_texture(str(key), row.get_text(2)))
+		row = row.get_next()
+
+
+static func icon_name(info: Dictionary) -> String:
+	var modinfo: Variant = info.get("modinfo")
+	if modinfo is Dictionary:
+		var fields: Dictionary = modinfo
+		return str(fields.get("icon", ""))
+	return ""
 
 
 static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -> void:
