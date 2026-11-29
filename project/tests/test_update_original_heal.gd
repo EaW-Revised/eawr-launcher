@@ -222,6 +222,7 @@ func test_the_stub_asks_the_native_parent_for_the_same_restart_as_the_launcher()
 	var original: String = world["original"]
 	var action: String = str(world["base"]).path_join("userdata/launcher/next-action.json")
 	store.confirm("0.3.11")
+	DirAccess.make_dir_recursive_absolute(action.get_base_dir())
 	var stub: Node = _stub(world)
 	check_equal(stub.call("_target_version"), "0.3.11", "the selected version")
 	var arguments: Dictionary = {"--eawr-launch-loop": action, "--eawr-game-root": "game"}
