@@ -175,8 +175,11 @@ func test_leftover_staging_folders_are_cleaned_but_other_hidden_folders_stay() -
 	var mods: String = _dir("leftover").path_join("Mods")
 	DirAccess.make_dir_recursive_absolute(mods.path_join(ZipModImport.STAGING + "123/Data"))
 	DirAccess.make_dir_recursive_absolute(mods.path_join(".other"))
+
 	var zip: String = _zip("RaW.zip", [_file("Data/a.xml")])
+	ZipModImport.stale_seconds = -1.0
 	check(UpdateData.flag(ZipModImport.install(ZipModCheck.check(zip), zip, mods, "")["ok"]), "installed")
+	ZipModImport.stale_seconds = 86400.0
 	var found: Array = Array(DirAccess.get_directories_at(mods))
 	found.sort()
 	check_equal(found, [".other", "RaW"], "our old staging folder is removed, a foreign one stays")
