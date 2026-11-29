@@ -23,7 +23,8 @@ static func apply(button: Button) -> void:
 	button.add_theme_color_override("font_disabled_color", TEXT_DISABLED)
 	var fills: Dictionary = {"normal": NORMAL, "hover": HOVER, "pressed": PRESSED, "disabled": DISABLED}
 	for state: String in fills:
-		button.add_theme_stylebox_override(state, _box(fills[state], EDGE_DISABLED if state == "disabled" else EDGE, 1, state == "pressed"))
+		var fill: Color = fills[state]
+		button.add_theme_stylebox_override(state, _box(fill, EDGE_DISABLED if state == "disabled" else EDGE, 1, state == "pressed"))
 	button.add_theme_stylebox_override("focus", _box(Color(0, 0, 0, 0), Color(1, 1, 1, 0.95), 2, false))
 
 

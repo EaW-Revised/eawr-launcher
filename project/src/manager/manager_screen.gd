@@ -51,7 +51,9 @@ func bind(state: ManagerModel) -> void:
 		(%AddPopup as PopupPanel).popup_centered()
 		_focus_order())
 	(%AddPopup as PopupPanel).popup_hide.connect(_focus_order)
-	menus.bind(%ProfileMenu, %WorkshopMenu)
+	var profile_menu: MenuButton = %ProfileMenu
+	var workshop_menu: MenuButton = %WorkshopMenu
+	menus.bind(profile_menu, workshop_menu)
 	menus.chosen.connect(_menu_chosen)
 	PlayStyle.apply(_button("Play"))
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
