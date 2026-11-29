@@ -31,28 +31,28 @@ func build(first: VBoxContainer) -> void:
 	for control: Control in [suggested, actions, picks_row]:
 		first.remove_child(control)
 	suggested.size_flags_vertical = Control.SIZE_FILL
-	suggested.custom_minimum_size = Vector2(0, 120)
+	suggested.custom_minimum_size = Vector2(0, 64)
 	var center: CenterContainer = CenterContainer.new()
 	center.name = "FirstRunCenter"
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	first.add_child(center)
 	var card: PanelContainer = PanelContainer.new()
 	card.name = "Card"
-	card.custom_minimum_size = Vector2(780, 0)
-	card.add_theme_stylebox_override("panel", _box(CARD_FILL, CARD_EDGE, 8, 30))
+	card.custom_minimum_size = Vector2(800, 0)
+	card.add_theme_stylebox_override("panel", _box(CARD_FILL, CARD_EDGE, 8, 20))
 	center.add_child(card)
 	var form: VBoxContainer = VBoxContainer.new()
-	form.add_theme_constant_override("separation", 12)
+	form.add_theme_constant_override("separation", 8)
 	card.add_child(form)
 	var title: Label = Label.new()
 	title.name = "WelcomeTitle"
 	title.text = "Welcome to EAWR Mods"
-	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_font_size_override("font_size", 24)
 	form.add_child(title)
 	form.add_child(_dim("Three quick steps to your first game."))
 	_step(form, "1", "New profile", "Pick a name, or tick the suggested profiles below. A profile is one saved set of mods.", [suggested, actions])
-	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop and the game's Mods folder) and make a profile from them.", [picks_row])
-	_step(form, "3", "Play", "Start Empire at War with your mods. The green PLAY button above starts it once a profile exists.", [])
+	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop, game Mods folder) and make a profile.", [picks_row])
+	_step(form, "3", "Play", "Start Empire at War with your mods: the green PLAY button above.", [])
 	show_active(0)
 
 
@@ -61,7 +61,7 @@ func show_active(picked: int) -> void:
 	active = 1 if picked > 0 else 0
 	for index: int in _blocks.size():
 		var on: bool = index == active
-		_blocks[index].add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), ACTIVE if on else Color(0, 0, 0, 0), 6, 14, 1))
+		_blocks[index].add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), ACTIVE if on else Color(0, 0, 0, 0), 6, 10, 1))
 		_circles[index].add_theme_stylebox_override("panel", _circle(ACTIVE if on else IDLE))
 
 
@@ -83,7 +83,7 @@ func _step(form: VBoxContainer, number: String, title: String, help: String, con
 	row.add_child(circle)
 	var body: VBoxContainer = VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 6)
+	body.add_theme_constant_override("separation", 4)
 	row.add_child(body)
 	var heading: Label = Label.new()
 	heading.text = title
@@ -91,7 +91,6 @@ func _step(form: VBoxContainer, number: String, title: String, help: String, con
 	body.add_child(heading)
 	var text: Label = _dim(help)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.custom_minimum_size = Vector2(560, 0)
 	body.add_child(text)
 	for control: Control in controls:
 		body.add_child(control)
