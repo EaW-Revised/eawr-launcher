@@ -11,6 +11,9 @@ signal icon_ready(key: String)
 const SMALL: int = 24
 const LARGE: int = 120
 const CACHE_FOLDER: String = "user://launcher/icon-cache"
+## The cache never holds more than this many scaled pictures; the oldest go first.
+const CACHE_LIMIT: int = 300
+const CACHE_PRUNE_EVERY: int = 25
 
 var cache_folder: String = CACHE_FOLDER
 var tiles: ModIconTiles = ModIconTiles.new()
@@ -25,6 +28,7 @@ var _mutex: Mutex = Mutex.new()
 var _wake: Semaphore = Semaphore.new()
 var _thread: Thread = null
 var _quit: bool = false
+var _saved_since_prune: int = 0
 
 
 func _init() -> void:
@@ -43,10 +47,19 @@ func request(key: String, root: String, modinfo_icon: String = "") -> void:
 	_mutex.lock()
 	_jobs.append({"key": key, "root": root, "icon": modinfo_icon})
 	_mutex.unlock()
-	if _thread == null and is_inside_tree():
-		_thread = Thread.new()
-		_thread.start(_work)
 	_wake.post()
+
+
+## The one worker thread starts when the store enters the tree and is joined when it leaves. Jobs
+## requested before that wait in the queue.
+func _enter_tree() -> void:
+	if _thread != null:
+		return
+	_mutex.lock()
+	_quit = false
+	_mutex.unlock()
+	_thread = Thread.new()
+	_thread.start(_work)
 
 
 func small_texture(key: String, mod_name: String) -> Texture2D:
@@ -104,11 +117,39 @@ func _first(job: Dictionary, paths: PackedStringArray, side: int, seen: Dictiona
 			continue
 		seen[path] = image
 		var scaled: Image = ModIconFiles.fit_square(image, side)
-		DirAccess.make_dir_recursive_absolute(cache_folder)
-		scaled.save_png(cached)
+		_save(scaled, cached)
 		seen["source"] = path.get_file()
 		return scaled
 	return null
+
+
+## Cache files live under user:// only; anywhere else nothing is written.
+func _save(image: Image, file: String) -> void:
+	if not cache_folder.begins_with("user://"):
+		return
+	DirAccess.make_dir_recursive_absolute(cache_folder)
+	image.save_png(file)
+	_saved_since_prune += 1
+	if _saved_since_prune >= CACHE_PRUNE_EVERY:
+		prune_cache()
+
+
+## Keeps at most CACHE_LIMIT pictures, deleting the oldest by modified time. Only .png files directly
+## inside the cache folder are ever touched.
+func prune_cache(limit: int = CACHE_LIMIT) -> void:
+	_saved_since_prune = 0
+	if not cache_folder.begins_with("user://") or not DirAccess.dir_exists_absolute(cache_folder):
+		return
+	var files: PackedStringArray = DirAccess.get_files_at(cache_folder)
+	var aged: Array[Dictionary] = []
+	for name: String in files:
+		if name.get_extension() == "png":
+			aged.append({"path": cache_folder.path_join(name), "time": FileAccess.get_modified_time(cache_folder.path_join(name))})
+	if aged.size() <= limit:
+		return
+	aged.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["time"]) < int(b["time"]))
+	for index: int in aged.size() - limit:
+		DirAccess.remove_absolute(str(aged[index]["path"]))
 
 
 func _cache_file(key: String, path: String, side: int) -> String:
@@ -121,7 +162,9 @@ func _work() -> void:
 		_wake.wait()
 		_mutex.lock()
 		var quitting: bool = _quit
-		var job: Dictionary = _jobs.pop_front() if not _jobs.is_empty() else {}
+		var job: Dictionary = {}
+		if not quitting and not _jobs.is_empty():
+			job = _jobs.pop_front()
 		_mutex.unlock()
 		if quitting:
 			return

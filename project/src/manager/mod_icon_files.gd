@@ -3,8 +3,9 @@ extends RefCounted
 ## What picture a mod folder offers and how to read it safely. Pure and offline: two directory
 ## listings (root and Data), one file read. Anything wrong means "no icon", never an error.
 
-const MAX_BYTES: int = 2 * 1024 * 1024
-const MAX_SIDE: int = 2048
+const MAX_BYTES: int = 8 * 1024 * 1024
+## Largest side a picture may declare in its header; checked BEFORE any decoder allocates.
+const MAX_SIDE: int = 1024
 const PICTURES: PackedStringArray = ["png", "jpg", "jpeg", "webp", "bmp"]
 const WORDS: PackedStringArray = ["icon", "logo", "preview", "cover", "splash", "promo", "thumb"]
 ## One-line switch from the owner rule: true draws nothing instead of an initials tile.
@@ -57,7 +58,7 @@ static func candidates(root: String, modinfo_icon: String, list_first: bool) -> 
 	if root.is_empty():
 		return found
 	var named: String = safe_relative(modinfo_icon)
-	if not named.is_empty() and kind_of(named) != "" and FileAccess.file_exists(root.path_join(named)):
+	if not named.is_empty() and kind_of(named) != "" and FileAccess.file_exists(root.path_join(named)) 			and inside_root(root, root.path_join(named)):
 		found.append(root.path_join(named))
 	var icons: PackedStringArray = PackedStringArray()
 	var keyed: PackedStringArray = PackedStringArray()
@@ -71,7 +72,7 @@ static func candidates(root: String, modinfo_icon: String, list_first: bool) -> 
 		for file_name: String in files:
 			var kind: String = kind_of(file_name)
 			var path: String = directory.path_join(file_name)
-			if kind == "":
+			if kind == "" or not inside_root(root, path):
 				continue
 			if kind == "ico":
 				icons.append(path)
@@ -84,6 +85,24 @@ static func candidates(root: String, modinfo_icon: String, list_first: bool) -> 
 		if not found.has(path):
 			found.append(path)
 	return found
+
+
+## False when the file, or any folder between the mod root and it, is a symlink or junction: such a
+## path may lead outside the mod folder, so it offers no icon.
+static func inside_root(root: String, path: String) -> bool:
+	var base: String = root.simplify_path().trim_suffix("/")
+	var full: String = path.simplify_path()
+	if not full.begins_with(base + "/"):
+		return false
+	var directory: DirAccess = DirAccess.open(base)
+	if directory == null:
+		return false
+	var walk: String = base
+	for part: String in full.substr(base.length() + 1).split("/"):
+		walk = walk.path_join(part)
+		if directory.is_link(walk):
+			return false
+	return true
 
 
 static func kind_of(file_name: String) -> String:
@@ -135,7 +154,7 @@ static func decode(bytes: PackedByteArray, kind: String) -> Image:
 	if kind == "ico":
 		image = IcoReader.decode(bytes)
 	else:
-		if kind == "png" and not _png_within_limit(bytes):
+		if not within_limit(bytes, kind):
 			return null
 		image = Image.new()
 		var error: int = ERR_FILE_UNRECOGNIZED
@@ -151,12 +170,104 @@ static func decode(bytes: PackedByteArray, kind: String) -> Image:
 	return image
 
 
-static func _png_within_limit(bytes: PackedByteArray) -> bool:
-	if bytes.size() < 24:
-		return false
-	var width: int = (bytes[16] << 24) | (bytes[17] << 16) | (bytes[18] << 8) | bytes[19]
-	var height: int = (bytes[20] << 24) | (bytes[21] << 16) | (bytes[22] << 8) | bytes[23]
-	return width > 0 and height > 0 and width <= MAX_SIDE and height <= MAX_SIDE
+## True only when the header declares a size from 1 to `limit` on both sides. An unknown or
+## unreadable header is false, so a decoder is never called on it.
+static func within_limit(bytes: PackedByteArray, kind: String, limit: int = MAX_SIDE) -> bool:
+	var size: Vector2i = dimensions(bytes, kind)
+	return size.x > 0 and size.y > 0 and size.x <= limit and size.y <= limit
+
+
+## Declared (width, height) read from the header alone, never decoding. (0, 0) when unknown.
+static func dimensions(bytes: PackedByteArray, kind: String) -> Vector2i:
+	match kind:
+		"png": return _png_size(bytes)
+		"jpg", "jpeg": return _jpeg_size(bytes)
+		"webp": return _webp_size(bytes)
+		"bmp": return _bmp_size(bytes)
+	return Vector2i.ZERO
+
+
+static func _be32(bytes: PackedByteArray, at: int) -> int:
+	return (bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3]
+
+
+static func _le16(bytes: PackedByteArray, at: int) -> int:
+	return bytes[at] | (bytes[at + 1] << 8)
+
+
+static func _le32(bytes: PackedByteArray, at: int) -> int:
+	return bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24)
+
+
+static func _png_size(bytes: PackedByteArray) -> Vector2i:
+	if bytes.size() < 24 or bytes.slice(0, 8) != PackedByteArray([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]):
+		return Vector2i.ZERO
+	if bytes.slice(12, 16) != "IHDR".to_ascii_buffer():
+		return Vector2i.ZERO
+	return Vector2i(_be32(bytes, 16), _be32(bytes, 20))
+
+
+static func _bmp_size(bytes: PackedByteArray) -> Vector2i:
+	if bytes.size() < 26 or bytes[0] != 0x42 or bytes[1] != 0x4D:
+		return Vector2i.ZERO
+	var header: int = _le32(bytes, 14)
+	if header == 12:
+		return Vector2i(_le16(bytes, 18), _le16(bytes, 20))
+	if header < 40 or bytes.size() < 26:
+		return Vector2i.ZERO
+	var width: int = _le32(bytes, 18)
+	var height: int = _le32(bytes, 22)
+	if width >= 0x80000000:
+		width -= 0x100000000
+	if height >= 0x80000000:
+		height -= 0x100000000
+	return Vector2i(width, absi(height))
+
+
+static func _jpeg_size(bytes: PackedByteArray) -> Vector2i:
+	if bytes.size() < 4 or bytes[0] != 0xFF or bytes[1] != 0xD8:
+		return Vector2i.ZERO
+	var at: int = 2
+	while at + 4 <= bytes.size():
+		if bytes[at] != 0xFF:
+			return Vector2i.ZERO
+		var marker: int = bytes[at + 1]
+		if marker == 0xFF:
+			at += 1
+			continue
+		if marker == 0x01 or (marker >= 0xD0 and marker <= 0xD9):
+			at += 2
+			continue
+		var length: int = (bytes[at + 2] << 8) | bytes[at + 3]
+		var is_frame: bool = marker >= 0xC0 and marker <= 0xCF and marker != 0xC4 and marker != 0xC8 and marker != 0xCC
+		if is_frame:
+			if at + 9 > bytes.size():
+				return Vector2i.ZERO
+			return Vector2i((bytes[at + 7] << 8) | bytes[at + 8], (bytes[at + 5] << 8) | bytes[at + 6])
+		if length < 2:
+			return Vector2i.ZERO
+		at += 2 + length
+	return Vector2i.ZERO
+
+
+static func _webp_size(bytes: PackedByteArray) -> Vector2i:
+	if bytes.size() < 30 or bytes.slice(0, 4) != "RIFF".to_ascii_buffer() or bytes.slice(8, 12) != "WEBP".to_ascii_buffer():
+		return Vector2i.ZERO
+	var chunk: String = bytes.slice(12, 16).get_string_from_ascii()
+	if chunk == "VP8 ":
+		if bytes[23] != 0x9D or bytes[24] != 0x01 or bytes[25] != 0x2A:
+			return Vector2i.ZERO
+		return Vector2i(_le16(bytes, 26) & 0x3FFF, _le16(bytes, 28) & 0x3FFF)
+	if chunk == "VP8L":
+		if bytes[20] != 0x2F:
+			return Vector2i.ZERO
+		var bits: int = _le32(bytes, 21)
+		return Vector2i((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1)
+	if chunk == "VP8X":
+		var width: int = bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)
+		var height: int = bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)
+		return Vector2i(width + 1, height + 1)
+	return Vector2i.ZERO
 
 
 ## Fit inside a square, keep the aspect ratio, transparent padding.

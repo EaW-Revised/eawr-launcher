@@ -3,7 +3,8 @@ extends RefCounted
 ## Reads a Windows .ico (Godot cannot). Picks the largest image; an entry is a PNG or a BMP DIB.
 ## Returns null for anything malformed. Never errors, never reads past the buffer.
 
-const MAX_SIDE: int = 2048
+## 256 is the format maximum; anything larger is refused before a byte of it is decoded.
+const MAX_SIDE: int = 256
 const PNG_MAGIC: PackedByteArray = [0x89, 0x50, 0x4E, 0x47]
 
 
@@ -33,6 +34,8 @@ static func decode(bytes: PackedByteArray) -> Image:
 	var start: int = _u32(bytes, entry + 12)
 	var data: PackedByteArray = bytes.slice(start, start + _u32(bytes, entry + 8))
 	if data.slice(0, 4) == PNG_MAGIC:
+		if not ModIconFiles.within_limit(data, "png", MAX_SIDE):
+			return null
 		var png: Image = Image.new()
 		return png if png.load_png_from_buffer(data) == OK and _sane(png) else null
 	return _dib(data)
