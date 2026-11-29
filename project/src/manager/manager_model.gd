@@ -379,15 +379,6 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 		error = _pending_error + " | " + error
 		_pending_error = ""
 	show_error(error)
-func _new_id() -> String:
-	if profile_id_factory.is_valid():
-		var id: String = profile_id_factory.call()
-		return id
-	return "profile-" + Crypto.new().generate_random_bytes(16).hex_encode()
-func _new_profile(name: String) -> Dictionary:
-	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
-	return {"id": _new_id(), "name": name, "layers": []}
-
 func _load_check_changed() -> void:
 	changed.emit()
 func _load_check_finished(launch: bool) -> void:
