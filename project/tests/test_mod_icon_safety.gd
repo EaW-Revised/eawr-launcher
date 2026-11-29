@@ -80,8 +80,7 @@ func test_worker_thread_starts_in_the_tree_loads_and_is_joined_on_exit() -> void
 	var store: ModIconStore = _store()
 	store.request("mods:T", root, "")
 	check(store._thread == null, "no thread before the store is in the tree")
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	tree.root.add_child(store)
+	store._enter_tree()
 	check(store._thread != null and store._thread.is_started(), "the thread starts once on entering the tree")
 	var waited: int = 0
 	while waited < 5000:
@@ -94,11 +93,11 @@ func test_worker_thread_starts_in_the_tree_loads_and_is_joined_on_exit() -> void
 		waited += 20
 	store._deliver()
 	check(store.has_picture("mods:T"), "a request made before the tree was entered is still served")
-	tree.root.remove_child(store)
+	store._exit_tree()
 	check(store._thread == null, "the thread is joined when the store leaves the tree")
-	tree.root.add_child(store)
+	store._enter_tree()
 	check(store._thread != null and not store._quit, "re-entering the tree starts a fresh worker")
-	tree.root.remove_child(store)
+	store._exit_tree()
 	store.free()
 	_wipe(root)
 	_wipe(BASE.path_join("cache"))
