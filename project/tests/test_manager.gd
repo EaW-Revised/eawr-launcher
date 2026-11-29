@@ -220,7 +220,9 @@ func test_delete_last_profile_restores_first_run_and_dialog_suggestions() -> voi
 		_add(plan, "profile.list", {}, 9)
 		var model: ManagerModel = _open(plan, true)
 		var screen: ManagerScreen = _screen(model)
-		screen.menus.trigger({"Rename": TopMenus.RENAME, "New": TopMenus.NEW_PROFILE, "Copy": TopMenus.NEW_COPY}[action])
+		var keys: Dictionary = {"Rename": TopMenus.RENAME, "New": TopMenus.NEW_PROFILE, "Copy": TopMenus.NEW_COPY}
+		var key: String = keys[action]
+		screen.menus.trigger(key)
 		var dialog: ConfirmationDialog = screen.get_node("%ProfileDialog") as ConfirmationDialog
 		dialog.hide()
 		model.delete_profile()
