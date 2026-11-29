@@ -6,6 +6,8 @@ extends RefCounted
 static func text(model: ManagerModel, order_dirty: bool) -> String:
 	if model.instances != null and model.instances.count() >= model.names.max_instances():
 		return "Instance limit reached."
+	if model.instances != null and model.instances.primary_uncertain():
+		return "Instance 1 is not verified. If its game is closed, clear the stale state first."
 	if model.client.state != ModsServiceClient.State.READY:
 		return "The mods service is not connected."
 	if not model.loaded:
@@ -25,4 +27,6 @@ static func text(model: ManagerModel, order_dirty: bool) -> String:
 		return "A game is already starting or running."
 	if model.selected_status != "ok":
 		return "This profile has a problem (%s). See the Load check tab." % model.selected_status
+	if WorkshopCollectionProfile.incomplete(model):
+		return "This collection is incomplete. Install the missing mods in Steam and import again, or remove them first."
 	return "This profile cannot be launched yet."

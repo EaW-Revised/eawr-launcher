@@ -156,6 +156,8 @@ func render() -> void:
 	menus.set_disabled(TopMenus.NEW_COPY, model.busy or model.selected.is_empty())
 	menus.set_disabled(TopMenus.RENAME, model.busy or model.selected.is_empty() or model.selected_locked())
 	menus.set_disabled(TopMenus.DELETE, model.busy or model.selected.is_empty() or model.selected_locked())
+	menus.set_disabled(TopMenus.IMPORT_LIST, _order.extras.is_locked())
+	menus.set_disabled(TopMenus.EXPORT_LIST, _order.extras.is_locked())
 	menus.set_disabled(TopMenus.NEW_PROFILE, model.busy or model.game_root().is_empty())
 	_update_create()
 	_picker.disabled = model.busy
@@ -251,6 +253,8 @@ func _menu_chosen(key: String) -> void:
 		TopMenus.NEW_COPY: _guard(func() -> void: _edit("Copy"))
 		TopMenus.RENAME: _guard(func() -> void: _edit("Rename"))
 		TopMenus.DELETE: _guard(_confirm_delete)
+		TopMenus.IMPORT_LIST: _order.extras.open_exchange(true)
+		TopMenus.EXPORT_LIST: _order.extras.open_exchange(false)
 		TopMenus.BROWSE_WORKSHOP: _browse_workshop()
 
 
@@ -306,7 +310,7 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Suggested", "Create", "Skip", "Profiles", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Suggested", "Create", "Skip", "Profiles", "Filter", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:

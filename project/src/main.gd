@@ -44,7 +44,7 @@ var _session_handoff: bool = false
 
 func _ready() -> void:
 	get_window().title = AboutText.title()
-	var arguments: Dictionary = _parse_arguments()
+	var arguments: Dictionary = LauncherArguments.from_command_line()
 	_watchdog = SessionWatchdog.new(arguments)
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
@@ -395,9 +395,3 @@ func _show(state_word: String, title: String, details: String) -> void:
 	_details_label.text = details
 	_header.set_connection(state_word, title)
 	print("eawr-mods: state=%s %s" % [state_word, details])
-
-
-static func _parse_arguments() -> Dictionary:
-	var all_arguments: PackedStringArray = OS.get_cmdline_args()
-	all_arguments.append_array(OS.get_cmdline_user_args())
-	return LauncherArguments.parse(all_arguments)
