@@ -102,6 +102,9 @@ func _hand_over(version: String, arguments: Dictionary) -> bool:
 	var user_data: String = str(arguments.get("--user-data", ""))
 	if user_data.is_empty() and not action.is_empty():
 		user_data = action.get_base_dir().get_base_dir()
+		var instance_name: String = user_data.get_file()
+		if user_data.get_base_dir().get_file() == "instances" and instance_name.is_valid_int() and int(instance_name) >= 2 and int(instance_name) <= 8:
+			user_data = user_data.get_base_dir().get_base_dir()
 	if action.is_empty() or user_data.is_empty():
 		return false
 	var old_root: String = _player_root()

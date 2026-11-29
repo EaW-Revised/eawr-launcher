@@ -118,6 +118,18 @@ func running_version(player_root: String) -> String:
 	return name if is_verified(name) else ""
 
 
+## The original player folder the selected version still has to heal ("" when none); kept in state.json.
+func heal_target() -> String:
+	return str(read_state().get("heal_folder", ""))
+
+
+func set_heal_target(folder: String) -> void:
+	var state: Dictionary = read_state()
+	if str(state.get("heal_folder", "")) != folder:
+		state["heal_folder"] = folder
+		write_state(state)
+
+
 ## Counts hand-offs to a managed version that have not been confirmed yet; returns the new count.
 func note_handoff() -> int:
 	var state: Dictionary = read_state()

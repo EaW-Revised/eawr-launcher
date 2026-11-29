@@ -21,63 +21,171 @@ func _original(base: String, name: String = "kit") -> String:
 	return folder
 
 
-## {"store", "original", "base"}: version 0.3.11 selected and confirmed, the native log naming the original's engine.
+## The real layout: the launcher's user:// (updates/) and the native launcher's user-data folder are DIFFERENT folders,
+## and the log names the engine of the original player folder. Version 0.3.11 is selected but not yet confirmed (a fresh start).
+## {"store", "original", "base", "log"}
 func _world(name: String) -> Dictionary:
 	var base: String = UpdateFixture.temp_dir(name)
-	var store: UpdateStore = UpdateStore.new(base.path_join("userdata/updates"))
+	var store: UpdateStore = UpdateStore.new(base.path_join("EAWR Mods/updates"))
 	for version: String in ["0.3.9", "0.3.11"]:
 		_write(store.version_dir(version).path_join("EAWR.exe"), "x")
 		store.mark_verified(version, "m")
 	check(store.activate("0.3.11", "b"), "0.3.11 selected")
-	store.confirm("0.3.11")
 	var original: String = _original(base)
-	_write(base.path_join("userdata/launcher/launcher.log"),
-		"2026-11-29 20:00:00 launcher started\r\n2026-11-29 20:00:01 starting %s/godot/Godot_v4.7.2-stable_win64.exe\r\n" % original)
-	return {"store": store, "original": original, "base": base}
+	var log_path: String = base.path_join("EAWR Viewer/launcher/launcher.log")
+	_write(log_path, "2026-11-29 20:00:00 launcher started\r\n2026-11-29 20:00:01 starting %s/godot/Godot_v4.7.2-stable_win64.exe\r\n" % original)
+	return {"store": store, "original": original, "base": base, "log": log_path}
 
 
-func test_the_log_names_the_original_folder() -> void:
+## One managed start of 0.3.11: confirms it (the first start) and runs the heal.
+func _first_start(world: Dictionary) -> PackedStringArray:
+	var store: UpdateStore = world["store"]
+	var fresh: bool = store.pending_confirm() == "0.3.11"
+	store.confirm("0.3.11")
+	return UpdateOriginalHeal.run(store, store.version_dir("0.3.11"), str(world["log"]), fresh)
+
+
+func test_the_last_start_line_names_the_original_folder() -> void:
 	var world: Dictionary = _world("heal-a")
 	var store: UpdateStore = world["store"]
-	var log_path: String = str(world["base"]).path_join("userdata/launcher/launcher.log")
-	check_equal(UpdateOriginalHeal.candidates(log_path, store.versions_dir()), PackedStringArray([str(world["original"])]), "the original is found")
-	# Managed folders, repeated lines and folders that are not a player folder are never candidates.
-	_write(log_path, FileAccess.get_file_as_string(log_path)
-		+ "2026-11-29 20:05:00 starting %s/godot/Godot_v4.7.2-stable_win64.exe\n" % store.version_dir("0.3.11")
-		+ "2026-11-29 20:06:00 starting %s/godot/Godot_v4.7.2-stable_win64.exe\n" % str(world["original"])
-		+ "2026-11-29 20:07:00 starting %s/other/godot/Godot_v4.7.2-stable_win64.exe\n" % str(world["base"]))
-	check_equal(UpdateOriginalHeal.candidates(log_path, store.versions_dir()).size(), 1, "only the one real original")
-	check_equal(UpdateOriginalHeal.candidates(str(world["base"]).path_join("missing.log"), store.versions_dir()).size(), 0, "no log, no candidate")
+	var log_path: String = world["log"]
+	var versions: String = store.versions_dir()
+	check_equal(UpdateOriginalHeal.last_original(log_path, versions), str(world["original"]), "the original is found")
+	# Managed folders are never the answer; an older original is not used when the last start was not a player folder.
+	var text: String = FileAccess.get_file_as_string(log_path)
+	_write(log_path, text + "2026-11-29 20:05:00 starting %s/godot/Godot_v4.7.2-stable_win64.exe\n" % store.version_dir("0.3.11"))
+	check_equal(UpdateOriginalHeal.last_original(log_path, versions), str(world["original"]), "a managed start line is skipped")
+	_write(log_path, text + "2026-11-29 20:07:00 starting %s/other/godot/Godot_v4.7.2-stable_win64.exe\n" % str(world["base"]))
+	check_equal(UpdateOriginalHeal.last_original(log_path, versions), "", "the last start is not a player folder: nothing, never an older line")
+	check_equal(UpdateOriginalHeal.last_original(str(world["base"]).path_join("missing.log"), versions), "", "no log, no folder")
+
+
+func test_a_log_naming_several_originals_heals_only_the_last() -> void:
+	var world: Dictionary = _world("heal-several")
+	var older: String = _original(str(world["base"]), "older-copy")
+	var log_path: String = world["log"]
+	_write(log_path, "2026-11-01 10:00:00 starting %s/godot/Godot_v4.7.2-stable_win64.exe\n" % older + FileAccess.get_file_as_string(log_path))
+	check_equal(_first_start(world), PackedStringArray([str(world["original"])]), "only the folder that started this update")
+	check_equal(FileAccess.get_file_as_string(older.path_join("launcher/project.godot")), PROJECT_TEXT, "the older copy is untouched")
+	check(not DirAccess.dir_exists_absolute(older.path_join("launcher/handover")), "no stub in the older copy")
+
+
+func test_backslash_and_unicode_windows_paths_are_found() -> void:
+	var world: Dictionary = _world("heal-win")
+	var store: UpdateStore = world["store"]
+	var folder: String = _original(str(world["base"]), "Spiel Ordner äö")
+	var log_path: String = world["log"]
+	_write(log_path, "2026-11-29 20:00:01 starting %s\\godot\\Godot_v4.7.2-stable_win64.exe\r\n" % folder.replace("/", "\\"))
+	check_equal(UpdateOriginalHeal.last_original(log_path, store.versions_dir()), folder, "backslashes and unicode survive")
 
 
 func test_heal_points_the_start_scene_at_the_stub() -> void:
 	var world: Dictionary = _world("heal-b")
 	var store: UpdateStore = world["store"]
 	var original: String = world["original"]
-	var healed: PackedStringArray = UpdateOriginalHeal.run(store, store.version_dir("0.3.11"))
-	check_equal(healed, PackedStringArray([original]), "the original was healed")
+	check_equal(_first_start(world), PackedStringArray([original]), "the original was healed on the first start")
 	var project: String = FileAccess.get_file_as_string(original.path_join("launcher/project.godot"))
 	check_contains(project, "run/main_scene=\"res://handover/handover_stub.tscn\"", "start scene is the stub")
 	check_contains(project, "config/name=\"EAWR Mods\"\r\n", "everything else, line endings included, is as it was")
 	check_equal(FileAccess.get_file_as_string(original.path_join("launcher/project.godot.before-handover")), PROJECT_TEXT, "a backup of the original keeps the way back")
+	check(not FileAccess.file_exists(original.path_join("launcher/project.godot.tmp")), "no temp file is left")
 	for name: String in ["handover_stub.gd", "handover_stub.tscn"]:
 		check_equal(FileAccess.get_file_as_bytes(original.path_join("launcher/handover/" + name)), FileAccess.get_file_as_bytes("res://handover/" + name), name + " copied")
 	check_equal(FileAccess.get_file_as_bytes(original.path_join("launcher/handover/apply_update_helper.gd")),
 		FileAccess.get_file_as_bytes("res://src/updater/apply_update_helper.gd"), "the helper travels with the stub")
-	# A second start changes nothing and keeps the first backup.
-	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11")), PackedStringArray([original]), "healing again is a no-op that still reports the folder")
+	check_equal(store.heal_target(), "", "the job is done")
+	# The second start does nothing (it is not a fresh start any more); backup and file stay.
+	check_equal(_first_start(world).size(), 0, "a second start heals nothing")
 	check_equal(FileAccess.get_file_as_string(original.path_join("launcher/project.godot.before-handover")), PROJECT_TEXT, "backup untouched")
 	check_equal(FileAccess.get_file_as_string(original.path_join("launcher/project.godot")), project, "project.godot untouched")
+
+
+func test_unzipping_over_a_healed_folder_refreshes_the_backup() -> void:
+	var world: Dictionary = _world("heal-rezip")
+	var original: String = world["original"]
+	_first_start(world)
+	_write(original.path_join("launcher/project.godot"), PROJECT_TEXT + "; newer\n")
+	check_equal(UpdateOriginalHeal.heal_folder(original), UpdateOriginalHeal.Result.HEALED, "healed again")
+	check_equal(FileAccess.get_file_as_string(original.path_join("launcher/project.godot.before-handover")), PROJECT_TEXT + "; newer\n", "the backup follows the file it replaced")
+
+
+func test_an_opt_out_marker_keeps_the_folder_alone() -> void:
+	var world: Dictionary = _world("heal-off")
+	var original: String = world["original"]
+	_write(original.path_join("launcher/handover.off"), "")
+	check_equal(_first_start(world).size(), 0, "opted out")
+	check_equal(FileAccess.get_file_as_string(original.path_join("launcher/project.godot")), PROJECT_TEXT, "untouched")
+	check_equal((world["store"] as UpdateStore).heal_target(), "", "and not retried")
+
+
+func test_a_failed_temp_write_leaves_the_original_file_and_is_retried() -> void:
+	var world: Dictionary = _world("heal-fail")
+	var store: UpdateStore = world["store"]
+	var original: String = world["original"]
+	var project: String = original.path_join("launcher/project.godot")
+	# A folder where the temp file must go: the temp file cannot be opened.
+	DirAccess.make_dir_recursive_absolute(project + ".tmp")
+	check_equal(_first_start(world).size(), 0, "nothing healed")
+	check_equal(FileAccess.get_file_as_string(project), PROJECT_TEXT, "project.godot untouched")
+	check_equal(store.heal_target(), original, "kept for the next managed start")
+	DirAccess.remove_absolute(project + ".tmp")
+	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11")), PackedStringArray([original]), "the next start heals it")
+	check_contains(FileAccess.get_file_as_string(project), "handover_stub.tscn", "healed")
+
+
+func test_a_short_write_never_replaces_the_good_file() -> void:
+	var world: Dictionary = _world("heal-short")
+	var store: UpdateStore = world["store"]
+	var original: String = world["original"]
+	var project: String = original.path_join("launcher/project.godot")
+	UpdateOriginalHeal.store_override = func(file: FileAccess, text: String) -> bool:
+		file.store_string(text.substr(0, text.length() / 2))
+		return true
+	var healed: PackedStringArray = _first_start(world)
+	UpdateOriginalHeal.store_override = Callable()
+	check_equal(healed.size(), 0, "a truncated temp file is not accepted")
+	check_equal(FileAccess.get_file_as_string(project), PROJECT_TEXT, "project.godot is the good original")
+	check(not FileAccess.file_exists(project + ".tmp"), "the short temp file is removed")
+	check_equal(store.heal_target(), original, "retried later")
+	UpdateOriginalHeal.store_override = func(_file: FileAccess, _text: String) -> bool:
+		return false
+	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11")).size(), 0, "a failed store is not accepted either")
+	UpdateOriginalHeal.store_override = Callable()
+	check_equal(FileAccess.get_file_as_string(project), PROJECT_TEXT, "still the original")
+
+
+func test_a_folder_that_is_not_a_player_folder_is_refused() -> void:
+	var world: Dictionary = _world("heal-id")
+	var original: String = world["original"]
+	_write(original.path_join("launcher/project.godot"), PROJECT_TEXT.replace("EAWR Mods", "Something Else"))
+	check_equal(UpdateOriginalHeal.heal_folder(original), UpdateOriginalHeal.Result.REFUSED, "another project name is not ours")
+	_write(original.path_join("launcher/project.godot"), PROJECT_TEXT)
+	DirAccess.remove_absolute(original.path_join("launcher/main.tscn"))
+	check_equal(_first_start(world).size(), 0, "a folder without launcher/main.tscn is not a player folder")
+
+
+func test_the_first_start_through_the_handover_runs_the_heal() -> void:
+	var world: Dictionary = _world("heal-start")
+	var store: UpdateStore = world["store"]
+	var original: String = world["original"]
+	var work: String = str(world["base"])
+	var settings: UpdateSettings = UpdateSettings.new(work.path_join("settings.json"))
+	var download: UpdateDownload = UpdateDownload.new()
+	var client: UpdateClient = UpdateClient.new(settings, store, download)
+	client.add_child(download)
+	check_equal(UpdateHandover.on_start(client, store.version_dir("0.3.11"), str(world["log"])).size(), 0, "a managed folder stays")
+	check_contains(FileAccess.get_file_as_string(original.path_join("launcher/project.godot")), "handover_stub.tscn", "on_start healed the original")
+	client.free()
 
 
 func test_nothing_is_healed_unless_the_confirmed_selected_version_runs() -> void:
 	var world: Dictionary = _world("heal-c")
 	var store: UpdateStore = world["store"]
 	var original: String = world["original"]
-	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.9")).size(), 0, "not the selected version")
-	check_equal(UpdateOriginalHeal.run(store, original).size(), 0, "a portable folder heals nothing")
-	store.activate("0.3.9", "b")
-	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.9")).size(), 0, "an unconfirmed version heals nothing")
+	var log_path: String = world["log"]
+	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.9"), log_path, true).size(), 0, "not the selected version")
+	check_equal(UpdateOriginalHeal.run(store, original, log_path, true).size(), 0, "a portable folder heals nothing")
+	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11"), log_path, true).size(), 0, "an unconfirmed version heals nothing")
 	check_equal(FileAccess.get_file_as_string(original.path_join("launcher/project.godot")), PROJECT_TEXT, "the original folder is untouched")
 
 
@@ -87,11 +195,12 @@ func test_a_folder_that_is_not_ours_is_left_alone() -> void:
 	var original: String = world["original"]
 	var odd: String = "[application]\nconfig/name=\"EAWR Mods\"\nrun/main_scene=\"res://somewhere_else.tscn\"\n"
 	_write(original.path_join("launcher/project.godot"), odd)
-	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11")).size(), 0, "an unknown start scene is not patched")
+	check_equal(_first_start(world).size(), 0, "an unknown start scene is not patched")
 	check_equal(FileAccess.get_file_as_string(original.path_join("launcher/project.godot")), odd, "unchanged")
 	check(not FileAccess.file_exists(original.path_join("launcher/project.godot.before-handover")), "no backup written")
 	DirAccess.remove_absolute(original.path_join("EAWR Mods.exe"))
 	_write(original.path_join("launcher/project.godot"), PROJECT_TEXT)
+	store.set_heal_target(original)
 	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11")).size(), 0, "a folder without EAWR Mods.exe is not a player folder")
 
 
@@ -110,6 +219,7 @@ func test_the_stub_asks_the_native_parent_for_the_same_restart_as_the_launcher()
 	var store: UpdateStore = world["store"]
 	var original: String = world["original"]
 	var action: String = str(world["base"]).path_join("userdata/launcher/next-action.json")
+	store.confirm("0.3.11")
 	var stub: Node = _stub(world)
 	check_equal(stub.call("_target_version"), "0.3.11", "the selected version")
 	var arguments: Dictionary = {"--eawr-launch-loop": action, "--eawr-game-root": "game"}

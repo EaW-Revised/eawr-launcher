@@ -30,14 +30,15 @@ static func target(store: UpdateStore, installed: String) -> Dictionary:
 ## What a start does about versions. A managed folder that got this far is confirmed; everything except it, the
 ## selected version and N-1 is pruned; the original folder an older launcher left behind is healed. A portable
 ## folder prunes what older updates left and returns the version to run instead ({} to stay).
-static func on_start(client: UpdateClient, player_root: String) -> Dictionary:
+static func on_start(client: UpdateClient, player_root: String, log_path: String = "") -> Dictionary:
 	var store: UpdateStore = client.store
 	var running: String = store.running_version(player_root)
 	client.running_folder = running
 	if running.is_empty():
 		store.cleanup()
 		return target(store, client.installed_version)
+	var fresh: bool = store.pending_confirm() == running
 	store.confirm(running)
 	store.cleanup(PackedStringArray([running]))
-	UpdateOriginalHeal.run(store, player_root)
+	UpdateOriginalHeal.run(store, player_root, log_path, fresh)
 	return {}

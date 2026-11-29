@@ -98,11 +98,11 @@ func _ready() -> void:
 
 ## Called with the game release the service reports. A managed folder that reached this point is confirmed;
 ## a portable launcher hands over to the selected managed version when that is newer (UpdateHandover).
-func set_installed(version: String, player_root: String) -> void:
+func set_installed(version: String, player_root: String, native_log: String = "") -> void:
 	if UpdateVersion.is_valid(version):
 		client.installed_version = version.trim_prefix("v")
 	# Confirms a managed folder, prunes old versions, repairs the original folder, or names the version to run instead.
-	var target: Dictionary = UpdateHandover.on_start(client, player_root)
+	var target: Dictionary = UpdateHandover.on_start(client, player_root, native_log)
 	if not target.is_empty():
 		_status.text = "Starting the updated version %s..." % str(target["version"])
 		restart_requested.emit(str(target["version"]))
