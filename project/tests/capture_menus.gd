@@ -1,0 +1,233 @@
+extends Node
+## Offline, synthetic pictures of the 0.1.38 menus, Play, Launch tab, first-run card and Add from Steam picker (1200x800).
+##   godot --path project --resolution 1200x800 res://tests/capture_menus.tscn -- --out=<folder>
+## Needs a real renderer (not --headless). Writes <folder>/*.png.
+
+const LONG_NAME: String = "Remake 4.0 + FFT - Patched"
+
+var _out: String = ""
+var _main: Control = null
+var _manager: ManagerScreen = null
+
+
+func _ready() -> void:
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--out="):
+			_out = argument.trim_prefix("--out=")
+	_capture.call_deferred()
+
+
+func _capture() -> void:
+	if _out.is_empty() or DisplayServer.get_name() == "headless":
+		print("CAPTURE-NEEDS --out=<folder> and a renderer")
+		get_tree().quit(2)
+		return
+	DirAccess.make_dir_recursive_absolute(_out)
+	_main = (load("res://main.tscn") as PackedScene).instantiate() as Control
+	get_tree().root.add_child(_main)
+	get_tree().root.size = Vector2i(1200, 800)
+	_manager = _main.get_node("%Manager") as ManagerScreen
+	_fill(_manager, true)
+	_header_and_strip()
+	await _frames()
+	print("CAPTURE-READY")
+	_hide_dialogs()
+	await _save("main-play-enabled")
+	_manager.model.service_locks = {"synthetic": [1]}
+	_manager.model.profiles = [{"id": "synthetic", "name": LONG_NAME, "status": "ok"}]
+	_manager.render()
+	_manager.model.changed.emit()
+	await _frames()
+	await _save("main-profile-label-in-use-by-instance-1")
+	var picker: OptionButton = _manager.get_node("TopBar/ProfilePicker") as OptionButton
+	picker.show_popup()
+	await _frames()
+	await _save("profile-dropdown-open")
+	picker.get_popup().hide()
+	_manager.model.service_locks = {}
+	_manager.render()
+	_manager.model.changed.emit()
+	await _frames()
+	var details: TabContainer = _manager.get_node("%Details") as TabContainer
+	for index: int in details.get_tab_count():
+		if details.get_tab_title(index) == "Launch" or details.get_child(index).name == "Launch":
+			details.current_tab = index
+	await _frames()
+	await _save("launch-tab-no-mode-no-render-thread")
+	details.current_tab = 0
+	await _popup("menu-profile-open", "ProfileMenu", -1)
+	await _popup("menu-profile-hover-item", "ProfileMenu", 2)
+	await _popup("menu-workshop-open", "WorkshopMenu", -1)
+	await _popup("menu-workshop-hover-item", "WorkshopMenu", 1)
+	_manager.model.busy = true
+	_manager.render()
+	await _popup("menu-profile-disabled-busy", "ProfileMenu", -1)
+	await _popup("menu-workshop-disabled-busy", "WorkshopMenu", -1)
+	await _frames()
+	await _save("main-play-disabled-busy")
+	_manager.model.busy = false
+	_manager.render()
+	(_manager.get_node("%Play") as Control).grab_focus()
+	await _frames()
+	await _save("main-play-focused")
+	(_manager.get_node("TopBar/ProfileMenu") as Control).grab_focus()
+	await _frames()
+	await _save("main-profile-menu-focused")
+	_fill(_manager, false)
+	_manager.model.first_run = true
+	_manager.render()
+	await _frames()
+	_hide_dialogs()
+	await _save("firstrun-1-card-empty")
+	var card: FirstRunCard = _manager.first_run_card
+	card.picks.set_keys(["workshop:1770851727", "workshop:2794270450"] as Array[String])
+	(_manager.get_node("%PicksName") as LineEdit).text = "My first profile"
+	card.update()
+	await _frames()
+	await _save("firstrun-2-card-with-picks")
+	card.picker.open(_manager.model, card.picks.keys_low_to_high(), card.picks.chains)
+	await _frames()
+	await _save("firstrun-3-picker-ok")
+	card.picker.picks.set_keys(["workshop:2794270450", "workshop:1770851727"] as Array[String])
+	await _frames()
+	await _save("firstrun-4-picker-warning")
+	card.picker.hide()
+	await _frames()
+	_sheet_controls(_manager)
+	await _frames()
+	await _save("controls-states")
+	DirAccess.remove_absolute(UpdateSettings.SETTINGS_PATH)
+	var updates: UpdatesPanel = _main.get("_updates")
+	DirAccess.remove_absolute(updates.client.store.root.path_join("listing.json"))
+	get_tree().quit(0)
+
+
+func _header_and_strip() -> void:
+	var updates: UpdatesPanel = _main.get("_updates")
+	var header: HeaderController = _main.get("_header")
+	var client: UpdateClient = updates.client
+	client.installed_version = "0.3.8"
+	client.settings.set_enabled(true)
+	var listing: String = JSON.stringify([{"tag_name": "v0.3.8", "published_at": "2026-11-27T10:00:00Z"}])
+	DirAccess.make_dir_recursive_absolute(client.store.root)
+	var file: FileAccess = FileAccess.open(client.store.root.path_join("listing.json"), FileAccess.WRITE)
+	if file != null:
+		file.store_string(listing)
+		file.close()
+	client.settings.record_check(int(Time.get_unix_time_from_system()) - 3600, "")
+	header.show_hello({"game_release": "0.3.8", "service_version": "0.3.8", "engine_build": "0.3.8+956f27101690+gcsync2",
+		"protocol": {"major": 1, "minor": 14}})
+	header.set_connection("ready", "")
+	client.manifest = {"version": "0.1.38"}
+	updates._refresh()
+
+
+func _fill(manager: ManagerScreen, with_profile: bool) -> void:
+	var model: ManagerModel = manager.model
+	model.client.state = ModsServiceClient.State.READY
+	model.game = {"root": "<synthetic>/game", "kind": "synthetic"}
+	model.game_checked = true
+	model.discovery_complete = true
+	model.loaded = true
+	model.first_run = false
+	model.records.clear()
+	var names: Array[String] = ["Empire at War: Remake 4.0", "Remake 4.0 FFT patch", "Thrawns Revenge 3.1"]
+	var keys: Array[String] = ["workshop:1770851727", "workshop:2794270450", "workshop:3229239424"]
+	var layers: Array[Dictionary] = []
+	for index: int in 3:
+		model.records.append({"key": keys[index], "name": names[index], "root": "<synthetic>/Demo%s" % index, "kind": "workshop",
+			"state": "installed", "version": "1.0", "why": "player", "parents": [], "modinfo": {"name": names[index]}})
+		layers.append({"key": keys[index], "root": "<synthetic>/Demo%s" % index})
+	model.layer_rows = model.records.duplicate(true)
+	if with_profile:
+		model.selected_status = "ok"
+		model.selected_launchable = true
+		model.selected = {"id": "synthetic", "name": LONG_NAME, "layers": layers, "order_source": "player",
+			"separators": [], "launch": {"mode": "front-end", "render_thread": "separate", "frame_rate_limit": null}}
+		model.profiles = [{"id": "synthetic", "name": LONG_NAME, "status": "ok"}]
+	else:
+		model.selected = {}
+		model.profiles = []
+		model.selected_launchable = false
+	manager.render()
+
+
+func _popup(name: String, button_name: String, focus_index: int) -> void:
+	var button: MenuButton = _manager.get_node("TopBar/" + button_name) as MenuButton
+	var popup: PopupMenu = button.get_popup()
+	var origin: Vector2i = Vector2i(button.get_global_rect().position + Vector2(0, button.size.y + 2))
+	popup.popup(Rect2i(origin, Vector2i(0, 0)))
+	await _frames()
+	if focus_index >= 0:
+		popup.set_focused_item(focus_index)
+	await _frames()
+	await _save(name)
+	popup.hide()
+	await _frames()
+
+
+## Real nodes of the screen, copied once per state. A still picture cannot hold a mouse, so hover and pressed copies
+## wear the style the button really uses for that state (read from its own theme).
+func _sheet_controls(manager: ManagerScreen) -> void:
+	_hide_dialogs()
+	var sheet: ColorRect = ColorRect.new()
+	sheet.color = Color("2e2e2e")
+	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	get_tree().root.add_child(sheet)
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 5
+	grid.position = Vector2(24, 12)
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 8)
+	sheet.add_child(grid)
+	for heading: String in ["Control", "Normal", "Hover", "Pressed", "Disabled"]:
+		var label: Label = Label.new()
+		label.text = heading
+		grid.add_child(label)
+	var real: Array[Array] = [["Profile menu", "TopBar/ProfileMenu"], ["Workshop menu", "TopBar/WorkshopMenu"],
+		["PLAY", "TopBar/Play"], ["Create selected", "FirstRun/Actions/Create"], ["Skip", "FirstRun/Actions/Skip"],
+		["Add from Steam", "FirstRun/PicksRow/AddFromSteam"], ["Create profile from picks", "FirstRun/PicksRow/CreateFromPicks"]]
+	for row: Array in real:
+		var path: String = str(row[1])
+		_row(grid, str(row[0]), func() -> Button: return (manager.get_node(path) as Button).duplicate(0) as Button)
+	var picker_tools: Array[Array] = [["Picker: up", "↑"], ["Picker: down", "↓"], ["Picker: remove", "✕"],
+		["Picker: Fix order", "Fix order"], ["Picker: Add 2 mods", "Add 2 mods"], ["Picker: Cancel", "Cancel"]]
+	for row: Array in picker_tools:
+		var text: String = str(row[1])
+		_row(grid, str(row[0]), func() -> Button:
+			var button: Button = Button.new()
+			button.text = text
+			if text.length() == 1:
+				button.custom_minimum_size = Vector2(32, 0)
+			return button)
+
+
+func _row(grid: GridContainer, caption: String, make: Callable) -> void:
+	var label: Label = Label.new()
+	label.text = caption
+	grid.add_child(label)
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var button: Button = make.call()
+		button.disabled = state == "disabled"
+		grid.add_child(button)
+		if state == "hover" or state == "pressed":
+			button.add_theme_stylebox_override("normal", button.get_theme_stylebox(state))
+			button.add_theme_color_override("font_color", button.get_theme_color("font_%s_color" % state))
+
+
+func _hide_dialogs() -> void:
+	for node: Node in _main.find_children("*", "Window", true, false):
+		if node != _manager.first_run_card.picker and not (node is PopupMenu):
+			(node as Window).hide()
+
+
+func _frames() -> void:
+	for frame: int in 6:
+		await get_tree().process_frame
+
+
+func _save(name: String) -> void:
+	await _frames()
+	RenderingServer.force_draw()
+	var error: Error = get_tree().root.get_texture().get_image().save_png(_out.path_join(name + ".png"))
+	print("CAPTURE-PNG ", name, " ", error)
