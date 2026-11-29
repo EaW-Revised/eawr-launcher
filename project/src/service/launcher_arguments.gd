@@ -3,6 +3,12 @@ extends RefCounted
 ## Parse argv tokens; preserve paths as one argument without shell quoting.
 
 
+static func from_command_line() -> Dictionary:
+	var all_arguments: PackedStringArray = OS.get_cmdline_args()
+	all_arguments.append_array(OS.get_cmdline_user_args())
+	return parse(all_arguments)
+
+
 static func parse(tokens: PackedStringArray) -> Dictionary:
 	var parsed: Dictionary = {}
 	var index: int = 0

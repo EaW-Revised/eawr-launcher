@@ -70,8 +70,6 @@ func _init(owner_editor: LoadOrderEditor) -> void:
 	exchange.confirmed.connect(func() -> void:
 		if importing:
 			import_text(text.text))
-	(editor.get_node("%ImportModlist") as Button).pressed.connect(func() -> void: _exchange(true))
-	(editor.get_node("%ExportModlist") as Button).pressed.connect(func() -> void: _exchange(false))
 
 
 
@@ -143,8 +141,6 @@ func render() -> void:
 			row.set_tooltip_text(3, row.get_text(3) + ("\n" + counts if not counts.is_empty() else "")
 				+ "\nProfile load check: " + editor.model.load_check.status())
 		row = row.get_next()
-	for name: String in ["ImportModlist", "ExportModlist"]:
-		(editor.get_node("%" + name) as Button).disabled = editor._tree.locked
 	apply_filter()
 
 
@@ -180,7 +176,11 @@ func show_details() -> void:
 	details.text = "\n\n".join(lines)
 
 
-func _exchange(import_mode: bool) -> void:
+func is_locked() -> bool:
+	return editor._tree.locked
+
+
+func open_exchange(import_mode: bool) -> void:
 	if editor._tree.locked:
 		return
 	importing = import_mode
