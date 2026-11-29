@@ -5,7 +5,7 @@ extends OrderTestCase
 func test_create_from_picks_saves_layers_in_the_order_shown() -> void:
 	_check_response(20, "clean")
 	# Picks [Parent, Leaf]: Parent is #1 (lowest), Leaf is #2 (highest), so the saved layers are [Leaf, Parent].
-	var layers: Array[Dictionary] = [{"key": "mods:Leaf", "root": "C:/mods/leaf"}, {"key": "mods:Parent", "root": "C:/mods/parent"}]
+	var layers: Array[Dictionary] = [{"key": "mods:Leaf", "root": "/mods/leaf"}, {"key": "mods:Parent", "root": "/mods/parent"}]
 	var profile: Dictionary = {"id": "fixture", "name": "Mine", "layers": layers, "order_source": "player", "separators": []}
 	_draft_responses[5] = {"id": 5, "result": {"profile": profile}}
 	var plan: Array[Dictionary] = []
@@ -14,7 +14,7 @@ func test_create_from_picks_saves_layers_in_the_order_shown() -> void:
 	_add(plan, "profile.list", {}, 9)
 	var model: ManagerModel = _open(plan)
 	for record: Dictionary in model.records:
-		record["root"] = "C:/mods/leaf" if str(record.get("key")) == "mods:Leaf" else "C:/mods/parent"
+		record["root"] = "/mods/leaf" if str(record.get("key")) == "mods:Leaf" else "/mods/parent"
 	var screen: ManagerScreen = _screen(model)
 	screen.first_run_card.picks.set_keys(["mods:Parent", "mods:Leaf"] as Array[String])
 	(screen.get_node("%PicksName") as LineEdit).text = "Mine"
