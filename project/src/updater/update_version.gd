@@ -1,12 +1,15 @@
 class_name UpdateVersion
 extends RefCounted
-## Release versions: "v0.3.1", "0.3.2", "0.3.2-preview.1". A suffix after "-" makes a pre-release that
-## sorts before the plain release. Anything else does not parse.
+## Release versions: "v0.3.1", "0.3.2", the 4-part hotfix "0.3.8.1", "0.3.2-preview.1". A missing 4th part
+## counts as 0, so 0.3.8 < 0.3.8.1 < 0.3.9. A suffix after "-" makes a pre-release that sorts before the
+## plain release. Anything else does not parse.
 
 const MAX_LENGTH: int = 40
+const MIN_PARTS: int = 3
+const MAX_PARTS: int = 4
 
 
-## {"parts": [major, minor, patch], "pre": String} or {} when the text is not a version.
+## {"parts": [major, minor, patch, hotfix], "pre": String} or {} when the text is not a version.
 static func parse(text: String) -> Dictionary:
 	var body: String = text.strip_edges()
 	if body.begins_with("v"):
@@ -21,13 +24,15 @@ static func parse(text: String) -> Dictionary:
 		if pre.is_empty() or not _identifiers_valid(pre):
 			return {}
 	var numbers: PackedStringArray = body.split(".")
-	if numbers.size() != 3:
+	if numbers.size() < MIN_PARTS or numbers.size() > MAX_PARTS:
 		return {}
 	var parts: Array[int] = []
 	for number: String in numbers:
 		if not number.is_valid_int() or number.begins_with("+") or number.begins_with("-") or number.length() > 6:
 			return {}
 		parts.append(int(number))
+	while parts.size() < MAX_PARTS:
+		parts.append(0)
 	return {"parts": parts, "pre": pre}
 
 
@@ -47,7 +52,7 @@ static func compare(first: String, second: String) -> int:
 		return signi(int(not a.is_empty()) - int(not b.is_empty()))
 	var parts_a: Array = a["parts"]
 	var parts_b: Array = b["parts"]
-	for index: int in 3:
+	for index: int in MAX_PARTS:
 		var difference: int = signi(UpdateData.integer(parts_a[index]) - UpdateData.integer(parts_b[index]))
 		if difference != 0:
 			return difference
