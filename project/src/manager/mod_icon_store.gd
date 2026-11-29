@@ -147,9 +147,9 @@ func prune_cache(limit: int = CACHE_LIMIT) -> void:
 			aged.append({"path": cache_folder.path_join(name), "time": FileAccess.get_modified_time(cache_folder.path_join(name))})
 	if aged.size() <= limit:
 		return
-	aged.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["time"]) < int(b["time"]))
+	aged.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["time"] as int) < (b["time"] as int))
 	for index: int in aged.size() - limit:
-		DirAccess.remove_absolute(str(aged[index]["path"]))
+		DirAccess.remove_absolute(aged[index]["path"] as String)
 
 
 func _cache_file(key: String, path: String, side: int) -> String:
