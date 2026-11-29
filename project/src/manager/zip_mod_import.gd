@@ -113,7 +113,7 @@ static func _path_too_long(plan: Dictionary, dir: String) -> String:
 
 ## "" or the reason when the target volume cannot hold the unpacked mod plus a margin.
 static func _space_error(dir: String, total: int) -> String:
-	var free: int = int(space_probe.call(dir)) if space_probe.is_valid() else _space_left(dir)
+	var free: int = UpdateData.integer(space_probe.call(dir)) if space_probe.is_valid() else _space_left(dir)
 	if free >= 0 and free < total + SPACE_MARGIN:
 		return "There is not enough free disk space for this mod (needs %d MB, %d MB free). Nothing was added." % [
 			(total + SPACE_MARGIN) / 1048576, free / 1048576]
