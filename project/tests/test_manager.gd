@@ -45,7 +45,7 @@ func test_profile_rows_keep_saved_provenance_and_fixed_bases() -> void:
 	_finish(model)
 
 
-func test_missing_render_thread_defaults_to_separate_and_safe_is_preserved() -> void:
+func test_launch_tab_has_no_mode_or_render_thread_but_keeps_their_values() -> void:
 	for setting: String in ["missing", "safe", "separate"]:
 		var model: ManagerModel = _open([], true)
 		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
@@ -55,17 +55,11 @@ func test_missing_render_thread_defaults_to_separate_and_safe_is_preserved() -> 
 			launch["render_thread"] = setting
 		model.selected["launch"] = launch
 		var screen: ManagerScreen = _screen(model)
-		var render: OptionButton = screen.get_node("%RenderThread") as OptionButton
-		check_equal(render.selected, 0 if setting == "safe" else 1, "render setting " + setting)
-		var warning: Label = screen.get_node("%RenderWarning") as Label
-		check_equal(warning.visible, setting == "safe", "safe warning visibility " + setting)
-		check_contains(render.get_item_text(0), "Safe (unsupported", "safe label says unsupported")
-		render.select(0)
-		render.item_selected.emit(0)
-		check_equal(warning.visible, true, "warning shows when Safe is picked")
-		render.select(1)
-		render.item_selected.emit(1)
-		check_equal(warning.visible, false, "warning hides for Separate")
+		check(screen.get_node_or_null("%Mode") == null, "no Mode dropdown " + setting)
+		check(screen.get_node_or_null("%RenderThread") == null, "no Render thread dropdown " + setting)
+		check(screen.get_node_or_null("%RenderWarning") == null, "no render warning " + setting)
+		check_equal(screen._launch_render_thread, "safe" if setting == "safe" else "separate", "render thread kept for Save and Play " + setting)
+		check_equal(screen._launch_mode, "front-end", "mode kept for Save and Play " + setting)
 		screen.free()
 		_finish(model)
 
@@ -226,8 +220,9 @@ func test_delete_last_profile_restores_first_run_and_dialog_suggestions() -> voi
 		_add(plan, "profile.list", {}, 9)
 		var model: ManagerModel = _open(plan, true)
 		var screen: ManagerScreen = _screen(model)
-		var button: Button = screen.get_node("%" + action) as Button
-		button.pressed.emit()
+		var keys: Dictionary = {"Rename": TopMenus.RENAME, "New": TopMenus.NEW_PROFILE, "Copy": TopMenus.NEW_COPY}
+		var key: String = keys[action]
+		screen.menus.trigger(key)
 		var dialog: ConfirmationDialog = screen.get_node("%ProfileDialog") as ConfirmationDialog
 		dialog.hide()
 		model.delete_profile()
@@ -262,7 +257,7 @@ func test_first_run_focus_and_main_focus_order() -> void:
 		var screen: ManagerScreen = _screen(model)
 		var names: Array[String] = ["Suggested", "Create", "Skip"]
 		if existing:
-			names = ["ProfilePicker", "BrowseWorkshop", "Refresh", "New", "Copy", "Rename", "Delete", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu", "SaveOrder", "RevertOrder"]
+			names = ["ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu", "SaveOrder", "RevertOrder"]
 		for index: int in names.size() - 1:
 			var control: Control = screen.get_node("%" + names[index]) as Control
 			var next: Control = screen.get_node("%" + names[index + 1]) as Control
@@ -283,8 +278,8 @@ func test_running_profile_blocks_edits_and_launch() -> void:
 	var original: Dictionary = model.selected.duplicate(true)
 	var screen: ManagerScreen = _screen(model)
 	check((screen.get_node("%Play") as Button).disabled, "play disabled")
-	check((screen.get_node("%Rename") as Button).disabled, "rename disabled")
-	check((screen.get_node("%Delete") as Button).disabled, "delete disabled")
+	check(screen.menus.is_disabled(TopMenus.RENAME), "rename disabled")
+	check(screen.menus.is_disabled(TopMenus.DELETE), "delete disabled")
 	check((screen.get_node("%SaveLaunch") as Button).disabled, "launch settings disabled")
 	check((screen.get_node("%Layers") as LoadOrderTree).locked, "load order locked")
 	model.rename_profile("changed")

@@ -14,6 +14,11 @@ var _checking: bool = false
 var _unchecked_profile: Dictionary = {}
 ## Hardware threads of this PC; tests inject a value instead of reading the real one.
 var processor_count: int = OS.get_processor_count()
+## Top-bar menus (ADD_ZIP is the hook for the zip import).
+var menus: TopMenus = TopMenus.new()
+## Mode and Render thread are no longer on the Launch tab; the profile's values are written back unchanged.
+var _launch_mode: String = "front-end"
+var _launch_render_thread: String = "separate"
 
 @onready var _load_check: LoadCheckView = %LoadCheck
 @onready var _conflicts: FileConflictsView = %Conflicts
@@ -28,9 +33,6 @@ var processor_count: int = OS.get_processor_count()
 @onready var _profiles: ItemList = %Profiles
 @onready var _order: LoadOrderEditor = %LoadOrder
 @onready var _heading: Label = %ProfileName
-@onready var _mode: OptionButton = %Mode
-@onready var _render: OptionButton = %RenderThread
-@onready var _render_warning: Label = %RenderWarning
 @onready var _thread_warning: Label = %ThreadWarning
 @onready var _fps: SpinBox = %FPS
 @onready var _use_my_fps: CheckBox = %UseMyFPS
@@ -49,21 +51,20 @@ func bind(state: ManagerModel) -> void:
 		(%AddPopup as PopupPanel).popup_centered()
 		_focus_order())
 	(%AddPopup as PopupPanel).popup_hide.connect(_focus_order)
-	_render.item_selected.connect(func(_index: int) -> void: _update_render_warning())
+	var profile_menu: MenuButton = %ProfileMenu
+	var workshop_menu: MenuButton = %WorkshopMenu
+	menus.bind(profile_menu, workshop_menu)
+	menus.chosen.connect(_menu_chosen)
+	PlayStyle.apply(_button("Play"))
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
 	_button("Create").pressed.connect(_create_selected)
 	_button("Skip").pressed.connect(model.skip)
 	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
-	_button("BrowseWorkshop").pressed.connect(_browse_workshop)
 	_button("CopyBanner").pressed.connect(copy_banner)
 	_picker.item_selected.connect(func(index: int) -> void: _profiles.item_selected.emit(index))
 	_profiles.item_selected.connect(func(index: int) -> void:
 		var id: String = str(model.profiles[index].get("id", ""))
 		_guard(func() -> void: model.select_profile(id)))
-	_button("New").pressed.connect(func() -> void: _guard(func() -> void: _edit("New")))
-	_button("Copy").pressed.connect(func() -> void: _guard(func() -> void: _edit("Copy")))
-	_button("Rename").pressed.connect(func() -> void: _guard(func() -> void: _edit("Rename")))
-	_button("Delete").pressed.connect(func() -> void: _guard(_confirm_delete))
 	_delete.confirmed.connect(model.delete_profile)
 	_dialog.confirmed.connect(_confirm_edit)
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
@@ -83,7 +84,7 @@ func bind(state: ManagerModel) -> void:
 			check_before_play.set_pressed_no_signal(model.names.check_mods_before_playing())
 			model.show_error("The Check mods before playing setting could not be saved in the launcher settings."))
 	_use_my_fps.toggled.connect(func(use_my_setting: bool) -> void:
-		_fps.editable = not _mode.disabled and not use_my_setting)
+		_fps.editable = not _launch_locked() and not use_my_setting)
 	_suggested.set_column_title(0, "Suggested profile")
 	_suggested.set_column_title(1, "Leaf key")
 	_suggested.item_edited.connect(_update_create)
@@ -144,7 +145,7 @@ func render() -> void:
 	if not model.discovery_complete:
 		_counts.text = "All installed: discovering..." if model.client.state == ModsServiceClient.State.READY else "All installed: unknown"
 	_render_banner()
-	_render_warnings()
+	ManagerBanner.render_warnings(model, _warnings)
 	_first.visible = model.loaded and model.first_run
 	(%ProfilesAndPlay as VisibleSplit).visible = model.loaded and not model.first_run
 	_button("Refresh").disabled = model.busy
@@ -152,10 +153,10 @@ func render() -> void:
 		_render_suggestions()
 	else:
 		_render_profiles()
-	for button_name: String in ["Copy", "Rename", "Delete"]:
-		var button: Button = get_node("%" + button_name) as Button
-		button.disabled = model.busy or model.selected.is_empty() or (button_name != "Copy" and model.selected_locked())
-	_button("New").disabled = model.busy or model.game_root().is_empty()
+	menus.set_disabled(TopMenus.NEW_COPY, model.busy or model.selected.is_empty())
+	menus.set_disabled(TopMenus.RENAME, model.busy or model.selected.is_empty() or model.selected_locked())
+	menus.set_disabled(TopMenus.DELETE, model.busy or model.selected.is_empty() or model.selected_locked())
+	menus.set_disabled(TopMenus.NEW_PROFILE, model.busy or model.game_root().is_empty())
 	_update_create()
 	_picker.disabled = model.busy
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
@@ -163,13 +164,12 @@ func render() -> void:
 	_button("Skip").disabled = model.busy
 	_button("Play").disabled = not model.can_request_play() or _order.dirty
 	_button("Play").text = "Play another instance" if model.instances != null and model.instances.count() > 0 else "PLAY"
-	_button("Play").tooltip_text = "Instance limit reached." if model.instances != null and model.instances.count() >= model.names.max_instances() else ""
+	_button("Play").tooltip_text = PlayReason.text(model, _order.dirty) if _button("Play").disabled else ""
 	_button("SaveLaunch").disabled = model.busy or model.selected_locked() or model.selected.is_empty() or _order.dirty
-	_mode.disabled = model.busy or model.selected_locked() or model.selected.is_empty()
-	_render.disabled = _mode.disabled
-	_use_my_fps.disabled = _mode.disabled
-	_no_fog.disabled = _mode.disabled
-	_fps.editable = not _mode.disabled and not _use_my_fps.button_pressed
+	var launch_locked: bool = _launch_locked()
+	_use_my_fps.disabled = launch_locked
+	_no_fog.disabled = launch_locked
+	_fps.editable = not launch_locked and not _use_my_fps.button_pressed
 	if model.load_check.active and not _checking:
 		(%Details as TabContainer).current_tab = 1
 	_checking = model.load_check.active
@@ -228,9 +228,8 @@ func _render_profiles() -> void:
 	if not selected_id.is_empty() and selected_id != _launch_profile_id:
 		_launch_profile_id = selected_id
 		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
-		_mode.select(0)
-		_render.select(0 if str(launch.get("render_thread", "separate")) == "safe" else 1)
-		_update_render_warning()
+		_launch_mode = str(launch.get("mode", "front-end"))
+		_launch_render_thread = "safe" if str(launch.get("render_thread", "separate")) == "safe" else "separate"
 		_use_my_fps.set_pressed_no_signal(launch.get("frame_rate_limit") == null)
 		_no_fog.set_pressed_no_signal(LaunchFlags.enabled(launch, "no_fog"))
 		if launch.get("frame_rate_limit") != null:
@@ -242,9 +241,17 @@ func _update_thread_warning() -> void:
 	_thread_warning.visible = processor_count < 8 and model.names.thread_warning_enabled()
 
 
-func _update_render_warning() -> void:
-	## Safe is unsupported but still selectable: warn, never refuse.
-	_render_warning.visible = _render.selected == 0
+func _launch_locked() -> bool:
+	return model.busy or model.selected_locked() or model.selected.is_empty()
+
+
+func _menu_chosen(key: String) -> void:
+	match key:
+		TopMenus.NEW_PROFILE: _guard(func() -> void: _edit("New"))
+		TopMenus.NEW_COPY: _guard(func() -> void: _edit("Copy"))
+		TopMenus.RENAME: _guard(func() -> void: _edit("Rename"))
+		TopMenus.DELETE: _guard(_confirm_delete)
+		TopMenus.BROWSE_WORKSHOP: _browse_workshop()
 
 
 func _browse_workshop() -> void:
@@ -294,15 +301,14 @@ func _confirm_edit() -> void:
 
 
 func _save_launch(play: bool) -> void:
-	model.save_launch("front-end", "separate" if _render.selected == 1 else "safe", int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed)
+	model.save_launch(_launch_mode, _launch_render_thread, int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed)
 
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "BrowseWorkshop", "Refresh", "Suggested", "Create", "Skip", "Profiles", "New", "Copy",
-		"Rename", "Delete", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Suggested", "Create", "Skip", "Profiles", "Filter", "ImportModlist", "ExportModlist", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
-		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "Mode", "RenderThread", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
+		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator"]
 	for control_name: String in names:
@@ -343,18 +349,6 @@ func _focus_order() -> void:
 
 func _button(node_name: String) -> Button:
 	return get_node("%" + node_name) as Button
-
-
-func _render_warnings() -> void:
-	var messages: PackedStringArray = PackedStringArray()
-	for warning: Dictionary in model.discovery_warnings:
-		messages.append("%s: %s" % [str(warning.get("code", "")), str(warning.get("message", ""))])
-	for record: Dictionary in model.records:
-		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
-			messages.append("%s - %s: %s" % [model.layer_name(str(record.get("key", ""))),
-				str(warning.get("code", "")), str(warning.get("message", ""))])
-	_warnings.text = "\n".join(messages)
-	_warnings.visible = not messages.is_empty()
 
 
 func _update_create() -> void:

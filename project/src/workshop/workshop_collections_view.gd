@@ -9,7 +9,7 @@ var _url: LineEdit
 var _name: LineEdit
 var _preview: TextEdit
 var _fetch: Button
-var _button: Button
+var _menus: TopMenus
 var _entries: Array[Dictionary] = []
 var _waiting: bool = false
 
@@ -22,8 +22,10 @@ func bind(model: ManagerModel, screen: ManagerScreen, lookup: WorkshopLookup) ->
 	_name = screen.get_node("%CollectionName") as LineEdit
 	_preview = screen.get_node("%CollectionPreview") as TextEdit
 	_fetch = screen.get_node("%FetchCollection") as Button
-	_button = screen.get_node("%ImportCollection") as Button
-	_button.pressed.connect(func() -> void: screen._guard(_open))
+	_menus = screen.menus
+	_menus.chosen.connect(func(key: String) -> void:
+		if key == TopMenus.IMPORT_COLLECTION:
+			screen._guard(_open))
 	_fetch.pressed.connect(_request)
 	_url.text_changed.connect(func(_text: String) -> void:
 		_entries.clear()
@@ -47,7 +49,7 @@ func _open() -> void:
 
 
 func _render() -> void:
-	_button.disabled = _model.busy or not _lookup.enabled or not _model.discovery_complete
+	_menus.set_disabled(TopMenus.IMPORT_COLLECTION, _model.busy or not _lookup.enabled or not _model.discovery_complete)
 	_fetch.disabled = _model.busy or not _lookup.enabled or _waiting
 	_url.editable = not _waiting
 	_dialog.get_ok_button().disabled = _model.busy or not _lookup.enabled or _waiting or _entries.is_empty() or _name.text.strip_edges().is_empty()

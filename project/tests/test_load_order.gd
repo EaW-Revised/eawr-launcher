@@ -173,8 +173,7 @@ func test_workshop_links_are_explicit_shell_actions_and_refresh_is_manual() -> v
 	editor.shell_open = opener
 	editor.add_layer({"key": "workshop:3229239424", "root": "<fixture>/workshop"})
 	editor.open_workshop()
-	var browse: Button = screen.get_node("%BrowseWorkshop") as Button
-	browse.pressed.emit()
+	screen.menus.trigger(TopMenus.BROWSE_WORKSHOP)
 	check_equal(opened, PackedStringArray(["steam://url/CommunityFilePage/3229239424", "steam://url/SteamWorkshopPage/32470"]), "only exact W1 links opened")
 	_pump(model)
 	check_equal(model.client.pending_count(), 0, "returning from Steam sends no requests")

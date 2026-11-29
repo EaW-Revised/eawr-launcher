@@ -1,0 +1,86 @@
+class_name TopMenus
+extends RefCounted
+## The Profile and Workshop menus of the top bar. Every entry has a string key; `chosen` fires with the key when
+## the player picks an enabled entry, and `trigger` does the same for tests and scripts. Disabled entries never fire.
+
+signal chosen(key: String)
+
+const NEW_PROFILE: String = "new-profile"
+const NEW_COPY: String = "new-copy"
+const RENAME: String = "rename"
+const DELETE: String = "delete"
+const IMPORT_COLLECTION: String = "import-collection"
+const BROWSE_WORKSHOP: String = "browse-workshop"
+## Hook for "Add a mod from a zip": the entry exists but is disabled until the zip import is wired to it.
+## To enable it: set_disabled(ADD_ZIP, false) and connect to `chosen` for this key.
+const ADD_ZIP: String = "add-zip"
+
+var _items: Dictionary = {}
+
+
+func bind(profile_menu: MenuButton, workshop_menu: MenuButton) -> void:
+	_fill(profile_menu, [
+		[NEW_PROFILE, "New profile…", ""],
+		[NEW_COPY, "New copy…", ""],
+		[RENAME, "Rename…", ""],
+		[],
+		[DELETE, "Delete…", ""]])
+	_fill(workshop_menu, [
+		[IMPORT_COLLECTION, "Import Workshop collection…", ""],
+		[BROWSE_WORKSHOP, "Browse EaW Workshop", "Open Steam. Use Refresh after downloads finish."],
+		[],
+		[ADD_ZIP, "Add from zip…", "Not available yet."]])
+	set_disabled(ADD_ZIP, true)
+
+
+func trigger(key: String) -> void:
+	if _items.has(key) and not is_disabled(key):
+		chosen.emit(key)
+
+
+func has(key: String) -> bool:
+	return _items.has(key)
+
+
+func is_disabled(key: String) -> bool:
+	if not _items.has(key):
+		return true
+	var item: Dictionary = _items[key]
+	var popup: PopupMenu = item["popup"]
+	var index: int = item["index"]
+	return popup.is_item_disabled(index)
+
+
+func set_disabled(key: String, value: bool) -> void:
+	if not _items.has(key):
+		return
+	var item: Dictionary = _items[key]
+	var popup: PopupMenu = item["popup"]
+	var index: int = item["index"]
+	popup.set_item_disabled(index, value)
+
+
+func set_tooltip(key: String, text: String) -> void:
+	if not _items.has(key):
+		return
+	var item: Dictionary = _items[key]
+	var popup: PopupMenu = item["popup"]
+	var index: int = item["index"]
+	popup.set_item_tooltip(index, text)
+
+
+func _fill(button: MenuButton, entries: Array) -> void:
+	var popup: PopupMenu = button.get_popup()
+	popup.clear()
+	for entry: Array in entries:
+		if entry.is_empty():
+			popup.add_separator()
+			continue
+		var key: String = str(entry[0])
+		popup.add_item(str(entry[1]))
+		var index: int = popup.item_count - 1
+		popup.set_item_metadata(index, key)
+		popup.set_item_tooltip(index, str(entry[2]))
+		_items[key] = {"popup": popup, "index": index}
+	popup.index_pressed.connect(func(index: int) -> void:
+		trigger(str(popup.get_item_metadata(index))))

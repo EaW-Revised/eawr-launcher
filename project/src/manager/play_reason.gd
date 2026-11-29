@@ -1,0 +1,28 @@
+class_name PlayReason
+extends RefCounted
+## Why Play is greyed out, in the player's words (the tooltip of the disabled button).
+
+
+static func text(model: ManagerModel, order_dirty: bool) -> String:
+	if model.instances != null and model.instances.count() >= model.names.max_instances():
+		return "Instance limit reached."
+	if model.client.state != ModsServiceClient.State.READY:
+		return "The mods service is not connected."
+	if not model.loaded:
+		return "Profiles are still loading."
+	if model.busy:
+		return "Working. Try again in a moment."
+	if model.game_root().is_empty():
+		return "Forces of Corruption was not found."
+	if model.selected.is_empty():
+		return "Pick or create a profile first."
+	if order_dirty:
+		return "Save or revert the load order first."
+	var download: String = model.download_note()
+	if not download.is_empty():
+		return download
+	if model.instances == null and not model.game_profile.is_empty():
+		return "A game is already starting or running."
+	if model.selected_status != "ok":
+		return "This profile has a problem (%s). See the Load check tab." % model.selected_status
+	return "This profile cannot be launched yet."
