@@ -142,7 +142,9 @@ func open_zip(path: String) -> void:
 		_install("")
 		return
 	clash_dialog.dialog_text = "\"%s\" is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. This cannot be reversed." % existing
+	keep_both_button.text = "Keep both (%s)" % ZipModImport.free_name(dir, str(_plan["name"]))
 	clash_dialog.popup_centered()
+	clash_dialog.get_cancel_button().grab_focus()
 
 
 func _clash_action(action: StringName) -> void:

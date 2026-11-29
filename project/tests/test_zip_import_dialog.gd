@@ -20,6 +20,7 @@ func _setup(name: String) -> void:
 	_screen_node = _screen(_model)
 	_model.game = {"root": _base.path_join("game")}
 	# "Busy" keeps the model from asking the service for a refresh after each add: only the zip flow is under test here.
+	_pump(_model)
 	_model.busy = true
 	_controller = _screen_node.get_node("ZipImport") as ZipImportController
 

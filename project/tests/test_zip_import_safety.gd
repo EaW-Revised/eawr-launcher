@@ -119,7 +119,9 @@ func test_windows_device_names_and_trailing_dots_are_refused() -> void:
 		_refused("r%d.zip" % index, [_file("Data/a.xml"), _file(bad[index])], bad[index])
 	_refused("dot1.zip", [_file("Data/a.xml"), _file("Data/a.")], "a name ending in a dot")
 	_refused("dot2.zip", [_file("Data/a.xml"), _file("Data/dir./x.xml")], "a folder ending in a dot")
-	_refused("con.zip", [_file("Data/a.xml")], "a zip named after a device (the mod folder would be CON)")
+	check_equal(ZipModCheck._clean_name("con"), "", "a zip named after a device would give a mod folder called CON")
+	check_equal(ZipModCheck._clean_name("Nul.v2"), "", "also with an extension")
+	check_equal(ZipModCheck._clean_name("Cone"), "Cone", "an ordinary name is kept")
 	_refused("n.zip", [_file("CON/Data/a.xml")], "a mod folder called CON")
 	_refused("n2.zip", [_file("com1.mod/Data/a.xml")], "a mod folder called com1.mod")
 	check(UpdateData.flag(ZipModCheck.check(_zip("ok.zip", [_file("Data/console.xml"), _file("Data/nulled.txt")]))["ok"]), "names that only start like a device are fine")
@@ -130,7 +132,7 @@ func test_nul_bytes_and_unc_paths_are_refused() -> void:
 	var raw: PackedByteArray = "Data/a".to_utf8_buffer()
 	raw.append(0)
 	raw.append_array("b.xml".to_utf8_buffer())
-	_refused("nul.zip", [_file("Data/a.xml"), {"name": "x", "raw_name": raw}], "a NUL byte in a name")
+	_refused("nulbyte.zip", [_file("Data/a.xml"), {"name": "x", "raw_name": raw}], "a NUL byte in a name")
 	_refused("unc.zip", [_file("Data/a.xml"), _file("//server/share/x.xml")], "a UNC path")
 
 
