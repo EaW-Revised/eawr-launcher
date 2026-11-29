@@ -55,6 +55,7 @@ func bind(state: ManagerModel) -> void:
 	var workshop_menu: MenuButton = %WorkshopMenu
 	menus.bind(profile_menu, workshop_menu)
 	menus.chosen.connect(_menu_chosen)
+	ZipImportController.attach(self, model)
 	PlayStyle.apply(_button("Play"))
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
 	_button("Create").pressed.connect(_create_selected)
