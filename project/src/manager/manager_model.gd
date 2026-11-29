@@ -253,6 +253,8 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				loaded = true
 				busy = false
 				refresh_locks()
+				if not profiles.is_empty():
+					_skipped = false # a skip only holds while no profile exists
 				first_run = profiles.is_empty() and not _skipped
 				if profiles.is_empty():
 					load_check.reset()
