@@ -47,7 +47,8 @@ func is_disabled(key: String) -> bool:
 		return true
 	var item: Dictionary = _items[key]
 	var popup: PopupMenu = item["popup"]
-	return popup.is_item_disabled(int(item["index"]))
+	var index: int = item["index"]
+	return popup.is_item_disabled(index)
 
 
 func set_disabled(key: String, value: bool) -> void:
@@ -55,7 +56,8 @@ func set_disabled(key: String, value: bool) -> void:
 		return
 	var item: Dictionary = _items[key]
 	var popup: PopupMenu = item["popup"]
-	popup.set_item_disabled(int(item["index"]), value)
+	var index: int = item["index"]
+	popup.set_item_disabled(index, value)
 
 
 func set_tooltip(key: String, text: String) -> void:
@@ -63,7 +65,8 @@ func set_tooltip(key: String, text: String) -> void:
 		return
 	var item: Dictionary = _items[key]
 	var popup: PopupMenu = item["popup"]
-	popup.set_item_tooltip(int(item["index"]), text)
+	var index: int = item["index"]
+	popup.set_item_tooltip(index, text)
 
 
 func _fill(button: MenuButton, entries: Array) -> void:
