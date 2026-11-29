@@ -104,9 +104,6 @@ func render() -> void:
 	_button("AcceptOrderWarnings").disabled = model.busy or model.selected_locked()
 	if rebuild:
 		extras.render()
-	else:
-		for node_name: String in ["ImportModlist", "ExportModlist"]:
-			_button(node_name).disabled = _tree.locked
 	_rendering = false
 	_selection_changed()
 

@@ -106,3 +106,81 @@ func test_launch_tab_keeps_its_other_controls() -> void:
 		check(screen.get_node_or_null("%" + name) != null, name + " is still on the Launch tab")
 	screen.free()
 	_finish(model)
+
+
+func test_profile_menu_has_the_mod_list_import_and_export() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var popup: PopupMenu = (screen.get_node("%ProfileMenu") as MenuButton).get_popup()
+	var titles: PackedStringArray = PackedStringArray()
+	for index: int in popup.item_count:
+		titles.append(popup.get_item_text(index))
+	check(titles.has("Import mod list…") and titles.has("Export mod list…"), "profile menu lists import and export")
+	check(screen.get_node_or_null("%ImportModlist") == null and screen.get_node_or_null("%ExportModlist") == null, "no loose list buttons")
+	check(not screen.menus.is_disabled(TopMenus.EXPORT_LIST), "export is available with a profile")
+	screen.menus.trigger(TopMenus.EXPORT_LIST)
+	var found: bool = false
+	for child: Node in (screen.get_node("%LoadOrder") as LoadOrderEditor).get_children():
+		if child is AcceptDialog and (child as AcceptDialog).visible and (child as AcceptDialog).title.begins_with("Export"):
+			found = true
+			(child as AcceptDialog).hide()
+	check(found, "the export entry opens the export dialog")
+	model.game_profile = "fixture"
+	screen.render()
+	check(screen.menus.is_disabled(TopMenus.IMPORT_LIST), "a running profile cannot import a list")
+	screen.free()
+	_finish(model)
+
+
+func test_play_reasons_for_uncertain_primary_and_incomplete_collection() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var play: Button = screen.get_node("%Play") as Button
+	model.instances = InstanceState.new("user://play-reason-test")
+	model.instances.rows = [{"id": 1, "profile": "fixture", "pid": 1, "started": 0.0, "verified": false}]
+	screen.render()
+	check(play.disabled, "unverified instance 1 disables Play")
+	check_contains(play.tooltip_text, "Instance 1 is not verified", "primary_uncertain reason")
+	model.instances = null
+	DirAccess.make_dir_recursive_absolute(model.profile_lists.state.directory)
+	var profile: Dictionary = model.selected.duplicate(true)
+	profile["layers"] = [{"key": "workshop:999", "enabled": false, "collection_missing": true}]
+	model.profile_lists.state.write(profile, [])
+	screen.render()
+	check(WorkshopCollectionProfile.incomplete(model), "fixture profile is an incomplete collection")
+	check(play.disabled, "incomplete collection disables Play")
+	check_contains(play.tooltip_text, "collection is incomplete", "incomplete reason")
+	screen.free()
+	_finish(model)
+
+
+func test_delete_profile_asks_before_deleting() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var dialog: ConfirmationDialog = screen.get_node("%DeleteDialog") as ConfirmationDialog
+	check(not dialog.visible, "no confirmation before the menu entry")
+	screen.menus.trigger(TopMenus.DELETE)
+	check(dialog.visible, "Delete opens a confirmation")
+	check_contains(dialog.dialog_text, "Installed mods are kept", "confirmation says mods are kept")
+	check_contains(dialog.dialog_text, str(model.selected.get("name", "")), "confirmation names the profile")
+	dialog.hide()
+	check(not model.busy, "cancelling deletes nothing")
+	screen.free()
+	_finish(model)
+
+
+func test_tab_reaches_the_menus_and_play() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	for name: String in ["ProfileMenu", "WorkshopMenu", "Play"]:
+		var control: Control = screen.get_node("%" + name) as Control
+		check_equal(control.focus_mode, Control.FOCUS_ALL, name + " takes focus")
+		check(not control.focus_next.is_empty(), name + " is in the Tab chain")
+	var seen: Dictionary = {}
+	var current: Control = screen.get_node("%ProfilePicker") as Control
+	for step: int in 80:
+		seen[current.name] = true
+		current = current.get_node(current.focus_next) as Control
+	check(seen.has("ProfileMenu") and seen.has("WorkshopMenu") and seen.has("Play"), "Tab walk reaches both menus and Play")
+	screen.free()
+	_finish(model)

@@ -9,6 +9,8 @@ const NEW_PROFILE: String = "new-profile"
 const NEW_COPY: String = "new-copy"
 const RENAME: String = "rename"
 const DELETE: String = "delete"
+const IMPORT_LIST: String = "import-list"
+const EXPORT_LIST: String = "export-list"
 const IMPORT_COLLECTION: String = "import-collection"
 const BROWSE_WORKSHOP: String = "browse-workshop"
 ## Hook for "Add a mod from a zip": the entry exists but is disabled until the zip import is wired to it.
@@ -23,6 +25,9 @@ func bind(profile_menu: MenuButton, workshop_menu: MenuButton) -> void:
 		[NEW_PROFILE, "New profile…", ""],
 		[NEW_COPY, "New copy…", ""],
 		[RENAME, "Rename…", ""],
+		[],
+		[IMPORT_LIST, "Import mod list…", ""],
+		[EXPORT_LIST, "Export mod list…", ""],
 		[],
 		[DELETE, "Delete…", ""]])
 	_fill(workshop_menu, [
