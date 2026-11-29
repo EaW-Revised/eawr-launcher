@@ -13,6 +13,16 @@ var add_button: Button
 var folder_button: Button
 var file_dialog: FileDialog
 var clash_dialog: ConfirmationDialog
+var keep_both_button: Button
+var replace_button: Button
+var progress_line: HBoxContainer
+var progress_label: Label
+var cancel_button: Button
+var _thread: Thread
+var _job: ZipImportJob
+var _mode: String = ""
+## Test seam: make the next unpack cancel itself after this many bytes (-1 = never).
+var cancel_after_bytes: int = -1
 var _plan: Dictionary = {}
 var _zip_path: String = ""
 var _added: Dictionary = {}
@@ -53,6 +63,18 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	result_line.add_child(folder_button)
 	screen.add_child(result_line)
 	screen.move_child(result_line, bar.get_index() + 1)
+	progress_line = HBoxContainer.new()
+	progress_line.name = "ZipProgress"
+	progress_line.visible = false
+	progress_label = Label.new()
+	progress_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	progress_line.add_child(progress_label)
+	cancel_button = Button.new()
+	cancel_button.text = "Cancel"
+	cancel_button.pressed.connect(cancel)
+	progress_line.add_child(cancel_button)
+	screen.add_child(progress_line)
+	screen.move_child(progress_line, bar.get_index() + 1)
 	file_dialog = FileDialog.new()
 	file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
@@ -63,12 +85,14 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	add_child(file_dialog)
 	clash_dialog = ConfirmationDialog.new()
 	clash_dialog.title = "A mod with this name already exists"
-	clash_dialog.ok_button_text = "Replace"
-	clash_dialog.get_ok_button().add_theme_color_override("font_color", Color(1.0, 0.55, 0.55))
+	# Enter and Escape both mean Cancel: the OK button (which Enter presses) is hidden, and Replace, which destroys the old
+	# copy, is only ever a deliberate click on its own red button.
+	clash_dialog.get_ok_button().hide()
 	clash_dialog.cancel_button_text = "Cancel"
-	clash_dialog.add_button("Keep both", false, ZipModImport.KEEP_BOTH)
+	keep_both_button = clash_dialog.add_button("Keep both", false, ZipModImport.KEEP_BOTH)
+	replace_button = clash_dialog.add_button("Replace", false, ZipModImport.REPLACE)
+	replace_button.add_theme_color_override("font_color", Color(1.0, 0.55, 0.55))
 	clash_dialog.custom_action.connect(_clash_action)
-	clash_dialog.confirmed.connect(func() -> void: _install(ZipModImport.REPLACE))
 	add_child(clash_dialog)
 	model.changed.connect(sync)
 	sync()
@@ -78,16 +102,23 @@ func sync() -> void:
 	var reason: String = unavailable_reason()
 	menus.set_disabled(TopMenus.ADD_ZIP, not reason.is_empty())
 	menus.set_tooltip(TopMenus.ADD_ZIP, reason if not reason.is_empty() else "Pick a .zip with a mod. It is unpacked into the game's Mods folder.")
-	add_button.disabled = model.selected.is_empty() or model.busy or _in_order
+	add_button.disabled = model.selected.is_empty() or model.busy or _in_order or is_running()
 
 
 ## Why Add from zip cannot be used right now, or "".
 func unavailable_reason() -> String:
 	if model.game_root().is_empty():
 		return "The game was not found, so there is no Mods folder to add to."
+	if is_running():
+		return "A zip is being unpacked. Wait for it, or cancel it."
 	if model.busy:
 		return "Wait for the launcher to finish its current work."
 	return ""
+
+
+## True while a zip is being unpacked on the worker thread.
+func is_running() -> bool:
+	return _thread != null
 
 
 func request() -> void:
@@ -97,6 +128,8 @@ func request() -> void:
 
 ## Checks the zip; asks about a name clash; otherwise unpacks straight away.
 func open_zip(path: String) -> void:
+	if is_running():
+		return
 	result_line.visible = false
 	_zip_path = path
 	_plan = ZipModCheck.check(path)
@@ -117,10 +150,75 @@ func _clash_action(action: StringName) -> void:
 	_install(str(action))
 
 
+## Unpacks on a worker thread (the window stays alive), with a progress line and a Cancel button.
 func _install(mode: String) -> void:
+	if is_running():
+		return
+	_mode = mode
+	_job = ZipImportJob.new()
+	_job.cancel_after_bytes = cancel_after_bytes
+	_thread = Thread.new()
+	progress_label.text = "Unpacking \"%s\"…" % str(_plan["title"])
+	progress_line.visible = true
+	cancel_button.disabled = false
+	sync()
 	var dir: String = ZipModImport.mods_dir(model.game_root())
-	var done: Dictionary = ZipModImport.install(_plan, _zip_path, dir, mode)
+	if _thread.start(ZipModImport.run.bind(_plan, _zip_path, dir, mode, _job)) != OK:
+		_thread = null
+		progress_line.visible = false
+		sync()
+		_fail("The zip could not be unpacked (no worker thread).")
+		return
+	set_process(true)
+
+
+## Stops the unpacking at the next step. The staging folder is removed and the Mods folder is left as it was.
+func cancel() -> void:
+	if is_running():
+		_job.cancel()
+		cancel_button.disabled = true
+		progress_label.text = "Cancelling…"
+
+
+func _process(_delta: float) -> void:
+	poll()
+
+
+## Shows progress, and finishes the add once the worker thread is done.
+func poll() -> void:
+	if not is_running():
+		set_process(false)
+		return
+	if not _job.is_finished():
+		if not _job.is_cancelled():
+			var state: Dictionary = _job.progress()
+			var total: int = maxi(UpdateData.integer(state["total"]), 1)
+			progress_label.text = "Unpacking \"%s\": %d%% (%d of %d MB)" % [str(_plan["title"]), 100 * UpdateData.integer(state["done"]) / total,
+				UpdateData.integer(state["done"]) / 1048576, UpdateData.integer(state["total"]) / 1048576]
+		return
+	_thread.wait_to_finish()
+	_thread = null
+	progress_line.visible = false
+	_complete(_job.result())
+
+
+## Blocks until the unpack is over (tests, and closing the launcher).
+func wait_for_finish() -> void:
+	while is_running():
+		poll()
+		OS.delay_msec(2)
+
+
+func _exit_tree() -> void:
+	if is_running():
+		_job.cancel()
+		_thread.wait_to_finish()
+		_thread = null
+
+
+func _complete(done: Dictionary) -> void:
 	if not UpdateData.flag(done["ok"]):
+		sync()
 		_fail(str(done["error"]))
 		return
 	_added = {"path": str(done["path"]), "name": str(done["name"]), "title": str(_plan["title"])}

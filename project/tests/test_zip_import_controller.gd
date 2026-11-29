@@ -28,6 +28,7 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	var zip: String = base.path_join("Leaf Two.zip")
 	ZipFixture.write(zip, [{"name": "Data/a.xml", "data": "x"}])
 	controller.open_zip(zip)
+	controller.wait_for_finish()
 	check(controller.result_line.visible, "result line shown after the add")
 	check_contains(controller.result_label.text, "Leaf Two", "result line names the mod")
 	check_contains(controller.result_label.text, "Mods", "result line says where it went")

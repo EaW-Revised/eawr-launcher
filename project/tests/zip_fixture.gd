@@ -7,14 +7,17 @@ static var _table: PackedInt64Array = PackedInt64Array()
 
 
 ## entries: Array of {"name": String, "data": String (default ""), "mode": int (unix mode, default 0), "flags": int,
-## "declared": int (declared size, default the real one)}. A name ending in "/" is a folder entry.
+## "declared": int (declared size, default the real one), "declared_compressed": int (declared compressed size, default
+## the real one), "raw_name": PackedByteArray (the file name bytes, for names GDScript strings cannot hold)}.
+## A name ending in "/" is a folder entry.
 static func write(path: String, entries: Array[Dictionary]) -> void:
 	var body: PackedByteArray = PackedByteArray()
 	var central: PackedByteArray = PackedByteArray()
 	for entry: Dictionary in entries:
-		var name: PackedByteArray = str(entry["name"]).to_utf8_buffer()
+		var name: PackedByteArray = entry["raw_name"] if entry.has("raw_name") else str(entry["name"]).to_utf8_buffer()
 		var data: PackedByteArray = str(entry.get("data", "")).to_utf8_buffer()
 		var declared: int = UpdateData.integer(entry.get("declared", data.size()))
+		var declared_packed: int = UpdateData.integer(entry.get("declared_compressed", data.size()))
 		var flags: int = UpdateData.integer(entry.get("flags", 0)) | 0x800
 		var crc: int = _crc32(data)
 		var offset: int = body.size()
@@ -38,7 +41,7 @@ static func write(path: String, entries: Array[Dictionary]) -> void:
 		_u16(central, 0)
 		_u32(central, 0)
 		_u32(central, crc)
-		_u32(central, data.size())
+		_u32(central, declared_packed)
 		_u32(central, declared)
 		_u16(central, name.size())
 		_u16(central, 0)

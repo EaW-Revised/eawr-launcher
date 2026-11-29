@@ -10,10 +10,17 @@ const MAX_NAME: int = 80
 const MAX_MODINFO: int = 1048576
 const EOCD_SIGNATURE: int = 0x06054b50
 const CENTRAL_SIGNATURE: int = 0x02014b50
-const RESERVED: PackedStringArray = ["con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "lpt1", "lpt2", "lpt3"]
+## Compression-ratio caps (uncompressed : compressed). A file or a whole zip below RATIO_FLOOR bytes is not judged by ratio.
+const MAX_RATIO: int = 100
+const RATIO_FLOOR: int = 1048576
+## Windows device names: refused as a folder or file name, with or without an extension ("nul.txt" is the device too).
+const RESERVED: PackedStringArray = ["con", "prn", "aux", "nul", "conin$", "conout$", "clock$",
+	"com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+	"lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"]
 
 
-## {"ok": bool, "error": String, "name": folder name, "title": shown name, "entries": Array[Dictionary], "total": int}.
+## {"ok": bool, "error": String, "name": folder name, "title": shown name, "entries": Array[Dictionary], "total": int,
+## "compressed": int}.
 ## Each entry: {"zip": name inside the zip, "rel": path below the mod folder, "dir": bool, "size": int}.
 static func check(zip_path: String) -> Dictionary:
 	var listed: Dictionary = _list(zip_path)
@@ -31,6 +38,7 @@ static func check(zip_path: String) -> Dictionary:
 	var prefix: String = str(located["prefix"])
 	var entries: Array[Dictionary] = []
 	var total: int = 0
+	var packed: int = 0
 	for entry: Dictionary in raw:
 		var path: String = str(entry["path"])
 		if not path.begins_with(prefix) or path == prefix.trim_suffix("/"):
@@ -38,19 +46,22 @@ static func check(zip_path: String) -> Dictionary:
 		var is_dir: bool = UpdateData.flag(entry["dir"])
 		var size: int = UpdateData.integer(entry["size"])
 		total += size
+		packed += UpdateData.integer(entry["compressed"])
 		entries.append({"zip": str(entry["zip"]), "rel": path.substr(prefix.length()), "dir": is_dir, "size": size})
 	if total > MAX_TOTAL_BYTES:
 		return _fail("The zip unpacks to more than 8 GB.")
+	if total > RATIO_FLOOR and total > packed * MAX_RATIO:
+		return _fail("The zip compresses suspiciously well (more than %d:1). Nothing was added." % MAX_RATIO)
 	var title: String = _modinfo_title(zip_path, raw, prefix)
 	var name: String = str(located["name"])
-	return {"ok": true, "error": "", "name": name, "title": name if title.is_empty() else title, "entries": entries, "total": total}
+	return {"ok": true, "error": "", "name": name, "title": name if title.is_empty() else title, "entries": entries, "total": total, "compressed": packed}
 
 
 static func _fail(message: String) -> Dictionary:
-	return {"ok": false, "error": message, "name": "", "title": "", "entries": [], "total": 0}
+	return {"ok": false, "error": message, "name": "", "title": "", "entries": [], "total": 0, "compressed": 0}
 
 
-## Reads the central directory. Entry: {"zip", "path" (no trailing slash), "dir", "size"}; refuses links and odd entries.
+## Reads the central directory. Entry: {"zip", "path" (no trailing slash), "dir", "size", "compressed"}; refuses links and odd entries.
 static func _list(zip_path: String) -> Dictionary:
 	var file: FileAccess = FileAccess.open(zip_path, FileAccess.READ)
 	if file == null:
@@ -93,11 +104,13 @@ static func _list(zip_path: String) -> Dictionary:
 		if position > central.size():
 			return _fail("The zip is damaged.")
 		var name: String = name_bytes.get_string_from_utf8()
+		if name_bytes.has(0):
+			return _fail("The zip holds a file name with a NUL character.")
 		var refusal: String = _entry_refusal(name, name_bytes, flags, method, made_by, attributes, plain, compressed)
 		if not refusal.is_empty():
 			return _fail(refusal)
 		var is_dir: bool = name.ends_with("/")
-		entries.append({"zip": name, "path": name.trim_suffix("/"), "dir": is_dir, "size": 0 if is_dir else plain})
+		entries.append({"zip": name, "path": name.trim_suffix("/"), "dir": is_dir, "size": 0 if is_dir else plain, "compressed": 0 if is_dir else compressed})
 	return {"ok": true, "error": "", "entries": entries}
 
 
@@ -112,6 +125,8 @@ static func _entry_refusal(name: String, name_bytes: PackedByteArray, flags: int
 		return "A file in the zip is larger than 4 GB (%s)." % shown
 	if plain > MAX_FILE_BYTES:
 		return "A file in the zip is larger than 1 GB (%s)." % shown
+	if plain > RATIO_FLOOR and plain > compressed * MAX_RATIO:
+		return "A file in the zip compresses suspiciously well (more than %d:1): %s" % [MAX_RATIO, shown]
 	if flags & 0x800 == 0:
 		for byte: int in name_bytes:
 			if byte >= 0x80:
@@ -137,6 +152,9 @@ static func _entries_ok(entries: Array[Dictionary]) -> String:
 			return "The zip holds a path that is not allowed (%s)." % path.left(60)
 		if not UpdateRules.is_safe_relative(path):
 			return "The zip holds a path that is not allowed (%s)." % path.left(60)
+		for segment: String in path.split("/"):
+			if is_reserved(segment):
+				return "The zip holds a name Windows reserves for a device (%s)." % path.left(60)
 		var lowered: String = path.to_lower()
 		if seen.has(lowered):
 			return "The zip lists the same file twice (%s)." % path.left(60)
@@ -183,9 +201,16 @@ static func _holds_mod(entries: Array[Dictionary], folder: String) -> bool:
 		var rest: String = path.substr(prefix.length())
 		if rest == "modinfo.json" and not UpdateData.flag(entry["dir"]):
 			return true
-		if rest == "data" or rest.begins_with("data/"):
+		if (rest == "data" and UpdateData.flag(entry["dir"])) or rest.begins_with("data/"):
 			return true
 	return false
+
+
+## True for a Windows device name (CON, PRN, AUX, NUL, COM1-9, LPT1-9, ...) with or without an extension or trailing
+## spaces: "nul", "NUL.txt" and "com1.tar.gz" are all the device, never a file.
+static func is_reserved(segment: String) -> bool:
+	var stem: String = segment.get_slice(".", 0).rstrip(" ").to_lower()
+	return RESERVED.has(stem)
 
 
 ## A folder name that is safe on Windows, or "".
@@ -196,7 +221,7 @@ static func _clean_name(raw: String) -> String:
 		if code >= 32 and not '<>:"/\\|?*'.contains(raw[index]):
 			kept += raw[index]
 	kept = kept.strip_edges().rstrip(". ")
-	if kept.is_empty() or kept.length() > MAX_NAME or kept.begins_with(".") or RESERVED.has(kept.to_lower()):
+	if kept.is_empty() or kept.length() > MAX_NAME or kept.begins_with(".") or is_reserved(kept):
 		return ""
 	return kept
 
