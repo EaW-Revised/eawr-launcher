@@ -22,12 +22,13 @@ func test_profile_menu_entries_follow_the_selection() -> void:
 	_finish(model)
 
 
-func test_workshop_menu_has_import_browse_and_a_disabled_zip_hook() -> void:
+func test_workshop_menu_has_import_browse_and_the_zip_entry() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	for key: String in [TopMenus.IMPORT_COLLECTION, TopMenus.BROWSE_WORKSHOP, TopMenus.ADD_ZIP]:
 		check(screen.menus.has(key), "workshop menu has " + key)
-	check(screen.menus.is_disabled(TopMenus.ADD_ZIP), "Add from zip is a disabled placeholder")
+	check(not screen.menus.is_disabled(TopMenus.ADD_ZIP), "Add from zip is on while a game is found (zip import wired to it)")
+	screen.menus.set_disabled(TopMenus.ADD_ZIP, true)
 	var fired: Array[String] = []
 	screen.menus.chosen.connect(func(key: String) -> void: fired.append(key))
 	screen.menus.trigger(TopMenus.ADD_ZIP)

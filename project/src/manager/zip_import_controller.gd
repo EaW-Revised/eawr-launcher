@@ -1,0 +1,258 @@
+class_name ZipImportController
+extends Node
+## "Add from zip" (Workshop menu entry TopMenus.ADD_ZIP): the file dialog, the name-clash prompt (Cancel / Keep both / Replace) and the result line
+## with "Add to this profile". `request()` is the entry point the Workshop menu calls. There is no undo anywhere.
+
+var model: ManagerModel
+var order: LoadOrderEditor
+var shell_open: Callable = OS.shell_open
+var menus: TopMenus
+var result_line: HBoxContainer
+var result_label: Label
+var add_button: Button
+var folder_button: Button
+var file_dialog: FileDialog
+var clash_dialog: ConfirmationDialog
+var keep_both_button: Button
+var replace_button: Button
+var progress_line: HBoxContainer
+var progress_label: Label
+var cancel_button: Button
+var _thread: Thread
+var _job: ZipImportJob
+var _mode: String = ""
+## Test seam: make the next unpack cancel itself after this many bytes (-1 = never).
+var cancel_after_bytes: int = -1
+var _plan: Dictionary = {}
+var _zip_path: String = ""
+var _added: Dictionary = {}
+var _in_order: bool = false
+
+
+## Adds the result line and the dialogs to the manager screen and wires the Workshop menu entry.
+static func attach(screen: ManagerScreen, state: ManagerModel) -> ZipImportController:
+	var controller: ZipImportController = ZipImportController.new()
+	controller.name = "ZipImport"
+	screen.add_child(controller)
+	controller.setup(screen, state)
+	return controller
+
+
+func setup(screen: ManagerScreen, state: ManagerModel) -> void:
+	model = state
+	order = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var bar: Control = screen.get_node("TopBar") as Control
+	menus = screen.menus
+	menus.chosen.connect(func(key: String) -> void:
+		if key == TopMenus.ADD_ZIP:
+			request())
+	result_line = HBoxContainer.new()
+	result_line.name = "ZipResult"
+	result_line.visible = false
+	result_label = Label.new()
+	result_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result_line.add_child(result_label)
+	add_button = Button.new()
+	add_button.text = "Add to this profile"
+	add_button.pressed.connect(add_to_profile)
+	result_line.add_child(add_button)
+	folder_button = Button.new()
+	folder_button.text = "Show folder"
+	folder_button.pressed.connect(func() -> void: shell_open.call(str(_added.get("path", ""))))
+	result_line.add_child(folder_button)
+	screen.add_child(result_line)
+	screen.move_child(result_line, bar.get_index() + 1)
+	progress_line = HBoxContainer.new()
+	progress_line.name = "ZipProgress"
+	progress_line.visible = false
+	progress_label = Label.new()
+	progress_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	progress_line.add_child(progress_label)
+	cancel_button = Button.new()
+	cancel_button.text = "Cancel"
+	cancel_button.pressed.connect(cancel)
+	progress_line.add_child(cancel_button)
+	screen.add_child(progress_line)
+	screen.move_child(progress_line, bar.get_index() + 1)
+	file_dialog = FileDialog.new()
+	file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	file_dialog.use_native_dialog = true
+	file_dialog.filters = PackedStringArray(["*.zip ; Zip archives"])
+	file_dialog.title = "Pick a zip that holds a mod"
+	file_dialog.file_selected.connect(open_zip)
+	add_child(file_dialog)
+	clash_dialog = ConfirmationDialog.new()
+	clash_dialog.title = "A mod with this name already exists"
+	# Enter and Escape both mean Cancel: the OK button (which Enter presses) is hidden, and Replace, which destroys the old
+	# copy, is only ever a deliberate click on its own red button.
+	clash_dialog.get_ok_button().hide()
+	clash_dialog.cancel_button_text = "Cancel"
+	keep_both_button = clash_dialog.add_button("Keep both", false, ZipModImport.KEEP_BOTH)
+	replace_button = clash_dialog.add_button("Replace", false, ZipModImport.REPLACE)
+	replace_button.add_theme_color_override("font_color", Color(1.0, 0.55, 0.55))
+	clash_dialog.custom_action.connect(_clash_action)
+	add_child(clash_dialog)
+	model.changed.connect(sync)
+	sync()
+
+
+func sync() -> void:
+	var reason: String = unavailable_reason()
+	menus.set_disabled(TopMenus.ADD_ZIP, not reason.is_empty())
+	menus.set_tooltip(TopMenus.ADD_ZIP, reason if not reason.is_empty() else "Pick a .zip with a mod. It is unpacked into the game's Mods folder.")
+	add_button.disabled = model.selected.is_empty() or model.busy or _in_order or is_running()
+
+
+## Why Add from zip cannot be used right now, or "".
+func unavailable_reason() -> String:
+	if model.game_root().is_empty():
+		return "The game was not found, so there is no Mods folder to add to."
+	if is_running():
+		return "A zip is being unpacked. Wait for it, or cancel it."
+	if model.busy:
+		return "Wait for the launcher to finish its current work."
+	return ""
+
+
+## True while a zip is being unpacked on the worker thread.
+func is_running() -> bool:
+	return _thread != null
+
+
+func request() -> void:
+	if unavailable_reason().is_empty() and DisplayServer.get_name() != "headless":
+		file_dialog.popup_centered_ratio(0.7)
+
+
+## Checks the zip; asks about a name clash; otherwise unpacks straight away.
+func open_zip(path: String) -> void:
+	if is_running():
+		return
+	result_line.visible = false
+	_zip_path = path
+	_plan = ZipModCheck.check(path)
+	if not UpdateData.flag(_plan["ok"]):
+		_fail(str(_plan["error"]))
+		return
+	var dir: String = ZipModImport.mods_dir(model.game_root())
+	var existing: String = ZipModImport.clash(dir, str(_plan["name"]))
+	if existing.is_empty():
+		_install("")
+		return
+	clash_dialog.dialog_text = "\"%s\" is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. This cannot be reversed." % existing
+	keep_both_button.text = "Keep both (%s)" % ZipModImport.free_name(dir, str(_plan["name"]))
+	clash_dialog.popup_centered()
+	clash_dialog.get_cancel_button().grab_focus()
+
+
+func _clash_action(action: StringName) -> void:
+	clash_dialog.hide()
+	_install(str(action))
+
+
+## Unpacks on a worker thread (the window stays alive), with a progress line and a Cancel button.
+func _install(mode: String) -> void:
+	if is_running():
+		return
+	_mode = mode
+	_job = ZipImportJob.new()
+	_job.cancel_after_bytes = cancel_after_bytes
+	_thread = Thread.new()
+	progress_label.text = "Unpacking \"%s\"…" % str(_plan["title"])
+	progress_line.visible = true
+	cancel_button.disabled = false
+	sync()
+	var dir: String = ZipModImport.mods_dir(model.game_root())
+	if _thread.start(ZipModImport.run.bind(_plan, _zip_path, dir, mode, _job)) != OK:
+		_thread = null
+		progress_line.visible = false
+		sync()
+		_fail("The zip could not be unpacked (no worker thread).")
+		return
+	set_process(true)
+
+
+## Stops the unpacking at the next step. The staging folder is removed and the Mods folder is left as it was.
+func cancel() -> void:
+	if is_running():
+		_job.cancel()
+		cancel_button.disabled = true
+		progress_label.text = "Cancelling…"
+
+
+func _process(_delta: float) -> void:
+	poll()
+
+
+## Shows progress, and finishes the add once the worker thread is done.
+func poll() -> void:
+	if not is_running():
+		set_process(false)
+		return
+	if not _job.is_finished():
+		if not _job.is_cancelled():
+			var state: Dictionary = _job.progress()
+			var total: int = maxi(UpdateData.integer(state["total"]), 1)
+			progress_label.text = "Unpacking \"%s\": %d%% (%d of %d MB)" % [str(_plan["title"]), 100 * UpdateData.integer(state["done"]) / total,
+				UpdateData.integer(state["done"]) / 1048576, UpdateData.integer(state["total"]) / 1048576]
+		return
+	_thread.wait_to_finish()
+	_thread = null
+	progress_line.visible = false
+	_complete(_job.result())
+
+
+## Blocks until the unpack is over (tests, and closing the launcher).
+func wait_for_finish() -> void:
+	while is_running():
+		poll()
+		OS.delay_msec(2)
+
+
+func _exit_tree() -> void:
+	if is_running():
+		_job.cancel()
+		_thread.wait_to_finish()
+		_thread = null
+
+
+func _complete(done: Dictionary) -> void:
+	if not UpdateData.flag(done["ok"]):
+		sync()
+		_fail(str(done["error"]))
+		return
+	_added = {"path": str(done["path"]), "name": str(done["name"]), "title": str(_plan["title"])}
+	var shown: String = str(done["path"]).replace("/", "\\")
+	result_label.text = "✓ Added \"%s\" to the game's Mods folder: %s" % [str(_plan["title"]), shown]
+	result_label.tooltip_text = result_label.text
+	add_button.text = "Add to this profile"
+	_in_order = false
+	sync()
+	result_line.visible = true
+	model.banner = ""
+	if not model.busy and not order.dirty:
+		model.refresh()
+	else:
+		model.changed.emit()
+
+
+func _fail(message: String) -> void:
+	model.show_error("✕ \"%s\": %s" % [_zip_path.get_file(), message])
+
+
+## Puts the added mod at the end of the order being edited. The player still saves the order.
+func add_to_profile() -> void:
+	if _added.is_empty() or model.selected.is_empty():
+		return
+	var key: String = "mods:" + str(_added["name"])
+	var record: Dictionary = {"key": key, "root": str(_added["path"])}
+	for known: Dictionary in model.records:
+		if str(known.get("key", "")).to_lower() == key.to_lower():
+			record = known
+			break
+	order.add_layer(record)
+	_in_order = true
+	add_button.disabled = true
+	add_button.text = "Added - save the order"

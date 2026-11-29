@@ -84,6 +84,15 @@ work, and focusing the window or the game exiting returns the normal loop rate. 
 never touched: it only answers requests. A smoke line `eawr-mods: idle mode=unattended|attended` is printed on
 every change.
 
+**Workshop > Add from zip...** unpacks a mod zip into the game's own Mods folder (`<game>/corruption/Mods/<name>`,
+never the Steam workshop folder). The zip is checked before anything is written: it must hold a `Data` folder or a
+`modinfo.json` at its root or one level down, and it is refused when an entry has an absolute or `..` path, a drive
+letter, a backslash, a link, a password, or a size over 1 GB per file / 8 GB in all. A name that already exists asks
+Cancel / Keep both (`Name 2`) / Replace; there is no undo. The result line says where it went and offers
+"Add to this profile" (the order still needs Save). Code: `zip_mod_check.gd`, `zip_mod_import.gd`,
+`zip_import_controller.gd`.
+
+
 With no profiles, first run offers one profile per playable item and Unmodded FoC. Create selected saves
 through the service; Skip opens the empty profile list. New chooses a playable item (or unmodded), Copy
 creates a new profile id, and Rename and Delete affect profiles only. Refresh re-runs discovery. The layer
