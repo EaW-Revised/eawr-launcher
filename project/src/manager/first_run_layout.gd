@@ -11,6 +11,7 @@ const ACTIVE: Color = Color("4a86c5")
 const IDLE: Color = Color("454545")
 const DIM: Color = Color(1, 1, 1, 0.6)
 
+var active: int = 0 ## index of the highlighted step (0 = step 1)
 var _owner: Node = null
 var _blocks: Array[PanelContainer] = []
 var _circles: Array[PanelContainer] = []
@@ -57,7 +58,7 @@ func build(first: VBoxContainer) -> void:
 
 ## Highlights step 1 (nothing picked yet) or step 2 (something picked).
 func show_active(picked: int) -> void:
-	var active: int = 1 if picked > 0 else 0
+	active = 1 if picked > 0 else 0
 	for index: int in _blocks.size():
 		var on: bool = index == active
 		_blocks[index].add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), ACTIVE if on else Color(0, 0, 0, 0), 6, 14, 1))
