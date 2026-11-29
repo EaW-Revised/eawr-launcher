@@ -139,7 +139,7 @@ func test_a_short_write_never_replaces_the_good_file() -> void:
 	var original: String = world["original"]
 	var project: String = original.path_join("launcher/project.godot")
 	UpdateOriginalHeal.store_override = func(file: FileAccess, text: String) -> bool:
-		file.store_string(text.substr(0, text.length() / 2))
+		file.store_string(text.substr(0, int(text.length() * 0.5)))
 		return true
 	var healed: PackedStringArray = _first_start(world)
 	UpdateOriginalHeal.store_override = Callable()

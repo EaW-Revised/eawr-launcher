@@ -123,7 +123,12 @@ static func _write(path: String, text: String) -> bool:
 	var file: FileAccess = FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return false
-	var stored: bool = bool(store_override.call(file, text)) if store_override.is_valid() else file.store_string(text)
+	var stored: bool = false
+	if store_override.is_valid():
+		var answer: Variant = store_override.call(file, text)
+		stored = answer is bool and answer
+	else:
+		stored = file.store_string(text)
 	file.close()
 	if not stored or FileAccess.get_file_as_bytes(temp) != expected or DirAccess.rename_absolute(temp, path) != OK:
 		DirAccess.remove_absolute(temp)
