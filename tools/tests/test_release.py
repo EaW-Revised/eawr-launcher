@@ -94,6 +94,12 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             release.build("1.0", ROOT / "project", self.work / "a")
 
+    def test_version_pattern_takes_three_or_four_parts(self) -> None:
+        for good in ("0.3.8", "0.3.8.1", "0.3.10", "10.20.30.40"):
+            self.assertTrue(release.VERSION_PATTERN.match(good), good)
+        for bad in ("0.3", "0.3.8.1.2", "0.3.8.", "v0.3.8", "0.3.x", "0.3.8.1-preview", ""):
+            self.assertFalse(release.VERSION_PATTERN.match(bad), bad)
+
     @unittest.skipUnless(os.environ.get("EAWR_GODOT"), "needs EAWR_GODOT (run through tools/run_tests.py)")
     def test_class_cache_matches_godot_import(self) -> None:
         manifest = self.build("a")

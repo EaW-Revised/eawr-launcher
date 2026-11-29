@@ -14,6 +14,43 @@ func test_version_order() -> void:
 	check_equal(UpdateVersion.compare("junk", "0.0.1"), -1, "invalid sorts lowest")
 
 
+func test_four_part_hotfix_versions() -> void:
+	var table: Array = [
+		["0.3.8.1", "0.3.8", 1], ["0.3.8", "0.3.8.1", -1], ["0.3.8.1", "0.3.9", -1], ["0.3.9", "0.3.8.1", 1],
+		["0.3.10", "0.3.9", 1], ["0.3.10", "0.3.9.9", 1], ["0.3.8.10", "0.3.8.9", 1], ["0.3.8.2", "0.3.8.10", -1],
+		["0.3.8.0", "0.3.8", 0], ["v0.3.8.1", "0.3.8.1", 0], ["0.3.8.1-preview.1", "0.3.8.1", -1],
+		["0.3.8.1-preview.1", "0.3.8", 1], ["0.3.8.1", "0.3.8-preview.1", 1],
+	]
+	for row: Array in table:
+		check_equal(UpdateVersion.compare(str(row[0]), str(row[1])), row[2], "%s vs %s" % [row[0], row[1]])
+	for good: String in ["0.3.8.1", "v0.3.8.1", "0.3.8.1-preview.2", "1.2.3.4"]:
+		check(UpdateVersion.is_valid(good), "valid: " + good)
+	for bad: String in ["0.3.8.1.2", "0.3.8.", "0.3.8.x", "0.3.8.-1", "0.3.8.+1", "0.3.8.1234567", "0.3..8", ".3.8.1", "0.3.8.1-", "0.3.8.1 2", "1.2", "1", ""]:
+		check(not UpdateVersion.is_valid(bad), "malformed: " + bad)
+	check_equal(UpdateVersion.compare("0.3.8.1.2", "0.0.1"), -1, "five parts sort lowest")
+	check(UpdateVersion.is_prerelease("0.3.8.1-preview.1"), "4-part preview")
+
+
+func test_four_part_manifest_and_feed() -> void:
+	var data: Dictionary = _good_manifest()
+	data["tag"] = "v0.3.8.1"
+	data["version"] = "0.3.8.1"
+	var result: Dictionary = UpdateManifest.parse(JSON.stringify(data), "v0.3.8.1", "stable")
+	check(UpdateData.flag(result["ok"]), "4-part manifest accepted: " + str(result["error"]))
+	data["version"] = "0.3.8"
+	check(not UpdateData.flag(UpdateManifest.parse(JSON.stringify(data), "v0.3.8.1", "stable")["ok"]), "tag 0.3.8.1 vs version 0.3.8 disagree")
+	data["tag"] = "v0.3.8.1.2"
+	data["version"] = "0.3.8.1.2"
+	check(not UpdateData.flag(UpdateManifest.parse(JSON.stringify(data))["ok"]), "5-part manifest rejected")
+	var entries: Array = [UpdateFixture.listing("v0.3.8"), UpdateFixture.listing("v0.3.8.1"), UpdateFixture.listing("v0.3.7")]
+	var pick: Dictionary = UpdateFeed.choose(_listing(entries), "stable", "0.3.8")
+	check(UpdateData.flag(pick["update"]), "hotfix is an update over 0.3.8")
+	check_equal(pick["candidate"]["tag"], "v0.3.8.1", "hotfix is the newest")
+	check(not UpdateData.flag(UpdateFeed.choose(_listing(entries), "stable", "0.3.8.1")["update"]), "hotfix installed: nothing newer")
+	var newer: Array = [UpdateFixture.listing("v0.3.8.1"), UpdateFixture.listing("v0.3.9")]
+	check_equal(UpdateFeed.choose(_listing(newer), "stable", "0.3.8.1")["candidate"]["tag"], "v0.3.9", "0.3.9 beats 0.3.8.1")
+
+
 func test_safe_paths_and_names() -> void:
 	for good: String in ["EAWR.exe", "launcher/src/main.gd", "Revised/Data/a b.xml"]:
 		check(UpdateRules.is_safe_relative(good), "safe: " + good)

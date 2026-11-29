@@ -32,7 +32,7 @@ GAME_RANGE = ">=0.3.0 <0.4.0"  # placeholder until the first pinned game release
 EXCLUDED_TOP = {"tests", ".godot"}
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
 CLASS_CACHE = ".godot/global_script_class_cache.cfg"
-VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
+VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+(\.\d+)?$")
 
 
 def project_version(project: Path) -> str:
@@ -140,7 +140,7 @@ def sha256(content: bytes) -> str:
 
 def build(version: str, project: Path, out: Path, game: str = GAME_RANGE) -> dict:
     if not VERSION_PATTERN.match(version):
-        raise SystemExit(f"release: version {version!r} is not x.y.z")
+        raise SystemExit(f"release: version {version!r} is not x.y.z or x.y.z.w")
     declared = project_version(project)
     if declared != version:
         raise SystemExit(f"release: --version {version} differs from project.godot config/version {declared}")
