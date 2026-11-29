@@ -64,6 +64,8 @@ static func candidates(root: String, modinfo_icon: String, list_first: bool) -> 
 	var others: PackedStringArray = PackedStringArray()
 	for folder: String in ["", "Data"]:
 		var directory: String = root if folder.is_empty() else root.path_join(folder)
+		if not DirAccess.dir_exists_absolute(directory):
+			continue
 		var files: PackedStringArray = DirAccess.get_files_at(directory)
 		files.sort()
 		for file_name: String in files:
