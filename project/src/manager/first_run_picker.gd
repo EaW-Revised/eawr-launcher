@@ -1,0 +1,192 @@
+class_name FirstRunPicker
+extends PopupPanel
+## "Add from Steam" in the first-run card: tick installed mods (Steam Workshop and the game's Mods folder), see
+## them numbered in picking order, reorder or remove them, and get a yellow, non-blocking warning when a patch
+## would load below its base. Cancel throws the changes away; "Add N mods" hands the keys to the card.
+
+signal accepted(keys: Array[String])
+
+const HINT: String = "Load order matters: higher numbers win, so put base mods first (#1) and patches after them."
+const KINDS: Dictionary = {"workshop": "Workshop", "mods-folder": "Mods folder", "manual": "Manual"}
+const WARNING_FILL: Color = Color("5a4a14")
+const WARNING_EDGE: Color = Color("c9a227")
+
+var picks: FirstRunPicks = FirstRunPicks.new()
+var _model: ManagerModel
+var _rows: VBoxContainer = VBoxContainer.new()
+var _warning_box: PanelContainer = PanelContainer.new()
+var _warning_text: Label = Label.new()
+var _fix: Button = Button.new()
+var _heading: Label = Label.new()
+var _available: VBoxContainer = VBoxContainer.new()
+var _confirm: Button = Button.new()
+var _cancel: Button = Button.new()
+var _boxes: Dictionary = {}
+
+
+func _init() -> void:
+	name = "FirstRunPicker"
+	var form: VBoxContainer = VBoxContainer.new()
+	form.custom_minimum_size = Vector2(560, 0)
+	add_child(form)
+	form.add_child(_label("YOUR PICKS · LOAD ORDER (higher # wins)", true))
+	_rows.name = "PickRows"
+	form.add_child(_rows)
+	var hint: Label = _label(HINT, true)
+	hint.name = "Hint"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	form.add_child(hint)
+	_warning_box.name = "Warning"
+	var edge: StyleBoxFlat = StyleBoxFlat.new()
+	edge.bg_color = WARNING_FILL
+	edge.border_color = WARNING_EDGE
+	edge.set_border_width_all(1)
+	edge.set_corner_radius_all(4)
+	edge.set_content_margin_all(8.0)
+	_warning_box.add_theme_stylebox_override("panel", edge)
+	var line: HBoxContainer = HBoxContainer.new()
+	_warning_box.add_child(line)
+	_warning_text.name = "WarningText"
+	_warning_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_warning_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_warning_text.custom_minimum_size = Vector2(380, 0)
+	line.add_child(_warning_text)
+	_fix.name = "FixOrder"
+	_fix.text = "Fix order"
+	_fix.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_fix.pressed.connect(picks.fix)
+	line.add_child(_fix)
+	form.add_child(_warning_box)
+	_heading.name = "AvailableHeading"
+	_heading.add_theme_font_size_override("font_size", 12)
+	_heading.modulate = Color(1, 1, 1, 0.65)
+	form.add_child(_heading)
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 180)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_available.name = "Available"
+	_available.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_available)
+	form.add_child(scroll)
+	var buttons: HBoxContainer = HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_END
+	_cancel.name = "PickerCancel"
+	_cancel.text = "Cancel"
+	_cancel.pressed.connect(hide)
+	buttons.add_child(_cancel)
+	_confirm.name = "PickerAdd"
+	_confirm.pressed.connect(func() -> void:
+		accepted.emit(picks.keys_low_to_high())
+		hide())
+	buttons.add_child(_confirm)
+	form.add_child(buttons)
+	picks.changed.connect(_render)
+
+
+## Opens with the card's current picks as the starting point.
+func open(model: ManagerModel, current: Array[String], chains: ChainParents) -> void:
+	_model = model
+	picks.chains = chains
+	picks.records = {}
+	for record: Dictionary in _installed():
+		picks.records[str(record.get("key", ""))] = record
+	picks.set_keys(current)
+	_build_available()
+	_render()
+	popup_centered()
+
+
+func _installed() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for record: Dictionary in _model.records:
+		if str(record.get("state", "installed")) == "installed" and not str(record.get("key", "")).is_empty():
+			found.append(record)
+	return found
+
+
+func _build_available() -> void:
+	for child: Node in _available.get_children():
+		child.queue_free()
+		_available.remove_child(child)
+	_boxes.clear()
+	var installed: Array[Dictionary] = _installed()
+	_heading.text = "ON THIS PC · STEAM WORKSHOP AND GAME MODS FOLDER (%d)" % installed.size()
+	for record: Dictionary in installed:
+		var key: String = str(record.get("key", ""))
+		var row: HBoxContainer = HBoxContainer.new()
+		var box: CheckBox = CheckBox.new()
+		box.text = _model.layer_name(key)
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.tooltip_text = key
+		box.toggled.connect(func(_on: bool) -> void: picks.toggle(key))
+		row.add_child(box)
+		row.add_child(_label(str(KINDS.get(str(record.get("kind", "")), "")), true))
+		_available.add_child(row)
+		_boxes[key] = box
+
+
+func _render() -> void:
+	for child: Node in _rows.get_children():
+		child.queue_free()
+		_rows.remove_child(child)
+	for key: String in picks.keys_top_first():
+		_rows.add_child(_pick_row(key))
+	for key: String in _boxes:
+		var box: CheckBox = _boxes[key]
+		box.set_pressed_no_signal(picks.has(key))
+	var problems: Array[Dictionary] = picks.warnings()
+	_warning_box.visible = not problems.is_empty()
+	if not problems.is_empty():
+		_warning_text.text = "%s would load before its base %s, so the base overrides the patch." % [
+			_model.layer_name(str(problems[0]["patch"])), _model.layer_name(str(problems[0]["base"]))]
+	_confirm.text = "Add %d mod%s" % [picks.size(), "" if picks.size() == 1 else "s"]
+	_confirm.disabled = picks.size() == 0
+	reset_size()
+
+
+func _pick_row(key: String) -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "Pick" + str(picks.number(key))
+	var patch_below: bool = false
+	for problem: Dictionary in picks.warnings():
+		patch_below = patch_below or str(problem["patch"]) == key
+	var number: Label = _label(str(picks.number(key)), false)
+	number.custom_minimum_size = Vector2(28, 0)
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	if patch_below:
+		number.add_theme_color_override("font_color", WARNING_EDGE)
+	row.add_child(number)
+	var title: Label = _label(_model.layer_name(key), false)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.tooltip_text = key
+	row.add_child(title)
+	var up: Button = _tool("↑", "Load later (higher number)", picks.can_move_up(key), func() -> void: picks.move_up(key))
+	up.name = "Up"
+	var down: Button = _tool("↓", "Load earlier (lower number)", picks.can_move_down(key), func() -> void: picks.move_down(key))
+	down.name = "Down"
+	var remove: Button = _tool("✕", "Remove from the picks", true, func() -> void: picks.remove(key))
+	remove.name = "Remove"
+	row.add_child(up)
+	row.add_child(down)
+	row.add_child(remove)
+	return row
+
+
+func _tool(text: String, tip: String, enabled: bool, action: Callable) -> Button:
+	var button: Button = Button.new()
+	button.text = text
+	button.tooltip_text = tip
+	button.disabled = not enabled
+	button.custom_minimum_size = Vector2(32, 0)
+	button.pressed.connect(action)
+	return button
+
+
+func _label(text: String, dim: bool) -> Label:
+	var label: Label = Label.new()
+	label.text = text
+	if dim:
+		label.add_theme_font_size_override("font_size", 12)
+		label.modulate = Color(1, 1, 1, 0.65)
+	return label

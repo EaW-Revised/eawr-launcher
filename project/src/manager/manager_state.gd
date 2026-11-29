@@ -199,3 +199,12 @@ func on_state_changed(_state: ModsServiceClient.State) -> void:
 ## Whether the player switched the pre-Play load check on (the load check model asks, so it stays silent otherwise).
 func check_enabled() -> bool:
 	return names.check_mods_before_playing()
+
+func _new_id() -> String:
+	if profile_id_factory.is_valid():
+		var id: String = profile_id_factory.call()
+		return id
+	return "profile-" + Crypto.new().generate_random_bytes(16).hex_encode()
+func _new_profile(name: String) -> Dictionary:
+	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
+	return {"id": _new_id(), "name": name, "layers": []}
