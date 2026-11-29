@@ -58,7 +58,7 @@ func _drain() -> void:
 		add_child(_viewport)
 	while not _queue.is_empty() and is_inside_tree():
 		var item: Dictionary = _queue.pop_front()
-		var side: int = int(item["side"])
+		var side: int = int(str(item["side"]))
 		_viewport.size = Vector2i(side, side)
 		_canvas.setup(str(item["key"]), str(item["name"]), side)
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
