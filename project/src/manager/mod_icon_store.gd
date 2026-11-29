@@ -140,16 +140,23 @@ func prune_cache(limit: int = CACHE_LIMIT) -> void:
 	_saved_since_prune = 0
 	if not cache_folder.begins_with("user://") or not DirAccess.dir_exists_absolute(cache_folder):
 		return
-	var files: PackedStringArray = DirAccess.get_files_at(cache_folder)
-	var aged: Array[Dictionary] = []
-	for name: String in files:
+	var ages: Dictionary = {}
+	var paths: PackedStringArray = PackedStringArray()
+	for name: String in DirAccess.get_files_at(cache_folder):
 		if name.get_extension() == "png":
-			aged.append({"path": cache_folder.path_join(name), "time": FileAccess.get_modified_time(cache_folder.path_join(name))})
-	if aged.size() <= limit:
+			var path: String = cache_folder.path_join(name)
+			ages[path] = FileAccess.get_modified_time(path)
+			paths.append(path)
+	if paths.size() <= limit:
 		return
-	aged.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["time"] as int) < (b["time"] as int))
-	for index: int in aged.size() - limit:
-		DirAccess.remove_absolute(aged[index]["path"] as String)
+	var ordered: Array = Array(paths)
+	ordered.sort_custom(func(first: String, second: String) -> bool:
+		var first_time: int = ages[first]
+		var second_time: int = ages[second]
+		return first_time < second_time)
+	for index: int in paths.size() - limit:
+		var doomed: String = ordered[index]
+		DirAccess.remove_absolute(doomed)
 
 
 func _cache_file(key: String, path: String, side: int) -> String:

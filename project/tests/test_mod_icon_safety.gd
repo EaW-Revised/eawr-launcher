@@ -17,7 +17,7 @@ func _huge(kind: String) -> PackedByteArray:
 		"webp_x":
 			bytes = "RIFF".to_ascii_buffer() + _le32(22) + "WEBP".to_ascii_buffer() + "VP8X".to_ascii_buffer() + _le32(10) + PackedByteArray([0, 0, 0, 0, 0x5F, 0xEA, 0, 0x5F, 0xEA, 0])
 		"webp_l":
-			bytes = "RIFF".to_ascii_buffer() + _le32(22) + "WEBP".to_ascii_buffer() + "VP8L".to_ascii_buffer() + _le32(5) + PackedByteArray([0x2F]) + _le32(16383 | (16383 << 14))
+			bytes = "RIFF".to_ascii_buffer() + _le32(22) + "WEBP".to_ascii_buffer() + "VP8L".to_ascii_buffer() + _le32(5) + PackedByteArray([0x2F]) + _le32(16383 | (16383 << 14)) + PackedByteArray([0, 0, 0, 0, 0])
 		"webp_lossy":
 			bytes = "RIFF".to_ascii_buffer() + _le32(30) + "WEBP".to_ascii_buffer() + "VP8 ".to_ascii_buffer() + _le32(10) + PackedByteArray([0, 0, 0, 0x9D, 0x01, 0x2A, 0x60, 0xEA, 0x60, 0xEA])
 	return bytes
