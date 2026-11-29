@@ -97,25 +97,16 @@ func _ready() -> void:
 
 
 ## Called with the game release the service reports. A managed folder that reached this point is confirmed;
-## a portable launcher hands over to the selected managed version (at most twice without a confirmation).
+## a portable launcher hands over to the selected managed version when that is newer (UpdateHandover).
 func set_installed(version: String, player_root: String) -> void:
 	if UpdateVersion.is_valid(version):
 		client.installed_version = version.trim_prefix("v")
-	var running: String = client.store.running_version(player_root)
-	client.running_folder = running
-	if not running.is_empty():
-		client.store.confirm(running)
-		# The confirmed version is running: everything except it, the selected version and N-1 can go.
-		client.store.cleanup(PackedStringArray([running]))
-	else:
-		# First run of a portable launcher (or any start with nothing pending): prune what older updates left.
-		client.store.cleanup()
-	if running.is_empty() and client.settings.enabled():
-		var selected: Dictionary = client.store.read_pointer("current.json")
-		if not selected.is_empty() and client.store.pending_confirm() == str(selected["version"]) \
-				and client.store.note_handoff() <= 2:
-			restart_requested.emit(str(selected["version"]))
-			return
+	# Confirms a managed folder, prunes old versions, repairs the original folder, or names the version to run instead.
+	var target: Dictionary = UpdateHandover.on_start(client, player_root)
+	if not target.is_empty():
+		_status.text = "Starting the updated version %s..." % str(target["version"])
+		restart_requested.emit(str(target["version"]))
+		return
 	if startup_checks_allowed and not _startup_checked and not _busy and client.settings.enabled() \
 			and client.settings.check_on_start() and client.installed_version != "0.0.0":
 		_startup_checked = true

@@ -170,6 +170,25 @@ pattern comes from Velopack's `start_windows_impl.rs` (stub waits for the parent
 3. The helper is a plain text script in the old and new versions; its source is covered by the per-file hashes of the version
    that shipped it. It runs with the user's rights; it contains no download or network code.
 
+### 6.3a Every start path ends in the selected version (issue #96)
+
+The native entry points (`EAWR Mods.exe`, the shortcut, `EAWR.exe --mods`) start the launcher project of the folder they
+live in and never read `updates/`. So the pointer is honoured in the launcher itself:
+
+- **Portable folder** (the unzipped player folder, not under `versions/`): at the start `UpdateHandover.on_start` resolves
+  `current.json`, else `previous.json`, else the newest verified folder (`UpdateStore.resolve`). When that version is
+  newer than the folder's own game release, the launcher restarts into it through the normal helper. The target lives under
+  `versions/`, and a managed folder never hands over, so there is no loop. A version that never confirmed its first start
+  is tried at most twice, then the folder's own launcher runs. A corrupt pointer or a missing `.verified` marker falls back
+  as above; nothing verified means the folder runs itself. A folder that is as new or newer than the selection stays.
+- **Already split installs** (an older launcher in the original folder, which never reads the pointer): the first start of
+  the selected, confirmed version heals the original folder (`UpdateOriginalHeal`). It finds the folder in the native launcher
+  log (`launcher/launcher.log`, the `starting <folder>/godot/...` lines), checks it is a player folder, and changes only its
+  `launcher/project.godot` start scene to `res://handover/handover_stub.tscn` (backup `project.godot.before-handover`; the
+  stub and a copy of the helper go to `launcher/handover/`). The stub asks the native parent for the same `apply-update`
+  restart the launcher writes and quits; with nothing to hand over to it opens the folder's own launcher. It needs the
+  folder to be writable; if it is not, nothing changes and the player uses the selected version's own `EAWR Mods.exe`.
+
 ### 6.4 Running processes
 
 Activation (the pointer swap plus relaunch) is refused while `game-running.json` / `launch-result.json` show a pending or

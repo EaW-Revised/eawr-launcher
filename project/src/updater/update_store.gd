@@ -37,6 +37,8 @@ func is_verified(version: String) -> bool:
 
 func installed_versions() -> PackedStringArray:
 	var found: PackedStringArray = PackedStringArray()
+	if not DirAccess.dir_exists_absolute(versions_dir()):
+		return found
 	for name: String in DirAccess.get_directories_at(versions_dir()):
 		if is_verified(name):
 			found.append(name)
