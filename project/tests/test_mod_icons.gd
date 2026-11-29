@@ -60,6 +60,12 @@ func _le32(value: int) -> PackedByteArray:
 	return PackedByteArray([value & 255, (value >> 8) & 255, (value >> 16) & 255, (value >> 24) & 255])
 
 
+func _empty(result: Dictionary) -> bool:
+	var small: Image = result["small"]
+	var large: Image = result["large"]
+	return small == null and large == null
+
+
 func _store() -> ModIconStore:
 	var store: ModIconStore = ModIconStore.new()
 	store.cache_folder = BASE.path_join("cache")
@@ -175,12 +181,12 @@ func test_limits_missing_and_broken_files_never_error() -> void:
 	_write(root.path_join("Wide.png"), wide.save_png_to_buffer())
 	var store: ModIconStore = _store()
 	var result: Dictionary = store.load_now({"key": "mods:Limits", "root": root, "icon": "Missing.ico"})
-	check(result["small"] == null and result["large"] == null, "oversize, too wide and broken files all mean no icon")
+	check(_empty(result), "oversize, too wide and broken files all mean no icon")
 	check_equal(result["source"], "", "no source")
 	var none: Dictionary = store.load_now({"key": "mods:Empty", "root": _folder("empty"), "icon": ""})
-	check(none["small"] == null, "a folder without pictures means no icon")
+	check(_empty(none), "a folder without pictures means no icon")
 	var absent: Dictionary = store.load_now({"key": "mods:Gone", "root": BASE.path_join("does-not-exist"), "icon": ""})
-	check(absent["small"] == null, "a folder that is gone means no icon")
+	check(_empty(absent), "a folder that is gone means no icon")
 	store.free()
 	_wipe(root)
 
@@ -191,7 +197,8 @@ func test_a_broken_first_choice_falls_through_to_the_next_picture() -> void:
 	_write(root.path_join("logo.png"), _png(48, Color.GREEN))
 	var store: ModIconStore = _store()
 	var result: Dictionary = store.load_now({"key": "mods:F", "root": root, "icon": ""})
-	check(result["small"] != null and result["small"].get_pixel(12, 12).g > 0.9, "list falls through the broken .ico to the picture")
+	var kept: Image = result["small"]
+	check(kept != null and kept.get_pixel(12, 12).g > 0.9, "list falls through the broken .ico to the picture")
 	store.free()
 	_wipe(root)
 
@@ -207,12 +214,13 @@ func test_second_load_comes_from_the_cache_and_a_changed_file_invalidates_it() -
 	var reads: int = store.disk_reads
 	var again: Dictionary = store.load_now(job)
 	check_equal(store.disk_reads, reads, "second load does not open the original")
-	check(again["small"] != null and again["large"] != null, "cached copies are returned")
+	check(not _empty(again), "cached copies are returned")
 	OS.delay_msec(1100)
 	_write(root.path_join("logo.png"), _png(48, Color.RED))
 	var changed: Dictionary = store.load_now(job)
 	check(store.disk_reads > reads, "a changed file is read again")
-	check(changed["small"].get_pixel(12, 12).r > 0.9, "and the new picture shows")
+	var fresh: Image = changed["small"]
+	check(fresh != null and fresh.get_pixel(12, 12).r > 0.9, "and the new picture shows")
 	store.free()
 	_wipe(root)
 	_wipe(BASE.path_join("cache"))
@@ -241,3 +249,15 @@ func test_plain_tile_has_rounded_corners_and_the_mod_colour() -> void:
 	check(tile.get_pixel(12, 12).a > 0.9, "middle is filled")
 	var wanted: Color = ModIconFiles.tile_color("workshop:42")
 	check(absf(tile.get_pixel(12, 12).r - wanted.r) < 0.01 and absf(tile.get_pixel(12, 12).g - wanted.g) < 0.01, "colour comes from the mod id")
+
+
+func test_idle_store_does_no_work_per_frame() -> void:
+	var store: ModIconStore = _store()
+	check(not store.is_processing() and not store.is_physics_processing(), "no per-frame callbacks: an idle list costs nothing (#8860)")
+	check(not store.tiles.is_processing(), "tile renderer has no per-frame callback either")
+	var before: int = store.disk_reads
+	for _frame: int in 100:
+		store.small_texture("mods:Idle", "Idle Mod")
+		store.request("mods:Idle", "", "")
+	check_equal(store.disk_reads, before, "asking again and again reads nothing")
+	store.free()
