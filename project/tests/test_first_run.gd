@@ -84,6 +84,8 @@ func test_picker_shows_hint_warning_and_never_blocks_add() -> void:
 	var picker: FirstRunPicker = screen.first_run_card.picker
 	picker.open(model, ["mods:Leaf", "mods:Parent"] as Array[String], ChainParents.new())
 	check_contains((picker.find_child("Hint", true, false) as Label).text, "base mods first (#1)", "one-line hint")
+	var panel: StyleBoxFlat = picker.get_theme_stylebox("panel") as StyleBoxFlat
+	check(panel != null and is_equal_approx(panel.bg_color.a, 1.0), "the picker panel is opaque, nothing shows through")
 	var warning: PanelContainer = picker.find_child("Warning", true, false) as PanelContainer
 	check(warning.visible, "patch below base shows the yellow line")
 	check_contains((picker.find_child("WarningText", true, false) as Label).text, "would load before its base", "wording")
