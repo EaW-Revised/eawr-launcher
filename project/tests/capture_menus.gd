@@ -2,12 +2,16 @@ extends Node
 ## Offline, synthetic pictures of the 0.1.38 menus, Play, Launch tab, first-run card and Add from Steam picker (1200x800).
 ##   godot --path project --resolution 1200x800 res://tests/capture_menus.tscn -- --out=<folder>
 ## Needs a real renderer (not --headless). Writes <folder>/*.png.
+## Refuses to run unless EAWR_CAPTURE_SANDBOX=1: it writes launcher settings and a release listing into user://, so run it
+## only with an isolated user-data folder (on a rig host: the lab APPDATA). The files it touches are restored afterwards.
 
 const LONG_NAME: String = "Remake 4.0 + FFT - Patched"
 
 var _out: String = ""
 var _main: Control = null
 var _manager: ManagerScreen = null
+var _saved: Dictionary[String, PackedByteArray] = {}
+var _absent: Array[String] = []
 
 
 func _ready() -> void:
@@ -20,6 +24,10 @@ func _ready() -> void:
 func _capture() -> void:
 	if _out.is_empty() or DisplayServer.get_name() == "headless":
 		print("CAPTURE-NEEDS --out=<folder> and a renderer")
+		get_tree().quit(2)
+		return
+	if OS.get_environment("EAWR_CAPTURE_SANDBOX") != "1":
+		print("CAPTURE-REFUSED set EAWR_CAPTURE_SANDBOX=1 and use an isolated user-data folder (APPDATA)")
 		get_tree().quit(2)
 		return
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -96,16 +104,34 @@ func _capture() -> void:
 	_sheet_controls(_manager)
 	await _frames()
 	await _save("controls-states")
-	DirAccess.remove_absolute(UpdateSettings.SETTINGS_PATH)
-	var updates: UpdatesPanel = _main.get("_updates")
-	DirAccess.remove_absolute(updates.client.store.root.path_join("listing.json"))
+	_restore()
 	get_tree().quit(0)
+
+
+## Remembers a file's bytes (or that it was absent) before the capture changes it.
+func _remember(path: String) -> void:
+	if FileAccess.file_exists(path):
+		_saved[path] = FileAccess.get_file_as_bytes(path)
+	else:
+		_absent.append(path)
+
+
+func _restore() -> void:
+	for path: String in _absent:
+		DirAccess.remove_absolute(path)
+	for path: String in _saved:
+		var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+		if file != null:
+			file.store_buffer(_saved[path])
+			file.close()
 
 
 func _header_and_strip() -> void:
 	var updates: UpdatesPanel = _main.get("_updates")
 	var header: HeaderController = _main.get("_header")
 	var client: UpdateClient = updates.client
+	_remember(UpdateSettings.SETTINGS_PATH)
+	_remember(client.store.root.path_join("listing.json"))
 	client.installed_version = "0.3.8"
 	client.settings.set_enabled(true)
 	var listing: String = JSON.stringify([{"tag_name": "v0.3.8", "published_at": "2026-11-27T10:00:00Z"}])
