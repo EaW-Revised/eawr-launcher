@@ -244,7 +244,7 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 
 
 func _show_hello(result: Dictionary) -> void:
-	_updates.set_installed(str(result.get("game_release", "")), _player_root(), _native_log())
+	_updates.set_installed(str(result.get("game_release", "")), _player_root(), UpdateHandover.native_log(_launcher.options))
 	_header.show_hello(result)
 	_show("ready", "Connected to the EAWR mods service", AboutText.details(result))
 	if _replaying and not _replay_has_manager:
@@ -274,16 +274,6 @@ func _update_blocker() -> String:
 	if _launcher != null and (not _launcher.pending_profile.is_empty() or (_instances != null and _instances.count() > 0)):
 		return "Close the game before installing the update."
 	return ""
-
-
-## The native launcher's log of this session: it sits in the folder that holds next-action.json (a managed session
-## is started through EAWR.exe with the same --user-data folder, so the log also holds the replaced session's lines).
-func _native_log() -> String:
-	var action: String = str(_launcher.options.get("--eawr-launch-loop", ""))
-	if not action.is_empty():
-		return action.get_base_dir().path_join("launcher.log")
-	var user_data: String = str(_launcher.options.get("--user-data", ""))
-	return "" if user_data.is_empty() else user_data.path_join("launcher/launcher.log")
 
 
 func _player_root() -> String:

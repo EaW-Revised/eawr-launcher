@@ -27,6 +27,16 @@ static func target(store: UpdateStore, installed: String) -> Dictionary:
 	return selected
 
 
+## The native launcher's log of this session: it sits in the folder that holds next-action.json (a managed session
+## is started through EAWR.exe with the same --user-data folder, so the log also holds the replaced session's lines).
+static func native_log(options: Dictionary) -> String:
+	var action: String = str(options.get("--eawr-launch-loop", ""))
+	if not action.is_empty():
+		return action.get_base_dir().path_join("launcher.log")
+	var user_data: String = str(options.get("--user-data", ""))
+	return "" if user_data.is_empty() else user_data.path_join("launcher/launcher.log")
+
+
 ## What a start does about versions. A managed folder that got this far is confirmed; everything except it, the
 ## selected version and N-1 is pruned; the original folder an older launcher left behind is healed. A portable
 ## folder prunes what older updates left and returns the version to run instead ({} to stay).

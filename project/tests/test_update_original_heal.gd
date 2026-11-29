@@ -75,7 +75,8 @@ func test_backslash_and_unicode_windows_paths_are_found() -> void:
 	var store: UpdateStore = world["store"]
 	var folder: String = _original(str(world["base"]), "Spiel Ordner äö")
 	var log_path: String = world["log"]
-	_write(log_path, "2026-11-29 20:00:01 starting %s\\godot\\Godot_v4.7.2-stable_win64.exe\r\n" % folder.replace("/", "\\"))
+	var slash: String = char(92)
+	_write(log_path, "2026-11-29 20:00:01 starting %s%sgodot%sGodot_v4.7.2-stable_win64.exe\r\n" % [folder.replace("/", slash), slash, slash])
 	check_equal(UpdateOriginalHeal.last_original(log_path, store.versions_dir()), folder, "backslashes and unicode survive")
 
 
@@ -115,7 +116,8 @@ func test_an_opt_out_marker_keeps_the_folder_alone() -> void:
 	_write(original.path_join("launcher/handover.off"), "")
 	check_equal(_first_start(world).size(), 0, "opted out")
 	check_equal(FileAccess.get_file_as_string(original.path_join("launcher/project.godot")), PROJECT_TEXT, "untouched")
-	check_equal((world["store"] as UpdateStore).heal_target(), "", "and not retried")
+	var store: UpdateStore = world["store"]
+	check_equal(store.heal_target(), "", "and not retried")
 
 
 func test_a_failed_temp_write_leaves_the_original_file_and_is_retried() -> void:
