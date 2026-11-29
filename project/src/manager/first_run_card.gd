@@ -8,6 +8,7 @@ const DEFAULT_NAME: String = "My first profile"
 
 var picks: FirstRunPicks = FirstRunPicks.new()
 var picker: FirstRunPicker = FirstRunPicker.new()
+var layout: FirstRunLayout = FirstRunLayout.new()
 var _model: ManagerModel
 var _suggested: Tree
 var _create: Button
@@ -21,6 +22,7 @@ var _suggestions: Array[Dictionary] = []
 
 func bind(screen: Control, model: ManagerModel) -> void:
 	_model = model
+	layout.build(screen.get_node("%FirstRun") as VBoxContainer)
 	_suggested = screen.get_node("%Suggested") as Tree
 	_create = screen.get_node("%Create") as Button
 	_skip = screen.get_node("%Skip") as Button
@@ -73,6 +75,7 @@ func update() -> void:
 	_create.disabled = not ready or not any_selected
 	_skip.disabled = _model.busy
 	_add.disabled = not ready
+	layout.show_active(picks.size())
 	_summary.text = "No mods picked yet" if picks.size() == 0 else "%d mod%s picked" % [picks.size(), "" if picks.size() == 1 else "s"]
 	_from_picks.disabled = not ready or picks.size() == 0 or _name.text.strip_edges().is_empty()
 	_from_picks.tooltip_text = "" if not _from_picks.disabled else _from_picks_reason(ready)
