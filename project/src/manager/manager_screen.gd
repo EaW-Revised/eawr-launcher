@@ -4,7 +4,7 @@ extends VBoxContainer
 var model: ManagerModel
 var _files_started: bool = false
 var _dialog_action: String = ""
-var _suggestions: Array[Dictionary] = []
+var first_run_card: FirstRunCard = FirstRunCard.new()
 var _dialog_suggestions: Array[Dictionary] = []
 var _launch_profile_id: String = ""
 var shell_open: Callable = OS.shell_open
@@ -28,7 +28,6 @@ var _launch_render_thread: String = "separate"
 @onready var _banner: Label = %Banner
 @onready var _warnings: Label = %Warnings
 @onready var _first: VBoxContainer = %FirstRun
-@onready var _suggested: Tree = %Suggested
 @onready var _picker: MiddleOptionButton = %ProfilePicker
 @onready var _profiles: ItemList = %Profiles
 @onready var _order: LoadOrderEditor = %LoadOrder
@@ -57,8 +56,7 @@ func bind(state: ManagerModel) -> void:
 	menus.chosen.connect(_menu_chosen)
 	PlayStyle.apply(_button("Play"))
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
-	_button("Create").pressed.connect(_create_selected)
-	_button("Skip").pressed.connect(model.skip)
+	first_run_card.bind(self, model)
 	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
 	_button("CopyBanner").pressed.connect(copy_banner)
 	_picker.item_selected.connect(func(index: int) -> void: _profiles.item_selected.emit(index))
@@ -85,9 +83,6 @@ func bind(state: ManagerModel) -> void:
 			model.show_error("The Check mods before playing setting could not be saved in the launcher settings."))
 	_use_my_fps.toggled.connect(func(use_my_setting: bool) -> void:
 		_fps.editable = not _launch_locked() and not use_my_setting)
-	_suggested.set_column_title(0, "Suggested profile")
-	_suggested.set_column_title(1, "Leaf key")
-	_suggested.item_edited.connect(_update_create)
 	_order.bind(model)
 	(%ProfilesAndPlay as VisibleSplit).remember(model.names)
 	_load_check.bind(model)
@@ -150,7 +145,7 @@ func render() -> void:
 	(%ProfilesAndPlay as VisibleSplit).visible = model.loaded and not model.first_run
 	_button("Refresh").disabled = model.busy
 	if _first.visible:
-		_render_suggestions()
+		first_run_card.render()
 	else:
 		_render_profiles()
 	menus.set_disabled(TopMenus.NEW_COPY, model.busy or model.selected.is_empty())
@@ -159,11 +154,9 @@ func render() -> void:
 	menus.set_disabled(TopMenus.IMPORT_LIST, _order.extras.is_locked())
 	menus.set_disabled(TopMenus.EXPORT_LIST, _order.extras.is_locked())
 	menus.set_disabled(TopMenus.NEW_PROFILE, model.busy or model.game_root().is_empty())
-	_update_create()
 	_picker.disabled = model.busy
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
-	_button("Skip").disabled = model.busy
 	_button("Play").disabled = not model.can_request_play() or _order.dirty
 	_button("Play").text = "Play another instance" if model.instances != null and model.instances.count() > 0 else "PLAY"
 	_button("Play").tooltip_text = PlayReason.text(model, _order.dirty) if _button("Play").disabled else ""
@@ -189,22 +182,6 @@ func render() -> void:
 		_pending_action = Callable()
 		if not _order.dirty and action.is_valid():
 			action.call()
-
-func _render_suggestions() -> void:
-	var items: Array[Dictionary] = model.suggestions()
-	if items == _suggestions:
-		return
-	_suggestions = items
-	_suggested.clear()
-	var root: TreeItem = _suggested.create_item()
-	for suggestion: Dictionary in items:
-		var row: TreeItem = _suggested.create_item(root)
-		row.set_cell_mode(0, TreeItem.CELL_MODE_CHECK)
-		row.set_editable(0, true)
-		row.set_checked(0, true)
-		row.set_text(0, str(suggestion.get("label", suggestion.get("name", ""))))
-		row.set_text(1, str(suggestion.get("leaf", "")))
-
 
 func _render_profiles() -> void:
 	_profiles.clear()
@@ -264,18 +241,6 @@ func _browse_workshop() -> void:
 		model.show_error("Steam could not open the EaW Workshop (%s)." % error)
 
 
-func _create_selected() -> void:
-	var chosen: Array[Dictionary] = []
-	var row: TreeItem = _suggested.get_root().get_first_child()
-	var index: int = 0
-	while row != null:
-		if row.is_checked(0):
-			chosen.append(_suggestions[index])
-		index += 1
-		row = row.get_next()
-	model.create(chosen)
-
-
 func _edit(action: String) -> void:
 	_dialog_action = action
 	_dialog.title = action + " profile"
@@ -310,7 +275,7 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Suggested", "Create", "Skip", "Profiles", "Filter", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Suggested", "Create", "Skip", "PicksName", "AddFromSteam", "CreateFromPicks", "Profiles", "Filter", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
@@ -353,17 +318,6 @@ func _focus_order() -> void:
 
 func _button(node_name: String) -> Button:
 	return get_node("%" + node_name) as Button
-
-
-func _update_create() -> void:
-	var any_selected: bool = false
-	var root: TreeItem = _suggested.get_root()
-	if root != null:
-		var row: TreeItem = root.get_first_child()
-		while row != null:
-			any_selected = any_selected or row.is_checked(0)
-			row = row.get_next()
-	_button("Create").disabled = model.busy or model.game_root().is_empty() or not any_selected
 
 
 func _guard(action: Callable) -> void:

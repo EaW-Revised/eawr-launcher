@@ -56,6 +56,14 @@ func create(items: Array[Dictionary]) -> void:
 	_creation_queue = items.duplicate(true)
 	_create_next()
 	changed.emit()
+## First-run "Add from Steam": one new profile whose layers are the picks, top of `layers` = highest priority.
+func create_from_picks(name_text: String, layers: Array[Dictionary]) -> void:
+	if busy or layers.is_empty() or name_text.strip_edges().is_empty():
+		return
+	var profile: Dictionary = _new_profile(name_text.strip_edges())
+	profile["layers"] = layers.duplicate(true)
+	profile["order_source"] = "player"
+	_save(profile)
 func select_profile(id: String) -> void:
 	if busy:
 		return
@@ -316,6 +324,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			selected_launchable = false
 			layer_rows.clear()
 			_preferred_id = ""
+			_skipped = false # with no profile left the first-run card comes back
 			load_check.reset()
 			profiles.clear()
 			_send("profile.list")
@@ -328,7 +337,6 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	changed.emit()
 func _create_next() -> void:
 	if _creation_queue.is_empty():
-		_skipped = true
 		profiles.clear()
 		_send("profile.list")
 		return

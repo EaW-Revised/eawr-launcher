@@ -123,7 +123,7 @@ size_flags_vertical = 3
 
 [node name="Title" type="Label" parent="FirstRun"]
 layout_mode = 2
-text = "Suggested profiles — select the ones you want to create"
+text = "Welcome to EAWR Mods. Step 1, New profile: tick the suggested profiles you want (a profile is one saved set of mods)."
 
 [node name="Suggested" type="Tree" parent="FirstRun"]
 unique_name_in_owner = true
@@ -145,6 +145,41 @@ text = "Create selected profiles"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Skip, I'll build my own"
+
+[node name="Step2" type="Label" parent="FirstRun"]
+layout_mode = 2
+text = "Step 2, Add a mod: pick from the mods already on this PC (Steam Workshop and the game's Mods folder) and create a profile from them."
+autowrap_mode = 3
+
+[node name="PicksRow" type="HBoxContainer" parent="FirstRun"]
+layout_mode = 2
+
+[node name="PicksName" type="LineEdit" parent="FirstRun/PicksRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+text = "My first profile"
+placeholder_text = "Profile name"
+
+[node name="AddFromSteam" type="Button" parent="FirstRun/PicksRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Add from Steam ▾"
+
+[node name="PicksSummary" type="Label" parent="FirstRun/PicksRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CreateFromPicks" type="Button" parent="FirstRun/PicksRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Create profile from picks"
+
+[node name="Step3" type="Label" parent="FirstRun"]
+layout_mode = 2
+text = "Step 3, Play: once a profile exists this card goes away and the green PLAY button starts Empire at War with your mods."
+autowrap_mode = 3
 
 [node name="ProfilesAndPlay" type="HSplitContainer" parent="."]
 unique_name_in_owner = true

@@ -1,0 +1,147 @@
+extends ManagerTestCase
+## The first-run card: Add from Steam picks numbered in picking order, the load-order hint and the non-blocking
+## warning when a patch would load below its base, and when the card is shown at all.
+
+const BASE: String = "workshop:1770851727"
+const PATCH: String = "workshop:2794270450"
+const SUBPATCH: String = "workshop:3229239424"
+const OTHER: String = "workshop:3387971722"
+
+
+func _chains() -> ChainParents:
+	return ChainParents.new(ManagerState.object(JSON.parse_string(FileAccess.get_file_as_string("res://data/known-chains.json"))))
+
+
+func _picks() -> FirstRunPicks:
+	var picks: FirstRunPicks = FirstRunPicks.new()
+	picks.chains = _chains()
+	return picks
+
+
+func test_known_chains_give_direct_and_inherited_parents() -> void:
+	var chains: ChainParents = _chains()
+	check_equal(chains.parents_of(PATCH), [BASE] as Array[String], "direct parent")
+	check_equal(chains.ancestors_of(SUBPATCH), [PATCH, BASE] as Array[String], "every ancestor, nearest first")
+	check_equal(chains.parents_of(OTHER), [] as Array[String], "unknown mod has no parents")
+	check_equal(chains.parents_of("mods:Leaf", {"parents": [{"key": "mods:Parent"}]}), ["mods:Parent"] as Array[String], "service row parents")
+
+
+func test_picks_are_numbered_in_picking_order_top_is_highest() -> void:
+	var picks: FirstRunPicks = _picks()
+	picks.toggle(BASE)
+	picks.toggle(PATCH)
+	check_equal(picks.number(BASE), 1, "first pick is #1")
+	check_equal(picks.number(PATCH), 2, "second pick is #2")
+	check_equal(picks.keys_top_first(), [PATCH, BASE] as Array[String], "top row is the highest number")
+	check(picks.warnings().is_empty(), "base first, patch after: no warning")
+	picks.toggle(BASE)
+	check_equal(picks.number(PATCH), 1, "numbers close up after a removal")
+	check_equal(picks.number(BASE), 0, "an unpicked mod has no number")
+
+
+func test_up_down_and_the_ends() -> void:
+	var picks: FirstRunPicks = _picks()
+	picks.set_keys([BASE, OTHER] as Array[String])
+	check(not picks.can_move_up(OTHER) and picks.can_move_down(OTHER), "top row cannot go up")
+	check(picks.can_move_up(BASE) and not picks.can_move_down(BASE), "bottom row cannot go down")
+	picks.move_up(BASE)
+	check_equal(picks.keys_low_to_high(), [OTHER, BASE] as Array[String], "up raises the number")
+	picks.move_down(BASE)
+	check_equal(picks.keys_low_to_high(), [BASE, OTHER] as Array[String], "down lowers it again")
+	picks.move_down(BASE)
+	check_equal(picks.keys_low_to_high(), [BASE, OTHER] as Array[String], "down at the bottom does nothing")
+
+
+func test_patch_below_its_base_warns_and_fix_order_moves_it_above() -> void:
+	var picks: FirstRunPicks = _picks()
+	picks.toggle(PATCH)
+	picks.toggle(BASE)
+	var found: Array[Dictionary] = picks.warnings()
+	check_equal(found.size(), 1, "one warning")
+	check_equal(found[0], {"patch": PATCH, "base": BASE}, "names the pair")
+	check(picks.fix(), "fix reports a change")
+	check_equal(picks.keys_top_first(), [PATCH, BASE] as Array[String], "patch is above its base")
+	check(picks.warnings().is_empty(), "no warning after the fix")
+	check(not picks.fix(), "nothing left to fix")
+
+
+func test_inherited_base_and_unrelated_picks() -> void:
+	var picks: FirstRunPicks = _picks()
+	picks.set_keys([SUBPATCH, OTHER, BASE] as Array[String])
+	check_equal(picks.warnings().size(), 1, "the sub-patch is below its base (the unpicked middle patch is ignored)")
+	picks.fix()
+	check(picks.warnings().is_empty(), "fixed")
+	check(picks.number(SUBPATCH) > picks.number(BASE), "child above base")
+	var unknown: FirstRunPicks = _picks()
+	unknown.set_keys([OTHER, "mods:Leaf", "mods:Parent"] as Array[String])
+	check(unknown.warnings().is_empty(), "no parent known = no warning")
+
+
+func test_picker_shows_hint_warning_and_never_blocks_add() -> void:
+	var model: ManagerModel = _open([])
+	model.records[0]["parents"] = [{"key": "mods:Parent"}]
+	var screen: ManagerScreen = _screen(model)
+	var picker: FirstRunPicker = screen.first_run_card.picker
+	picker.open(model, ["mods:Leaf", "mods:Parent"] as Array[String], ChainParents.new())
+	check_contains((picker.find_child("Hint", true, false) as Label).text, "base mods first (#1)", "one-line hint")
+	var warning: PanelContainer = picker.find_child("Warning", true, false) as PanelContainer
+	check(warning.visible, "patch below base shows the yellow line")
+	check_contains((picker.find_child("WarningText", true, false) as Label).text, "would load before its base", "wording")
+	var add: Button = picker.find_child("PickerAdd", true, false) as Button
+	check(not add.disabled, "Add stays enabled")
+	check_equal(add.text, "Add 2 mods", "count on the button")
+	var accepted: Array = []
+	picker.accepted.connect(func(keys: Array[String]) -> void: accepted.append(keys))
+	(picker.find_child("FixOrder", true, false) as Button).pressed.emit()
+	check(not warning.visible, "fix order clears it")
+	add.pressed.emit()
+	check_equal(accepted, [["mods:Parent", "mods:Leaf"]], "the card gets the fixed order, #1 first")
+	picker.hide()
+	screen.free()
+	_finish(model)
+
+
+func test_picker_rows_have_buttons_and_cancel_keeps_the_cards_picks() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	var card: FirstRunCard = screen.first_run_card
+	card.picks.set_keys(["mods:Leaf"] as Array[String])
+	card.picker.open(model, card.picks.keys_low_to_high(), ChainParents.new())
+	var up: Button = card.picker.find_child("Up", true, false) as Button
+	check(up.disabled, "a single pick cannot move up")
+	card.picker.picks.toggle("mods:Parent")
+	check_equal(card.picker.picks.size(), 2, "working copy changed")
+	(card.picker.find_child("PickerCancel", true, false) as Button).pressed.emit()
+	check_equal(card.picks.keys_low_to_high(), ["mods:Leaf"] as Array[String], "cancel discards the changes")
+	screen.free()
+	_finish(model)
+
+
+func test_card_buttons_follow_picks_and_name() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	var go: Button = screen.get_node("%CreateFromPicks") as Button
+	check(go.disabled, "no picks, no profile from picks")
+	check_contains(go.tooltip_text, "Pick at least one", "reason in the tooltip")
+	screen.first_run_card.picks.set_keys(["mods:Leaf"] as Array[String])
+	screen.first_run_card.update()
+	check(not go.disabled, "a pick and a name enable it")
+	check_contains((screen.get_node("%PicksSummary") as Label).text, "1 mod picked", "summary")
+	(screen.get_node("%PicksName") as LineEdit).text = " "
+	screen.first_run_card.update()
+	check(go.disabled, "empty name disables it")
+	screen.free()
+	_finish(model)
+
+
+func test_card_returns_after_skip_when_every_profile_is_deleted() -> void:
+	var plan: Array[Dictionary] = []
+	_add(plan, "profile.delete", {"id": "fixture"}, 8)
+	_add(plan, "profile.list", {}, 9)
+	var model: ManagerModel = _open(plan, true)
+	check(not model.first_run, "never shown while a profile exists")
+	model.skip()
+	model.delete_profile()
+	_pump(model)
+	check(model.first_run, "back once no profile is left, even after Skip")
+	_finish(model)

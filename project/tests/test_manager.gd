@@ -255,7 +255,7 @@ func test_first_run_focus_and_main_focus_order() -> void:
 	for existing: bool in [false, true]:
 		var model: ManagerModel = _open([], existing)
 		var screen: ManagerScreen = _screen(model)
-		var names: Array[String] = ["Suggested", "Create", "Skip"]
+		var names: Array[String] = ["Suggested", "Create", "Skip", "PicksName", "AddFromSteam", "CreateFromPicks"]
 		if existing:
 			names = ["ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Filter", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu", "SaveOrder", "RevertOrder"]
 		for index: int in names.size() - 1:
