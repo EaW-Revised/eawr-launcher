@@ -9,10 +9,10 @@ func _controller(screen: ManagerScreen) -> ZipImportController:
 func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	var base: String = ProjectSettings.globalize_path("user://zip-import-ui-test")
 	UpdateStore.remove_tree(base)
-
-
 	DirAccess.make_dir_recursive_absolute(base)
 	var plan: Array[Dictionary] = []
+	_discovery(plan)
+	_list_load(plan)
 	var model: ManagerModel = _open(plan, true)
 	var screen: ManagerScreen = _screen(model)
 	var controller: ZipImportController = _controller(screen)
@@ -59,6 +59,7 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
 	var layers: Array[Dictionary] = ManagerModel.rows(editor.draft.get("layers"))
 	check_equal(str(layers[layers.size() - 1].get("key")), "mods:Leaf 2", "Keep both adds the new copy")
+	check_equal(layers[layers.size() - 1].get("enabled", true), true, "Keep both enables the new copy")
 	layers[layers.size() - 1]["enabled"] = false
 	editor.draft["layers"] = layers
 	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
