@@ -83,7 +83,7 @@ func update() -> void:
 	_add.disabled = not ready
 	_zip.disabled = not _zip_import.unavailable_reason().is_empty()
 	_zip.tooltip_text = _zip_import.unavailable_reason()
-	layout.show_active(picks.size())
+	layout.show_active(picks.size(), ready)
 	_summary.text = "No mods picked yet" if picks.size() == 0 else "%d mod%s picked" % [picks.size(), "" if picks.size() == 1 else "s"]
 	_from_picks.disabled = not ready or picks.size() == 0 or _name.text.strip_edges().is_empty()
 	_from_picks.tooltip_text = "" if not _from_picks.disabled else _from_picks_reason(ready)

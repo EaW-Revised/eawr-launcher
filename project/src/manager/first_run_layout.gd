@@ -62,14 +62,14 @@ func build(first: VBoxContainer) -> void:
 
 
 ## Highlights step 1 (nothing picked yet) or step 2 (something picked).
-func show_active(picked: int) -> void:
+func show_active(picked: int, ready: bool = true) -> void:
 	active = 1 if picked > 0 else 0
 	for index: int in _blocks.size():
 		var on: bool = index == active
 		_blocks[index].add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), ACTIVE if on else Color(0, 0, 0, 0), 6, 10, 1))
 		_circles[index].add_theme_stylebox_override("panel", _circle(ACTIVE if on else IDLE))
 		# Both profile creation paths are reachable on this card; Play requires a profile.
-		_blocks[index].modulate = Color(1, 1, 1, 0.45) if index == 2 else Color.WHITE
+		_blocks[index].modulate = Color(1, 1, 1, 0.45) if index == 2 or (index == 1 and not ready) else Color.WHITE
 
 
 func _step(form: VBoxContainer, number: String, title: String, help: String, controls: Array[Control]) -> void:
