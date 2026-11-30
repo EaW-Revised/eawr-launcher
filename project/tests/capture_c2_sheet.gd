@@ -96,7 +96,7 @@ static func long_name(host: Node, manager: ManagerScreen, save: Callable) -> voi
 	var zip: ZipImportController = manager.get_node("ZipImport") as ZipImportController
 	var title: String = "Thrawn's Revenge Ultimate Edition Remastered Overhaul Pack (Balanced, Extended Campaign, Extra Factions, HD Textures) v3.1.4 final"
 	zip._plan = {"title": title}
-	zip._complete({"ok": true, "name": title.replace(" ", "").replace("'", ""), "path": "<synthetic>/Corruption/Mods/" + title})
+	zip._complete({"ok": true, "name": "ThrawnsRevengeUltimate", "path": "<synthetic>/Corruption/Mods/ThrawnsRevengeUltimate"})  # real folder names are capped at 80
 	await _frames(host)
 	await save.call("c2-long-name")
 	zip.result_line.hide()
