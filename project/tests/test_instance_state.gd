@@ -238,7 +238,8 @@ func test_service_lock_numbers_are_floats_and_still_verify_the_row() -> void:
 	instances.locks_received()
 	instances.scan(parsed as Dictionary, none)
 	check_equal(instances.rows.size(), 1, "the locked game keeps its row after a lock refresh")
-	check(instances.rows.size() == 1 and instances.rows[0]["verified"] == true, "and it is verified")
+	if instances.rows.size() == 1:
+		check_equal(instances.rows[0].get("verified"), true, "and it is verified")
 	check(not instances.primary_uncertain(), "instance 1 is not uncertain")
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(root.path_join("launcher"))
