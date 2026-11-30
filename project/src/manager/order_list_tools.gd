@@ -220,9 +220,20 @@ func show_details() -> void:
 		return
 	var info: Dictionary = editor._info(key)
 	var lines: PackedStringArray = PackedStringArray(["ID: " + key, "Display name: " + editor.model.layer_name(key)])
-	for field: String in ["name", "root", "kind", "source", "why", "state", "parents", "parent_reasons", "requirements", "warnings", "modinfo"]:
+	for field: String in ["name", "root", "kind", "source", "why", "state", "parents", "parent_reasons", "requirements", "warnings"]:
 		if info.has(field):
 			lines.append(field.capitalize() + ":\n" + _readable(info[field]))
+	var version: String = ModinfoView.version(info)
+	if not version.is_empty():
+		lines.append("Version: " + version)
+	var summary: String = ModinfoView.summary(info)
+	if not summary.is_empty():
+		lines.append("Summary:\n" + summary)
+	var shown: Dictionary = ModinfoView.of(info).duplicate()
+	for long: String in ["summary", "icon"]:
+		shown.erase(long)
+	if not shown.is_empty():
+		lines.append("Modinfo:\n" + _readable(shown))
 	lines.append("Load check: " + editor.model.load_check.status())
 	details.text = "\n\n".join(lines)
 
