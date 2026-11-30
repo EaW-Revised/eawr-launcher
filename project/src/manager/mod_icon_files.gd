@@ -55,16 +55,17 @@ static func tile_color(key: String) -> Color:
 
 
 ## Ordered candidate paths for a mod root: the modinfo `icon` first, then the pictures found in the
-## root and in Data. `list_first` (24 px list icon): .ico, then named pictures (WORDS order), then any other
-## picture. Details (120 px): named pictures, then .ico, then any other picture, so a mod that ships only an .ico
-## and a stray screenshot shows its icon, not the screenshot.
+## root and in Data. List (`list_first`, 24 px): .ico, then named pictures (WORDS order: preview, icon, logo,
+## thumbnail, cover, splash, promo), then any other picture. Details (120 px, owner 11-30 "real icons wherever a
+## file exists"): a preview picture (v7 icon rule 2), then the mod's .ico, then the other named pictures, then any
+## other picture; so Thrawn's Revenge shows TRIcon.ico in both places, not its splash screen.
 static func candidates(root: String, modinfo_icon: String, list_first: bool) -> PackedStringArray:
 	var found: PackedStringArray = PackedStringArray()
 	if root.is_empty():
 		return found
-	var named: String = safe_relative(modinfo_icon)
-	if not named.is_empty() and kind_of(named) != "" and FileAccess.file_exists(root.path_join(named)) 			and inside_root(root, root.path_join(named)):
-		found.append(root.path_join(named))
+	var given: String = safe_relative(modinfo_icon)
+	if not given.is_empty() and kind_of(given) != "" and FileAccess.file_exists(root.path_join(given)) 			and inside_root(root, root.path_join(given)):
+		found.append(root.path_join(given))
 	var icons: PackedStringArray = PackedStringArray()
 	var keyed: PackedStringArray = PackedStringArray()
 	var others: PackedStringArray = PackedStringArray()
@@ -86,7 +87,14 @@ static func candidates(root: String, modinfo_icon: String, list_first: bool) -> 
 			else:
 				others.append(path)
 	keyed = by_word(keyed)
-	var rest: PackedStringArray = (icons + keyed + others) if list_first else (keyed + icons + others)
+	var previews: PackedStringArray = PackedStringArray()
+	var named: PackedStringArray = PackedStringArray()
+	for path: String in keyed:
+		if word_rank(path.get_file()) == 0:
+			previews.append(path)
+		else:
+			named.append(path)
+	var rest: PackedStringArray = (icons + previews + named + others) if list_first else (previews + icons + named + others)
 	for path: String in rest:
 		if not found.has(path):
 			found.append(path)
