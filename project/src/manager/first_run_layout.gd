@@ -54,9 +54,9 @@ func build(first: VBoxContainer) -> void:
 	title.add_theme_font_size_override("font_size", 24)
 	form.add_child(title)
 	form.add_child(_dim("Three quick steps to your first game."))
-	_step(form, "1", "New profile", "Pick a name. A profile is one saved set of mods.", [new_profile, name_step, skip])
-	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop, game Mods folder), or add a zip.", [picks_row])
-	_step(form, "3", "Play", "Start Empire at War with your mods: the green PLAY button above.", [])
+	_step(form, "1", "New profile", "Pick a name. A profile is one saved set of mods.", [name_step, skip], [new_profile])
+	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop + game Mods folder), or add a zip.", [picks_row])
+	_step(form, "3", "Play", "Start Empire at War with your mods.", [])
 	show_active(0)
 
 
@@ -71,7 +71,8 @@ func show_active(picked: int, ready: bool = true) -> void:
 		_blocks[index].modulate = Color(1, 1, 1, 0.45) if index >= 1 and not ready else Color.WHITE
 
 
-func _step(form: VBoxContainer, number: String, title: String, help: String, controls: Array[Control]) -> void:
+## `side` controls sit at the right edge of the step row, as in the mock-up; `controls` go under the text.
+func _step(form: VBoxContainer, number: String, title: String, help: String, controls: Array[Control], side: Array[Control] = []) -> void:
 	var block: PanelContainer = PanelContainer.new()
 	block.name = "Step" + number
 	form.add_child(block)
@@ -100,6 +101,10 @@ func _step(form: VBoxContainer, number: String, title: String, help: String, con
 	body.add_child(text)
 	for control: Control in controls:
 		body.add_child(control)
+		_own(control)
+	for control: Control in side:
+		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(control)
 		_own(control)
 	_blocks.append(block)
 	_circles.append(circle)
