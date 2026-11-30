@@ -4,11 +4,14 @@ extends Node
 
 signal completed(success: bool, details: Array[Dictionary])
 signal collection_completed(success: bool, details: Array[Dictionary])
+signal page_completed(id: String, success: bool, html: String)
 
 const ENDPOINT: String = "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/"
 const COLLECTION_ENDPOINT: String = "https://api.steampowered.com/ISteamRemoteStorage/GetCollectionDetails/v1/"
 var _kind: String = "items"
 var _http: HTTPRequest
+var _page: HTTPRequest
+var _page_id: String = ""
 
 
 func request(ids: PackedStringArray) -> void:
@@ -39,9 +42,25 @@ func _send(endpoint: String, fields: PackedStringArray, kind: String) -> void:
 		_deliver(false, ManagerState.rows([]))
 
 
+## GET of one item's public Workshop page (only the item number is sent), for a title the Web API would not give.
+func request_page(id: String) -> void:
+	if _page == null:
+		_page = HTTPRequest.new()
+		_page.timeout = 8.0
+		_page.body_size_limit = WorkshopPage.SEARCH_LIMIT
+		add_child(_page)
+		_page.request_completed.connect(func(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+			page_completed.emit(_page_id, result == HTTPRequest.RESULT_SUCCESS and status == 200, body.get_string_from_utf8()))
+	_page_id = id
+	if _page.request(WorkshopPage.url(id)) != OK:
+		page_completed.emit(id, false, "")
+
+
 func cancel() -> void:
 	if _http != null:
 		_http.cancel_request()
+	if _page != null:
+		_page.cancel_request()
 
 
 func _finished(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
