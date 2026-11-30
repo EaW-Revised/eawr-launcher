@@ -1,0 +1,24 @@
+14:29:55 ok: discovery after 297 ms
+14:29:56 ok: update check idle after 905 ms
+14:29:56 hiding the startup question: Update ready: 0.3.11 on stable. Update now?
+14:29:57 ok: profile created after 177 ms
+14:29:57 png main 0 banner=''
+14:29:58 png lc 0 banner=''
+14:29:58 png launch 0 banner=''
+14:29:58 top ProfilePicker rect [P: (16.0, 135.0), S: (480.0, 36.0)]
+14:29:58 top ProfileMenu rect [P: (504.0, 135.0), S: (97.0, 36.0)]
+14:29:58 top WorkshopMenu rect [P: (609.0, 135.0), S: (125.0, 36.0)]
+14:29:58 top AddZip rect [P: (742.0, 135.0), S: (156.0, 36.0)]
+14:29:58 top Refresh rect [P: (906.0, 135.0), S: (84.0, 36.0)]
+14:29:58 top Play rect [P: (1014.0, 127.0), S: (170.0, 52.0)]
+14:29:58 button MoveUp rect [P: (16.0, 372.0), S: (27.0, 30.0)] font 14
+14:29:58 button RenameLayer rect [P: (122.0, 372.0), S: (76.0, 30.0)] font 14
+14:29:58 button SaveLaunch rect [P: (519.0, 492.0), S: (158.0, 30.0)] font 14
+14:29:58 button RefreshSteamNames rect [P: (519.0, 622.0), S: (168.0, 30.0)] font 14
+14:29:58 list font 14 details font 14
+14:29:58 ok: launch settings saved after 151 ms
+14:29:59 selected launch after save: {"frame_rate_limit":null,"mode":"front-end","render_thread":"separate"}
+14:29:59 profile file C:\Users\minion\AppData\Local\Temp\v7b\ud/mods/profiles/profile-b2b5bdd1726deaed3d69286ddeaf8e1e.json exists=true
+14:29:59 profile file launch: {"frame_rate_limit":null,"mode":"front-end","render_thread":"separate"}
+14:29:59 png states 0 banner=''
+14:29:59 quit
