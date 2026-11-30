@@ -4,7 +4,7 @@ extends RefCounted
 
 
 static func build(host: Node, manager: ManagerScreen, row: Callable) -> void:
-	var real: Dictionary = {}
+	var real: Dictionary[String, Image] = {}
 	for state: String in ["hover", "pressed"]:
 		real[state] = await _real_state(host, (manager.get_node("ZipImport") as ZipImportController).path_link, state)
 	var sheet: ColorRect = ColorRect.new()
@@ -34,7 +34,7 @@ static func build(host: Node, manager: ManagerScreen, row: Callable) -> void:
 		link.disabled = state == "disabled"
 		if real.has(state):
 			var picture: TextureRect = TextureRect.new()
-			picture.texture = ImageTexture.create_from_image(real[state] as Image)
+			picture.texture = ImageTexture.create_from_image(real[state])
 			grid.add_child(picture)
 			link.free()
 			continue
