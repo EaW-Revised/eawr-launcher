@@ -54,7 +54,7 @@ func render() -> void:
 	add_theme_stylebox_override("panel", StripStyle.background(str(state["kind"])))
 	var message: String = str(state["text"]).replace("[", "[lb]")
 	if state["kind"] == UpdateStripModel.KIND_AVAILABLE:
-		var version: String = str(_panel.client.manifest.get("version", "")).replace("[", "[lb]")
+		var version: String = message.trim_prefix("Update available: ").get_slice(" (launcher)", 0)
 		if not version.is_empty():
 			message = message.replace("Update available: " + version, "Update available: [b]" + version + "[/b]")
 	_label.text = message
