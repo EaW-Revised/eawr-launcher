@@ -194,6 +194,6 @@ func test_idle_store_does_no_work_per_frame() -> void:
 	store.free()
 
 
-func test_gif_uses_the_no_preview_fallback() -> void:
-	check_equal(ModIconFiles.kind_of("preview.gif"), "", "GIF is not passed to an unsupported decoder")
-	check(ModIconFiles.decode(PackedByteArray([71, 73, 70, 56, 57, 97, 1, 0]), "gif") == null, "GIF preview is safely unavailable")
+func test_gif_is_read_by_the_bounded_reader_and_a_broken_one_falls_back() -> void:
+	check_equal(ModIconFiles.kind_of("preview.gif"), "gif", "a GIF is a picture (first frame)")
+	check(ModIconFiles.decode(PackedByteArray([71, 73, 70, 56, 57, 97, 1, 0]), "gif") == null, "a broken GIF gives no picture, so the initials tile stays")

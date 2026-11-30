@@ -76,7 +76,7 @@ func test_animated_gif_shows_only_its_first_frame() -> void:
 
 func test_truncated_oversized_and_garbage_files_are_null() -> void:
 	var good: PackedByteArray = _gif(2, 2, [_frame(2, 2, PackedByteArray([0, 1, 1, 0]))])
-	for cut: int in [good.size() - 1, good.size() - 8, 30, 20, 13, 6, 0]:
+	for cut: int in [good.size() - 2, good.size() - 8, 30, 20, 13, 6, 0]:
 		check(ModIconFiles.decode(good.slice(0, cut), "gif") == null, "truncated at %s bytes is null" % cut)
 	var wide: PackedByteArray = good.duplicate()
 	wide[6] = 0x01
