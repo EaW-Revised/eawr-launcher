@@ -23,6 +23,11 @@ func build(first: VBoxContainer) -> void:
 	var suggested: Control = first.get_node("%Suggested")
 	var actions: Control = first.get_node("Actions")
 	var picks_row: Control = first.get_node("PicksRow")
+	var zip: Button = Button.new()
+	zip.name = "AddFromZip"
+	zip.unique_name_in_owner = true
+	zip.text = "＋ Add from zip…"
+	picks_row.add_child(zip)
 	for old: String in ["Title", "Step2", "Step3"]:
 		var line: Node = first.get_node_or_null(old)
 		if line != null:
@@ -51,18 +56,20 @@ func build(first: VBoxContainer) -> void:
 	form.add_child(title)
 	form.add_child(_dim("Three quick steps to your first game."))
 	_step(form, "1", "New profile", "Pick a name, or tick the suggested profiles below. A profile is one saved set of mods.", [suggested, actions])
-	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop, game Mods folder) and make a profile.", [picks_row])
+	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop, game Mods folder), or add a zip.", [picks_row])
 	_step(form, "3", "Play", "Start Empire at War with your mods: the green PLAY button above.", [])
 	show_active(0)
 
 
 ## Highlights step 1 (nothing picked yet) or step 2 (something picked).
-func show_active(picked: int) -> void:
+func show_active(picked: int, ready: bool = true) -> void:
 	active = 1 if picked > 0 else 0
 	for index: int in _blocks.size():
 		var on: bool = index == active
 		_blocks[index].add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), ACTIVE if on else Color(0, 0, 0, 0), 6, 10, 1))
 		_circles[index].add_theme_stylebox_override("panel", _circle(ACTIVE if on else IDLE))
+		# Both profile creation paths are reachable on this card; Play requires a profile.
+		_blocks[index].modulate = Color(1, 1, 1, 0.45) if index == 2 or (index == 1 and not ready) else Color.WHITE
 
 
 func _step(form: VBoxContainer, number: String, title: String, help: String, controls: Array[Control]) -> void:

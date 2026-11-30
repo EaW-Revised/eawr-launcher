@@ -118,7 +118,7 @@ func _sheet(controller: ZipImportController) -> void:
 		var label: Label = Label.new()
 		label.text = heading
 		grid.add_child(label)
-	var rows: Array[Array] = [["Workshop menu: Add from zip…", "Add from zip…", false], ["Add to this profile", controller.add_button.text, false],
+	var rows: Array[Array] = [["Workshop menu: Add from zip…", "Add from zip…", false],
 		["Show folder", controller.folder_button.text, false], ["Prompt: Cancel", "Cancel", false], ["Prompt: Keep both", "Keep both", false],
 		["Prompt: Replace", "Replace", true]]
 	for row: Array in rows:
