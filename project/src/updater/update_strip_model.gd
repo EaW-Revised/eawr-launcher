@@ -47,11 +47,11 @@ static func describe(snapshot: Dictionary) -> Dictionary:
 		return _make(KIND_OFF, "Checking for updates ...", [], -1.0)
 	if not version.is_empty():
 		if not enabled and snapshot.get("can_install") != true:
-			return _make(KIND_AVAILABLE, "Update available: %s (game)%s - %s" % [version, channel_note, checked], [ACTION_CHECK], -1.0)
+			return _make(KIND_AVAILABLE, "Update available: %s%s - %s" % [version, channel_note, checked], [ACTION_CHECK], -1.0)
 		var actions: Array[String] = [ACTION_UPDATE, ACTION_NOTES]
 		if not enabled:
 			actions.append(ACTION_CHECK)
-		return _make(KIND_AVAILABLE, "Update available: %s (game)%s" % [version, channel_note], actions, -1.0)
+		return _make(KIND_AVAILABLE, "Update available: %s%s" % [version, channel_note], actions, -1.0)
 	if not enabled:
 		return _make(KIND_OFF, "No update known - %s" % checked, [ACTION_CHECK], -1.0)
 	return _make(KIND_NONE, "", [], -1.0)
