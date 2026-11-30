@@ -202,7 +202,8 @@ func _render() -> void:
 	for key: String in _boxes:
 		var box: CheckBox = _boxes[key]
 		box.set_pressed_no_signal(picks.has(key))
-		(_list_rows[key] as Control).visible = not picks.has(key)
+		var list_row: Control = _list_rows[key]
+		list_row.visible = not picks.has(key)
 	_heading.text = "ON THIS PC · STEAM WORKSHOP (%d more) AND GAME MODS FOLDER (%d)" % [_unpicked(_workshop_keys), _unpicked(_folder_keys)]
 	var problems: Array[Dictionary] = picks.warnings()
 	_warning_box.visible = not problems.is_empty()

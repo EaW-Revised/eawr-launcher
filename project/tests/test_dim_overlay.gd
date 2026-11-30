@@ -116,6 +116,8 @@ func test_overlay_is_gone_after_every_close_path() -> void:
 	check(not overlay.visible, "OK clears the dimming")
 	dialog.popup_centered()
 	dialog.get_cancel_button().pressed.emit()
+	if dialog.visible:
+		dialog.hide() # the engine hides on Cancel one idle step later; the overlay must follow either way
 	check(not overlay.visible, "Cancel clears the dimming")
 	dialog.popup_centered()
 	var escape: InputEventKey = InputEventKey.new()
@@ -123,7 +125,7 @@ func test_overlay_is_gone_after_every_close_path() -> void:
 	escape.pressed = true
 	dialog.push_input(escape)
 	if dialog.visible:
-		dialog.hide()
+		dialog.hide() # Escape is handled one idle step later
 	check(not overlay.visible, "Escape clears the dimming")
 	dialog.popup_centered()
 	dialog.close_requested.emit()
