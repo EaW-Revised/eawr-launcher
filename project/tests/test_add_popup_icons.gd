@@ -19,15 +19,20 @@ func test_add_popup_sits_on_its_own_panel_beside_the_load_check_text() -> void:
 	var anchor: Button = screen.get_node("%AddMenu") as Button
 	var pane: Control = screen.get_node("%LoadOrder") as Control
 	var details: Control = screen.get_node("%Details") as Control
-	var rect: Rect2i = AddPopupPlace.rect_for(anchor.get_global_rect(), pane.get_global_rect(), 96, Vector2i(WINDOW.size))
+	var height: int = AddPopupPlace.content_height(popup)
+	check(height > 60, "two rows of controls give the popup its real height: %d" % height)
+	var rect: Rect2i = AddPopupPlace.rect_for(anchor.get_global_rect(), pane.get_global_rect(), height, Vector2i(WINDOW.size))
 	check(Rect2(rect).intersection(details.get_global_rect()).get_area() == 0.0,
 		"popup %s does not cover the Details / Load check side %s" % [rect, details.get_global_rect()])
 	check(WINDOW.encloses(Rect2(rect)), "popup inside the 1200x800 window: %s" % rect)
 	check(rect.position.y >= int(anchor.get_global_rect().end.y), "opens under the Add… button")
 	check(rect.size.x >= AddPopupPlace.MIN_WIDTH, "wide enough for the separator row")
-	var low: Rect2i = AddPopupPlace.rect_for(Rect2(0, 760, 40, 30), Rect2(0, 100, 500, 700), 96, Vector2i(1200, 800))
+	var low: Rect2i = AddPopupPlace.rect_for(Rect2(0, 760, 40, 30), Rect2(0, 100, 500, 700), height, Vector2i(1200, 800))
 	check(low.end.y <= 800 and low.position.y < 760, "near the bottom it opens above the button: %s" % low)
 	AddPopupPlace.open(popup, anchor, pane)
+	var shown: Rect2 = Rect2(Vector2(popup.position), Vector2(popup.size))
+	check(shown.intersection(details.get_global_rect()).get_area() == 0.0, "the opened popup %s stays off the Details side" % shown)
+	check(WINDOW.encloses(shown), "the opened popup fits the window: %s" % shown)
 	var style: StyleBoxFlat = popup.get_theme_stylebox("panel") as StyleBoxFlat
 	check(style != null and style.bg_color.a == 1.0, "the popup draws an opaque panel behind its rows")
 	var themed: StyleBoxFlat = (load("res://theme/launcher_theme.tres") as Theme).get_stylebox("panel", "PopupPanel") as StyleBoxFlat

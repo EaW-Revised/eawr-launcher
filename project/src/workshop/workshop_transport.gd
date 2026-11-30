@@ -12,6 +12,9 @@ var _kind: String = "items"
 var _http: HTTPRequest
 var _page: HTTPRequest
 var _page_id: String = ""
+## Pages are read at most one per PAGE_INTERVAL_MS, on top of the lookup's one-at-a-time queue and 7-day cache.
+const PAGE_INTERVAL_MS: int = 1000
+var _last_page_ms: int = -PAGE_INTERVAL_MS
 
 
 func request(ids: PackedStringArray) -> void:
@@ -52,8 +55,19 @@ func request_page(id: String) -> void:
 		_page.request_completed.connect(func(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 			page_completed.emit(_page_id, result == HTTPRequest.RESULT_SUCCESS and status == 200, body.get_string_from_utf8()))
 	_page_id = id
+	var wait: int = page_wait_ms(_last_page_ms, Time.get_ticks_msec())
+	if wait > 0 and is_inside_tree():
+		await get_tree().create_timer(wait / 1000.0).timeout
+	_last_page_ms = Time.get_ticks_msec()
+	if _page_id != id:
+		return
 	if _page.request(WorkshopPage.url(id)) != OK:
 		page_completed.emit(id, false, "")
+
+
+## Milliseconds still to wait before the next page request may go out.
+static func page_wait_ms(last_ms: int, now_ms: int) -> int:
+	return maxi(0, last_ms + PAGE_INTERVAL_MS - now_ms)
 
 
 func cancel() -> void:

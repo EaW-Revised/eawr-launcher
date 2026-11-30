@@ -30,9 +30,15 @@ static func rect_for(anchor: Rect2, pane: Rect2, content_height: int, window_siz
 	return Rect2i(x, y, width, content_height)
 
 
-static func open(popup: PopupPanel, anchor: Control, pane: Control) -> void:
+## The popup's real height: its rows' minimum height plus the panel's top and bottom margins.
+static func content_height(popup: PopupPanel) -> int:
 	popup.add_theme_stylebox_override("panel", panel_style())
 	var form: Control = popup.get_child(0) as Control
-	var height: int = int(form.get_combined_minimum_size().y) + 16 if form != null else 120
+	var style: StyleBox = popup.get_theme_stylebox("panel")
+	var margins: float = style.get_margin(SIDE_TOP) + style.get_margin(SIDE_BOTTOM)
+	return int(ceilf(form.get_combined_minimum_size().y + margins)) if form != null else 120
+
+
+static func open(popup: PopupPanel, anchor: Control, pane: Control) -> void:
 	var window_size: Vector2i = Vector2i(anchor.get_viewport_rect().size)
-	popup.popup(rect_for(anchor.get_global_rect(), pane.get_global_rect(), height, window_size))
+	popup.popup(rect_for(anchor.get_global_rect(), pane.get_global_rect(), content_height(popup), window_size))

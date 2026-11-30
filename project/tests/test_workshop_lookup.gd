@@ -235,9 +235,17 @@ func test_unlisted_item_is_named_from_its_public_page_and_private_ones_are_not_r
 
 
 func test_page_title_parsing_is_plain_text_only() -> void:
-	check_equal(WorkshopPage.title("<div class=\"workshopItemTitle\"><b>Bold</b> &lt;x&gt; &#39;q&#39; &#x263A;</div>"), "Bold <x> 'q' ☺", "tags dropped, entities decoded")
+	check_equal(WorkshopPage.title("<div class=\"workshopItemTitle\"><b>Bold</b> &lt;x&gt; &#39;q&#39; &#x263A;</div>"), "Bold <x> 'q' \u263a", "tags dropped, entities decoded")
 	check_equal(WorkshopPage.title("<div class=\"workshopItemTitle\">" + "A".repeat(500) + "</div>").length(), LayerNames.MAX_LENGTH, "length capped")
 	check_equal(WorkshopPage.title("<div class=\"workshopItemTitle\">a&#1;b&#x0;c</div>"), "a b c", "control characters removed")
 	check_equal(WorkshopPage.title("<html>no title here</html>"), "", "no block, no title")
+	# Review fix: bidi overrides/isolates, zero-width and other format characters, also when entity-encoded.
+	var tricky: String = "<div class=\"workshopItemTitle\">Safe&#x202E;txt.exe&#x202C; &#8203;Mod\u2066X\u2069\ufeff&#xAD;</div>"
+	check_equal(WorkshopPage.title(tricky), "Safetxt.exe ModX", "format characters dropped after entity decoding")
+	check(LayerNames.is_format_character(0x200F) and LayerNames.is_format_character(0xE0041), "Cf ranges")
+	check(not LayerNames.is_format_character(0x263A) and not LayerNames.is_format_character(0x41), "visible characters kept")
+	check_equal(LayerNames._clean("A\u202eB"), "AB", "API titles are cleaned the same way")
 	check_equal(WorkshopPage.title("<div class=\"workshopItemTitle\">never closed"), "", "an unclosed block gives nothing")
+	check_equal(WorkshopTransport.page_wait_ms(10000, 10200), 800, "a page right after another waits out the interval")
+	check_equal(WorkshopTransport.page_wait_ms(10000, 11500), 0, "later pages go at once")
 	check_equal(WorkshopPage.url("3844242299"), "https://steamcommunity.com/sharedfiles/filedetails/?id=3844242299", "only the item number goes out")
