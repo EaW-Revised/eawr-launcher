@@ -87,8 +87,9 @@ func _fill(button: MenuButton, entries: Array) -> void:
 	var popup: PopupMenu = button.get_popup()
 	popup.min_size.x = 230
 	popup.window_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-			set_popup_pressed(popup, event.pressed))
+		var mouse: InputEventMouseButton = event as InputEventMouseButton
+		if mouse != null and mouse.button_index == MOUSE_BUTTON_LEFT:
+			set_popup_pressed(popup, mouse.pressed))
 	popup.popup_hide.connect(func() -> void: set_popup_pressed(popup, false))
 	popup.clear()
 	for entry: Array in entries:
