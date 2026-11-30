@@ -1,0 +1,39 @@
+15:36:39 ok: discovery after 300 ms
+15:36:40 hiding dialog 'Mod names': EAWR looks up mod names on Steam. Only Workshop item numbers are sent. You can turn this off in Settings.
+15:36:40 png raw-00-start 0
+15:36:40 profile layers [{ "key": "mods:Fixed Sounds", "root": "C:\\eA\\g\\corruption\\Mods\\Fixed Sounds" }, { "key": "mods:Remake 4.0", "root": "C:\\eA\\g\\corruption\\Mods\\Remake 4.0" }, { "key": "mods:Small Preview", "root": "C:\\eA\\g\\corruption\\Mods\\Small Preview" }]
+15:36:40 ok: profile after 185 ms
+15:36:41 hiding dialog 'Please Confirm...': Update ready: 0.3.11 on stable. Update now?
+15:36:41 warnings label: 4 Workshop items have no name (EAWR-MODS-0001)
+15:36:41 selected mods:Remake 4.0
+15:36:41 ok: picture mods:Remake 4.0 after 0 ms
+15:36:41 mods:Remake 4.0 source=preview.png dims=(1920, 1080)
+15:36:41 png main-remake-4.0 0
+15:36:41 selected mods:Small Preview
+15:36:41 ok: picture mods:Small Preview after 0 ms
+15:36:41 mods:Small Preview source=preview.png dims=(512, 512)
+15:36:41 png main-small-preview 0
+15:36:42 selected mods:Fixed Sounds
+15:36:42 ok: picture mods:Fixed Sounds after 0 ms
+15:36:42 mods:Fixed Sounds source= dims=(0, 0)
+15:36:42 png main-fixed-sounds 0
+15:36:42 selected mods:Remake 4.0
+15:36:42 fit Details: margin [P: (0.0, 0.0), S: (1200.0, 800.0)] min (512.0, 604.0) header [P: (16.0, 16.0), S: (1168.0, 52.0)] running [P: (16.0, 746.0), S: (1168.0, 38.0)]
+15:36:42 png tab-details 0
+15:36:43 fit Load check: margin [P: (0.0, 0.0), S: (1200.0, 800.0)] min (625.0, 604.0) header [P: (16.0, 16.0), S: (1168.0, 52.0)] running [P: (16.0, 746.0), S: (1168.0, 38.0)]
+15:36:43 png tab-load_check 0
+15:36:44 fit Launch: margin [P: (0.0, 0.0), S: (1200.0, 800.0)] min (569.0, 642.0) header [P: (16.0, 16.0), S: (1168.0, 52.0)] running [P: (16.0, 746.0), S: (1168.0, 38.0)]
+15:36:44 png tab-launch 0
+15:36:45 fit Conflicts: margin [P: (0.0, 0.0), S: (1200.0, 800.0)] min (512.0, 604.0) header [P: (16.0, 16.0), S: (1168.0, 52.0)] running [P: (16.0, 746.0), S: (1168.0, 38.0)]
+15:36:45 png tab-conflicts 0
+15:36:46 fit Files: margin [P: (0.0, 0.0), S: (1200.0, 800.0)] min (512.0, 604.0) header [P: (16.0, 16.0), S: (1168.0, 52.0)] running [P: (16.0, 746.0), S: (1168.0, 38.0)]
+15:36:47 png tab-files 0
+15:36:47 fit Records: margin [P: (0.0, 0.0), S: (1200.0, 800.0)] min (550.0, 604.0) header [P: (16.0, 16.0), S: (1168.0, 52.0)] running [P: (16.0, 746.0), S: (1168.0, 38.0)]
+15:36:47 png tab-records 0
+15:36:48 png warn-normal 0
+15:36:49 png warn-hover 0
+15:36:49 png warn-pressed 0
+15:36:49 png warn-details-dialog 0
+15:36:49 details dialog visible=true pos=(240, 312) size=(720, 176)
+15:36:50 png warn-disabled 0
+15:36:50 steps done
