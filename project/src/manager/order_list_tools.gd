@@ -265,7 +265,7 @@ func show_details() -> void:
 		var value: String = _readable(facts[label]).replace("\n", ", ")
 		if not value.is_empty():
 			lines.append(DetailsBlock.line(label, value))
-	lines.append(DetailsBlock.line("Load check", editor.model.load_check.status()))
+	lines.append(DetailsBlock.line("Load check", editor.model.load_check.status().trim_prefix("Load check: ")))
 	var summary: String = ModinfoView.summary(info)
 	if not summary.is_empty():
 		lines.append("\nSummary:\n" + summary)

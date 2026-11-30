@@ -11,7 +11,8 @@ const FOLDER_PARTS: int = 4
 
 
 static func line(label: String, value: String) -> String:
-	return (label + ":").rpad(LABEL_WIDTH) + value
+	# Always one space after the colon, also for labels as long as the column ("Load check:").
+	return (label + ":").rpad(LABEL_WIDTH - 1) + " " + value
 
 
 ## v7's source wording for a layer key and its service row.

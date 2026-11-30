@@ -1,5 +1,5 @@
 extends IconTestCase
-## v7 icon rule 2 (fix wave A): a mod's preview.png is its icon, also at the sizes Workshop previews have.
+## v7 icon rule 2 (fix wave A): a mod's preview.png is its icon: native Windows roots, and the sizes Workshop previews have.
 
 
 func _wide_png(width: int, height: int, color: Color) -> PackedByteArray:
@@ -32,5 +32,23 @@ func test_a_4k_preview_loads() -> void:
 	var store: ModIconStore = _store()
 	var result: Dictionary = store.load_now({"key": "mods:Big", "root": root, "icon": ""})
 	check(result["large"] != null, "a 4K preview loads")
+	store.free()
+	_wipe(root)
+
+
+func test_windows_roots_with_backslashes_offer_their_pictures() -> void:
+	# The real service sends "C:\...\Mods\Remake 4.0": before the fix every picture looked outside its folder.
+	check_equal(ModIconFiles.normal("C:\\m\\Remake 4.0"), "C:/m/Remake 4.0", "root")
+	check_equal(ModIconFiles.normal("C:\\m\\Remake 4.0/preview.png"), "C:/m/Remake 4.0/preview.png", "file in it, same prefix")
+	var root: String = _folder("preview-backslash")
+	_write(root.path_join("preview.png"), _wide_png(512, 512, Color.RED))
+	var native: String = ProjectSettings.globalize_path(root)
+	if OS.get_name() == "Windows":
+		native = native.replace("/", "\\")
+	check(ModIconFiles.inside_root(native, native.path_join("preview.png")), "the picture is inside its folder: " + native)
+	var store: ModIconStore = _store()
+	var result: Dictionary = store.load_now({"key": "mods:Small Preview", "root": native, "icon": ""})
+	check(result["large"] != null, "a native Windows root gives the picture")
+	check_equal(result["source"], "preview.png", "source named")
 	store.free()
 	_wipe(root)

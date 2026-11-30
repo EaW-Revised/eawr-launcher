@@ -92,8 +92,8 @@ static func candidates(root: String, modinfo_icon: String, list_first: bool) -> 
 ## False when the file, or any folder between the mod root and it, is a symlink or junction: such a
 ## path may lead outside the mod folder, so it offers no icon.
 static func inside_root(root: String, path: String) -> bool:
-	var base: String = root.simplify_path().trim_suffix("/")
-	var full: String = path.simplify_path()
+	var base: String = normal(root).trim_suffix("/")
+	var full: String = normal(path)
 	if not full.begins_with(base + "/"):
 		return false
 	var directory: DirAccess = DirAccess.open(base)
@@ -105,6 +105,13 @@ static func inside_root(root: String, path: String) -> bool:
 		if directory.is_link(walk):
 			return false
 	return true
+
+
+## One spelling for a path: forward slashes, then simplified. The service sends Windows roots with backslashes and
+## simplify_path keeps a drive's own separator only when the path holds no "/", so "C:\m\A" and "C:\m\A/x.png"
+## would otherwise simplify to different prefixes and every picture would look outside its mod folder.
+static func normal(path: String) -> String:
+	return path.replace("\\", "/").simplify_path()
 
 
 static func kind_of(file_name: String) -> String:

@@ -137,6 +137,7 @@ func test_details_block_lines_follow_v7() -> void:
 	check_equal(DetailsBlock.short_folder("<fixture>/Mods/A"), "<fixture>/Mods/A", "a short folder stays whole")
 	check_equal(DetailsBlock.files({"files": 64, "wins": 3, "loses": 0}), "Files:     64   Overrides: 3   Overridden: 0", "v7 files line")
 	check_equal(DetailsBlock.files({"files": 64.0, "wins": 3.0, "loses": 1.0}), "Files:     64   Overrides: 3   Overridden: 1", "service floats")
+	check_equal(DetailsBlock.line("Load check", "not run"), "Load check: not run", "a label as long as the column keeps a space")
 	check_equal(DetailsBlock.files({}), "Files:     run the load check to count them", "no totals yet")
 	check_equal(DetailsBlock.picture("", Vector2i.ZERO, "FS"), "Picture:   none found (initials tile FS)", "tile fallback")
 	check_equal(DetailsBlock.picture("preview.png", Vector2i(1920, 1080), "RE"), "Picture:   preview.png (1920x1080, shown scaled)", "picture")
