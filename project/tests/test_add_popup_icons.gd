@@ -47,7 +47,7 @@ func test_add_popup_sits_on_its_own_panel_beside_the_load_check_text() -> void:
 func test_add_picker_shows_icons_from_memory_only() -> void:
 	var model: ManagerModel = _open([], true)
 	model.records.append({"key": "mods:Third", "name": "Third Party", "kind": "manual"})
-	# Real window 11-30 (Laptop-Jerre): a long Workshop name made the picker, and so the popup, 686 px wide.
+	# Real window 11-30: a long Workshop name made the picker, and so the popup, 686 px wide.
 	model.records.append({"key": "mods:Long", "name": "Stargate - Empire at War: Pegasus Chronicles [Open Beta] ".repeat(3), "kind": "manual"})
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
