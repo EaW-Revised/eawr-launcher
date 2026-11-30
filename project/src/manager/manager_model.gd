@@ -3,14 +3,6 @@ extends ManagerState
 ## Presentation state over finished service rows. No discovery or dependency resolution here.
 const LOCKS_REQUEST: Dictionary = {"locks": true}
 var _requests: Dictionary = {}
-var _creation_queue: Array[Dictionary] = []
-var _play_after_save: bool = false
-var _preferred_id: String = ""
-var _skipped: bool = false
-var _batch_saved: int = 0
-var _pending_error: String = ""
-var _validation_profile: Dictionary = {}
-var _save_after_resolve: bool = false
 func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client = service
 	names = layer_names if layer_names != null else LayerNames.new()
@@ -74,10 +66,11 @@ func select_profile(id: String) -> void:
 	if id == BUILTIN_ID:
 		_skipped = true
 		first_run = false
-		for profile: Dictionary in profiles:
-			if str(profile.get("id", "")) == BUILTIN_ID and profile.get("builtin") == true:
-				_save_builtin()
-				return
+		if builtin_unsaved():
+			_play_after_save = false
+			_preferred_id = BUILTIN_ID # not on disk yet: the first use saves it, the service fills in the launch defaults
+			_save({"id": BUILTIN_ID, "name": BUILTIN_NAME, "layers": []})
+			return
 	_preferred_id = id
 	_play_after_save = false
 	busy = true
@@ -87,11 +80,6 @@ func select_profile(id: String) -> void:
 	layer_rows.clear()
 	_send("profile.load", {"id": id})
 	changed.emit()
-## The built-in profile is not on disk until first used: the service then fills in its launch defaults.
-func _save_builtin() -> void:
-	_preferred_id = BUILTIN_ID
-	_play_after_save = false
-	_save({"id": BUILTIN_ID, "name": BUILTIN_NAME, "layers": []})
 func copy_profile(name: String) -> void:
 	if busy or selected.is_empty():
 		return
@@ -271,18 +259,13 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				loaded = true
 				busy = false
 				refresh_locks()
-				_put_builtin_first()
+				put_builtin_first()
 				var mine: Array[Dictionary] = user_profiles()
-				_skipped = _skipped and mine.is_empty() # a skip only holds while no profile of the player's exists
+				_skipped = _skipped and mine.is_empty() # a skip only holds while the player has no profile of their own
 				first_run = mine.is_empty() and not _skipped
 				if mine.is_empty():
 					load_check.reset()
-				var pick: String = ""
-				if not mine.is_empty():
-					pick = str(mine[0].get("id", ""))
-				for profile: Dictionary in profiles:
-					if str(profile.get("id", "")) == _preferred_id and (not mine.is_empty() or _skipped):
-						pick = _preferred_id
+				var pick: String = profile_to_select(_preferred_id, _skipped)
 				if not pick.is_empty():
 					select_profile(pick)
 		"profile.load":
@@ -358,15 +341,6 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	if not list_warning.is_empty():
 		banner = list_warning
 	changed.emit()
-## Unmodded FoC leads the list. The service has it once it was used; until then it is an entry made here.
-func _put_builtin_first() -> void:
-	var entry: Dictionary = {"id": BUILTIN_ID, "name": BUILTIN_NAME, "status": "ok", "builtin": true}
-	for index: int in profiles.size():
-		if str(profiles[index].get("id", "")) == BUILTIN_ID:
-			entry = profiles[index]
-			profiles.remove_at(index)
-			break
-	profiles.push_front(entry)
 func _create_next() -> void:
 	if _creation_queue.is_empty():
 		profiles.clear()
@@ -387,14 +361,9 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 	if method in ["chain.resolve", "chain.check"]:
 		selected_launchable = false
 		order_check.reset()
-	var error: String = "%s - %s: %s" % [method, code, message]
+	var error: String = failure_text(method, code, message, data)
 	if code == ServiceProtocol.SVC_PROFILE_LOCKED:
-		error = "%s - %s" % [method, locked_error(message, data)]
 		refresh_locks()
-	for diagnostic: Dictionary in rows(data.get("diagnostics")):
-		if str(diagnostic.get("message", "")) == message:
-			continue # the service repeats its own message as a diagnostic: show it once
-		error += "\n%s %s: %s" % [diagnostic.get("code", ""), label_for_key(str(diagnostic.get("key", ""))), diagnostic.get("message", "")]
 	var recover_batch: bool = not _creation_queue.is_empty() and _batch_saved > 0 \
 		and client.state == ModsServiceClient.State.READY and client.has_capability("profile.list")
 	_creation_queue.clear()
