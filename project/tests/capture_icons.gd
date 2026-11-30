@@ -86,7 +86,7 @@ func _fill(manager: ManagerScreen) -> void:
 		var root: String = _make(index, str(spec[1]))
 		var key: String = "mods:Demo%s" % index
 		model.records.append({"key": key, "name": str(spec[0]), "root": root, "kind": "mods-folder", "state": "installed",
-			"version": "1.0", "why": "player", "parents": [], "modinfo": {"name": str(spec[0]), "icon": str(spec[2])}})
+			"version": "1.0", "why": "player", "parents": [], "metadata": {"modinfo": {"name": str(spec[0]), "icon": str(spec[2])}}})
 		layers.append({"key": key, "root": root})
 	model.layer_rows = model.records.duplicate(true)
 	model.selected = {"id": "synthetic", "name": "Remake 4.0 + FFT - Patched", "layers": layers, "order_source": "player",
