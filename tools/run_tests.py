@@ -10,6 +10,10 @@
 5. smoke runs of the main scene, headless with --quit-after-frames: without a service ("service not
    found"), against the hello transcript, and from an unpacked release zip.
 
+Every Godot process runs with a throwaway APPDATA / XDG_DATA_HOME (deleted after the run), so user:// never
+resolves to the real launcher's folder; the test scenes refuse to start without that sandbox (EAWR_TEST_USER_ROOT).
+Two guards: Godot's reported user dir lies inside the sandbox, and the real user folder is unchanged after the run.
+
 Prints one line per test ("PASS name" / "FAIL name: reason"), then a JSON summary line, and exits 1 when
 anything failed. Works with the Windows console binary and the Linux binary alike.
 """
@@ -54,6 +58,10 @@ class Results:
 
 
 def run_godot(godot: str, project: Path, arguments: list[str]) -> tuple[int, str]:
+    sandbox = os.environ.get("EAWR_TEST_USER_ROOT", "")
+    if not sandbox or not os.path.isdir(sandbox) or os.environ.get("APPDATA") != sandbox             or os.environ.get("XDG_DATA_HOME") != sandbox:
+        # Called from a script that skipped main(): Godot would write into the real launcher's user folder.
+        return -1, "refused: no test sandbox for user:// (start the tests through tools/run_tests.py main())"
     command = [godot, "--headless", "--path", str(project), *arguments]
     job = None
     process = None
@@ -98,6 +106,50 @@ def script_errors(output: str) -> list[str]:
     return [line.strip() for line in output.splitlines() if line.startswith(("SCRIPT ERROR", "ERROR:"))]
 
 
+def _inside(path: Path, root: Path) -> bool:
+    return os.path.normcase(os.path.abspath(path)).startswith(os.path.normcase(os.path.abspath(root)) + os.sep)
+
+
+def real_user_dir() -> Path:
+    """The launcher's real user:// folder as Godot resolves it for this user (before run_tests redirects it)."""
+    match = re.search(r'^config/name="([^"]+)"', (PROJECT / "project.godot").read_text(encoding="utf-8"), re.MULTILINE)
+    name = match.group(1) if match else "EAWR Mods"
+    xdg = os.environ.get("XDG_DATA_HOME", "")
+    if xdg and os.path.isabs(xdg):
+        base = Path(xdg)
+    elif os.name == "nt":
+        base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path.home() / ".local" / "share"
+    return base / "Godot" / "app_userdata" / name
+
+
+def snapshot(folder: Path) -> dict[str, tuple[int, int]]:
+    """Every entry under folder with its size and modification time (empty when the folder does not exist)."""
+    entries: dict[str, tuple[int, int]] = {}
+    if folder.is_dir():
+        for path in [folder, *folder.rglob("*")]:
+            try:
+                info = path.lstat()
+            except OSError:
+                continue
+            entries[path.relative_to(folder).as_posix()] = (info.st_size if path.is_file() else -1, info.st_mtime_ns)
+    return entries
+
+
+def guard_real_user_dir(results: Results, folder: Path, before: dict[str, tuple[int, int]]) -> None:
+    """Tests run in a throwaway user dir: the real launcher's user folder must come out exactly as it went in."""
+    after = snapshot(folder)
+    added = sorted(set(after) - set(before))
+    removed = sorted(set(before) - set(after))
+    changed = sorted(key for key in set(before) & set(after) if before[key] != after[key])
+    clean = not (added or removed or changed)
+    results.add("guard::real_user_dir_untouched", clean,
+                f"{folder}: added {added[:10]}, removed {removed[:10]}, changed {changed[:10]}")
+
+
 def python_tests(results: Results) -> None:
     suite = unittest.defaultTestLoader.discover(str(ROOT / "tools" / "tests"), top_level_dir=str(ROOT / "tools"))
     for test in _flatten(suite):
@@ -127,6 +179,11 @@ def gdscript_tests(godot: str, results: Results, test_filter: str) -> None:
     user_arguments = ["--", f"--filter={test_filter}"] if test_filter else []
     code, output = run_godot(godot, PROJECT, ["res://tests/runner.tscn", *user_arguments])
     summary_seen = False
+    user_dirs = [line[len("TEST-USER-DIR "):].strip() for line in output.splitlines() if line.startswith("TEST-USER-DIR ")]
+    sandbox = os.environ.get("EAWR_TEST_USER_ROOT", "")
+    inside = bool(user_dirs) and bool(sandbox) and _inside(Path(user_dirs[0]), Path(sandbox))
+    results.add("guard::godot_user_dir_in_sandbox", inside,
+                f"Godot user dir {user_dirs[0] if user_dirs else 'not printed'}, test root {sandbox}: {output[-300:]}")
     for line in output.splitlines():
         if line.startswith("PASS ") or line.startswith("FAIL "):
             passed = line.startswith("PASS ")
@@ -267,12 +324,18 @@ def main() -> int:
         return 2
     os.environ["EAWR_GODOT"] = arguments.godot
     os.environ["EAWR_TEST_PYTHON"] = sys.executable
+    # Every Godot process inherits a throwaway APPDATA / XDG_DATA_HOME, so user:// of every test resolves inside
+    # test_data and never in the real launcher's folder; the test scenes refuse to run without EAWR_TEST_USER_ROOT.
+    real_folder = real_user_dir()
+    before = snapshot(real_folder)
     previous_appdata = os.environ.get("APPDATA")
     previous_xdg = os.environ.get("XDG_DATA_HOME")
+    previous_root = os.environ.get("EAWR_TEST_USER_ROOT")
     try:
-        with tempfile.TemporaryDirectory(prefix="eawr-launcher-tests-") as test_data:
+        with tempfile.TemporaryDirectory(prefix="eawr-launcher-tests-", ignore_cleanup_errors=True) as test_data:
             os.environ["APPDATA"] = test_data
             os.environ["XDG_DATA_HOME"] = test_data
+            os.environ["EAWR_TEST_USER_ROOT"] = test_data
             results = Results()
             if not arguments.filter:
                 python_tests(results)
@@ -282,10 +345,15 @@ def main() -> int:
                 smoke_tests(arguments.godot, results)
                 update_integration.run_all(arguments.godot, PROJECT, run_godot, results)
                 update_integration.run_helper_tests(arguments.godot, PROJECT, run_godot, results)
+            guard_real_user_dir(results, real_folder, before)
             summary = results.summary()
             print("SUMMARY " + json.dumps(summary, sort_keys=True))
             return 0 if summary["failed"] == 0 and summary["total"] > 0 else 1
     finally:
+        if previous_root is None:
+            os.environ.pop("EAWR_TEST_USER_ROOT", None)
+        else:
+            os.environ["EAWR_TEST_USER_ROOT"] = previous_root
         if previous_appdata is None:
             os.environ.pop("APPDATA", None)
         else:

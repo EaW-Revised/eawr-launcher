@@ -13,6 +13,11 @@ var _result: Dictionary = {}
 
 
 func _ready() -> void:
+	var problem: String = TestCase.sandbox_problem()
+	if not problem.is_empty():
+		print("TEST-SANDBOX refused: " + problem)
+		get_tree().quit(3)
+		return
 	var server: String = ""
 	var flow: String = "full"
 	var channel: String = "stable"
