@@ -56,6 +56,10 @@ func _capture() -> void:
 	editor._selected = 1
 	editor.extras.show_details()
 	await _save("details-no-summary-or-icon")
+	_capture_list_and_gif(editor)
+	await _save("list-base-game-broken-and-layers")
+	_manager.model.records[2]["state"] = "installed"
+	_manager.model.records[0]["state"] = "installed"
 	var zip_import: ZipImportController = _manager.get_node("ZipImport") as ZipImportController
 	zip_import._plan = {"title": "Thrawns Revenge 3.1"}
 	zip_import._complete({"ok": true, "name": "ThrawnsRevenge31", "path": "<synthetic>/Corruption/Mods/ThrawnsRevenge31"})
@@ -197,6 +201,64 @@ func _fill(manager: ManagerScreen, with_profile: bool) -> void:
 		model.profiles = []
 		model.selected_launchable = false
 	manager.render()
+
+
+## List with the base-game rows and a broken mod; Details of a two-layer chain whose picture is a .gif (first frame).
+func _capture_list_and_gif(editor: LoadOrderEditor) -> void:
+	var records: Array[Dictionary] = _manager.model.records
+	records[2]["state"] = "broken"
+	records[0]["state"] = "needs-update"
+	records[1]["parents"] = [str(records[0]["key"])]
+	var folder: String = OS.get_user_data_dir().path_join("capture-gif-mod")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var file: FileAccess = FileAccess.open(folder.path_join("logo.gif"), FileAccess.WRITE)
+	file.store_buffer(_demo_gif())
+	file.close()
+	records[1]["root"] = folder
+	var loaded: Dictionary = editor.extras.icons.load_now({"key": str(records[1]["key"]), "root": folder})
+	editor.extras.icons.apply(loaded)
+	_manager.model.layer_rows = records.duplicate(true)
+	editor._rows_signature = {}
+	editor.render()
+	editor._selected = 1
+	editor.extras.show_details()
+
+
+## 64x64 gif, two frames: the first a colour gradient, the second solid; the picture must show the gradient.
+func _demo_gif() -> PackedByteArray:
+	var out: PackedByteArray = "GIF89a".to_ascii_buffer() + PackedByteArray([64, 0, 64, 0, 0xF7, 0, 0])
+	for index: int in 256:
+		out.append_array(PackedByteArray([index, 255 - index, 160]))
+	for frame: int in 2:
+		out.append_array(PackedByteArray([0x2C, 0, 0, 0, 0, 64, 0, 64, 0, 0, 8]))
+		var codes: Array[int] = []
+		for at: int in 4096:
+			if at % 2 == 0:
+				codes.append(256)
+			codes.append(((at % 64) + (at / 64)) * 2 if frame == 0 else 40)
+		codes.append(257)
+		var data: PackedByteArray = PackedByteArray()
+		var buffer: int = 0
+		var held: int = 0
+		for code: int in codes:
+			buffer |= code << held
+			held += 9
+			while held >= 8:
+				data.append(buffer & 0xFF)
+				buffer >>= 8
+				held -= 8
+		if held > 0:
+			data.append(buffer & 0xFF)
+		var at: int = 0
+		while at < data.size():
+			var length: int = mini(255, data.size() - at)
+			out.append(length)
+			out.append_array(data.slice(at, at + length))
+			at += length
+		out.append(0)
+	out.append(0x3B)
+	return out
+
 
 
 func _popup(name: String, button_name: String, focus_index: int) -> void:
