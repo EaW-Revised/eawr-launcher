@@ -92,10 +92,11 @@ func test_about_has_no_title_bar_and_monospace_values() -> void:
 	var updates: UpdatesPanel = UpdatesPanel.new(client)
 	var about: AboutPanel = AboutPanel.new()
 	about.bind(updates)
+	# In the tree, so the updates panel's _ready parents its dialogs and the client (freed with the panel below).
+	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(about)
 	check(about.borderless, "no separate title bar (as z3)")
 	var value: Label = about.value_label("Game build")
 	check(value != null, "the Game build value exists")
 	if value != null:
 		check(value.get_theme_font("font") is SystemFont, "values in monospace")
-	about.free()  # bind() made `updates` a child of the panel: this frees it too
-	client.free()
+	about.free()  # frees `updates` (bind made it a child) and with it the client and the dialogs
