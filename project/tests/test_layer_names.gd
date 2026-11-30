@@ -66,7 +66,7 @@ func test_screen_uses_one_rule_and_rename_never_reaches_service() -> void:
 	check(texts.has("Workshop item 777"), "Add dropdown falls back to the id")
 	check(model.suggestions().any(func(item: Dictionary) -> bool: return item["label"] == REMAKE), "suggested rows use the rule")
 	editor.add_layer(model.records[model.records.size() - 2])
-	check_equal(tree.get_root().get_child(1).get_text(2), REMAKE, "layer list uses the rule")
+	check_equal(tree.get_root().get_child(1).get_text(2).trim_suffix(" ⚠"), REMAKE, "layer list uses the rule")
 	var rename: Button = screen.get_node("%RenameLayer") as Button
 	var reset: Button = screen.get_node("%ResetLayerName") as Button
 	check(not rename.disabled, "Rename reachable for the selected layer")
@@ -74,12 +74,12 @@ func test_screen_uses_one_rule_and_rename_never_reaches_service() -> void:
 	editor.begin_rename()
 	(screen.get_node("%LayerNameInput") as LineEdit).text = "Remake (mine)"
 	editor.confirm_rename()
-	check_equal(tree.get_root().get_child(1).get_text(2), "Remake (mine)", "renamed layer shows the local name")
+	check_equal(tree.get_root().get_child(1).get_text(2).trim_suffix(" ⚠"), "Remake (mine)", "renamed layer shows the local name")
 	check(not reset.disabled, "Reset name enabled after rename")
 	check_equal(model.label_for_key("workshop:1770851727"), "Remake (mine) (workshop:1770851727)", "banner label uses the local name")
 	check_equal(ManagerModel.rows(editor.draft["layers"])[1], {"key": "workshop:1770851727", "root": "w1"}, "profile layer carries ids only")
 	editor.reset_name()
-	check_equal(tree.get_root().get_child(1).get_text(2), REMAKE, "Reset name restores the fallback")
+	check_equal(tree.get_root().get_child(1).get_text(2).trim_suffix(" ⚠"), REMAKE, "Reset name restores the fallback")
 	screen.free()
 	_finish(model)
 

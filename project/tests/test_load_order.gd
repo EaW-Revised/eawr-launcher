@@ -40,7 +40,7 @@ func test_order_rows_refresh_for_actual_changes() -> void:
 	check_contains(row.get_tooltip_text(2), "+3", "conflict flags refresh")
 	model.rename_layer(key, "Renamed test layer")
 	row = tree.get_root().get_first_child()
-	check_equal(row.get_text(2), "Renamed test layer", "rename refreshes row")
+	check_equal(row.get_text(2).trim_suffix(" ⚠"), "Renamed test layer", "rename refreshes row")
 	row.set_checked(1, false)
 	row.set_text(2, "stale row")
 	editor._toggle_row(row)
