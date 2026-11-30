@@ -40,6 +40,7 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	_pump(model)
 	var layers: Array[Dictionary] = ManagerModel.rows((screen.get_node("%LoadOrder") as LoadOrderEditor).draft.get("layers"))
 	check_equal(str(layers[layers.size() - 1].get("key")), "mods:Leaf Two", "added as the last layer of the order being edited")
+	check((screen.get_node("%LoadOrder") as LoadOrderEditor).rows_view.missing.is_empty(), "the newly installed mod is not shown as missing")
 	check(controller.result_line.find_child("Add to this profile", true, false) == null, "no separate add button")
 	controller.open_zip(base.path_join("nothing.zip"))
 	check(not controller.result_line.visible, "a failed add hides the result line")

@@ -222,6 +222,15 @@ func _complete(done: Dictionary) -> void:
 		_fail(str(done["error"]))
 		return
 	_added = {"path": str(done["path"]), "name": str(done["name"]), "title": str(_plan["title"])}
+	# Discovery normally supplies this row, but an unsaved order must not be
+	# refreshed away. Keep the just-installed folder visible until the next discovery.
+	var key: String = "mods:" + str(done["name"])
+	var known: bool = false
+	for record: Dictionary in model.records:
+		if str(record.get("key", "")).to_lower() == key.to_lower():
+			known = true
+	if not known:
+		model.records.append({"key": key, "root": str(done["path"]), "name": str(_plan["title"]), "kind": "mods-folder", "state": "installed"})
 	var full_path: String = str(done["path"]).replace("/", "\\")
 	var shown: String = "…\\Corruption\\Mods\\" + str(done["name"])
 	result_label.text = "✓ Added \"%s\" to the game's Mods folder: %s" % [str(_plan["title"]), shown]
