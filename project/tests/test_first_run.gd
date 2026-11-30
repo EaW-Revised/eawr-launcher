@@ -229,7 +229,7 @@ func test_picker_list_tiles_get_their_initials_without_an_icon_store() -> void:
 	var row: Node = picker.find_child("Available", true, false).get_child(0)
 	var picture: TextureRect = row.find_child("Picture", true, false) as TextureRect
 	var before: Texture2D = picture.texture
-	var key: String = (row.find_child("*", true, false) as Node).get_parent().get_child(0).tooltip_text
+	var key: String = (row.get_child(0) as CheckBox).tooltip_text
 	picker._tiles.tile_ready.emit(key, ModIconStore.SMALL)
 	check(picture.texture != null, "the list tile has a picture")
 	check(before != null, "and had one before the letters arrived")
