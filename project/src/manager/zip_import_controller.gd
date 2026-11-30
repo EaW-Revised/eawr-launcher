@@ -240,7 +240,7 @@ func _complete(done: Dictionary) -> void:
 		_add_to_profile()
 		var found: bool = false
 		for layer: Dictionary in ManagerModel.rows(order.draft.get("layers")):
-			if str(layer.get("key", "")).to_lower() == ("mods:" + str(done["name"])).to_lower():
+			if str(layer.get("key", "")).to_lower() == ("mods:" + str(done["name"])).to_lower() and layer.get("enabled", true) == true and layer.get("unmanaged", false) != true:
 				found = true
 		result_label.text += " — Added to profile; save the order." if found else " — Could not add to the current profile; add it after the profile is unlocked."
 	sync()
