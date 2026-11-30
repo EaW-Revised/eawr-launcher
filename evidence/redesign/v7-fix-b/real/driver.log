@@ -18,7 +18,7 @@
 14:29:58 list font 14 details font 14
 14:29:58 ok: launch settings saved after 151 ms
 14:29:59 selected launch after save: {"frame_rate_limit":null,"mode":"front-end","render_thread":"separate"}
-14:29:59 profile file C:\Users\minion\AppData\Local\Temp\v7b\ud/mods/profiles/profile-b2b5bdd1726deaed3d69286ddeaf8e1e.json exists=true
+14:29:59 profile file <isolated user-data>/mods/profiles/profile-b2b5bdd1726deaed3d69286ddeaf8e1e.json exists=true
 14:29:59 profile file launch: {"frame_rate_limit":null,"mode":"front-end","render_thread":"separate"}
 14:29:59 png states 0 banner=''
 14:29:59 quit
