@@ -63,7 +63,7 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	editor.draft["layers"] = layers
 	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
 	layers = ManagerModel.rows(editor.draft.get("layers"))
-	check(layers[layers.size() - 1].get("enabled") == true, "a previously unchecked matching row is ticked")
+	check_equal(layers[layers.size() - 1].get("enabled"), true, "a previously unchecked matching row is ticked")
 	layers[layers.size() - 1]["enabled"] = false
 	editor.draft["layers"] = layers
 	var after_copy: Array[Dictionary] = layers.duplicate(true)
