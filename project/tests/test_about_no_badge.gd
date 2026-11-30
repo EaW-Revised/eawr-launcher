@@ -45,7 +45,7 @@ func test_remove_leftover_game_folders_lives_in_about() -> void:
 	var updates: UpdatesPanel = UpdatesPanel.new(client)
 	var about: AboutPanel = AboutPanel.new()
 	var host: Node = Node.new()
-	(Engine.get_main_loop() as SceneTree).root.add_child(host)
+	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(host)
 	host.add_child(about)
 	about.bind(updates)
 	var button: Button = about.find_child("RemoveLeftoverFolders", true, false) as Button
@@ -59,4 +59,3 @@ func test_remove_leftover_game_folders_lives_in_about() -> void:
 	var note: Label = about.find_child("RemoveLeftoverNote", true, false) as Label
 	check(note != null and note.text.begins_with("Deletes the folders of stopped extra game copies"), "one plain line under it")
 	host.free()
-	client.free()
