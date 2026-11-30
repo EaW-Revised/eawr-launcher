@@ -130,7 +130,7 @@ func _sheet(controller: ZipImportController) -> void:
 			var button: Button = Button.new()
 			button.text = str(row[1])
 			if red:
-				button.add_theme_color_override("font_color", Color(1.0, 0.55, 0.55))
+				ReplaceStyle.apply(button)
 			button.disabled = state == "disabled"
 			grid.add_child(button)
 			if state == "hover" or state == "pressed":
