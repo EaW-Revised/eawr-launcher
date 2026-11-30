@@ -2,6 +2,10 @@ class_name ManagerBanner
 extends RefCounted
 ## The manager's message banner: wrapped text plus a Copy button; presentation only.
 
+## Share of the window height the warnings Details list may take; longer lists scroll inside it.
+const DETAILS_HEIGHT_SHARE: float = 0.6
+const DETAILS_WIDTH: int = 720
+
 
 static func render(model: ManagerModel, banner: Label, unchecked: ConfirmationDialog, copy_button: Button, stale_button: Button) -> void:
 	var downloading: String = model.download_note()
@@ -51,8 +55,7 @@ static func copy(model: ManagerModel, banner: Label, game: Label) -> void:
 static func render_warnings(model: ManagerModel, label: Label) -> void:
 	var all: Array[Dictionary] = WarningLines.entries(model)
 	var shown: PackedStringArray = WarningLines.lines(all)
-	label.text = "
-".join(shown)
+	label.text = "\n".join(shown)
 	label.get_parent_control().visible = not all.is_empty()
 	var details: Button = label.get_node("../WarningDetails") as Button
 	details.visible = shown.size() < all.size()
@@ -61,5 +64,20 @@ static func render_warnings(model: ManagerModel, label: Label) -> void:
 
 ## Opens the full warning list (every line, also the ones a counted line stands for).
 static func show_warning_details(details: Button, dialog: AcceptDialog) -> void:
-	dialog.dialog_text = str(details.get_meta("details", ""))
-	dialog.popup_centered(Vector2i(720, 0))
+	fill_warning_details(details, dialog)
+	dialog.popup_centered(Vector2i(DETAILS_WIDTH, 0))
+
+
+## Puts the full list in the dialog's scroll area, sized to the list but never taller than DETAILS_HEIGHT_SHARE of
+## the window: many warnings scroll instead of growing the dialog past the window.
+static func fill_warning_details(details: Button, dialog: AcceptDialog) -> void:
+	var scroll: ScrollContainer = dialog.get_node("Scroll") as ScrollContainer
+	var text: Label = scroll.get_node("Text") as Label
+	text.text = str(details.get_meta("details", ""))
+	var lines: int = text.text.count("\n") + 2
+	var cap: float = details_height_cap(details.get_viewport_rect().size.y)
+	scroll.custom_minimum_size = Vector2(DETAILS_WIDTH - 40, minf(cap, lines * float(text.get_line_height())))
+
+
+static func details_height_cap(window_height: float) -> float:
+	return maxf(120.0, floorf(window_height * DETAILS_HEIGHT_SHARE))

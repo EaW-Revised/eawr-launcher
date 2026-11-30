@@ -5,21 +5,25 @@ extends RefCounted
 ## lines are shown. Details lists every warning in full. Presentation only.
 
 const MAX_LINES: int = 3
-## Counted wording for codes the player meets in numbers; any other repeated code gets the generic line.
+## Counted wording for codes the player meets in numbers; any other repeated code gets the generic line
+## "<count> <code> warnings, first: <first message>" (Details lists every one of them).
 const SUMMARIES: Dictionary = {"EAWR-MODS-0001": "%d Workshop items have no name"}
 
 
-## Every discovery and per-mod warning as {code, text}, in the service's order.
+## Every discovery and per-mod warning as {code, text, message}, in the service's order. text is the full Details
+## line; message is the line without its code (prefixed with the mod's layer name for a per-mod warning).
 static func entries(model: ManagerModel) -> Array[Dictionary]:
 	var all: Array[Dictionary] = []
 	for warning: Dictionary in model.discovery_warnings:
 		var code: String = str(warning.get("code", ""))
-		all.append({"code": code, "text": "%s: %s" % [code, str(warning.get("message", ""))]})
+		var message: String = str(warning.get("message", ""))
+		all.append({"code": code, "text": "%s: %s" % [code, message], "message": message})
 	for record: Dictionary in model.records:
 		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
 			var code: String = str(warning.get("code", ""))
-			all.append({"code": code, "text": "%s - %s: %s" % [model.layer_name(str(record.get("key", ""))), code,
-				str(warning.get("message", ""))]})
+			var layer: String = model.layer_name(str(record.get("key", "")))
+			var message: String = str(warning.get("message", ""))
+			all.append({"code": code, "text": "%s - %s: %s" % [layer, code, message], "message": "%s: %s" % [layer, message]})
 	return all
 
 
@@ -27,6 +31,7 @@ static func entries(model: ManagerModel) -> Array[Dictionary]:
 static func lines(all: Array[Dictionary]) -> PackedStringArray:
 	var codes: PackedStringArray = PackedStringArray()
 	var firsts: PackedStringArray = PackedStringArray()
+	var messages: PackedStringArray = PackedStringArray()
 	var counts: PackedInt32Array = PackedInt32Array()
 	for entry: Dictionary in all:
 		var code: String = str(entry.get("code", ""))
@@ -34,6 +39,7 @@ static func lines(all: Array[Dictionary]) -> PackedStringArray:
 		if at < 0:
 			codes.append(code)
 			firsts.append(str(entry.get("text", "")))
+			messages.append(str(entry.get("message", entry.get("text", ""))))
 			counts.append(1)
 		else:
 			counts[at] += 1
@@ -44,7 +50,7 @@ static func lines(all: Array[Dictionary]) -> PackedStringArray:
 		elif SUMMARIES.has(codes[index]):
 			shown.append("%s (%s)" % [str(SUMMARIES[codes[index]]) % counts[index], codes[index]])
 		else:
-			shown.append("%d warnings like this (%s): %s" % [counts[index], codes[index], firsts[index]])
+			shown.append("%d %s warnings, first: %s" % [counts[index], codes[index], messages[index]])
 	if shown.size() > MAX_LINES:
 		var hidden: int = 0
 		for index: int in range(MAX_LINES - 1, codes.size()):

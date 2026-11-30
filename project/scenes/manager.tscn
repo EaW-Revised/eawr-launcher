@@ -154,8 +154,17 @@ tooltip_text = "List every warning in full."
 [node name="WarningDetailsDialog" type="AcceptDialog" parent="WarningsRow"]
 unique_name_in_owner = true
 title = "Warnings"
-dialog_autowrap = true
 size = Vector2i(720, 0)
+
+[node name="Scroll" type="ScrollContainer" parent="WarningsRow/WarningDetailsDialog"]
+offset_right = 680.0
+offset_bottom = 120.0
+horizontal_scroll_mode = 0
+
+[node name="Text" type="Label" parent="WarningsRow/WarningDetailsDialog/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+autowrap_mode = 3
 
 [node name="FirstRun" type="VBoxContainer" parent="."]
 unique_name_in_owner = true

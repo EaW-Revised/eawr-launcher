@@ -24,12 +24,53 @@ func test_repeated_codes_collapse_into_one_counted_line() -> void:
 	all.append({"code": "EAWR-MODS-0042", "text": "A - EAWR-MODS-0042: other"})
 	check_equal(WarningLines.lines(all).size(), 2, "a different code keeps its own line")
 	all.append({"code": "EAWR-MODS-0042", "text": "B - EAWR-MODS-0042: other"})
-	check_equal(WarningLines.lines(all)[1], "2 warnings like this (EAWR-MODS-0042): A - EAWR-MODS-0042: other", "generic count")
+	check_equal(WarningLines.lines(all)[1], "2 EAWR-MODS-0042 warnings, first: A - EAWR-MODS-0042: other", "generic count, no message key")
 	for code: String in ["X-1", "X-2", "X-3"]:
 		all.append({"code": code, "text": code + ": one"})
 	var capped: PackedStringArray = WarningLines.lines(all)
 	check_equal(capped.size(), WarningLines.MAX_LINES, "never more than the cap")
 	check_equal(capped[WarningLines.MAX_LINES - 1], "3 more warnings: see Details", "the three codes past the first line are counted")
+
+
+func test_generic_repeated_line_shows_count_code_and_first_message_and_details_lists_all() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	model.discovery_warnings = [{"code": "EAWR-MODS-0042", "message": "first odd file"},
+		{"code": "EAWR-MODS-0042", "message": "second odd file"}, {"code": "EAWR-MODS-0042", "message": "third odd file"}]
+	screen.render()
+	check_equal((screen.get_node("%Warnings") as Label).text, "3 EAWR-MODS-0042 warnings, first: first odd file", "count + code + first message")
+	var details: Button = screen.get_node("%WarningDetails") as Button
+	check(details.visible, "Details offered")
+	check_equal(str(details.get_meta("details")), "EAWR-MODS-0042: first odd file\nEAWR-MODS-0042: second odd file\nEAWR-MODS-0042: third odd file",
+		"Details lists every message")
+	screen.free()
+	_finish(model)
+
+
+func test_details_dialog_height_is_capped_and_scrolls() -> void:
+	var model: ManagerModel = _open([], true)
+	var main: Control = _main_window(model)
+	model.discovery_warnings = _unnamed(80)
+	var screen: ManagerScreen = main.get_node("%Manager") as ManagerScreen
+	screen.render()
+	var details: Button = screen.get_node("%WarningDetails") as Button
+	var dialog: AcceptDialog = screen.get_node("%WarningDetailsDialog") as AcceptDialog
+	ManagerBanner.fill_warning_details(details, dialog)
+	var scroll: ScrollContainer = dialog.get_node("Scroll") as ScrollContainer
+	var text: Label = scroll.get_node("Text") as Label
+	check_equal(text.text.split("\n").size(), 80, "every warning is in the list")
+	var cap: float = ManagerBanner.details_height_cap(details.get_viewport_rect().size.y)
+	check(scroll.custom_minimum_size.y <= cap, "the list area never grows past the cap: %s > %s" % [scroll.custom_minimum_size.y, cap])
+	check(scroll.custom_minimum_size.y >= cap, "80 lines fill the capped area (they scroll)")
+	check(ManagerBanner.details_height_cap(800.0) + 120.0 < 800.0, "dialog with its buttons fits a 800 px window")
+	check(scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED, "the list scrolls vertically")
+	check_equal(scroll.horizontal_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED, "lines wrap instead of scrolling sideways")
+	model.discovery_warnings = _unnamed(2)
+	screen.render()
+	ManagerBanner.fill_warning_details(details, dialog)
+	check(scroll.custom_minimum_size.y < cap, "a short list keeps a short dialog")
+	main.free()
+	_finish(model)
 
 
 func test_four_unnamed_items_show_one_line_and_the_window_fits_on_every_tab() -> void:
