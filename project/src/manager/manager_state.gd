@@ -17,6 +17,7 @@ var names: LayerNames
 var game: Dictionary = {}
 var records: Array[Dictionary] = []
 var discovery_warnings: Array[Dictionary] = []
+## Every profile in the picker. The built-in Unmodded FoC entry is always first, saved or not.
 var profiles: Array[Dictionary] = []
 var selected: Dictionary = {}
 var selected_status: String = "unknown"
@@ -34,6 +35,20 @@ signal locks_updated()
 var service_locks: Dictionary = {}
 ## Instances whose state file the service could not read; it then refuses every save and delete.
 var unreadable_instances: Array[int] = []
+
+const BUILTIN_ID: String = "builtin-unmodded-foc"
+const BUILTIN_NAME: String = "Unmodded FoC"
+
+## The profiles the player made (the built-in one does not count).
+func user_profiles() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for profile: Dictionary in profiles:
+		if str(profile.get("id", "")) != BUILTIN_ID:
+			found.append(profile)
+	return found
+
+func selected_is_builtin() -> bool:
+	return str(selected.get("id", "")) == BUILTIN_ID
 
 func selected_locked() -> bool:
 	var id: String = str(selected.get("id", ""))
@@ -169,6 +184,7 @@ func apply_locks(result: Dictionary) -> void:
 		unreadable_instances = unreadable
 		changed.emit()
 
+## Suggested profiles built from a playable mod. Unmodded FoC is not one of them: it is the built-in profile.
 func suggestions() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	for record: Dictionary in records:
@@ -177,7 +193,6 @@ func suggestions() -> Array[Dictionary]:
 			var key: String = str(record.get("key", ""))
 			var service_name: String = alias if not alias.is_empty() else str(record.get("name", ""))
 			items.append({"name": service_name, "label": names.display(key, service_name), "leaf": key})
-	items.append({"name": "Unmodded FoC", "label": "Unmodded FoC", "leaf": ""})
 	return items
 
 ## Names of tags the service sent as name and `how` only (`too_large`).

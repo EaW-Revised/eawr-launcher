@@ -1,8 +1,8 @@
 class_name FirstRunCard
 extends RefCounted
-## The first-run card, shown only while no profile exists. Step 1: one name field and one button (`Create profile`); with
-## several suggestions they are plain tick rows under the field and the button counts them (`Create 2 profiles`). A small
-## link, `Set up profiles myself`, leaves the card.
+## The first-run card, shown only while the player has no profile of their own (Unmodded FoC is built in and does not count).
+## Step 1: `New profile…` opens a name field and `Create profile`; with several suggestions they are plain tick rows under
+## the field and the button counts them (`Create 2 profiles`). A small link, `Just play Unmodded FoC`, leaves the card.
 ## Step 2: "Add from Steam" picks, numbered in load order, turned into one profile. Step 3: Play, which is the
 ## normal green button once the profile exists (the card is gone by then).
 
@@ -15,6 +15,9 @@ var picker: FirstRunPicker = FirstRunPicker.new()
 var layout: FirstRunLayout = FirstRunLayout.new()
 var _model: ManagerModel
 var _suggested: VBoxContainer
+var _new: Button
+var _name_step: VBoxContainer
+var _cancel: Button
 var _scroll: ScrollContainer
 var _first_name: LineEdit
 var _error: Label
@@ -35,6 +38,9 @@ func bind(screen: Control, model: ManagerModel) -> void:
 	layout.build(screen.get_node("%FirstRun") as VBoxContainer)
 	_suggested = screen.get_node("%Suggested") as VBoxContainer
 	_scroll = screen.get_node("%SuggestedScroll") as ScrollContainer
+	_new = screen.get_node("%NewProfile") as Button
+	_name_step = screen.get_node("%NameStep") as VBoxContainer
+	_cancel = screen.get_node("%CancelName") as Button
 	_first_name = screen.get_node("%FirstName") as LineEdit
 	_error = screen.get_node("%NameError") as Label
 	_create = screen.get_node("%Create") as Button
@@ -55,6 +61,9 @@ func bind(screen: Control, model: ManagerModel) -> void:
 		_error.hide()
 		update())
 	_create.pressed.connect(_create_selected)
+	_new.pressed.connect(open_name_step)
+	_cancel.pressed.connect(close_name_step)
+	_first_name.text_submitted.connect(func(_text: String) -> void: _create_selected())
 	_skip.pressed.connect(model.skip)
 	_name.text_changed.connect(func(_text: String) -> void: update())
 	_add.pressed.connect(func() -> void:
@@ -68,6 +77,26 @@ func bind(screen: Control, model: ManagerModel) -> void:
 	screen.add_child(picker)
 
 
+## `New profile…`: the name field and `Create profile` take the button's place.
+func open_name_step() -> void:
+	_new.hide()
+	_name_step.show()
+	_error.hide()
+	_first_name.grab_focus()
+	_first_name.select_all()
+
+
+func close_name_step() -> void:
+	_name_step.hide()
+	_new.show()
+	_error.hide()
+	_new.grab_focus()
+
+
+func name_step_open() -> bool:
+	return _name_step.visible
+
+
 func render() -> void:
 	var items: Array[Dictionary] = _model.suggestions()
 	if items != _suggestions:
@@ -79,13 +108,14 @@ func render() -> void:
 			var box: CheckBox = CheckBox.new()
 			box.name = "Suggestion%d" % index
 			box.text = str(items[index].get("label", items[index].get("name", "")))
-			box.button_pressed = index == 0
+			box.button_pressed = false
 			box.custom_minimum_size = Vector2(0, ROW_HEIGHT)
 			box.toggled.connect(func(_on: bool) -> void:
 				_follow_row()
 				update())
 			_suggested.add_child(box)
-		_follow_row(true)
+		_first_name.text = DEFAULT_NAME
+		_edited = false
 	_forget_missing()
 	update()
 
@@ -99,19 +129,20 @@ func _ticked() -> Array[int]:
 	return found
 
 
-## One ticked row: the name field shows its name until the player types their own.
-func _follow_row(force: bool = false) -> void:
+## One ticked row: the name field shows its name until the player types their own (no row: the default name).
+func _follow_row() -> void:
 	var ticked: Array[int] = _ticked()
-	if ticked.size() == 1 and (force or not _edited):
+	if not _edited and ticked.size() == 1:
 		_first_name.text = str(_suggestions[ticked[0]].get("label", _suggestions[ticked[0]].get("name", "")))
-		_edited = false
+	elif not _edited and ticked.is_empty():
+		_first_name.text = DEFAULT_NAME
 	_error.hide()
 
 
 ## The tick rows the keyboard can reach (none with a single suggestion: the list is hidden).
 func focus_controls() -> Array[Control]:
 	var found: Array[Control] = []
-	if _scroll.visible:
+	if _name_step.visible and _scroll.visible:
 		for box: Node in _suggested.get_children():
 			found.append(box as Control)
 	return found
@@ -121,14 +152,15 @@ func focus_controls() -> Array[Control]:
 func update() -> void:
 	var ticked: Array[int] = _ticked()
 	var ready: bool = not _model.busy and not _model.game_root().is_empty()
-	var step_ready: bool = not _model.profiles.is_empty()
+	var step_ready: bool = not _model.user_profiles().is_empty()
 	var several: bool = _suggestions.size() > 1
 	_scroll.visible = several
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if _suggestions.size() > SCROLL_ABOVE else ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.custom_minimum_size = Vector2(0, ROW_HEIGHT * SCROLL_ABOVE) if _suggestions.size() > SCROLL_ABOVE else Vector2.ZERO
 	_first_name.editable = ticked.size() <= 1
 	_create.text = "Create %d profiles" % ticked.size() if ticked.size() > 1 else "Create profile"
-	_create.disabled = not ready or ticked.is_empty()
+	_create.disabled = not ready
+	_new.disabled = not ready
 	_skip.disabled = _model.busy
 	_add.disabled = not ready or not step_ready
 	_zip.disabled = not step_ready or not _zip_import.unavailable_reason().is_empty()
@@ -164,11 +196,13 @@ func _create_selected() -> void:
 	var ticked: Array[int] = _ticked()
 	for index: int in ticked:
 		chosen.append(_suggestions[index].duplicate())
-	if chosen.size() == 1:
+	if ticked.size() <= 1:
 		var typed: String = _first_name.text.strip_edges()
 		if typed.is_empty():
 			_say("Enter a profile name.")
 			return
+		if chosen.is_empty():
+			chosen.append({"name": typed, "leaf": ""})
 		chosen[0]["name"] = typed
 	for item: Dictionary in chosen:
 		if _taken(str(item.get("name", ""))):

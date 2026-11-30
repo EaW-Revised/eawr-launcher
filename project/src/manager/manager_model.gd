@@ -43,9 +43,11 @@ func refresh() -> void:
 	discovery_warnings.clear()
 	_send("mods.discover")
 	changed.emit()
+## Leaves the first-run card and plays the built-in Unmodded FoC.
 func skip() -> void:
 	_skipped = true
 	first_run = false
+	select_profile(BUILTIN_ID)
 	changed.emit()
 func create(items: Array[Dictionary]) -> void:
 	if busy or items.is_empty():
@@ -68,6 +70,13 @@ func select_profile(id: String) -> void:
 	if busy:
 		return
 	banner = ""
+	if id == BUILTIN_ID:
+		_skipped = true
+		first_run = false
+		for profile: Dictionary in profiles:
+			if str(profile.get("id", "")) == BUILTIN_ID and profile.get("builtin") == true:
+				_save_builtin()
+				return
 	_preferred_id = id
 	_play_after_save = false
 	busy = true
@@ -77,6 +86,11 @@ func select_profile(id: String) -> void:
 	layer_rows.clear()
 	_send("profile.load", {"id": id})
 	changed.emit()
+## The built-in profile is not on disk until first used: the service then fills in its launch defaults.
+func _save_builtin() -> void:
+	_preferred_id = BUILTIN_ID
+	_play_after_save = false
+	_save({"id": BUILTIN_ID, "name": BUILTIN_NAME, "layers": []})
 func copy_profile(name: String) -> void:
 	if busy or selected.is_empty():
 		return
@@ -86,13 +100,13 @@ func copy_profile(name: String) -> void:
 	profile_lists.prepare_copy(selected, str(copy["id"]))
 	_save(copy)
 func rename_profile(name: String) -> void:
-	if busy or selected_locked() or selected.is_empty() or name.strip_edges().is_empty():
+	if busy or selected_is_builtin() or selected_locked() or selected.is_empty() or name.strip_edges().is_empty():
 		return
 	var copy: Dictionary = selected.duplicate(true)
 	copy["name"] = name.strip_edges()
 	_save(copy)
 func delete_profile() -> void:
-	if busy or selected_locked() or selected.is_empty():
+	if busy or selected_is_builtin() or selected_locked() or selected.is_empty():
 		return
 	banner = ""
 	busy = true
@@ -140,6 +154,9 @@ func play_unchecked(profile: Dictionary) -> void:
 func _reported(code: String, message: String) -> void:
 	show_error("%s: %s" % [code, message])
 func _save(profile: Dictionary) -> void:
+	if str(profile.get("id", "")) == BUILTIN_ID and not rows(profile.get("layers")).is_empty():
+		show_error("Unmodded FoC has no mods. Use Profile, New copy… to make a profile you can add mods to.")
+		return
 	profile_lists.prepare_save(profile)
 	profile["separators"] = []
 	banner = ""
@@ -253,15 +270,19 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				loaded = true
 				busy = false
 				refresh_locks()
-				_skipped = _skipped and profiles.is_empty() # a skip only holds while no profile exists
-				first_run = profiles.is_empty() and not _skipped
-				if profiles.is_empty():
+				_put_builtin_first()
+				var mine: Array[Dictionary] = user_profiles()
+				_skipped = _skipped and mine.is_empty() # a skip only holds while no profile of the player's exists
+				first_run = mine.is_empty() and not _skipped
+				if mine.is_empty():
 					load_check.reset()
-				if not profiles.is_empty():
-					var pick: String = str(profiles[0].get("id", ""))
-					for profile: Dictionary in profiles:
-						if str(profile.get("id", "")) == _preferred_id:
-							pick = _preferred_id
+				var pick: String = ""
+				if not mine.is_empty():
+					pick = str(mine[0].get("id", ""))
+				for profile: Dictionary in profiles:
+					if str(profile.get("id", "")) == _preferred_id and (not mine.is_empty() or _skipped):
+						pick = _preferred_id
+				if not pick.is_empty():
 					select_profile(pick)
 		"profile.load":
 			if str(object(result.get("profile")).get("id", "")) != str(params.get("id", "")):
@@ -336,6 +357,15 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	if not list_warning.is_empty():
 		banner = list_warning
 	changed.emit()
+## Unmodded FoC leads the list. The service has it once it was used; until then it is an entry made here.
+func _put_builtin_first() -> void:
+	var entry: Dictionary = {"id": BUILTIN_ID, "name": BUILTIN_NAME, "status": "ok", "builtin": true}
+	for index: int in profiles.size():
+		if str(profiles[index].get("id", "")) == BUILTIN_ID:
+			entry = profiles[index]
+			profiles.remove_at(index)
+			break
+	profiles.push_front(entry)
 func _create_next() -> void:
 	if _creation_queue.is_empty():
 		profiles.clear()

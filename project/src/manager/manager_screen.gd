@@ -151,18 +151,19 @@ func render() -> void:
 	_button("AddZip").disabled = _first.visible or not (get_node("ZipImport") as ZipImportController).unavailable_reason().is_empty()
 	if _first.visible:
 		first_run_card.render()
+		_fill_picker_for_card()
 	else:
 		_render_profiles()
 	menus.set_disabled(TopMenus.NEW_COPY, model.busy or model.selected.is_empty())
-	menus.set_disabled(TopMenus.RENAME, model.busy or model.selected.is_empty() or model.selected_locked())
-	menus.set_disabled(TopMenus.DELETE, model.busy or model.selected.is_empty() or model.selected_locked())
+	menus.set_disabled(TopMenus.RENAME, model.busy or model.selected.is_empty() or model.selected_locked() or model.selected_is_builtin())
+	menus.set_disabled(TopMenus.DELETE, model.busy or model.selected.is_empty() or model.selected_locked() or model.selected_is_builtin())
 	menus.set_disabled(TopMenus.IMPORT_LIST, _order.extras.is_locked())
 	menus.set_disabled(TopMenus.EXPORT_LIST, _order.extras.is_locked())
 	menus.set_disabled(TopMenus.NEW_PROFILE, model.busy or model.game_root().is_empty())
 	if model.profiles.is_empty():
 		_picker.clear()
 		_picker.add_item("No profile yet")
-	_picker.disabled = model.busy or _first.visible
+	_picker.disabled = model.busy
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Play").disabled = not model.can_request_play() or _order.dirty
@@ -199,6 +200,14 @@ static func installed_text(counts: Dictionary, busy: bool) -> String:
 	var total: int = workshop + folder + manual
 	return "All installed: %d mod%s (Workshop %d | Mods folder %d | Manual %d)%s" % [
 		total, "" if total == 1 else "s", workshop, folder, manual, " - Working..." if busy else ""]
+
+## While the welcome card is up the picker already lists Unmodded FoC (the built-in profile); nothing is selected yet.
+func _fill_picker_for_card() -> void:
+	_picker.clear()
+	for profile: Dictionary in model.profiles:
+		_picker.add_item("%s - %s" % [str(profile.get("name", "")), str(profile.get("status", "ok"))])
+	_picker.select(-1)
+
 
 func _render_profiles() -> void:
 	_profiles.clear()
@@ -264,7 +273,9 @@ func _edit(action: String) -> void:
 	_name.text = "" if action == "New" else str(model.selected.get("name", "")) + (" copy" if action == "Copy" else "")
 	_leaf.visible = action == "New"
 	_leaf.clear()
-	_dialog_suggestions = model.suggestions()
+	var no_mods: Dictionary = {"name": "", "label": "No mods yet (add them later)", "leaf": ""}
+	_dialog_suggestions = [no_mods]
+	_dialog_suggestions.append_array(model.suggestions())
 	for item: Dictionary in _dialog_suggestions:
 		_leaf.add_item(str(item.get("label", item.get("name", ""))))
 	_leaf.refit()
@@ -292,7 +303,7 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "FirstName", "Create", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "NewProfile", "FirstName", "Create", "CancelName", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:

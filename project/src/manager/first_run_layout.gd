@@ -20,10 +20,9 @@ var _circles: Array[PanelContainer] = []
 ## Rebuilds `first` (the scene's FirstRun container): the old text lines go, the controls move into the card.
 func build(first: VBoxContainer) -> void:
 	_owner = first.owner
-	var field: Control = first.get_node("%FirstName")
-	var error: Control = first.get_node("%NameError")
-	var suggested: Control = first.get_node("%SuggestedScroll")
-	var actions: Control = first.get_node("Actions")
+	var new_profile: Control = first.get_node("%NewProfile")
+	var name_step: Control = first.get_node("%NameStep")
+	var skip: Control = first.get_node("%Skip")
 	var picks_row: Control = first.get_node("PicksRow")
 	var zip: Button = Button.new()
 	zip.name = "AddFromZip"
@@ -35,7 +34,7 @@ func build(first: VBoxContainer) -> void:
 		if line != null:
 			first.remove_child(line)
 			line.queue_free()
-	for control: Control in [field, error, suggested, actions, picks_row]:
+	for control: Control in [new_profile, name_step, skip, picks_row]:
 		first.remove_child(control)
 	var center: CenterContainer = CenterContainer.new()
 	center.name = "FirstRunCenter"
@@ -55,7 +54,7 @@ func build(first: VBoxContainer) -> void:
 	title.add_theme_font_size_override("font_size", 24)
 	form.add_child(title)
 	form.add_child(_dim("Three quick steps to your first game."))
-	_step(form, "1", "New profile", "Name your first profile. A profile is one saved set of mods.", [field, error, suggested, actions])
+	_step(form, "1", "New profile", "Pick a name. A profile is one saved set of mods.", [new_profile, name_step, skip])
 	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop, game Mods folder), or add a zip.", [picks_row])
 	_step(form, "3", "Play", "Start Empire at War with your mods: the green PLAY button above.", [])
 	show_active(0)
