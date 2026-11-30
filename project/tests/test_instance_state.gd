@@ -219,3 +219,28 @@ position=2400,200
 	DirAccess.remove_absolute(slot)
 	DirAccess.remove_absolute(root.path_join("instances"))
 	DirAccess.remove_absolute(root)
+
+
+## The service's JSON numbers are floats: instance 1 arrives as 1.0, and Array.has(1) is false for [1.0]. The real window
+## then dropped the running game's row after the first lock refresh and said "No games running" next to "in use by instance 1".
+func test_service_lock_numbers_are_floats_and_still_verify_the_row() -> void:
+	var root: String = "user://instance-float-locks-test"
+	DirAccess.make_dir_recursive_absolute(root.path_join("launcher"))
+	var path: String = root.path_join("launcher/game-running.json")
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"profile": "alpha", "pid": 123}))
+	file.close()
+	var parsed: Variant = JSON.parse_string('{"alpha": [1]}')
+	var none: Array[int] = []
+	var instances: InstanceState = InstanceState.new(root)
+	instances.scan(parsed as Dictionary, none)
+	instances.locks_requested()
+	instances.locks_received()
+	instances.scan(parsed as Dictionary, none)
+	check_equal(instances.rows.size(), 1, "the locked game keeps its row after a lock refresh")
+	check(instances.rows.size() == 1 and instances.rows[0]["verified"] == true, "and it is verified")
+	check(not instances.primary_uncertain(), "instance 1 is not uncertain")
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(root.path_join("launcher"))
+	DirAccess.remove_absolute(root)
+
