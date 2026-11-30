@@ -24,6 +24,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -210,8 +211,13 @@ def check_gdscript(rel: str, text: str, findings: list[str]) -> None:
 
 def godot_check(godot: str, scripts: list[str], findings: list[str]) -> None:
     """Import the project (builds the class cache), then let Godot compile each script (--check-only)."""
+    # A throwaway APPDATA / XDG_DATA_HOME: Godot's own logs (user://logs) never land in the real launcher's folder.
+    with tempfile.TemporaryDirectory(prefix="eawr-lint-user-", ignore_cleanup_errors=True) as user_data:
+        _godot_check(godot, scripts, findings, dict(os.environ, NO_COLOR="1", APPDATA=user_data, XDG_DATA_HOME=user_data))
+
+
+def _godot_check(godot: str, scripts: list[str], findings: list[str], environment: dict[str, str]) -> None:
     base = [godot, "--headless", "--path", str(PROJECT)]
-    environment = dict(os.environ, NO_COLOR="1")
     steps = [("import", "project/project.godot", base + ["--import"])]
     for rel in scripts:
         resource = "res://" + rel.removeprefix("project/")
