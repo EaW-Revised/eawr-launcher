@@ -54,6 +54,7 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	result_label = Label.new()
 	result_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result_label.mouse_filter = Control.MOUSE_FILTER_PASS  # the full path is its tooltip, which a Label ignoring the mouse never shows
 	result_line.add_child(result_label)
 	folder_button = Button.new()
 	folder_button.text = "Show folder"

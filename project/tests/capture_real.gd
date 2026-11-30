@@ -140,6 +140,8 @@ func _step_menus() -> void:
 		for item: int in popup.item_count:
 			if popup.is_item_separator(item):
 				continue
+			_note("menu %s item %d '%s' disabled=%s tooltip='%s'" % [menu_name, item, popup.get_item_text(item),
+				str(popup.is_item_disabled(item)), popup.get_item_tooltip(item)])
 			var point: Vector2 = await _find_item(popup, item)
 			if point.x < 0.0:
 				_note("could not place the pointer on %s item %d" % [menu_name, item])
@@ -150,8 +152,6 @@ func _step_menus() -> void:
 			await get_tree().create_timer(1.3).timeout
 			index += 1
 			var tip: String = popup.get_item_tooltip(item)
-			_note("menu %s item %d '%s' disabled=%s tooltip='%s'" % [menu_name, item, popup.get_item_text(item),
-				str(popup.is_item_disabled(item)), tip])
 			if not tip.is_empty() or popup.is_item_disabled(item):
 				await _save("08-%s-item-%d-tooltip-real" % [menu_name.to_snake_case(), item])
 		popup.hide()
@@ -201,47 +201,65 @@ func _step_zip() -> void:
 	await _frames(10)
 
 
-## Play for real, then the Running strip while the game runs; a suspended game window gives the Force close state.
+## Play for real, then the Running strip while the game runs. A hung game window cannot be made on demand (suspending the
+## game process did not make the native supervisor raise its prompt), so the Force close state is drawn by writing the
+## supervisor's own status file with the prompt flag set; the picture is labelled as forced in the index.
 func _step_running() -> void:
 	var play: Button = _manager.get_node("%Play") as Button
 	_note("play disabled=%s" % str(play.disabled))
 	await _save("15-before-play-real")
 	play.pressed.emit()
+	var panel: RunningPanel = _manager.get_node("RunningPanel") as RunningPanel
 	var running: bool = await _wait_until(func() -> bool:
-		return _model.instances != null and not _model.instances.rows.is_empty() and not (_manager.get_node("RunningPanel") as RunningPanel).summary.text.begins_with("No games"), "game running", 150.0)
+		return _model.instances != null and not _model.instances.rows.is_empty() and not panel.summary.text.begins_with("No games"), "game running", 150.0)
 	await _frames(40)
 	await _save("16-running-strip-real")
-	var panel: RunningPanel = _manager.get_node("RunningPanel") as RunningPanel
 	_note("running=%s summary='%s' force_visible=%s" % [str(running), panel.summary.text, str(panel.force_button.visible)])
-	if _model.instances != null and not _model.instances.rows.is_empty():
-		var pid: int = int(str(_model.instances.rows[0]["pid"]))
-		_note("suspending game pid %d to make its window stop answering" % pid)
-		_suspend(pid, true)
-		var options: Dictionary = LauncherArguments.from_command_line()
-		var watchdog_path: String = str(options.get("--eawr-watchdog", ""))
-		var hung: bool = false
-		for second: int in 60:
-			if panel.force_button.visible:
-				hung = true
-				break
-			if second % 10 == 5:
-				_note("watchdog %s: %s" % [watchdog_path, FileAccess.get_file_as_string(watchdog_path)])
-			if second == 20:
-				OS.execute("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", OS.get_environment("EAWR_CAPTURE_REAL_SHOT"), _out.path_join("desktop-while-suspended.png")], [], true)
-			await get_tree().create_timer(1.0).timeout
-		await _frames(30)
-		await _save("17-force-close-hung-real")
+	await get_tree().create_timer(25.0).timeout
+	OS.execute("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", OS.get_environment("EAWR_CAPTURE_REAL_SHOT"),
+		_out.path_join("desktop-game-running.png")], [], true)
+	await _save("17-running-strip-game-window-open-real")
+	var options: Dictionary = LauncherArguments.from_command_line()
+	var watchdog_path: String = str(options.get("--eawr-watchdog", ""))
+	_note("watchdog now: %s" % FileAccess.get_file_as_string(watchdog_path))
+	var forced: bool = await _force_prompt(watchdog_path, panel)
+	await _save("18-force-close-strip-forced-prompt")
+	if forced:
 		await _hover(panel.force_button, 1.3)
-		await _save("18-force-close-tooltip-real")
-		_suspend(pid, false)
-		_note("hung prompt shown=%s" % str(hung))
+		await _save("19-force-close-tooltip-forced-prompt")
 		await _hover(null, 0.2)
-		if hung:
-			panel.force_button.pressed.emit()
-			await _frames(30)
-			await _save("19-force-close-closing-real")
-			await get_tree().create_timer(5.0).timeout
+	_note("force close visible=%s" % str(panel.force_button.visible))
+	# Done before the last click: Force close ends this whole session (game, manager, service), as designed.
+	var done: FileAccess = FileAccess.open(_out.path_join("capture-done.txt"), FileAccess.WRITE)
+	done.store_string("done")
+	done.close()
+	if forced and panel.force_button.visible:
+		panel.force_button.pressed.emit()
+		await get_tree().create_timer(2.0).timeout
+		await _save("20-force-close-closing-real")
+		await get_tree().create_timer(8.0).timeout
 	_note("running step done")
+
+
+## Keeps the supervisor's status file saying "prompt" for a few seconds, which the manager polls once a second.
+func _force_prompt(path: String, panel: RunningPanel) -> bool:
+	var status: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not status is Dictionary:
+		_note("watchdog file unreadable: cannot force the prompt")
+		return false
+	var data: Dictionary = status
+	data["hung"] = true
+	data["prompt"] = true
+	data["hung_ms"] = 20000
+	for step: int in 40:
+		var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+		if file != null:
+			file.store_string(JSON.stringify(data))
+			file.close()
+		await get_tree().create_timer(0.1).timeout
+		if panel.force_button.visible and step > 15:
+			return true
+	return panel.force_button.visible
 
 
 # --- helpers ---

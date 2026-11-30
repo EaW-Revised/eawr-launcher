@@ -194,6 +194,7 @@ func _build_available() -> void:
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		title.tooltip_text = key
+		title.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(title)
 		row.add_child(_label(str(KINDS.get(str(record.get("kind", "")), "")), true))
 		_available.add_child(row)
@@ -265,6 +266,7 @@ func _pick_row(key: String) -> PanelContainer:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.tooltip_text = key
+	title.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(title)
 	var up: Button = _tool("↑", "Load later (higher number)", picks.can_move_up(key), func() -> void: picks.move_up(key))
 	up.name = "Up"

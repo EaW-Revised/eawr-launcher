@@ -11,6 +11,8 @@ var full_text: String = "":
 
 func _init() -> void:
 	clip_text = true
+	# A Label ignores the mouse by default, and then its tooltip never shows.
+	mouse_filter = Control.MOUSE_FILTER_PASS
 	resized.connect(_refit)
 
 
