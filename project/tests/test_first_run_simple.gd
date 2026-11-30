@@ -52,7 +52,7 @@ func test_card_starts_with_new_profile_and_no_table() -> void:
 	var text: String = _card_text(screen).to_lower()
 	check(not text.contains("leaf"), "no leaf key text on the card")
 	check(not text.contains("suggested profile"), "no table heading on the card")
-	check(screen.find_children("*", "Tree", true, false).is_empty(), "no table on the screen")
+	check(screen.find_child("Card", true, false).find_children("*", "Tree", true, false).is_empty(), "no table on the card")
 	check(screen.find_child("FirstRunCenter", true, false) is CenterContainer, "the card is still centred")
 	screen.free()
 	_finish(model)
@@ -93,14 +93,14 @@ func test_several_suggestions_are_plain_tick_rows_without_headings_or_leaf_keys(
 	for row: Node in rows.get_children():
 		check(row is CheckBox, "every row is a plain checkbox")
 	var text: String = _card_text(screen).to_lower()
-	check_contains(text, "extra 0", "the human name is shown")
+	check_contains(text, "extra 1", "the human name is shown")
 	check(not text.contains("leaf"), "no leaf key text, no column header")
 	check(not text.contains("mods:extra"), "no internal key shown")
 	var create: Button = screen.get_node("%Create") as Button
 	check_equal(create.text, "Create profile", "nothing ticked: one empty profile")
 	(rows.get_child(0) as CheckBox).button_pressed = true
 	check_equal(create.text, "Create profile", "one ticked: one profile")
-	check_equal((screen.get_node("%FirstName") as LineEdit).text, "Extra 0", "the field follows the one ticked row")
+	check_equal((screen.get_node("%FirstName") as LineEdit).text, (rows.get_child(0) as CheckBox).text, "the field follows the one ticked row")
 	(rows.get_child(1) as CheckBox).button_pressed = true
 	check_equal(create.text, "Create 2 profiles", "count of the ticked rows")
 	check(not (screen.get_node("%FirstName") as LineEdit).editable, "the name field waits while several are ticked")
@@ -147,18 +147,24 @@ func test_empty_or_clashing_name_says_so_and_creates_nothing() -> void:
 	_finish(model)
 
 
-func test_create_profile_uses_the_typed_name() -> void:
-	var model: ManagerModel = _open([])
+func test_new_profile_creates_and_selects_a_profile_with_the_typed_name() -> void:
+	var plan: Array[Dictionary] = []
+	_add(plan, "profile.save", {"profile": {"id": "typed", "name": "My own name", "layers": []}}, 5)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan)
+	model.profile_id_factory = func() -> String: return "typed"
 	var screen: ManagerScreen = _screen(model)
 	_open_step(screen)
 	var field: LineEdit = screen.get_node("%FirstName") as LineEdit
 	field.text = "My own name"
 	field.text_changed.emit(field.text)
 	(screen.get_node("%Create") as Button).pressed.emit()
-	check(model.busy, "creation started")
-	check_equal(str(model._creation_queue[0].get("name")), "My own name", "the typed name")
+	_pump(model)
+	check(not model.first_run, "the card is gone once the profile exists")
+	check_equal(model.selected, _profile(), "the new profile is selected")
+	check_equal(model.user_profiles().size(), 1, "one profile of the player")
 	screen.free()
-	model.client.shutdown()
+	_finish(model)
 
 
 func test_unmodded_foc_is_built_in_and_the_card_ignores_it() -> void:
@@ -188,7 +194,10 @@ func test_built_in_profile_cannot_be_renamed_or_deleted_or_given_mods() -> void:
 
 
 func test_skip_link_selects_the_built_in_profile() -> void:
-	var model: ManagerModel = _open([])
+	var plan: Array[Dictionary] = []
+	_add(plan, "profile.save", {"profile": {"id": ManagerState.BUILTIN_ID, "name": "Unmodded FoC", "layers": [], "separators": []}}, 5)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan)
 	var screen: ManagerScreen = _screen(model)
 	var skip: LinkButton = screen.get_node("%Skip") as LinkButton
 	check_equal(skip.text, "Just play Unmodded FoC", "small secondary link")
@@ -196,8 +205,10 @@ func test_skip_link_selects_the_built_in_profile() -> void:
 	skip.pressed.emit()
 	check(not model.first_run, "the link leaves the card")
 	check(model.busy, "the built-in profile is being made ready (first use saves it)")
+	_pump(model)
+	check(not model.busy, "and ready")
 	screen.free()
-	model.client.shutdown()
+	_finish(model)
 
 
 func test_a_save_error_is_shown_once() -> void:

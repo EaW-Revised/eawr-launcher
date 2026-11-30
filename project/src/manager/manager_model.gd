@@ -47,7 +47,8 @@ func refresh() -> void:
 func skip() -> void:
 	_skipped = true
 	first_run = false
-	select_profile(BUILTIN_ID)
+	if user_profiles().is_empty():
+		select_profile(BUILTIN_ID)
 	changed.emit()
 func create(items: Array[Dictionary]) -> void:
 	if busy or items.is_empty():
@@ -391,6 +392,8 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 		error = "%s - %s" % [method, locked_error(message, data)]
 		refresh_locks()
 	for diagnostic: Dictionary in rows(data.get("diagnostics")):
+		if str(diagnostic.get("message", "")) == message:
+			continue # the service repeats its own message as a diagnostic: show it once
 		error += "\n%s %s: %s" % [diagnostic.get("code", ""), label_for_key(str(diagnostic.get("key", ""))), diagnostic.get("message", "")]
 	var recover_batch: bool = not _creation_queue.is_empty() and _batch_saved > 0 \
 		and client.state == ModsServiceClient.State.READY and client.has_capability("profile.list")

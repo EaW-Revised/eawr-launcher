@@ -20,7 +20,7 @@ func test_unchecked_play_requires_confirmation_and_cancel_does_not_arm_save() ->
 	model.play_requested.connect(func(saved: Dictionary, _root: String) -> void: played.append(saved))
 	check(not model.can_play() and not model.selected_launchable, "unchecked never masquerades as service approval")
 	var profiles: ItemList = screen.get_node("%Profiles") as ItemList
-	check_contains(profiles.get_item_text(0), "order not checked", "profile row labels unchecked state")
+	check_contains(profiles.get_item_text(1), "order not checked", "profile row labels unchecked state")
 	var play: Button = screen.get_node("%Play") as Button
 	check(not play.disabled, "unchecked Play can request confirmation")
 	play.pressed.emit()
@@ -111,7 +111,7 @@ func test_profile_switch_asks_save_discard_cancel() -> void:
 		var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 		editor.add_layer(model.records[1])
 		var profiles: ItemList = screen.get_node("%Profiles") as ItemList
-		profiles.item_selected.emit(1)
+		profiles.item_selected.emit(2)
 		var dialog: ConfirmationDialog = screen.get_node("%UnsavedOrderDialog") as ConfirmationDialog
 		check(dialog.visible and editor.dirty, "unsaved profile switch is guarded")
 		check_equal(model.selected["id"], "fixture", "switch waits for decision")

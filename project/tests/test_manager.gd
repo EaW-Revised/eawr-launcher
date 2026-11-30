@@ -3,12 +3,16 @@ extends ManagerTestCase
 ## Requests are asserted strictly by ReplayTransport; no manager response shape is hand-written.
 
 func test_recorded_discovery_pages_and_unknown_roles() -> void:
-	var model: ManagerModel = _open([])
+	var plan: Array[Dictionary] = []
+	_add(plan, "profile.save", {"profile": {"id": ManagerState.BUILTIN_ID, "name": "Unmodded FoC", "layers": [], "separators": []}}, 5)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan)
 	check_equal(model.records.size(), 2, "all catalog pages retained")
 	check_equal(str(model.records[0].get("kind")), "mods-folder", "real kind spelling")
 	check_equal(model.suggestions().size(), 0, "unknown roles are not guessed playable (Unmodded FoC is built in, not a suggestion)")
 	check(model.first_run, "empty recorded profile list opens first run")
 	model.skip()
+	_pump(model)
 	check(not model.first_run, "skip opens main view")
 	_finish(model)
 
@@ -117,7 +121,7 @@ func test_batch_failure_recovers_already_saved_profiles_and_diagnostics() -> voi
 	var model: ManagerModel = _open(plan)
 	model.create([{"name": "Fixture", "leaf": ""}, {"name": "Blocked", "leaf": "mods:unknown"}])
 	_pump(model)
-	check_equal(model.profiles.size(), 1, "earlier service save remains listed")
+	check_equal(model.user_profiles().size(), 1, "earlier service save remains listed")
 	check(not model.first_run, "saved profile prevents duplicate first-run creation")
 	check_contains(model.banner, "EAWR-MODS-0003", "diagnostics survive list/load/revalidation")
 	_finish(model)

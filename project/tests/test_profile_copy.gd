@@ -132,8 +132,8 @@ func test_screen_copy_dialog_selects_the_copy_and_play_uses_it() -> void:
 	var screen: ManagerScreen = _screen(model)
 	var picker: OptionButton = screen.get_node("%ProfilePicker") as OptionButton
 	# Pick Bravo through the dropdown, then copy it through the dialog.
-	picker.select(1)
-	picker.item_selected.emit(1)
+	picker.select(2)
+	picker.item_selected.emit(2)
 	_pump(model)
 	check_equal(str(model.selected.get("id")), "bravo", "dropdown selected bravo")
 	screen._edit("Copy")
