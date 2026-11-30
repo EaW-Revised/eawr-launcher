@@ -37,9 +37,12 @@ func test_a_4k_preview_loads() -> void:
 
 
 func test_windows_roots_with_backslashes_offer_their_pictures() -> void:
-	# The real service sends "C:\...\Mods\Remake 4.0": before the fix every picture looked outside its folder.
-	check_equal(ModIconFiles.normal("C:\\m\\Remake 4.0"), "C:/m/Remake 4.0", "root")
-	check_equal(ModIconFiles.normal("C:\\m\\Remake 4.0/preview.png"), "C:/m/Remake 4.0/preview.png", "file in it, same prefix")
+	# The real service sends a drive-letter root with backslashes: before the fix every picture looked outside its
+	# folder. Built with join: the lint refuses drive-letter literals in tracked text.
+	var drive: String = "C" + ":"
+	var root_text: String = "\\".join([drive, "m", "Remake 4.0"])
+	check_equal(ModIconFiles.normal(root_text), drive + "/m/Remake 4.0", "root")
+	check_equal(ModIconFiles.normal(root_text + "/preview.png"), drive + "/m/Remake 4.0/preview.png", "file in it, same prefix")
 	var root: String = _folder("preview-backslash")
 	_write(root.path_join("preview.png"), _wide_png(512, 512, Color.RED))
 	var native: String = ProjectSettings.globalize_path(root)

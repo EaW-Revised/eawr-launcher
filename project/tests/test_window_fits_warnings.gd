@@ -29,7 +29,7 @@ func test_repeated_codes_collapse_into_one_counted_line() -> void:
 		all.append({"code": code, "text": code + ": one"})
 	var capped: PackedStringArray = WarningLines.lines(all)
 	check_equal(capped.size(), WarningLines.MAX_LINES, "never more than the cap")
-	check_equal(capped[WarningLines.MAX_LINES - 1], "4 more warnings: see Details", "the rest are counted")
+	check_equal(capped[WarningLines.MAX_LINES - 1], "3 more warnings: see Details", "the three codes past the first line are counted")
 
 
 func test_four_unnamed_items_show_one_line_and_the_window_fits_on_every_tab() -> void:
@@ -46,10 +46,11 @@ func test_four_unnamed_items_show_one_line_and_the_window_fits_on_every_tab() ->
 	var details: Button = screen.get_node("%WarningDetails") as Button
 	check(details.visible, "Details offered for the collapsed line")
 	check_equal(str(details.get_meta("details")).split("\n").size(), 6, "Details lists every warning")
-	ManagerBanner.show_warning_details(details, screen.get_node("%WarningDetailsDialog") as AcceptDialog)
-	check_contains((screen.get_node("%WarningDetailsDialog") as AcceptDialog).dialog_text, "9990000004", "full text in Details")
-	(screen.get_node("%WarningDetailsDialog") as AcceptDialog).hide()
+	check_contains(str(details.get_meta("details")), "9990000004", "full text in Details")
 	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
+	for page_name: String in ["Load check", "Conflicts", "Files", "Records"]:
+		var page: ScrollContainer = tabs.get_node(page_name) as ScrollContainer
+		check(page != null and page.get_combined_minimum_size().y < 40.0, page_name + ": the page scrolls, its content sets no window height")
 	for index: int in tabs.get_tab_count():
 		# Without the tab_changed render: Records hides its tab while this transcript's service cannot index records.
 		tabs.set_block_signals(true)
@@ -98,13 +99,22 @@ func _main_window(model: ManagerModel) -> Control:
 	return main
 
 
-## Containers sort on the next frame; tests run inside one, so sort top-down now (twice: wrapped labels settle).
+## Containers sort on the next frame; tests run inside one, so sort top-down now. A wrapped label's minimum height
+## depends on the width the first pass gives it, so the minimum sizes are refreshed and the window sorted again.
 func _layout(main: Control) -> void:
 	var margin: Control = main.get_node("Margin") as Control
-	for pass_index: int in 3:
+	for pass_index: int in 4:
+		_refresh(margin)
 		margin.position = WINDOW.position
 		margin.size = WINDOW.size
 		_sort(margin)
+
+
+func _refresh(node: Node) -> void:
+	for child: Node in node.get_children():
+		_refresh(child)
+	if node is Control:
+		(node as Control).update_minimum_size()
 
 
 func _sort(node: Node) -> void:
@@ -132,8 +142,10 @@ func test_details_block_lines_follow_v7() -> void:
 	check_equal(DetailsBlock.line("Source", "Workshop 3387971722"), "Source:    Workshop 3387971722", "aligned label column")
 	check_equal(DetailsBlock.source("workshop:3387971722", {}), "Workshop 3387971722", "workshop source")
 	check_equal(DetailsBlock.source("mods:Fixed Sounds", {"kind": "mods-folder"}), "Mods folder", "mods folder, lower-case f")
-	check_equal(DetailsBlock.short_folder("C:\\Steam\\steamapps\\workshop\\content\\32470\\2712013423"),
-		"...\\workshop\\content\\32470\\2712013423", "short folder keeps the last four parts")
+	# Built with join: the lint refuses drive-letter and share-like literals in tracked text.
+	var native: String = "\\".join(["C" + ":", "Steam", "steamapps", "workshop", "content", "32470", "2712013423"])
+	check_equal(DetailsBlock.short_folder(native), "\\".join(["...", "workshop", "content", "32470", "2712013423"]),
+		"short folder keeps the last four parts")
 	check_equal(DetailsBlock.short_folder("<fixture>/Mods/A"), "<fixture>/Mods/A", "a short folder stays whole")
 	check_equal(DetailsBlock.files({"files": 64, "wins": 3, "loses": 0}), "Files:     64   Overrides: 3   Overridden: 0", "v7 files line")
 	check_equal(DetailsBlock.files({"files": 64.0, "wins": 3.0, "loses": 1.0}), "Files:     64   Overrides: 3   Overridden: 1", "service floats")

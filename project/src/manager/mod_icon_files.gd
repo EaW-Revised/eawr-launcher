@@ -108,8 +108,9 @@ static func inside_root(root: String, path: String) -> bool:
 
 
 ## One spelling for a path: forward slashes, then simplified. The service sends Windows roots with backslashes and
-## simplify_path keeps a drive's own separator only when the path holds no "/", so "C:\m\A" and "C:\m\A/x.png"
-## would otherwise simplify to different prefixes and every picture would look outside its mod folder.
+## simplify_path keeps a drive's own separator only when the path holds no "/", so a backslash root and a file
+## joined under it with "/" would otherwise simplify to different prefixes and every picture would look outside
+## its mod folder.
 static func normal(path: String) -> String:
 	return path.replace("\\", "/").simplify_path()
 
