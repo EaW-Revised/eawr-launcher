@@ -109,6 +109,8 @@ func unavailable_reason() -> String:
 		return "A zip is being unpacked. Wait for it, or cancel it."
 	if model.busy:
 		return "Wait for the launcher to finish its current work."
+	if not model.selected.is_empty() and model.selected_locked():
+		return "Close the running instance before changing this profile."
 	return ""
 
 
@@ -226,6 +228,11 @@ func _complete(done: Dictionary) -> void:
 	result_label.tooltip_text = full_path
 	if _mode != ZipModImport.REPLACE and not model.selected.is_empty():
 		_add_to_profile()
+		var found: bool = false
+		for layer: Dictionary in ManagerModel.rows(order.draft.get("layers")):
+			if str(layer.get("key", "")).to_lower() == ("mods:" + str(done["name"])).to_lower():
+				found = true
+		result_label.text += " — Added to profile; save the order." if found else " — Could not add to the current profile; add it after the profile is unlocked."
 	sync()
 	result_line.visible = true
 	model.banner = ""

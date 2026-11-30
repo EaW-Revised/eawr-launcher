@@ -72,4 +72,3 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	check_equal(editor.draft.get("layers"), after_copy, "Replace preserves the existing tick state")
 	screen.free()
 	_finish(model)
-
