@@ -194,6 +194,7 @@ func _fill(manager: ManagerScreen, with_profile: bool) -> void:
 		model.profiles = []
 		model.selected_launchable = false
 	manager.render()
+	model.changed.emit()
 
 
 func _popup(name: String, button_name: String, focus_index: int, pressed: bool = false) -> void:
