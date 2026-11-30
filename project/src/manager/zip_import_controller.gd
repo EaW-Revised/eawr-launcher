@@ -15,6 +15,7 @@ var path_link: LinkButton
 var folder_button: Button
 var file_dialog: FileDialog
 var clash_dialog: ConfirmationDialog
+var clash_body: Label
 var keep_both_button: Button
 var replace_button: Button
 var progress_line: HBoxContainer
@@ -91,6 +92,17 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	add_child(file_dialog)
 	clash_dialog = ConfirmationDialog.new()
 	clash_dialog.title = "A mod with this name already exists"
+	var content: VBoxContainer = VBoxContainer.new()
+	content.custom_minimum_size = Vector2(490, 0)
+	var heading: Label = Label.new()
+	heading.text = "A mod with this name already exists"
+	heading.add_theme_font_override("font", heading.get_theme_font("bold", "RichTextLabel"))
+	heading.add_theme_font_size_override("font_size", 18)
+	content.add_child(heading)
+	clash_body = Label.new()
+	clash_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(clash_body)
+	clash_dialog.add_child(content)
 	# Enter and Escape both mean Cancel: the OK button (which Enter presses) is hidden, and Replace, which destroys the old
 	# copy, is only ever a deliberate click on its own red button.
 	clash_dialog.get_ok_button().hide()
@@ -154,7 +166,7 @@ func open_zip(path: String) -> void:
 	if existing.is_empty():
 		_install("")
 		return
-	clash_dialog.dialog_text = "“%s” is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good." % existing
+	clash_body.text = "“%s” is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good." % existing
 	keep_both_button.text = "Keep both (%s)" % ZipModImport.free_name(dir, str(_plan["name"]))
 	clash_dialog.popup_centered()
 	clash_dialog.get_cancel_button().grab_focus()

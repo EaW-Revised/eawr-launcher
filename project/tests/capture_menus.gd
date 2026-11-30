@@ -64,6 +64,16 @@ func _capture() -> void:
 	zip_import._plan = {"title": "Thrawns Revenge 3.1"}
 	zip_import._complete({"ok": true, "name": "ThrawnsRevenge31", "path": "<synthetic>/Corruption/Mods/ThrawnsRevenge31"})
 	await _save("zip-result")
+	var records_view: RecordsView = _manager.get_node("%Records") as RecordsView
+	var record_tabs: TabContainer = records_view.get_parent() as TabContainer
+	record_tabs.set_tab_hidden(records_view.get_index(), false)
+	record_tabs.current_tab = records_view.get_index()
+	records_view.records.note = "Records: 18,204 objects indexed"
+	records_view.records.total = 18204
+	records_view.records.counts = {"own": 95370}
+	records_view.render()
+	await _save("records-v7")
+	record_tabs.current_tab = 0
 	zip_import.result_line.hide()
 	zip_import.order.revert_order()
 	_manager.model.service_locks = {"synthetic": [1]}
@@ -318,7 +328,7 @@ func _sheet_controls(manager: ManagerScreen) -> void:
 		label.text = heading
 		grid.add_child(label)
 	var real: Array[Array] = [["Profile menu", "TopBar/ProfileMenu"], ["Workshop menu", "TopBar/WorkshopMenu"], ["Add from zip", "TopBar/AddZip"],
-		["PLAY", "TopBar/Play"], ["Create selected", "%Create"], ["Skip", "%Skip"],
+		["PLAY", "TopBar/Play"], ["Create suggested", "%Create"], ["New profile", "%Skip"],
 		["Add from Steam", "%AddFromSteam"], ["Add from zip", "%AddFromZip"], ["Create profile from picks", "%CreateFromPicks"]]
 	for row: Array in real:
 		var path: String = str(row[1])
@@ -340,7 +350,7 @@ func _sheet_controls(manager: ManagerScreen) -> void:
 ## The zip name-clash prompt over the dimmed window (mock-up v7 frame 3).
 func _clash_dialog() -> void:
 	var zip: ZipImportController = _manager.get_node("ZipImport") as ZipImportController
-	zip.clash_dialog.dialog_text = "\"RaW\" is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good."
+	zip.clash_body.text = "“RaW” is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good."
 	zip.keep_both_button.text = "Keep both (RaW 2)"
 	zip.clash_dialog.popup_centered()
 	zip.clash_dialog.get_cancel_button().grab_focus()

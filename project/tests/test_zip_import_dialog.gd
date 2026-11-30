@@ -67,7 +67,7 @@ func test_a_name_clash_defaults_to_cancel_and_each_button_does_its_own_thing() -
 	var row: Node = controller.keep_both_button.get_parent()
 	check(row.get_children().find(controller.clash_dialog.get_cancel_button()) < row.get_children().find(controller.keep_both_button), "Cancel comes before Keep both")
 	check(row.get_children().find(controller.keep_both_button) < row.get_children().find(controller.replace_button), "Keep both comes before Replace")
-	check_contains(controller.clash_dialog.dialog_text, "The old copy is gone for good.", "the v7 wording")
+	check_contains(controller.clash_body.text, "The old copy is gone for good.", "the v7 wording")
 	check(not controller.replace_button.has_theme_color_override("font_color"), "Replace has no red text, only the filled button")
 	check_equal((controller.replace_button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, ReplaceStyle.FILL, "Replace is filled dark red as in v7")
 	controller.clash_dialog.canceled.emit()
