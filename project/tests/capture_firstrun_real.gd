@@ -4,7 +4,7 @@ extends Node
 ## An autoload of a STAGED launcher folder only (the staging script appends [autoload] CaptureFirstRunReal=...). It does
 ## nothing unless EAWR_CAPTURE_SANDBOX=1 and EAWR_CAPTURE_REAL_OUT=<dir> are set (isolated APPDATA / --user-data).
 ## Last it presses PLAY on Unmodded FoC: once the game runs it writes <dir>/game-ready.txt, waits for the staging script's
-## screen grab (<dir>/game-shot.txt), ends the game and takes one more launcher picture.
+## screen grab (<dir>/game-shot.txt; the script then ends the game by its pid) and takes one more launcher picture.
 ## It ends by writing <dir>/capture-done.txt and quitting the launcher.
 
 const TIMEOUT_SECONDS: float = 90.0
@@ -102,8 +102,7 @@ func _play_unmodded() -> void:
 		ready.store_string(str(pid))
 		ready.close()
 	await _wait_until(func() -> bool: return FileAccess.file_exists(_out.path_join("game-shot.txt")), "screen grab of the game", 60.0)
-	_note("kill %d: %s" % [pid, str(OS.kill(pid))])
-	await _wait_until(func() -> bool: return _model.instances == null or _model.instances.rows.is_empty(), "game gone", 30.0)
+	await _wait_until(func() -> bool: return _model.instances == null or _model.instances.rows.is_empty(), "game gone (the staging script ends it)", 60.0)
 	await _frames(30)
 	await _save("real-08-after-game-quit")
 
