@@ -32,7 +32,7 @@ func _capture() -> void:
 	for index: int in 6:
 		var key: String = "mods:Demo%s" % index
 		model.records.append({"key": key, "name": names[index % 3], "root": "<synthetic>/Demo%s" % index,
-			"kind": "mods-folder", "state": "installed", "version": "1.0", "why": "player", "parents": [], "modinfo": {"name": names[index % 3]}})
+			"kind": "mods-folder", "state": "installed", "version": "1.0", "why": "player", "parents": [], "metadata": {"modinfo": {"name": names[index % 3], "version": "1.0"}}})
 		layers.append({"key": key, "root": "<synthetic>/Demo%s" % index})
 	model.layer_rows = model.records.duplicate(true)
 	model.selected = {"id": "synthetic-capture", "name": names[0], "layers": layers, "order_source": "player", "separators": [],
