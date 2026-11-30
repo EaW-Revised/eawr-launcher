@@ -139,6 +139,13 @@ func _off_about(answer: Dictionary) -> Dictionary:
 		"notes": updates.find_child("ReleaseNotes", true, false) as ReleaseNotesBox}
 
 
+func _free_parts(parts: Dictionary) -> void:
+	var strip: UpdateStrip = parts["strip"]
+	var about: AboutPanel = parts["about"]
+	strip.free()
+	about.free()  # frees the updates panel (bind made it a child), the client and the dialogs
+
+
 func _press_notes(parts: Dictionary) -> Array[String]:
 	var seen: Array[String] = []
 	var strip: UpdateStrip = parts["strip"]
@@ -147,7 +154,7 @@ func _press_notes(parts: Dictionary) -> Array[String]:
 	var client: StubCheckClient = parts["client"]
 	client.during = func() -> void: seen.append("check (phase %s, strip: %s)" % [updates.phase, UpdateStripSnapshot.strip(updates)["text"]])
 	strip.notes_requested.connect(func() -> void: seen.append("about: " + notes.text))
-	(strip.get_node("NotesButton") as Button).pressed.emit()
+	(strip.find_child("NotesButton", true, false) as Button).pressed.emit()
 	return seen
 
 
@@ -159,8 +166,7 @@ func test_what_is_new_with_checks_off_opens_about_after_the_check_with_its_notes
 		check(seen[0].begins_with("check (phase checking"), "the check runs first, phase checking")
 		check_contains(seen[0], "Checking for updates", "the strip says it is checking")
 		check_contains(seen[1], "EaW Revised v0.3.11", "About opens with the notes the check loaded")
-	(parts["strip"] as UpdateStrip).free()
-	(parts["about"] as AboutPanel).free()
+	_free_parts(parts)
 
 
 func test_what_is_new_with_checks_off_and_a_failed_check_shows_the_failure_line() -> void:
@@ -169,8 +175,7 @@ func test_what_is_new_with_checks_off_and_a_failed_check_shows_the_failure_line(
 	check_equal(seen.size(), 2, "one check, then About once")
 	if seen.size() == 2:
 		check_equal(seen[1], "about: Could not check for updates: no connection", "the plain failure line, not empty notes")
-	(parts["strip"] as UpdateStrip).free()
-	(parts["about"] as AboutPanel).free()
+	_free_parts(parts)
 
 
 func test_release_notes_cut_at_the_first_version_heading_under_a_title() -> void:
@@ -190,8 +195,7 @@ func test_about_heading_is_bold_and_update_now_is_the_light_button() -> void:
 	check(heading != null and heading.get_theme_font("font") == heading.get_theme_font("bold_font", "RichTextLabel"),
 		"the heading uses RichTextLabel's bold font")
 	check(heading != null and heading.get_theme_font("font") != plain.get_theme_font("font"), "not the plain label font")
-	(parts["strip"] as UpdateStrip).free()
-	about.free()
+	_free_parts(parts)
 	check(UpdateStrip.is_primary(UpdateStripModel.ACTION_UPDATE), "Update now is the light button")
 	check(not UpdateStrip.is_primary(UpdateStripModel.ACTION_CHECK), "Check now is a normal one")
 	check(not UpdateStrip.is_primary(UpdateStripModel.ACTION_NOTES), "What is new is a normal one")
