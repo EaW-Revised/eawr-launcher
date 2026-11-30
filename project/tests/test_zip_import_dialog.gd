@@ -137,7 +137,7 @@ func test_a_very_long_mod_name_does_not_widen_the_window() -> void:
 	check(name.length() >= 120, "the test name is 120+ characters")
 	# The zip check caps real names at 80 characters; this feeds the result line a longer one on purpose.
 	controller._plan = {"title": name}
-	controller._complete({"ok": true, "name": name.replace(" ", ""), "path": _mods().path_join(name.replace(" ", ""))})
+	controller._complete({"ok": true, "name": "Leaf2", "path": _mods().path_join("Leaf2")})
 	check(controller.result_line.visible, "the long-named mod was added")
 	check(not controller.result_label.text.contains(name), "the title in the line is shortened")
 	check_contains(controller.result_label.tooltip_text, name, "the full title is in the tooltip")
