@@ -51,11 +51,11 @@ func test_note_says_counting_until_the_unfiltered_total_is_known() -> void:
 	var records: RecordsModel = _records()
 	records.set_filters({"object": "a"})
 	check_equal(str(transport.sent.back()["method"]), "records.index", "the filter went out before any unfiltered index")
-	_answer(_latest_id(), {"chain_fingerprint": "fixture", "layers": [], "counts": {}, "total": 5, "rows": [], "next_cursor": null})
+	_answer(_latest_id(), {"chain_fingerprint": "fixture", "layers": [], "counts": {}, "total": 5, "rows": [], "next_cursor": "more"})
 	check_equal(records.unfiltered_total, -1, "the unfiltered total is still unknown")
 	check_equal(records.note, "Records: counting…", "a filtered count is not called indexed")
 	records.clear_filters()
-	_answer(_latest_id(), {"chain_fingerprint": "fixture", "layers": [], "counts": {}, "total": 18204, "rows": [], "next_cursor": null})
+	_answer(_latest_id(), {"chain_fingerprint": "fixture", "layers": [], "counts": {}, "total": 18204, "rows": [], "next_cursor": "more"})
 	check_equal(records.note, "Records: 18,204 objects indexed", "once the unfiltered count is known it is indexed")
 	_finish_files()
 

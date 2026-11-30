@@ -56,7 +56,6 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	result_label = Label.new()
 	result_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	result_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	result_label.clip_text = true  # belt and braces: the text is also shortened, so the width never follows the name
 	result_label.mouse_filter = Control.MOUSE_FILTER_PASS  # the full path is its tooltip, which a Label ignoring the mouse never shows
 	result_line.add_child(result_label)
 	path_link = LinkButton.new()
