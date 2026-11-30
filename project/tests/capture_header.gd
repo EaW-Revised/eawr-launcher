@@ -171,7 +171,8 @@ func _sheet(main: Control) -> void:
 ## with the Remove leftover game folders button; the list header without the Filter mods field. Header pictures are
 ## the top of the window, so they are cropped to the header and the strip.
 func _about_shots(main: Control, updates: UpdatesPanel, header: HeaderController, client: UpdateClient) -> void:
-	header.about_panel().hide()
+	var about_panel: AboutPanel = header.about_panel()
+	about_panel.hide()
 	var about_button: Button = main.get_node("%AboutButton") as Button
 	var states: Array[Array] = [["1-update-available", "available"], ["2-up-to-date", "current"], ["3-check-error", "error"], ["4-checking", "checking"]]
 	for entry: Array in states:
@@ -214,8 +215,7 @@ func _about_shots(main: Control, updates: UpdatesPanel, header: HeaderController
 	await _crop("list-header-no-filter", Rect2i(0, 150, 1200, 520))
 	header.open_about()
 	await _frames()
-	var cleanup: Button = header.about_panel().find_child("RemoveLeftoverFolders", true, false) as Button
-	var about_panel: Window = header.about_panel()
+	var cleanup: Button = about_panel.find_child("RemoveLeftoverFolders", true, false) as Button
 	about_panel.size = Vector2i(660, 760)
 	await _frames()
 	await _save("about-with-leftover-folders")
