@@ -65,6 +65,7 @@ func _capture() -> void:
 	zip_import._complete({"ok": true, "name": "ThrawnsRevenge31", "path": "<synthetic>/Corruption/Mods/ThrawnsRevenge31"})
 	await _save("zip-result")
 	zip_import.result_line.hide()
+	_manager.model.client.hello_result = {"protocol": {"major": 1, "minor": 11}, "capabilities": ["records.index", "records.get", "records.cancel"]}
 	var records_view: RecordsView = _manager.get_node("%Records") as RecordsView
 	var record_tabs: TabContainer = records_view.get_parent() as TabContainer
 	record_tabs.set_tab_hidden(records_view.get_index(), false)

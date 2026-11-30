@@ -100,6 +100,7 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	heading.add_theme_font_size_override("font_size", 18)
 	content.add_child(heading)
 	clash_body = Label.new()
+	clash_body.custom_minimum_size = Vector2(490, 0)
 	clash_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(clash_body)
 	clash_dialog.add_child(content)
