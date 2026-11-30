@@ -151,6 +151,10 @@ func test_typing_is_debounced_and_escape_clears() -> void:
 	_answer(_latest_id(), _first_page_stub(2))
 	var sent_before: int = transport.sent.size()
 	var search: LineEdit = view.get_node("%ObjectSearch") as LineEdit
+	check_equal(search.placeholder_text, "Object id…", "object placeholder")
+	check_contains(search.tooltip_text, "Ctrl+F", "keyboard shortcut in tooltip")
+	check_equal((view.get_node("%TagSearch") as LineEdit).placeholder_text, "Tag…", "tag placeholder")
+	check_equal((view.get_node("%LayerFilter") as OptionButton).get_item_text(0), "All layers", "default layer wording")
 	var delay: Timer = view.get_node("%FilterDelay") as Timer
 	for text: String in ["u", "un", "uni"]:
 		search.text = text
