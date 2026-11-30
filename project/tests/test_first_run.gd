@@ -121,6 +121,7 @@ func test_picker_follows_the_v7_look() -> void:
 	check_equal((base_row.get_theme_stylebox("panel") as StyleBoxFlat).bg_color, FirstRunPicker.PICK_FILL, "a normal picked row is blue-grey")
 	check_equal((picker.find_child("WarningTriangle", true, false) as Label).text, "⚠", "the warning line has the triangle")
 	check_contains((picker.find_child("AvailableHeading", true, false) as Label).text, "STEAM WORKSHOP (", "heading counts the workshop mods")
+	check_contains((picker.find_child("AvailableHeading", true, false) as Label).text, " more) AND", "v7 words the workshop count '(n more)'")
 	check_contains((picker.find_child("AvailableHeading", true, false) as Label).text, "GAME MODS FOLDER (", "heading counts the Mods folder")
 	var add: Button = picker.find_child("PickerAdd", true, false) as Button
 	check_equal((add.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, PrimaryStyle.FILL, "Add N mods is the blue primary button")
@@ -196,5 +197,54 @@ func test_card_is_the_numbered_welcome_card_and_the_active_step_follows_the_pick
 	card.picks.set_keys(["mods:Leaf"] as Array[String])
 	card.update()
 	check_equal(card.layout.active, 1, "step 2 is active once something is picked")
+	screen.free()
+	_finish(model)
+
+
+func test_picked_mods_leave_the_list_and_come_back_when_removed() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	var picker: FirstRunPicker = screen.first_run_card.picker
+	picker.open(model, ["mods:Leaf"] as Array[String], ChainParents.new())
+	var available: Node = picker.find_child("Available", true, false)
+	var shown: int = 0
+	for row: Node in available.get_children():
+		shown += 1 if (row as Control).visible else 0
+	check_equal(shown, available.get_child_count() - 1, "the picked mod is not listed again (v7: only under YOUR PICKS)")
+	picker.picks.remove("mods:Leaf")
+	shown = 0
+	for row: Node in available.get_children():
+		shown += 1 if (row as Control).visible else 0
+	check_equal(shown, available.get_child_count(), "unpicking puts it back in the list")
+	picker.hide()
+	screen.free()
+	_finish(model)
+
+
+func test_picker_list_tiles_get_their_initials_without_an_icon_store() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	var picker: FirstRunPicker = screen.first_run_card.picker
+	picker.open(model, [] as Array[String], ChainParents.new())
+	var row: Node = picker.find_child("Available", true, false).get_child(0)
+	var picture: TextureRect = row.find_child("Picture", true, false) as TextureRect
+	var before: Texture2D = picture.texture
+	var key: String = (row.find_child("*", true, false) as Node).get_parent().get_child(0).tooltip_text
+	picker._tiles.tile_ready.emit(key, ModIconStore.SMALL)
+	check(picture.texture != null, "the list tile has a picture")
+	check(before != null, "and had one before the letters arrived")
+	picker.hide()
+	screen.free()
+	_finish(model)
+
+
+func test_picker_opens_under_its_button() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	var card: FirstRunCard = screen.first_run_card
+	var button: Button = screen.get_node("%AddFromSteam") as Button
+	var spot: Vector2i = card.picker._below(button)
+	var rect: Rect2 = button.get_global_rect()
+	check(float(spot.y) >= rect.end.y, "the popup starts below the button, not over the top bar")
 	screen.free()
 	_finish(model)

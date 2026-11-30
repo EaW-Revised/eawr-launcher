@@ -44,7 +44,7 @@ func bind(screen: Control, model: ManagerModel) -> void:
 	_name.text_changed.connect(func(_text: String) -> void: update())
 	_add.pressed.connect(func() -> void:
 		picker.icons = (screen.get_node("%LoadOrder") as LoadOrderEditor).extras.icons
-		picker.open(_model, picks.keys_low_to_high(), picks.chains))
+		picker.open(_model, picks.keys_low_to_high(), picks.chains, _add))
 	_zip.pressed.connect(_zip_import.request)
 	_from_picks.pressed.connect(_create_from_picks)
 	picker.accepted.connect(func(keys: Array[String]) -> void:

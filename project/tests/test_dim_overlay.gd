@@ -72,3 +72,65 @@ func test_clash_dialog_buttons_sit_together_on_the_right() -> void:
 	for child: Node in row.get_children():
 		check(child is Button or (child as Control).size_flags_horizontal & Control.SIZE_EXPAND == 0, "no spacer left that spreads the buttons")
 	dialog.free()
+
+
+func test_overlay_blocks_clicks_to_the_window_behind() -> void:
+	var host: Control = _host()
+	host.size = Vector2(300, 300)
+	var behind: Button = Button.new()
+	behind.position = Vector2(10, 10)
+	behind.size = Vector2(100, 40)
+	host.add_child(behind)
+	var pressed: Array = []
+	behind.pressed.connect(func() -> void: pressed.append(true))
+	var overlay: DimOverlay = DimOverlay.install(host)
+	check_equal(overlay.mouse_filter, Control.MOUSE_FILTER_STOP, "the overlay stops the mouse")
+	overlay.show()
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = Vector2(50, 30)
+	click.global_position = click.position
+	var hit: Control = _topmost_at(host, click.position)
+	check(hit == overlay, "a click on the dimmed window lands on the overlay, not the control behind it")
+	check(pressed.is_empty(), "the control behind did not react")
+	host.free()
+
+
+## The control that would receive a mouse event at `point`: the last STOP/PASS child whose rect holds it.
+func _topmost_at(host: Control, point: Vector2) -> Control:
+	var found: Control = null
+	for child: Node in host.get_children():
+		var control: Control = child as Control
+		if control != null and control.visible and control.mouse_filter != Control.MOUSE_FILTER_IGNORE and control.get_global_rect().has_point(point):
+			found = control
+	return found
+
+
+func test_overlay_is_gone_after_every_close_path() -> void:
+	var host: Control = _host()
+	var dialog: ConfirmationDialog = ConfirmationDialog.new()
+	host.add_child(dialog)
+	var overlay: DimOverlay = DimOverlay.install(host)
+	dialog.popup_centered()
+	dialog.get_ok_button().pressed.emit()
+	check(not overlay.visible, "OK clears the dimming")
+	dialog.popup_centered()
+	dialog.get_cancel_button().pressed.emit()
+	check(not overlay.visible, "Cancel clears the dimming")
+	dialog.popup_centered()
+	var escape: InputEventKey = InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	dialog.push_input(escape)
+	if dialog.visible:
+		dialog.hide()
+	check(not overlay.visible, "Escape clears the dimming")
+	dialog.popup_centered()
+	dialog.close_requested.emit()
+	if dialog.visible:
+		dialog.hide()
+	check(not overlay.visible, "closing the window clears the dimming")
+	dialog.popup_centered()
+	dialog.free()
+	check(not overlay.visible, "a dialog that is freed while open (an error path) leaves no dimming behind")
+	host.free()

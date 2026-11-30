@@ -35,6 +35,10 @@ var _available: VBoxContainer = VBoxContainer.new()
 var _confirm: Button = Button.new()
 var _cancel: Button = Button.new()
 var _boxes: Dictionary = {}
+## key -> its row in the list; a picked mod leaves the list (mock-up v7 shows it only under YOUR PICKS).
+var _list_rows: Dictionary = {}
+var _workshop_keys: Array[String] = []
+var _folder_keys: Array[String] = []
 var _tiles: ModIconTiles = ModIconTiles.new()
 ## key -> the TextureRects that show that mod's picture (list rows and pick rows), refreshed when a picture arrives.
 var _pictures: Dictionary = {}
@@ -109,10 +113,12 @@ func _init() -> void:
 	buttons.add_child(_confirm)
 	form.add_child(buttons)
 	picks.changed.connect(_render)
+	_tiles.tile_ready.connect(func(key: String, _side: int) -> void: _picture_ready(key))
 
 
-## Opens with the card's current picks as the starting point.
-func open(model: ManagerModel, current: Array[String], chains: ChainParents) -> void:
+## Opens with the card's current picks as the starting point. With `anchor` (the "Add from Steam" button) the
+## popup opens right under it; without one it is centred.
+func open(model: ManagerModel, current: Array[String], chains: ChainParents, anchor: Control = null) -> void:
 	_model = model
 	picks.chains = chains
 	picks.records = {}
@@ -123,7 +129,24 @@ func open(model: ManagerModel, current: Array[String], chains: ChainParents) -> 
 		icons.icon_ready.connect(_picture_ready)
 	_build_available()
 	_render()
-	popup_centered()
+	if anchor == null or not anchor.is_inside_tree():
+		popup_centered()
+	else:
+		popup(Rect2i(_below(anchor), Vector2i.ZERO))
+
+
+## Top-left of the popup: under the anchor's left edge, kept inside the window.
+func _below(anchor: Control) -> Vector2i:
+	var rect: Rect2 = anchor.get_global_rect()
+	var spot: Vector2 = rect.position + Vector2(0, rect.size.y + 4.0)
+	var window: Window = anchor.get_window()
+	if window != null and not is_embedded():
+		spot += Vector2(window.position)
+	var room: float = float(window.size.x) if window != null else 0.0
+	var width: float = get_contents_minimum_size().x
+	if room > 0.0:
+		spot.x = clampf(spot.x, 0.0, maxf(0.0, room - width))
+	return Vector2i(spot)
 
 
 func _installed() -> Array[Dictionary]:
@@ -139,17 +162,17 @@ func _build_available() -> void:
 		child.queue_free()
 		_available.remove_child(child)
 	_boxes.clear()
+	_list_rows.clear()
+	_workshop_keys.clear()
+	_folder_keys.clear()
 	_pictures.clear()
 	var installed: Array[Dictionary] = _installed()
-	var workshop: int = 0
-	var folder: int = 0
 	for record: Dictionary in installed:
 		match str(record.get("kind", "")):
 			"workshop":
-				workshop += 1
+				_workshop_keys.append(str(record.get("key", "")))
 			"mods-folder":
-				folder += 1
-	_heading.text = "ON THIS PC · STEAM WORKSHOP (%d) AND GAME MODS FOLDER (%d)" % [workshop, folder]
+				_folder_keys.append(str(record.get("key", "")))
 	for record: Dictionary in installed:
 		var key: String = str(record.get("key", ""))
 		var row: HBoxContainer = HBoxContainer.new()
@@ -167,6 +190,7 @@ func _build_available() -> void:
 		row.add_child(_label(str(KINDS.get(str(record.get("kind", "")), "")), true))
 		_available.add_child(row)
 		_boxes[key] = box
+		_list_rows[key] = row
 
 
 func _render() -> void:
@@ -178,6 +202,8 @@ func _render() -> void:
 	for key: String in _boxes:
 		var box: CheckBox = _boxes[key]
 		box.set_pressed_no_signal(picks.has(key))
+		(_list_rows[key] as Control).visible = not picks.has(key)
+	_heading.text = "ON THIS PC · STEAM WORKSHOP (%d more) AND GAME MODS FOLDER (%d)" % [_unpicked(_workshop_keys), _unpicked(_folder_keys)]
 	var problems: Array[Dictionary] = picks.warnings()
 	_warning_box.visible = not problems.is_empty()
 	if not problems.is_empty():
@@ -186,6 +212,13 @@ func _render() -> void:
 	_confirm.text = "Add %d mod%s" % [picks.size(), "" if picks.size() == 1 else "s"]
 	_confirm.disabled = picks.size() == 0
 	_hug_content()
+
+
+func _unpicked(keys: Array[String]) -> int:
+	var left: int = 0
+	for key: String in keys:
+		left += 0 if picks.has(key) else 1
+	return left
 
 
 ## The panel is as tall as its content (the picks, the warning when there is one, the list): shrink it when the
