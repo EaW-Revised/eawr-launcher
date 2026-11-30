@@ -36,10 +36,10 @@ func bind(state: ManagerModel) -> void:
 	model.client.response_received.connect(saved_response)
 	model.client.request_failed.connect(_builtin_failed)
 	extras = OrderListTools.new(self)
-	_tree.columns = 6
-	var titles: Array[String] = ["#", "On", "Name", "Flags / state", "Version", "Updated"]
-	var widths: PackedInt32Array = PackedInt32Array([40, 32, 120, 110, 56, 64])
-	for column: int in 6:
+	_tree.columns = 4
+	var titles: Array[String] = ["#", "", "Mod", "Source"]
+	var widths: PackedInt32Array = PackedInt32Array([40, 32, 180, 110])
+	for column: int in 4:
 		_tree.set_column_title(column, titles[column])
 	columns_memory = ColumnMemory.attach(_tree, model.names, "layers", PackedStringArray(titles), 2, widths)
 	_tree.item_edited.connect(_toggle_enabled)
@@ -287,7 +287,7 @@ func _info(key: String) -> Dictionary:
 func _row(root: TreeItem, text: String, why: String, state: String) -> TreeItem:
 	var row: TreeItem = _tree.create_item(root)
 	row.set_text(2, text)
-	row.set_text(3, why + " " + state)
+	row.set_text(3, (why + " " + state).strip_edges())
 	return row
 
 

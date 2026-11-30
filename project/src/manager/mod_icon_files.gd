@@ -6,7 +6,7 @@ extends RefCounted
 const MAX_BYTES: int = 8 * 1024 * 1024
 ## Largest side a picture may declare in its header; checked BEFORE any decoder allocates.
 const MAX_SIDE: int = 1024
-const PICTURES: PackedStringArray = ["png", "jpg", "jpeg", "webp", "bmp"]
+const PICTURES: PackedStringArray = ["png", "jpg", "jpeg", "webp", "bmp", "gif"]
 const WORDS: PackedStringArray = ["icon", "logo", "preview", "cover", "splash", "promo", "thumb"]
 ## One-line switch from the owner rule: true draws nothing instead of an initials tile.
 const BLANK_INSTEAD_OF_TILE: bool = false
@@ -151,6 +151,9 @@ static func decode(bytes: PackedByteArray, kind: String) -> Image:
 	if bytes.size() > MAX_BYTES:
 		return null
 	var image: Image = null
+	if kind == "gif":
+		# First frame only; the reader carries its own caps (file size, side, pixels).
+		return GifReader.decode(bytes)
 	if kind == "ico":
 		image = IcoReader.decode(bytes)
 	else:
@@ -184,6 +187,7 @@ static func dimensions(bytes: PackedByteArray, kind: String) -> Vector2i:
 		"jpg", "jpeg": return _jpeg_size(bytes)
 		"webp": return _webp_size(bytes)
 		"bmp": return _bmp_size(bytes)
+		"gif": return GifReader.dimensions(bytes)
 	return Vector2i.ZERO
 
 

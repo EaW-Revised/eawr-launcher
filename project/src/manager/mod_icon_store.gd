@@ -21,6 +21,7 @@ var disk_reads: int = 0
 var _small: Dictionary = {}
 var _large: Dictionary = {}
 var _source: Dictionary = {}
+var _dimensions: Dictionary = {}
 var _known: Dictionary = {}
 var _jobs: Array[Dictionary] = []
 var _done: Array[Dictionary] = []
@@ -83,6 +84,10 @@ func source_of(key: String) -> String:
 	return str(_source.get(key, ""))
 
 
+func dimensions_of(key: String) -> Vector2i:
+	return _dimensions.get(key, Vector2i.ZERO)
+
+
 func _tile(key: String, mod_name: String, side: int) -> Texture2D:
 	if ModIconFiles.BLANK_INSTEAD_OF_TILE:
 		return null
@@ -97,7 +102,7 @@ func load_now(job: Dictionary) -> Dictionary:
 	var small: Image = _first(job, ModIconFiles.candidates(root, icon, true), SMALL, seen)
 	var large: Image = _first(job, ModIconFiles.candidates(root, icon, false), LARGE, seen)
 	return {"key": str(job.get("key", "")), "small": small, "large": large,
-		"source": str(seen.get("source", ""))}
+		"source": str(seen.get("source", "")), "dimensions": seen.get("dimensions", Vector2i.ZERO)}
 
 
 func _first(job: Dictionary, paths: PackedStringArray, side: int, seen: Dictionary) -> Image:
@@ -108,6 +113,7 @@ func _first(job: Dictionary, paths: PackedStringArray, side: int, seen: Dictiona
 			var kept: Image = Image.load_from_file(cached)
 			if kept != null and not kept.is_empty():
 				seen["source"] = path.get_file()
+				seen["dimensions"] = _cached_dimensions(cached, path)
 				return kept
 		var image: Image = seen.get(path)
 		if image == null:
@@ -117,18 +123,39 @@ func _first(job: Dictionary, paths: PackedStringArray, side: int, seen: Dictiona
 			continue
 		seen[path] = image
 		var scaled: Image = ModIconFiles.fit_square(image, side)
-		_save(scaled, cached)
+		_save(scaled, cached, image.get_size())
 		seen["source"] = path.get_file()
+		seen["dimensions"] = image.get_size()
 		return scaled
 	return null
 
 
+func _cached_dimensions(cached: String, path: String) -> Vector2i:
+	var meta: FileAccess = FileAccess.open(cached + ".size", FileAccess.READ)
+	if meta != null:
+		var parts: PackedStringArray = meta.get_as_text().split("x")
+		if parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int():
+			return Vector2i(parts[0].to_int(), parts[1].to_int())
+	# Older cache entries have no size metadata; read their source once.
+	return _file_dimensions(path)
+
+
+func _file_dimensions(path: String) -> Vector2i:
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() > ModIconFiles.MAX_BYTES:
+		return Vector2i.ZERO
+	return ModIconFiles.dimensions(file.get_buffer(file.get_length()), ModIconFiles.kind_of(path))
+
+
 ## Cache files live under user:// only; anywhere else nothing is written.
-func _save(image: Image, file: String) -> void:
+func _save(image: Image, file: String, original_size: Vector2i = Vector2i.ZERO) -> void:
 	if not cache_folder.begins_with("user://"):
 		return
 	DirAccess.make_dir_recursive_absolute(cache_folder)
 	image.save_png(file)
+	var meta: FileAccess = FileAccess.open(file + ".size", FileAccess.WRITE)
+	if meta != null:
+		meta.store_string("%sx%s" % [original_size.x, original_size.y])
 	_saved_since_prune += 1
 	if _saved_since_prune >= CACHE_PRUNE_EVERY:
 		prune_cache()
@@ -157,6 +184,7 @@ func prune_cache(limit: int = CACHE_LIMIT) -> void:
 	for index: int in paths.size() - limit:
 		var doomed: String = ordered[index]
 		DirAccess.remove_absolute(doomed)
+		DirAccess.remove_absolute(doomed + ".size")
 
 
 func _cache_file(key: String, path: String, side: int) -> String:
@@ -204,6 +232,7 @@ func apply(result: Dictionary) -> void:
 	if large != null:
 		_large[key] = ImageTexture.create_from_image(large)
 	_source[key] = str(result.get("source", ""))
+	_dimensions[key] = result.get("dimensions", Vector2i.ZERO)
 	icon_ready.emit(key)
 
 

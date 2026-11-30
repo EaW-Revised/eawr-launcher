@@ -2,6 +2,12 @@ class_name OrderListRows
 extends RefCounted
 ## Native row presentation; service records are indexed once for each render.
 
+## Source text of the two base-game rows (as the mock-up's Source column); the fixed position is a tooltip.
+const BASE_GAME: String = "Base game"
+const ALWAYS_LAST: String = "Always last (fixed): the base game loads after every mod."
+## Service row states a player must act on. Anything else (update available, downloading, still discovering) is no warning.
+const ACTION_STATES: PackedStringArray = ["missing", "broken", "invalid", "error"]
+
 var by_key: Dictionary = {}
 var missing: PackedStringArray = PackedStringArray()
 
@@ -53,18 +59,23 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_text(2, editor.model.names.display(key, str(info.get("name", ""))))
 		_icon(editor, row, key, info)
 		var state: String = str(info.get("state", "missing" if editor.model.discovery_complete else "unknown"))
-		row.set_text(3, "unmanaged, not loaded" if unmanaged else _state_text(state))
+		var status: String = "unmanaged, not loaded" if unmanaged else _state_text(state)
+		row.set_text(3, _source(key, info))
 		if state == "missing" and not unmanaged and layers[index].get("collection_missing", false) != true:
 			missing.append(row.get_text(2))
-			row.set_tooltip_text(3, "%s is no longer installed. It stays in your order until you remove it." % row.get_text(2))
+			status += ": no longer installed; stays in your order until removed"
 		if layers[index].get("collection_missing", false) == true:
-			row.set_text(3, "Collection member: not installed / unknown")
+			status = "Collection member: not installed / unknown"
 		if editor.model.workshop_updates.get(key, false) == true:
-			row.set_text(3, row.get_text(3) + " • Update available")
+			status += " • Update available"
 		if enabled and not editor.dirty:
 			_file_flags(row, editor.model.file_conflicts, key)
-		row.set_text(4, AboutText.version_cell(ModinfoView.version(info)))
-		row.set_text(5, str(info.get("updated", info.get("time_updated", ""))))
+		row.set_metadata(3, status)
+		var gone: bool = layers[index].get("collection_missing", false) == true
+		if not unmanaged and needs_action(state, gone, editor.model.discovery_complete):
+			if not row.get_text(2).ends_with(" ⚠"):
+				row.set_text(2, row.get_text(2) + " ⚠")
+			row.set_custom_color(2, Color("e8b85a"))
 		row.set_metadata(0, index)
 		if editor._selected_keys.has(key) or (editor._selected_keys.is_empty() and index == editor._selected):
 			row.select(0)
@@ -76,15 +87,17 @@ func render(editor: LoadOrderEditor) -> void:
 			var builtin_enabled: bool = editor._builtin_pending if editor._builtin_request >= 0 else info.get("enabled") == true
 			builtin.set_checked(1, builtin_enabled)
 			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
-			# Only what the service reports; the launcher cannot read the layer manifest itself.
-			builtin.set_text(4, AboutText.version_cell(info.get("version")))
 			builtin.set_tooltip_text(1, "Applies on the next game start")
+			builtin.set_tooltip_text(2, "Version: " + AboutText.version_cell(info.get("version")))
 			if info.get("state") == "missing":
-				builtin.set_text(3, "built-in • " + str(info.get("note", "")))
-				builtin.set_custom_color(3, editor.get_theme_color("font_disabled_color", "Label"))
+				builtin.set_text(2, builtin.get_text(2) + " ⚠")
+				builtin.set_custom_color(2, Color("e8b85a"))
+				builtin.set_tooltip_text(2, builtin.get_tooltip_text(2) + "\n" + str(info.get("note", "")))
 			break
-	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "always last (fixed)", "base game")
-	var base: TreeItem = editor._row(root, "Empire at War", "always last (fixed)", "base game")
+	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "", BASE_GAME)
+	var base: TreeItem = editor._row(root, "Empire at War", "", BASE_GAME)
+	expansion.set_tooltip_text(2, ALWAYS_LAST)
+	base.set_tooltip_text(2, ALWAYS_LAST)
 	if not editor.dirty:
 		_file_flags(expansion, editor.model.file_conflicts, "expansion")
 		_file_flags(base, editor.model.file_conflicts, "base")
@@ -145,8 +158,15 @@ static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -
 	var totals: Dictionary = files.layer_totals(key)
 	if totals.is_empty():
 		return
-	row.set_text(3, row.get_text(3) + " | " + FileConflictsModel.flags(totals))
-	row.set_tooltip_text(3, FileConflictsModel.counts_text(totals))
+	if int(str(totals.get("wins", 0))) > 0 or int(str(totals.get("loses", 0))) > 0:
+		row.set_text(2, row.get_text(2) + " ⚠")
+		row.set_custom_color(2, Color("e8b85a"))
+	row.set_tooltip_text(3, FileConflictsModel.flags(totals) + "\n" + FileConflictsModel.counts_text(totals))
+
+
+## True only for what a player must act on: a missing, broken or invalid mod. Never while discovery runs.
+static func needs_action(state: String, collection_missing: bool, discovery_complete: bool) -> bool:
+	return discovery_complete and (collection_missing or ACTION_STATES.has(state))
 
 
 static func _state_text(state: String) -> String:
@@ -159,3 +179,10 @@ static func _state_text(state: String) -> String:
 
 func missing_notice() -> String:
 	return "" if missing.is_empty() else "%s is no longer installed. The missing layer stays in your order until you remove it." % ", ".join(missing)
+
+
+static func _source(key: String, info: Dictionary) -> String:
+	if key.begins_with("workshop:"):
+		return "Workshop"
+	var kind: String = str(info.get("kind", ""))
+	return kind.capitalize() if not kind.is_empty() else "Local"
