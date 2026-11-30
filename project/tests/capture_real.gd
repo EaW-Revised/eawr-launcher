@@ -160,10 +160,10 @@ func _step_menus() -> void:
 
 func _step_records() -> void:
 	var view: RecordsView = _manager.get_node("%Records") as RecordsView
-	var tabs: TabContainer = view.get_parent() as TabContainer
-	_note("records tab hidden=%s capability=%s" % [str(tabs.is_tab_hidden(view.get_index())),
+	var tabs: TabContainer = view.get_parent().get_parent() as TabContainer
+	_note("records tab hidden=%s capability=%s" % [str(tabs.is_tab_hidden(view.get_parent().get_index())),
 		str(_model.client.has_capability("records.index"))])
-	tabs.current_tab = view.get_index()
+	tabs.current_tab = view.get_parent().get_index()
 	await _wait_until(func() -> bool: return not view.records.pending and not view.records.rows.is_empty(), "records")
 	await _frames(20)
 	await _save("09-records-tab-real")

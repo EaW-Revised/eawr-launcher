@@ -67,9 +67,9 @@ func _capture() -> void:
 	zip_import.result_line.hide()
 	_manager.model.client.hello_result = {"protocol": {"major": 1, "minor": 11}, "capabilities": ["records.index", "records.get", "records.cancel"]}
 	var records_view: RecordsView = _manager.get_node("%Records") as RecordsView
-	var record_tabs: TabContainer = records_view.get_parent() as TabContainer
+	var record_tabs: TabContainer = records_view.get_parent().get_parent() as TabContainer
 	record_tabs.set_tab_hidden(records_view.get_index(), false)
-	record_tabs.current_tab = records_view.get_index()
+	record_tabs.current_tab = records_view.get_parent().get_index()
 	records_view.records.note = "Records: 18,204 objects indexed"
 	records_view.records.total = 18204
 	records_view.records.counts = {"own": 95370}
