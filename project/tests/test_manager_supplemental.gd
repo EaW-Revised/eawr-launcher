@@ -87,7 +87,7 @@ func test_zero_one_three_playable_suggestions_and_aliases() -> void:
 			check_equal(str(model.suggestions()[0]["name"]), "My name", "player alias preferred")
 		if count > 1:
 			check_equal(str(model.suggestions()[1]["name"]), "Playable 1", "null alias falls back to name")
-		check_equal(str(model.suggestions()[-1]["name"]), "Unmodded FoC", "unmodded always offered")
+		check(not model.suggestions().any(func(item: Dictionary) -> bool: return str(item["name"]) == "Unmodded FoC"), "Unmodded FoC is built in, never a suggestion")
 		_finish(model)
 
 
