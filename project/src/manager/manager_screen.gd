@@ -206,7 +206,8 @@ func _fill_picker_for_card() -> void:
 	_picker.clear()
 	for profile: Dictionary in model.profiles:
 		_picker.add_item("%s - %s" % [str(profile.get("name", "")), str(profile.get("status", "ok"))])
-	_picker.select(0)
+	if _picker.item_count > 0:
+		_picker.select(0)
 
 
 func _render_profiles() -> void:

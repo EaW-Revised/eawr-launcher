@@ -38,8 +38,7 @@ func refresh() -> void:
 func skip() -> void: # leaves the first-run card for the built-in Unmodded FoC
 	_skipped = true
 	first_run = false
-	if user_profiles().is_empty():
-		select_profile(BUILTIN_ID)
+	if user_profiles().is_empty(): select_profile(BUILTIN_ID)
 	changed.emit()
 func create(items: Array[Dictionary]) -> void:
 	if busy or items.is_empty():
