@@ -37,6 +37,9 @@ var _cancel: Button = Button.new()
 var _boxes: Dictionary = {}
 ## key -> its row in the list; a picked mod leaves the list (mock-up v7 shows it only under YOUR PICKS).
 var _list_rows: Dictionary = {}
+## Where the popup was asked to open (set only when anchored); kept after the engine fits the popup into the window.
+var _spot: Vector2i = Vector2i.ZERO
+var _anchored: bool = false
 var _workshop_keys: Array[String] = []
 var _folder_keys: Array[String] = []
 var _tiles: ModIconTiles = ModIconTiles.new()
@@ -129,10 +132,13 @@ func open(model: ManagerModel, current: Array[String], chains: ChainParents, anc
 		icons.icon_ready.connect(_picture_ready)
 	_build_available()
 	_render()
-	if anchor == null or not anchor.is_inside_tree():
+	_anchored = anchor != null and anchor.is_inside_tree()
+	if not _anchored:
 		popup_centered()
 	else:
-		popup(Rect2i(_below(anchor), Vector2i.ZERO))
+		_spot = _below(anchor)
+		popup(Rect2i(_spot, Vector2i.ZERO))
+		_shrink.call_deferred()
 
 
 ## Top-left of the popup, as mock-up v7 places it: its left edge at the anchor's (the "Add from Steam" button), its
@@ -234,6 +240,8 @@ func _hug_content() -> void:
 func _shrink() -> void:
 	if is_inside_tree():
 		size = Vector2i(size.x, 0)
+		if _anchored:
+			position = _spot
 
 
 func _pick_row(key: String) -> PanelContainer:
