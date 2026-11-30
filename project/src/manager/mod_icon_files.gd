@@ -4,8 +4,10 @@ extends RefCounted
 ## listings (root and Data), one file read. Anything wrong means "no icon", never an error.
 
 const MAX_BYTES: int = 8 * 1024 * 1024
-## Largest side a picture may declare in its header; checked BEFORE any decoder allocates.
-const MAX_SIDE: int = 1024
+## Largest side a picture may declare in its header; checked BEFORE any decoder allocates. Workshop previews are
+## commonly 1920x1080 or larger (v7 icon rule 2: a mod's preview.png is its icon), so up to 4096 px loads and is
+## scaled down once; a 4096x4096 RGBA decode is 64 MiB on the worker thread, never on the main one.
+const MAX_SIDE: int = 4096
 const PICTURES: PackedStringArray = ["png", "jpg", "jpeg", "webp", "bmp", "gif"]
 const WORDS: PackedStringArray = ["icon", "logo", "preview", "cover", "splash", "promo", "thumb"]
 ## One-line switch from the owner rule: true draws nothing instead of an initials tile.

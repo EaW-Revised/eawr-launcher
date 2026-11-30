@@ -126,3 +126,17 @@ func _outside(control: Control, found: PackedStringArray) -> void:
 	for child: Node in control.get_children():
 		if child is Control:
 			_outside(child as Control, found)
+
+
+func test_details_block_lines_follow_v7() -> void:
+	check_equal(DetailsBlock.line("Source", "Workshop 3387971722"), "Source:    Workshop 3387971722", "aligned label column")
+	check_equal(DetailsBlock.source("workshop:3387971722", {}), "Workshop 3387971722", "workshop source")
+	check_equal(DetailsBlock.source("mods:Fixed Sounds", {"kind": "mods-folder"}), "Mods folder", "mods folder, lower-case f")
+	check_equal(DetailsBlock.short_folder("C:\Steam\steamapps\workshop\content\32470\2712013423"),
+		"...\workshop\content\32470\2712013423", "short folder keeps the last four parts")
+	check_equal(DetailsBlock.short_folder("<fixture>/Mods/A"), "<fixture>/Mods/A", "a short folder stays whole")
+	check_equal(DetailsBlock.files({"files": 64, "wins": 3, "loses": 0}), "Files:     64   Overrides: 3   Overridden: 0", "v7 files line")
+	check_equal(DetailsBlock.files({"files": 64.0, "wins": 3.0, "loses": 1.0}), "Files:     64   Overrides: 3   Overridden: 1", "service floats")
+	check_equal(DetailsBlock.files({}), "Files:     run the load check to count them", "no totals yet")
+	check_equal(DetailsBlock.picture("", Vector2i.ZERO, "FS"), "Picture:   none found (initials tile FS)", "tile fallback")
+	check_equal(DetailsBlock.picture("preview.png", Vector2i(1920, 1080), "RE"), "Picture:   preview.png (1920x1080, shown scaled)", "picture")
