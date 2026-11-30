@@ -101,7 +101,7 @@ func _capture() -> void:
 	card.update()
 	await _frames()
 	await _save("firstrun-2-card-with-picks")
-	card.picker.open(_manager.model, card.picks.keys_low_to_high(), card.picks.chains)
+	card.picker.open(_manager.model, card.picks.keys_low_to_high(), card.picks.chains, _manager.get_node("%AddFromSteam") as Button)
 	await _frames()
 	await _save("firstrun-3-picker-ok")
 	card.picker.picks.set_keys(["workshop:2794270450", "workshop:1770851727"] as Array[String])
