@@ -237,7 +237,7 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 			if _client.error_code == ServiceProtocol.ERR_SERVICE_NOT_FOUND:
 				title = "Transcript not found" if _replaying else "Service not found"
 			_show("error", title, "%s: %s" % [_client.error_code, _client.error_message])
-			_model.show_error("%s: %s" % [_client.error_code, _client.error_message])
+			_model.show_service_down("%s: %s" % [_client.error_code, _client.error_message], UpdateHandover.native_log(_launcher.options))
 
 
 func _show_hello(result: Dictionary) -> void:

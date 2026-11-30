@@ -24,6 +24,10 @@ var selected_status: String = "unknown"
 var selected_launchable: bool = false
 var layer_rows: Array[Dictionary] = []
 var banner: String = ""
+## The banner text shown as a red problem bar, and what its Copy button copies (see show_problem).
+var problem: String = ""
+var problem_copy: String = ""
+const SERVICE_DOWN: String = "The mods service is not connected. Mods cannot be checked or started."
 var game_profile: String = ""
 var can_clear_game_state: bool = false
 var state_warning: String = ""
@@ -258,6 +262,19 @@ static func too_large_tags(detail: Dictionary) -> Array[String]:
 func show_error(message: String) -> void:
 	banner = message
 	changed.emit()
+
+
+## A problem: the banner draws as a red bar while it shows `message`; Copy takes `copy_text` (or the message).
+func show_problem(message: String, copy_text: String = "") -> void:
+	problem = message
+	problem_copy = copy_text if not copy_text.is_empty() else message
+	show_error(message)
+
+
+## The service is gone: one red bar (v7 `prob`); Copy takes the error code and the log path.
+func show_service_down(error: String, log_path: String) -> void:
+	var log_file: String = log_path if not log_path.is_empty() else ProjectSettings.globalize_path("user://logs/godot.log")
+	show_problem(SERVICE_DOWN, "%s\n%s\nLog: %s" % [SERVICE_DOWN, error, log_file.replace("/", "\\")])
 
 func on_state_changed(_state: ModsServiceClient.State) -> void:
 	changed.emit()

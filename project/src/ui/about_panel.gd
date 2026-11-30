@@ -18,6 +18,8 @@ var _strip: UpdateStrip = UpdateStrip.new()
 
 func bind(updates: UpdatesPanel) -> void:
 	title = "About EAWR Mods"
+	# v7 (as the zip clash dialog z3): no title bar above the bold heading; Close and Escape close it.
+	borderless = true
 	ok_button_text = "Close"
 	min_size = Vector2i(640, 520)
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -30,7 +32,9 @@ func bind(updates: UpdatesPanel) -> void:
 	scroll.add_child(column)
 	var heading: Label = Label.new()
 	heading.text = "About EAWR Mods"
-	heading.add_theme_font_size_override("font_size", 20)
+	heading.name = "Heading"
+	heading.add_theme_font_override("font", heading.get_theme_font("bold_font", "RichTextLabel"))
+	heading.add_theme_font_size_override("font_size", 18)
 	column.add_child(heading)
 	_grid.columns = 2
 	_grid.add_theme_constant_override("h_separation", 24)
@@ -44,6 +48,8 @@ func bind(updates: UpdatesPanel) -> void:
 		value.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		value.name = row.replace(" ", "") + "Value"
+		value.add_theme_font_override("font", mono_font())
+		value.add_theme_font_size_override("font_size", 14)
 		_grid.add_child(value)
 		_values[row] = value
 	column.add_child(_caption("UPDATES"))
@@ -77,6 +83,18 @@ func show_info(hello: Dictionary, state_text: String, release_date: String) -> v
 	var protocol: Dictionary = UpdateData.dict(hello.get("protocol", {}))
 	_put("Protocol", "%s.%s" % [AboutText.field(protocol, "major"), AboutText.field(protocol, "minor")])
 	details_text = AboutText.details(hello)
+
+
+## Values in monospace as v7 (Consolas, then the usual Windows fallbacks).
+static func mono_font() -> SystemFont:
+	var font: SystemFont = SystemFont.new()
+	font.font_names = PackedStringArray(["Consolas", "Cascadia Mono", "Courier New", "monospace"])
+	return font
+
+
+func value_label(row: String) -> Label:
+	var label: Label = _values[row]
+	return label
 
 
 func value_of(row: String) -> String:
