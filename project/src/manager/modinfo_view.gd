@@ -7,8 +7,8 @@ extends RefCounted
 const SUMMARY_LIMIT: int = 600
 
 ## Steam BBCode tags that carry no text of their own. Tags that wrap content keep the content.
-static var _tag: RegEx = _compile("\[/?(?:b|i|u|s|strike|h[1-6]|url|list|olist|quote|code|noparse|spoiler|hr|table|tr|th|td|img|previewyoutube|color|size|center|left|right|p)(?:=[^\]]*)?\]")
-static var _item: RegEx = _compile("\[\*\]")
+static var _tag: RegEx = _compile(r"\[/?(?:b|i|u|s|strike|h[1-6]|url|list|olist|quote|code|noparse|spoiler|hr|table|tr|th|td|img|previewyoutube|color|size|center|left|right|p)(?:=[^\]]*)?\]")
+static var _item: RegEx = _compile(r"\[\*\]")
 
 
 static func _compile(pattern: String) -> RegEx:
