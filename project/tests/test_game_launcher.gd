@@ -38,9 +38,13 @@ func test_direct_argument_vector_preserves_leaf_order_and_spaces() -> void:
 	var profile: Dictionary = {"layers": [{"root": "leaf folder"}, {"root": "parent folder"}],
 		"launch": {"mode": "front-end", "render_thread": "separate", "frame_rate_limit": 72}}
 	check_equal(launcher.arguments_for(profile, "game folder"), PackedStringArray([
-		"--path", "synthetic game project", "--render-thread", "separate", "--",
+		"--path", "synthetic game project", "--",
 		"--eawr-front-end", "--eawr-game-root", "game folder", "--eawr-mod-root", "leaf folder;parent folder"]),
 		"argument vector, without starting a process")
+	profile["launch"] = {"frame_rate_limit": 72}
+	check(not launcher.arguments_for(profile, "game folder").has("--render-thread"),
+		"no render thread flag: the game's own thread model (Separate) applies")
+	check(launcher.error_message.is_empty(), "a profile without the retired keys is complete")
 	# Godot OS.create_process owns platform quoting; this test asserts the vector only.
 	check(not launcher.should_quit, "direct mode keeps manager open")
 	check(not launcher.play({}, "game folder"), "missing runtime reports an error")
@@ -58,7 +62,7 @@ func test_direct_argument_vector_passes_fog_of_war_off_only_when_on() -> void:
 	check(not launcher.arguments_for(profile, "game folder").has("--eawr-no-fog"), "only boolean true turns it on")
 	launch["no_fog"] = true
 	check_equal(launcher.arguments_for(profile, "game folder"), PackedStringArray([
-		"--path", "synthetic game project", "--render-thread", "separate", "--",
+		"--path", "synthetic game project", "--",
 		"--eawr-front-end", "--eawr-game-root", "game folder", "--eawr-no-fog", "--eawr-mod-root", "leaf folder"]),
 		"one game flag, after the game root")
 

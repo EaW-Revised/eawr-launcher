@@ -125,7 +125,7 @@ func test_legacy_service_hides_controls_and_play_has_no_check() -> void:
 	model.selected_launchable = true
 	var launches: Array[bool] = []
 	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
-	model.save_launch("front-end", "safe", 120, true)
+	model.save_launch(120, true)
 	_answer(_latest_id(), {"profile": model.selected})
 	check_equal(launches, [true], "legacy launch unchanged")
 	var scene: PackedScene = load("res://scenes/manager.tscn")
@@ -152,7 +152,7 @@ func test_manager_play_checks_saved_profile_and_details_are_copyable() -> void:
 	model.selected_status = "ok"
 	model.selected_launchable = true
 	model.load_check.profile_id = "fixture"
-	model.save_launch("front-end", "safe", 120, true)
+	model.save_launch(120, true)
 	_answer(_latest_id(), {"profile": model.selected})
 	check_equal(transport.sent.back()["method"], "loadcheck.result", "PLAY checks service cache after save")
 	_answer(_latest_id(), {"report": _report(1), "next_cursor": null})

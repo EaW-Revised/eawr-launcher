@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/manager/manager_screen.gd" id="1"]
 
@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://scenes/records.tscn" id="7"]
 [ext_resource type="Script" path="res://src/ui/middle_option_button.gd" id="8"]
 [ext_resource type="Script" path="res://src/ui/visible_split.gd" id="9"]
+[ext_resource type="Theme" path="res://theme/details_theme.tres" id="10"]
 
 
 [node name="Manager" type="VBoxContainer"]
@@ -24,11 +25,14 @@ layout_mode = 2
 
 [node name="ProfilePicker" type="OptionButton" parent="TopBar"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(520, 36)
+custom_minimum_size = Vector2(480, 36)
 layout_mode = 2
+size_flags_vertical = 4
 script = ExtResource("8")
 
 [node name="ProfileMenu" type="MenuButton" parent="TopBar"]
+custom_minimum_size = Vector2(0, 36)
+size_flags_vertical = 4
 unique_name_in_owner = true
 layout_mode = 2
 text = "Profile"
@@ -38,6 +42,8 @@ flat = false
 focus_mode = 2
 
 [node name="WorkshopMenu" type="MenuButton" parent="TopBar"]
+custom_minimum_size = Vector2(0, 36)
+size_flags_vertical = 4
 unique_name_in_owner = true
 layout_mode = 2
 text = "Workshop"
@@ -47,11 +53,15 @@ flat = false
 focus_mode = 2
 
 [node name="AddZip" type="Button" parent="TopBar"]
+custom_minimum_size = Vector2(0, 36)
+size_flags_vertical = 4
 unique_name_in_owner = true
 layout_mode = 2
 text = "＋ Add from zip…"
 
 [node name="Refresh" type="Button" parent="TopBar"]
+custom_minimum_size = Vector2(0, 36)
+size_flags_vertical = 4
 unique_name_in_owner = true
 layout_mode = 2
 text = "Refresh"
@@ -221,6 +231,7 @@ text = "Step 3, Play: once a profile exists this card goes away and the green PL
 autowrap_mode = 3
 
 [node name="ProfilesAndPlay" type="HSplitContainer" parent="."]
+theme = ExtResource("10")
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
@@ -244,11 +255,13 @@ layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="SaveOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/ListTools"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Save"
 
 [node name="RevertOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/ListTools"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Revert"
@@ -259,42 +272,49 @@ layout_mode = 2
 
 
 [node name="MoveUp" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "↑"
 tooltip_text = "Move selected up (Alt+Up / left shoulder)"
 
 [node name="MoveDown" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "↓"
 tooltip_text = "Move selected down (Alt+Down / right shoulder)"
 
 [node name="RemoveLayer" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "−"
 tooltip_text = "Remove selected from profile"
 
 [node name="RenameLayer" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Rename"
 tooltip_text = "Rename display name"
 
 [node name="ResetLayerName" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Reset"
 tooltip_text = "Reset display name"
 
 [node name="OpenWorkshop" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Steam"
 tooltip_text = "Open selected Workshop page"
 
 [node name="AddMenu" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Add…"
@@ -330,6 +350,7 @@ layout_mode = 2
 
 
 [node name="AcceptOrderWarnings" type="Button" parent="ProfilesAndPlay/LoadOrder/SaveOrderActions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Accept service warnings"
@@ -403,6 +424,8 @@ text = "Fog of war: off"
 tooltip_text = "Draws every unit in battles and the whole galaxy. A convenience, not how the original game plays. Single player only: multiplayer games refuse it."
 
 [node name="SaveLaunch" type="Button" parent="ProfilesAndPlay/Details/Launch"]
+theme_type_variation = &"SmallButton"
+size_flags_horizontal = 0
 unique_name_in_owner = true
 layout_mode = 2
 text = "Save launch settings"
@@ -427,6 +450,8 @@ text = "Look up mod names on Steam"
 button_pressed = true
 
 [node name="RefreshSteamNames" type="Button" parent="ProfilesAndPlay/Details/Launch"]
+theme_type_variation = &"SmallButton"
+size_flags_horizontal = 0
 unique_name_in_owner = true
 layout_mode = 2
 text = "Refresh Steam names"

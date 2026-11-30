@@ -16,9 +16,6 @@ var _unchecked_profile: Dictionary = {}
 var processor_count: int = OS.get_processor_count()
 ## Top-bar menus (ADD_ZIP is the hook for the zip import).
 var menus: TopMenus = TopMenus.new()
-## Mode and Render thread are no longer on the Launch tab; the profile's values are written back unchanged.
-var _launch_mode: String = "front-end"
-var _launch_render_thread: String = "separate"
 
 @onready var _load_check: LoadCheckView = %LoadCheck
 @onready var _conflicts: FileConflictsView = %Conflicts
@@ -236,8 +233,6 @@ func _render_profiles() -> void:
 	if not selected_id.is_empty() and selected_id != _launch_profile_id:
 		_launch_profile_id = selected_id
 		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
-		_launch_mode = str(launch.get("mode", "front-end"))
-		_launch_render_thread = "safe" if str(launch.get("render_thread", "separate")) == "safe" else "separate"
 		_use_my_fps.set_pressed_no_signal(launch.get("frame_rate_limit") == null)
 		_no_fog.set_pressed_no_signal(LaunchFlags.enabled(launch, "no_fog"))
 		if launch.get("frame_rate_limit") != null:
@@ -301,7 +296,7 @@ func _confirm_edit() -> void:
 
 
 func _save_launch(play: bool) -> void:
-	model.save_launch(_launch_mode, _launch_render_thread, int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed)
+	model.save_launch(int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed)
 
 
 func _focus_order() -> void:

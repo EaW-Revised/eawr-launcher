@@ -50,12 +50,13 @@ func test_profile_rows_keep_saved_provenance_and_fixed_bases() -> void:
 	_finish(model)
 
 
-func test_launch_tab_has_no_mode_or_render_thread_but_keeps_their_values() -> void:
+func test_launch_tab_has_no_mode_or_render_thread_and_ignores_old_values() -> void:
 	for setting: String in ["missing", "safe", "separate"]:
 		var model: ManagerModel = _open([], true)
 		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
 		if setting == "missing":
 			launch.erase("render_thread")
+			launch.erase("mode")
 		else:
 			launch["render_thread"] = setting
 		model.selected["launch"] = launch
@@ -63,11 +64,9 @@ func test_launch_tab_has_no_mode_or_render_thread_but_keeps_their_values() -> vo
 		check(screen.get_node_or_null("%Mode") == null, "no Mode dropdown " + setting)
 		check(screen.get_node_or_null("%RenderThread") == null, "no Render thread dropdown " + setting)
 		check(screen.get_node_or_null("%RenderWarning") == null, "no render warning " + setting)
-		check_equal(screen._launch_render_thread, "safe" if setting == "safe" else "separate", "render thread kept for Save and Play " + setting)
-		check_equal(screen._launch_mode, "front-end", "mode kept for Save and Play " + setting)
+		check(not ("_launch_render_thread" in screen) and not ("_launch_mode" in screen), "no stored Mode or Render thread " + setting)
 		screen.free()
 		_finish(model)
-
 
 func test_save_launch_revalidates_and_sends_null_default() -> void:
 	var profile: Dictionary = _profile()
@@ -76,7 +75,7 @@ func test_save_launch_revalidates_and_sends_null_default() -> void:
 	_add(plan, "profile.save", {"profile": profile}, 5)
 	_list_load(plan)
 	var model: ManagerModel = _open(plan, true)
-	model.save_launch("front-end", "safe", 0, false, true)
+	model.save_launch(0, false, true)
 	_pump(model)
 	check(model.banner.is_empty(), "strict request replay accepted null and saved layers")
 	_finish(model)
@@ -152,7 +151,7 @@ func test_fog_of_war_off_reaches_the_saved_launch() -> void:
 	_add(plan, "profile.save", {"profile": profile}, 5)
 	_list_load(plan)
 	var model: ManagerModel = _open(plan, true)
-	model.save_launch("front-end", "separate", 72, false, false, true)
+	model.save_launch(72, false, false, true)
 	_pump(model)
 	check(not model.banner.contains("EAWR-MODS-SVC"), "the save with launch.no_fog matched the request plan")
 	_finish(model)
@@ -167,7 +166,7 @@ func test_play_waits_for_resolve_and_service_save() -> void:
 	var model: ManagerModel = _open(plan, true)
 	var seen: Array[Dictionary] = []
 	model.play_requested.connect(func(saved: Dictionary, _root: String) -> void: seen.append(saved))
-	model.save_launch("front-end", "separate", 72, true)
+	model.save_launch(72, true)
 	check(seen.is_empty(), "no handoff while resolver/save pending")
 	_pump(model)
 	check_equal(seen, [_profile()] as Array[Dictionary], "handoff uses service-accepted profile")
@@ -192,10 +191,10 @@ func test_non_launchable_saved_chain_blocks_save_and_play() -> void:
 		var model: ManagerModel = _open(plan, true)
 		var played: Array[Dictionary] = []
 		model.play_requested.connect(func(profile: Dictionary, _root: String) -> void: played.append(profile))
-		model.save_launch("front-end", "safe", 0, true)
+		model.save_launch(0, true)
 		_pump(model)
 		_assert_blocked(model, response_id)
-		model.save_launch("front-end", "safe", 0, true)
+		model.save_launch(0, true)
 		check(played.is_empty(), "non-launchable profile never emits Play")
 		check_contains(model.banner, "EAWR-MODS-", "Play keeps resolver diagnostics")
 		_finish(model)
@@ -292,12 +291,12 @@ func test_running_profile_blocks_edits_and_launch() -> void:
 	check((screen.get_node("%Layers") as LoadOrderTree).locked, "load order locked")
 	model.rename_profile("changed")
 	model.delete_profile()
-	model.save_launch("front-end", "safe", 30)
+	model.save_launch(30)
 	model.save_order(original)
 	check_equal(model.selected, original, "locked profile unchanged")
 	check_equal(model.client.pending_count(), 0, "no edits sent")
 	model.game_profile = "another-profile"
-	model.save_launch("front-end", "safe", 30, true)
+	model.save_launch(30, true)
 	check_contains(model.banner, "already starting or running", "second launch explains game lock")
 	screen.free()
 	_finish(model)

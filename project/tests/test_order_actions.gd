@@ -30,7 +30,7 @@ func test_unchecked_play_requires_confirmation_and_cancel_does_not_arm_save() ->
 	check(played.is_empty(), "no launch before confirmation")
 	confirm.canceled.emit()
 	confirm.hide()
-	model.save_launch("front-end", "safe", 0, false, true)
+	model.save_launch(0, false, true)
 	_pump(model)
 	check(played.is_empty(), "Cancel cannot arm an unrelated save")
 	play.pressed.emit()
@@ -67,7 +67,7 @@ func test_vetoed_play_cannot_launch_on_rename_or_warning_acceptance() -> void:
 		var model: ManagerModel = _open(plan, true, false, 4, boot)
 		var played: Array[Dictionary] = []
 		model.play_requested.connect(func(profile: Dictionary, _root: String) -> void: played.append(profile))
-		model.save_launch("front-end", "safe", 0, true, true)
+		model.save_launch(0, true, true)
 		_pump(model)
 		check(not model.can_play(), "service veto blocks attempted launch")
 		if action == "rename":

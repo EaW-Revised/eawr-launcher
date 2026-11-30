@@ -49,7 +49,7 @@ func test_failed_save_domain_diagnostics_reach_banner() -> void:
 	_add(plan, "chain.resolve", _resolve_params(), 4)
 	_add(plan, "profile.save", {"profile": _profile()}, 5)
 	var model: ManagerModel = _open(plan, true)
-	model.save_launch("front-end", "safe", 0, false, true)
+	model.save_launch(0, false, true)
 	_pump(model)
 	check(_transport.is_draft, "error.data shape supplement marked draft")
 	var screen: ManagerScreen = _screen(model)

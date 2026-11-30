@@ -203,7 +203,7 @@ func test_locked_profile_can_play_without_saving() -> void:
 	manager.names = LayerNames.new(settings_path)
 	manager.names.set_check_mods_before_playing(false)
 	var before: int = transport.sent.size()
-	manager.save_launch("front-end", "safe", 60, true)
+	manager.save_launch(60, true)
 	check_equal(played.size(), 1, "locked profile may play again")
 	check_equal(transport.sent.size(), before, "no save is sent for locked profile")
 	manager.instances.pending[2] = {"pid": 2, "profile": "another"}

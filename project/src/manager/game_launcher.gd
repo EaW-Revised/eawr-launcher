@@ -71,11 +71,11 @@ func _allow_game_foreground() -> void:
 func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
 	error_message = ""
 	var launch: Dictionary = ManagerModel.object(profile.get("launch"))
-	if not launch.has("render_thread") or not launch.has("frame_rate_limit"):
+	if not launch.has("frame_rate_limit"):
 		error_message = "The service returned incomplete launch settings for this profile."
 		return PackedStringArray()
-	var arguments: PackedStringArray = ["--path", str(options.get("--eawr-game-project", "")),
-		"--render-thread", str(launch["render_thread"]), "--", "--eawr-front-end",
+	# No --render-thread: the game project's own thread model (Separate, the only one it runs) applies.
+	var arguments: PackedStringArray = ["--path", str(options.get("--eawr-game-project", "")), "--", "--eawr-front-end",
 		"--eawr-game-root", game_root]
 	if LaunchFlags.enabled(launch, "no_fog"):
 		arguments.append("--eawr-no-fog")  # "Fog of war: off": single player only, the game refuses it in multiplayer
