@@ -230,13 +230,14 @@ func test_service_lock_numbers_are_floats_and_still_verify_the_row() -> void:
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"profile": "alpha", "pid": 123}))
 	file.close()
-	var parsed: Variant = JSON.parse_string('{"alpha": [1]}')
+	var locks: Dictionary = ManagerState.object(JSON.parse_string('{"alpha": [1]}'))
+	check_equal(typeof(locks["alpha"][0]), TYPE_FLOAT, "JSON gives floats, as the real service does")
 	var none: Array[int] = []
 	var instances: InstanceState = InstanceState.new(root)
-	instances.scan(parsed as Dictionary, none)
+	instances.scan(locks, none)
 	instances.locks_requested()
 	instances.locks_received()
-	instances.scan(parsed as Dictionary, none)
+	instances.scan(locks, none)
 	check_equal(instances.rows.size(), 1, "the locked game keeps its row after a lock refresh")
 	if instances.rows.size() == 1:
 		check_equal(instances.rows[0].get("verified"), true, "and it is verified")
