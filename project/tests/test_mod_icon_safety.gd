@@ -126,6 +126,7 @@ func test_icon_behind_a_junction_or_link_is_no_icon() -> void:
 	var outside: String = _folder("links-outside")
 	_write(outside.path_join("secret.png"), _png(32, Color.RED))
 	if not LinkMaker.make(ProjectSettings.globalize_path(root.path_join("Linked")), ProjectSettings.globalize_path(outside)):
+		print("SKIPPED test_icon_behind_a_junction_or_link_is_no_icon: this host or account cannot make a directory link (mklink /J or ln -s failed); the '..' cases still run")
 		_wipe(root)
 		_wipe(outside)
 		return
@@ -138,5 +139,28 @@ func test_icon_behind_a_junction_or_link_is_no_icon() -> void:
 		check(not path.contains("Linked"), "candidates never offer a path through a link")
 	check(found.has(root.path_join("plain.png")), "the normal picture is still offered")
 	DirAccess.remove_absolute(root.path_join("Linked"))
+	_wipe(root)
+	_wipe(outside)
+
+
+func test_a_picture_reached_through_dot_dot_is_outside_the_mod_folder() -> void:
+	var root: String = _folder("dots")
+	var outside: String = _folder("dots-outside")
+	_write(outside.path_join("secret.png"), _png(32, Color.RED))
+	_write(root.path_join("Data/inner.png"), _png(32, Color.GREEN))
+	var escape: String = root.path_join("../dots-outside/secret.png")
+	check(FileAccess.file_exists(escape), "the escaping path names a real file")
+	check(not ModIconFiles.inside_root(root, escape), "'..' out of the mod folder is refused")
+	check(not ModIconFiles.inside_root(root, root.path_join("Data/../../dots-outside/secret.png")), "'..' from a sub folder is refused")
+	check(ModIconFiles.inside_root(root, root.path_join("Data/../Data/inner.png")), "'..' that stays inside is fine")
+	check(not ModIconFiles.inside_root(root, outside.path_join("secret.png")), "a sibling folder sharing the name prefix is outside")
+	# Built with join: the lint refuses share-like literals in tracked text.
+	var native: String = ProjectSettings.globalize_path(root).replace("/", "\\")
+	check(not ModIconFiles.inside_root(native, native + "\\" + "\\".join(["..", "dots-outside", "secret.png"])), "native backslash '..' is refused")
+	check_equal(ModIconFiles.safe_relative("../dots-outside/secret.png"), "", "a modinfo picture path with '..' is dropped")
+	check_equal(ModIconFiles.safe_relative("\\".join(["Data", "..", "..", "x.png"])), "", "a backslash '..' modinfo path is dropped")
+	var found: PackedStringArray = ModIconFiles.candidates(root, "../dots-outside/secret.png", true)
+	for path: String in found:
+		check(not path.contains("dots-outside"), "candidates never offer a picture outside the mod folder")
 	_wipe(root)
 	_wipe(outside)

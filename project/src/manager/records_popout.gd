@@ -47,6 +47,7 @@ func pop_out() -> void:
 	view.reparent(window, false)
 	moving = false
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_set_tab_hidden(true)
 	WindowMemory.restore(window, settings, KEY, Vector2i(1000, 640))
 	window.size_changed.connect(func() -> void:
 		if window != null:
@@ -66,6 +67,15 @@ func dock() -> void:
 	host.move_child(view, mini(_index, host.get_child_count() - 1))
 	window.queue_free()
 	window = null
+	_set_tab_hidden(false)
 	state_changed.emit()
-	if host is TabContainer:
-		(host as TabContainer).current_tab = view.get_index()
+	# Home is the tab's scroll page (or the tab container itself in older layouts and tests).
+	var page: Node = view if host is TabContainer else host
+	if page.get_parent() is TabContainer:
+		(page.get_parent() as TabContainer).current_tab = page.get_index()
+
+
+## While the view is in its window its (now empty) scroll page tab is hidden.
+func _set_tab_hidden(hidden: bool) -> void:
+	if _home != null and not (_home is TabContainer) and _home.get_parent() is TabContainer:
+		(_home.get_parent() as TabContainer).set_tab_hidden(_home.get_index(), hidden)

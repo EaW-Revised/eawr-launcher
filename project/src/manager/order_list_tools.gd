@@ -21,6 +21,7 @@ var collapsed: Dictionary = {}
 func _init(owner_editor: LoadOrderEditor) -> void:
 	editor = owner_editor
 	details = editor.get_node("%LayerDetails") as TextEdit
+	MonoFont.apply(details)
 	_build_picture_header()
 	editor.add_child(icons)
 	icons.icon_ready.connect(func(_key: String) -> void:
@@ -244,26 +245,31 @@ func show_details() -> void:
 		details.text = "Select a layer to view its source, parents and modinfo.\nNo conflict or file results are available yet."
 		return
 	var info: Dictionary = editor._info(key)
-	var lines: PackedStringArray = PackedStringArray(["ID: " + key, "Display name: " + editor.model.layer_name(key)])
-	var updated: String = str(info.get("updated", info.get("time_updated", "")))
-	if not updated.is_empty():
-		lines.append("Updated: " + updated)
-	var version: String = ModinfoView.version(info)
-	if not version.is_empty():
-		lines.append("Version: " + version)
+	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
+	var totals: Dictionary = editor.model.file_conflicts.layer_totals(key) if editor.model.file_conflicts != null else {}
+	# v7 fixed-width block (DetailsBlock): one aligned line per fact, no blank gaps; the summary last.
+	var lines: PackedStringArray = PackedStringArray([DetailsBlock.line("Source", DetailsBlock.source(key, info)),
+		DetailsBlock.line("Folder", DetailsBlock.short_folder(str(info.get("root", "")))),
+		DetailsBlock.line("Priority", str(layers.size() - editor._selected)), DetailsBlock.files(totals),
+		DetailsBlock.picture(icons.source_of(key), icons.dimensions_of(key), ModIconFiles.initials(editor.model.layer_name(key))),
+		DetailsBlock.line("ID", key)])
+	var facts: Dictionary = {"Version": ModinfoView.version(info), "Updated": info.get("updated", info.get("time_updated", ""))}
+	for field: String in ["state", "why", "parents", "parent_reasons", "requirements", "warnings"]:
+		facts[field.capitalize()] = info.get(field)
+	var modinfo: Dictionary = ModinfoView.of(info).duplicate()
+	for long: String in ["summary", "icon", "version"]:
+		modinfo.erase(long)
+	for field: Variant in modinfo:
+		facts[str(field).capitalize()] = modinfo[field]
+	for label: String in facts:
+		var value: String = _readable(facts[label]).replace("\n", ", ")
+		if not value.is_empty():
+			lines.append(DetailsBlock.line(label, value))
+	lines.append(DetailsBlock.line("Load check", editor.model.load_check.status().trim_prefix("Load check: ")))
 	var summary: String = ModinfoView.summary(info)
 	if not summary.is_empty():
-		lines.append("Summary:\n" + summary)
-	for field: String in ["name", "root", "kind", "source", "why", "state", "parents", "parent_reasons", "requirements", "warnings"]:
-		if info.has(field):
-			lines.append(field.capitalize() + ":\n" + _readable(info[field]))
-	var shown: Dictionary = ModinfoView.of(info).duplicate()
-	for long: String in ["summary", "icon"]:
-		shown.erase(long)
-	if not shown.is_empty():
-		lines.append("Modinfo:\n" + _readable(shown))
-	lines.append("Load check: " + editor.model.load_check.status())
-	details.text = "\n\n".join(lines)
+		lines.append("\nSummary:\n" + summary)
+	details.text = "\n".join(lines)
 
 
 func is_locked() -> bool:

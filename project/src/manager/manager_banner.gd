@@ -2,6 +2,10 @@ class_name ManagerBanner
 extends RefCounted
 ## The manager's message banner: wrapped text plus a Copy button; presentation only.
 
+## Share of the window height the warnings Details list may take; longer lists scroll inside it.
+const DETAILS_HEIGHT_SHARE: float = 0.6
+const DETAILS_WIDTH: int = 720
+
 
 static func render(model: ManagerModel, banner: Label, unchecked: ConfirmationDialog, copy_button: Button, stale_button: Button) -> void:
 	var downloading: String = model.download_note()
@@ -46,15 +50,44 @@ static func copy(model: ManagerModel, banner: Label, game: Label) -> void:
 	DisplayServer.clipboard_set("\n".join(parts))
 
 
-## Discovery and per-mod warnings, one per line; hidden when there are none.
+## Discovery and per-mod warnings under the found line: repeated codes collapse into one counted line (WarningLines),
+## Details lists them all. The row is hidden when there are none.
 static func render_warnings(model: ManagerModel, label: Label) -> void:
-	var messages: PackedStringArray = PackedStringArray()
-	for warning: Dictionary in model.discovery_warnings:
-		messages.append("%s: %s" % [str(warning.get("code", "")), str(warning.get("message", ""))])
-	for record: Dictionary in model.records:
-		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
-			messages.append("%s - %s: %s" % [model.layer_name(str(record.get("key", ""))),
-				str(warning.get("code", "")), str(warning.get("message", ""))])
-	label.text = "
-".join(messages)
-	label.visible = not messages.is_empty()
+	var all: Array[Dictionary] = WarningLines.entries(model)
+	var shown: PackedStringArray = WarningLines.lines(all)
+	label.text = "\n".join(shown)
+	label.get_parent_control().visible = not all.is_empty()
+	var details: Button = label.get_node("../WarningDetails") as Button
+	details.visible = shown.size() < all.size()
+	details.set_meta("details", WarningLines.details(all))
+
+
+## Opens the full warning list (every line, also the ones a counted line stands for).
+static func show_warning_details(details: Button, dialog: AcceptDialog) -> void:
+	fill_warning_details(details, dialog)
+	dialog.popup_centered(Vector2i(DETAILS_WIDTH, 0))
+
+
+## Puts the full list in the dialog's scroll area, sized to the list but never taller than DETAILS_HEIGHT_SHARE of
+## the window: many warnings scroll instead of growing the dialog past the window.
+static func fill_warning_details(details: Button, dialog: AcceptDialog) -> void:
+	var scroll: ScrollContainer = dialog.get_node("Scroll") as ScrollContainer
+	var text: Label = scroll.get_node("Text") as Label
+	text.text = str(details.get_meta("details", ""))
+	var width: float = DETAILS_WIDTH - 40.0
+	var cap: float = details_height_cap(details.get_viewport_rect().size.y)
+	scroll.custom_minimum_size = Vector2(width, minf(cap, wrapped_lines(text, width - 16.0) * float(text.get_line_height()) + 8.0))
+
+
+## How many lines the text takes once wrapped at `width` (the room left beside the scroll bar).
+static func wrapped_lines(text: Label, width: float) -> int:
+	var font: Font = text.get_theme_font("font")
+	var size: int = text.get_theme_font_size("font_size")
+	var count: int = 0
+	for line: String in text.text.split("\n"):
+		count += maxi(1, ceili(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / width))
+	return count
+
+
+static func details_height_cap(window_height: float) -> float:
+	return maxf(120.0, floorf(window_height * DETAILS_HEIGHT_SHARE))

@@ -42,9 +42,9 @@ func _capture() -> void:
 	manager.render()
 	(manager.get_node("%SteamNamesNote") as AcceptDialog).hide()
 	var view: RecordsView = manager.get_node("%Records") as RecordsView
-	var tabs: TabContainer = view.get_parent() as TabContainer
+	var tabs: TabContainer = view.get_parent().get_parent() as TabContainer
 	tabs.set_tab_hidden(view.get_index(), false)
-	tabs.current_tab = view.get_index()
+	tabs.current_tab = view.get_parent().get_index()
 	view.records.rows = [
 		{"id": "Good_Unit", "type": "SpaceUnit", "category": "game_objects", "layers": ["mods:Demo0", "mods:Demo1", "mods:Demo2"]},
 		{"id": "Loop_A", "type": "SpaceUnit", "category": "game_objects", "layers": ["mods:Demo1"],

@@ -60,6 +60,7 @@ func bind(state: ManagerModel) -> void:
 	first_run_card.bind(self, model)
 	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
 	_button("CopyBanner").pressed.connect(copy_banner)
+	_button("WarningDetails").pressed.connect(func() -> void: ManagerBanner.show_warning_details(_button("WarningDetails"), %WarningDetailsDialog as AcceptDialog))
 	_picker.item_selected.connect(func(index: int) -> void: _profiles.item_selected.emit(index))
 	_profiles.item_selected.connect(func(index: int) -> void:
 		var id: String = str(model.profiles[index].get("id", ""))
@@ -301,7 +302,7 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:

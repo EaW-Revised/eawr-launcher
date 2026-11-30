@@ -141,13 +141,13 @@ func test_tab_hidden_without_protocol_1_9_and_shown_with_it() -> void:
 	_open_files(8)
 	var screen: ManagerScreen = _files_screen()
 	var view: RecordsView = screen.get_node("%Records") as RecordsView
-	var tabs: TabContainer = view.get_parent() as TabContainer
+	var tabs: TabContainer = view.get_parent().get_parent() as TabContainer
 	view.sync(false)
-	check(tabs.is_tab_hidden(view.get_index()), "older service: Records tab hidden")
+	check(tabs.is_tab_hidden(view.get_parent().get_index()), "older service: Records tab hidden")
 	check_equal(view.records.note, "Save the profile and select it to inspect records.", "no error shown")
 	client.hello_result = {"protocol": {"major": 1, "minor": 9}, "capabilities": CAPABILITIES}
 	view.sync(false)
-	check(not tabs.is_tab_hidden(view.get_index()), "protocol 1.9: Records tab shown")
+	check(not tabs.is_tab_hidden(view.get_parent().get_index()), "protocol 1.9: Records tab shown")
 	screen.free()
 	_finish_files()
 

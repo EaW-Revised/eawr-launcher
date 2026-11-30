@@ -96,17 +96,20 @@ func test_pop_out_window_round_trip_and_memory() -> void:
 	client.hello_result = {"protocol": {"major": 1, "minor": 11}, "capabilities": CAPABILITIES}
 	var screen: ManagerScreen = _files_screen()
 	var view: RecordsView = screen.get_node("%Records") as RecordsView
-	var tabs: TabContainer = view.get_parent() as TabContainer
+	var page: ScrollContainer = view.get_parent() as ScrollContainer
+	var tabs: TabContainer = page.get_parent() as TabContainer
 	var names: LayerNames = _settings()
 	view.popout.settings = names
 	view.popout.window_parent = screen
 	view.popout.pop_out()
 	check(view.popout.is_popped(), "popped out")
 	check(view.get_parent() is Window, "records live in a window")
+	check(tabs.is_tab_hidden(page.get_index()), "the empty Records tab is hidden while popped out")
 	view.popout.window.size = Vector2i(900, 500)
 	view.popout.dock()
 	check(not view.popout.is_popped(), "docked again")
-	check(view.get_parent() == tabs, "back in the tab container")
+	check(view.get_parent() == page, "back in its tab's scroll page")
+	check(not tabs.is_tab_hidden(page.get_index()), "the Records tab is shown again")
 	var saved: Variant = names.ui_value(RecordsPopOut.KEY)
 	check_equal(ManagerState.object(saved).get("w"), 900.0, "size remembered")
 	view.popout.pop_out()
