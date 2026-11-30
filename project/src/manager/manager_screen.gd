@@ -163,7 +163,7 @@ func render() -> void:
 	if model.profiles.is_empty():
 		_picker.clear()
 		_picker.add_item("No profile yet")
-	_picker.disabled = model.busy
+	_picker.disabled = model.busy or _first.visible
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Play").disabled = not model.can_request_play() or _order.dirty
@@ -201,12 +201,12 @@ static func installed_text(counts: Dictionary, busy: bool) -> String:
 	return "All installed: %d mod%s (Workshop %d | Mods folder %d | Manual %d)%s" % [
 		total, "" if total == 1 else "s", workshop, folder, manual, " - Working..." if busy else ""]
 
-## While the welcome card is up the picker already lists Unmodded FoC (the built-in profile); nothing is selected yet.
+## While the welcome card is up the picker (greyed, as in the mock-up) already lists Unmodded FoC, the built-in profile.
 func _fill_picker_for_card() -> void:
 	_picker.clear()
 	for profile: Dictionary in model.profiles:
 		_picker.add_item("%s - %s" % [str(profile.get("name", "")), str(profile.get("status", "ok"))])
-	_picker.select(-1)
+	_picker.select(0)
 
 
 func _render_profiles() -> void:

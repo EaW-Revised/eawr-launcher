@@ -94,7 +94,7 @@ func _sheet() -> void:
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 5
 	grid.position = Vector2(24, 16)
-	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 14)
 	sheet.add_child(grid)
 	for heading: String in ["Control", "Normal", "Hover", "Pressed (field: focused)", "Disabled"]:
@@ -104,6 +104,7 @@ func _sheet() -> void:
 	for state: String in states:
 		var field: LineEdit = (_manager.get_node("%FirstName") as LineEdit).duplicate(0) as LineEdit
 		field.text = "My first profile"
+		field.custom_minimum_size = Vector2(190, 0)
 		field.editable = state != "disabled"
 		if state == "pressed":
 			field.add_theme_stylebox_override("normal", field.get_theme_stylebox("focus"))

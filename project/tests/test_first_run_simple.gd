@@ -104,6 +104,8 @@ func test_several_suggestions_are_plain_tick_rows_without_headings_or_leaf_keys(
 	(rows.get_child(1) as CheckBox).button_pressed = true
 	check_equal(create.text, "Create 2 profiles", "count of the ticked rows")
 	check(not (screen.get_node("%FirstName") as LineEdit).editable, "the name field waits while several are ticked")
+	check_equal((screen.get_node("%FirstName") as LineEdit).text, "", "and shows no stale name")
+	check_contains((screen.get_node("%FirstName") as LineEdit).placeholder_text, "mod", "but says where the names come from")
 	(rows.get_child(2) as CheckBox).button_pressed = true
 	check_equal(create.text, "Create 3 profiles", "the count follows the ticks")
 	screen.free()

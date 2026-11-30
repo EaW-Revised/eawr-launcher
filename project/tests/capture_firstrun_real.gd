@@ -99,6 +99,9 @@ func _wait_until(condition: Callable, label: String, seconds: float = TIMEOUT_SE
 
 func _save(name: String) -> void:
 	await _frames(6)
+	for node: Node in get_tree().root.find_children("*", "AcceptDialog", true, false):
+		(node as Window).hide() # the updater may raise its own prompt on a real start: keep it out of the pictures
+	await _frames(3)
 	RenderingServer.force_draw()
 	var error: Error = get_tree().root.get_texture().get_image().save_png(_out.path_join(name + ".png"))
 	_note("png %s %s" % [name, str(error)])

@@ -136,6 +136,8 @@ func _follow_row() -> void:
 		_first_name.text = str(_suggestions[ticked[0]].get("label", _suggestions[ticked[0]].get("name", "")))
 	elif not _edited and ticked.is_empty():
 		_first_name.text = DEFAULT_NAME
+	elif not _edited:
+		_first_name.text = "" # several ticked: each profile takes its mod's name
 	_error.hide()
 
 
@@ -158,6 +160,7 @@ func update() -> void:
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if _suggestions.size() > SCROLL_ABOVE else ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.custom_minimum_size = Vector2(0, ROW_HEIGHT * SCROLL_ABOVE) if _suggestions.size() > SCROLL_ABOVE else Vector2.ZERO
 	_first_name.editable = ticked.size() <= 1
+	_first_name.placeholder_text = "Profile name" if ticked.size() <= 1 else "Each profile gets its mod's name"
 	_create.text = "Create %d profiles" % ticked.size() if ticked.size() > 1 else "Create profile"
 	_create.disabled = not ready
 	_new.disabled = not ready
