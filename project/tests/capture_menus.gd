@@ -56,6 +56,12 @@ func _capture() -> void:
 	editor._selected = 1
 	editor.extras.show_details()
 	await _save("details-no-summary-or-icon")
+	var zip_import: ZipImportController = _manager.get_node("ZipImport") as ZipImportController
+	zip_import._plan = {"title": "Thrawns Revenge 3.1"}
+	zip_import._complete({"ok": true, "name": "ThrawnsRevenge31", "path": "<synthetic>/Corruption/Mods/ThrawnsRevenge31"})
+	await _save("zip-result")
+	zip_import.result_line.hide()
+	zip_import.order.revert_order()
 	_manager.model.service_locks = {"synthetic": [1]}
 	_manager.model.profiles = [{"id": "synthetic", "name": LONG_NAME, "status": "ok"}]
 	_manager.render()
@@ -227,7 +233,7 @@ func _sheet_controls(manager: ManagerScreen) -> void:
 		grid.add_child(label)
 	var real: Array[Array] = [["Profile menu", "TopBar/ProfileMenu"], ["Workshop menu", "TopBar/WorkshopMenu"],
 		["PLAY", "TopBar/Play"], ["Create selected", "%Create"], ["Skip", "%Skip"],
-		["Add from Steam", "%AddFromSteam"], ["Create profile from picks", "%CreateFromPicks"]]
+		["Add from Steam", "%AddFromSteam"], ["Add from zip", "%AddFromZip"], ["Create profile from picks", "%CreateFromPicks"]]
 	for row: Array in real:
 		var path: String = str(row[1])
 		_row(grid, str(row[0]), func() -> Button: return (manager.get_node(path) as Button).duplicate(0) as Button)

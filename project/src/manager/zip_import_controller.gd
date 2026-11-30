@@ -1,7 +1,8 @@
 class_name ZipImportController
 extends Node
+signal availability_changed
 ## "Add from zip" (Workshop menu entry TopMenus.ADD_ZIP): the file dialog, the name-clash prompt (Cancel / Keep both / Replace) and the result line
-## with "Add to this profile". `request()` is the entry point the Workshop menu calls. There is no undo anywhere.
+## `request()` is shared by the Workshop menu and first-run card. There is no undo anywhere.
 
 var model: ManagerModel
 var order: LoadOrderEditor
@@ -9,7 +10,6 @@ var shell_open: Callable = OS.shell_open
 var menus: TopMenus
 var result_line: HBoxContainer
 var result_label: Label
-var add_button: Button
 var folder_button: Button
 var file_dialog: FileDialog
 var clash_dialog: ConfirmationDialog
@@ -26,7 +26,6 @@ var cancel_after_bytes: int = -1
 var _plan: Dictionary = {}
 var _zip_path: String = ""
 var _added: Dictionary = {}
-var _in_order: bool = false
 
 
 ## Adds the result line and the dialogs to the manager screen and wires the Workshop menu entry.
@@ -53,10 +52,6 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	result_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result_line.add_child(result_label)
-	add_button = Button.new()
-	add_button.text = "Add to this profile"
-	add_button.pressed.connect(add_to_profile)
-	result_line.add_child(add_button)
 	folder_button = Button.new()
 	folder_button.text = "Show folder"
 	folder_button.pressed.connect(func() -> void: shell_open.call(str(_added.get("path", ""))))
@@ -103,7 +98,7 @@ func sync() -> void:
 	var reason: String = unavailable_reason()
 	menus.set_disabled(TopMenus.ADD_ZIP, not reason.is_empty())
 	menus.set_tooltip(TopMenus.ADD_ZIP, reason if not reason.is_empty() else "Pick a .zip with a mod. It is unpacked into the game's Mods folder.")
-	add_button.disabled = model.selected.is_empty() or model.busy or _in_order or is_running()
+	availability_changed.emit()
 
 
 ## Why Add from zip cannot be used right now, or "".
@@ -114,6 +109,8 @@ func unavailable_reason() -> String:
 		return "A zip is being unpacked. Wait for it, or cancel it."
 	if model.busy:
 		return "Wait for the launcher to finish its current work."
+	if not model.selected.is_empty() and model.selected_locked():
+		return "Close the running instance before changing this profile."
 	return ""
 
 
@@ -225,11 +222,28 @@ func _complete(done: Dictionary) -> void:
 		_fail(str(done["error"]))
 		return
 	_added = {"path": str(done["path"]), "name": str(done["name"]), "title": str(_plan["title"])}
-	var shown: String = str(done["path"]).replace("/", "\\")
+	# Discovery normally supplies this row, but an unsaved order must not be
+	# refreshed away. Keep the just-installed folder visible until the next discovery.
+	var key: String = "mods:" + str(done["name"])
+	var known: bool = false
+	for record: Dictionary in model.records:
+		if str(record.get("key", "")).to_lower() == key.to_lower():
+			known = true
+	if not known:
+		model.records.append({"key": key, "root": str(done["path"]), "name": str(_plan["title"]), "kind": "mods-folder", "state": "installed"})
+	var full_path: String = str(done["path"]).replace("/", "\\")
+	var slash: String = String.chr(92)
+	var shown: String = slash.join(["…", "Corruption", "Mods", str(done["name"])])
 	result_label.text = "✓ Added \"%s\" to the game's Mods folder: %s" % [str(_plan["title"]), shown]
-	result_label.tooltip_text = result_label.text
-	add_button.text = "Add to this profile"
-	_in_order = false
+	result_label.tooltip_text = full_path
+	if _mode != ZipModImport.REPLACE and not model.selected.is_empty():
+		_add_to_profile()
+		var found: bool = false
+		for layer: Dictionary in ManagerModel.rows(order.draft.get("layers")):
+			if str(layer.get("key", "")).to_lower() == ("mods:" + str(done["name"])).to_lower() and layer.get("enabled", true) == true and layer.get("unmanaged", false) != true:
+				found = true
+		if not found:
+			result_label.text += " — Could not add to the current profile; add it after the profile is unlocked."
 	sync()
 	result_line.visible = true
 	model.banner = ""
@@ -244,16 +258,22 @@ func _fail(message: String) -> void:
 
 
 ## Puts the added mod at the end of the order being edited. The player still saves the order.
-func add_to_profile() -> void:
+func _add_to_profile() -> void:
 	if _added.is_empty() or model.selected.is_empty():
 		return
 	var key: String = "mods:" + str(_added["name"])
+	var layers: Array[Dictionary] = ManagerModel.rows(order.draft.get("layers"))
+	for layer: Dictionary in layers:
+		if str(layer.get("key", "")).to_lower() == key.to_lower():
+			if not order._tree.locked:
+				layer["enabled"] = true
+				layer["root"] = str(_added["path"])
+				order.draft["layers"] = layers
+				order._edit()
+			return
 	var record: Dictionary = {"key": key, "root": str(_added["path"])}
 	for known: Dictionary in model.records:
 		if str(known.get("key", "")).to_lower() == key.to_lower():
 			record = known
 			break
 	order.add_layer(record)
-	_in_order = true
-	add_button.disabled = true
-	add_button.text = "Added - save the order"
