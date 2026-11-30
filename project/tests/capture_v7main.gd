@@ -58,8 +58,11 @@ func _capture() -> void:
 	_manager.model.instances = null
 	panel.render()
 	var editor: LoadOrderEditor = _manager.get_node("%LoadOrder") as LoadOrderEditor
+	editor.render()
 	editor.dirty = true
 	editor.render()
+	var note: Label = _manager.get_node("%OrderNote") as Label
+	print("CAPTURE-NOTE text=", note.text, " visible=", note.is_visible_in_tree(), " rect=", note.get_global_rect(), " tooltip=", note.tooltip_text)
 	await _save("04-main-unsaved-order")
 	editor.dirty = false
 	editor.render()
