@@ -34,6 +34,15 @@ func test_shipped_known_chains_name_owner_items() -> void:
 		check(not names.display("workshop:" + id).begins_with("Workshop item"), "known name for " + id)
 
 
+## The settings file is JSON, so a stored 6 parses as 6.0; it must not fall back to the default of 4.
+func test_max_instances_reads_a_json_number() -> void:
+	var file: FileAccess = FileAccess.open(SETTINGS, FileAccess.WRITE)
+	file.store_string('{"max_instances": 6}')
+	file.close()
+	check_equal(LayerNames.new(SETTINGS).max_instances(), 6, "stored whole number")
+	DirAccess.remove_absolute(SETTINGS)
+
+
 func test_rename_persists_and_keeps_other_settings() -> void:
 	var names: LayerNames = _names()
 	var file: FileAccess = FileAccess.open(SETTINGS, FileAccess.WRITE)
