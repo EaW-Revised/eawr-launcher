@@ -46,6 +46,9 @@ var _launch_render_thread: String = "separate"
 func bind(state: ManagerModel) -> void:
 	model = state
 	model.changed.connect(render)
+	# Labels ignore the mouse by default, which silences their tooltips (the full game line, the full profile name).
+	_game.mouse_filter = Control.MOUSE_FILTER_PASS
+	_heading.mouse_filter = Control.MOUSE_FILTER_PASS
 	_button("AddMenu").pressed.connect(func() -> void:
 		(%AddPopup as PopupPanel).popup_centered()
 		_focus_order())

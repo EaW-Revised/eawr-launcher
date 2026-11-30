@@ -191,7 +191,7 @@ func _show_details() -> void:
 	var item: Dictionary = _row_items[index]
 	var text: PackedStringArray = PackedStringArray([str(item.get("path", ""))])
 	for candidate: Dictionary in ManagerState.rows(item.get("candidates")):
-		text.append("%s (%s) — %s bytes" % [_candidate_label(candidate), str(candidate.get("role", "")), str(candidate.get("size", 0))])
+		text.append("%s (%s) — %s bytes" % [_candidate_label(candidate), str(candidate.get("role", "")), CountText.whole(candidate.get("size", 0))])
 		text.append("SHA-256: " + (str(candidate["sha256"]) if candidate.get("sha256") is String else "not calculated for a sole provider"))
 		if candidate.get("identical_to_winner", false) == true:
 			text.append("Identical to winner")

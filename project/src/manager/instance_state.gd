@@ -33,7 +33,7 @@ func scan(locks: Dictionary, unreadable: Array[int]) -> void:
 			_seen[id] = {"identity": identity, "generation": _generation, "first": Time.get_unix_time_from_system()}
 		var profile: String = str(data.get("profile", ""))
 		var locked: Array = locks.get(profile, []) if locks.get(profile) is Array else []
-		var verified: bool = locked.has(id)
+		var verified: bool = locked.any(func(number: Variant) -> bool: return int(str(number)) == id)  # JSON numbers are floats
 		var uncertain: bool = unreadable.has(id) or profile.is_empty() or _completed <= int(str(ManagerState.object(_seen[id]).get("generation", 0)))
 		if not verified and not uncertain:
 			continue

@@ -287,7 +287,7 @@ func _fetch_next_slice(result: Dictionary) -> bool:
 	tags.append_array(ManagerState.rows(result.get("tags")))
 	_detail_slices = result.duplicate()
 	_detail_slices["tags"] = tags
-	note = "Loading record tags: %d / %s" % [tags.size(), str(result.get("tag_count", "?"))]
+	note = "Loading record tags: %d / %s" % [tags.size(), CountText.whole(result["tag_count"]) if result.has("tag_count") else "?"]
 	return true
 
 
@@ -304,7 +304,7 @@ func _event(id: int, name: String, data: Dictionary) -> void:
 	if id == _index_request and not _discard_index and name == "records.progress":
 		var whole: float = float(str(data.get("total", 0)))
 		progress = clampf(float(str(data.get("done", 0))) / whole, 0.0, 1.0) if whole > 0.0 else 0.0
-		note = "%s: %s / %s" % [str(data.get("stage", "Building index")), str(data.get("done", 0)), str(data.get("total", 0))]
+		note = "%s: %s / %s" % [str(data.get("stage", "Building index")), CountText.whole(data.get("done", 0)), CountText.whole(data.get("total", 0))]
 		changed.emit()
 
 
@@ -342,7 +342,7 @@ func _apply_index(result: Dictionary) -> void:
 	_set_layers(result.get("layers"))
 	counts = ManagerState.object(result.get("counts"))
 	next_cursor = str(result["next_cursor"]) if result.get("next_cursor") is String else ""
-	note = "%s records — page %s" % [str(result.get("total", 0)), page + 1]
+	note = "%s records — page %s" % [CountText.whole(total), page + 1]
 	if _history.has(next_cursor):
 		# Opaque cursors never repeat; if one does the service is faulty, so say so.
 		next_cursor = ""
