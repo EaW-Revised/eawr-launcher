@@ -149,8 +149,9 @@ static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -
 	var totals: Dictionary = files.layer_totals(key)
 	if totals.is_empty():
 		return
-	row.set_text(2, row.get_text(2) + " ⚠")
-	row.set_custom_color(2, Color("e8b85a"))
+	if int(str(totals.get("wins", 0))) > 0 or int(str(totals.get("loses", 0))) > 0:
+		row.set_text(2, row.get_text(2) + " ⚠")
+		row.set_custom_color(2, Color("e8b85a"))
 	row.set_tooltip_text(3, FileConflictsModel.flags(totals) + "\n" + FileConflictsModel.counts_text(totals))
 
 
