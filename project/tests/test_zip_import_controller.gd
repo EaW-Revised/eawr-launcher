@@ -59,7 +59,7 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	controller._mode = ZipModImport.KEEP_BOTH
 	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
 	var layers: Array[Dictionary] = ManagerModel.rows(editor.draft.get("layers"))
-	check_equal(str(layers.back().get("key")), "mods:Leaf 2", "Keep both adds the new copy")
+	check_equal(str(layers[layers.size() - 1].get("key")), "mods:Leaf 2", "Keep both adds the new copy")
 	var after_copy: Array[Dictionary] = layers.duplicate(true)
 	controller._mode = ZipModImport.REPLACE
 	controller._complete({"ok": true, "name": "Leaf", "path": "user://game/Corruption/Mods/Leaf"})
