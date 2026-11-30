@@ -135,17 +135,19 @@ func open(model: ManagerModel, current: Array[String], chains: ChainParents, anc
 		popup(Rect2i(_below(anchor), Vector2i.ZERO))
 
 
-## Top-left of the popup: under the anchor's left edge, kept inside the window.
+## Top-left of the popup, as mock-up v7 places it: its left edge at the anchor's (the "Add from Steam" button), its
+## top edge just under the top bar, so the bar stays visible. Without a top bar it sits right under the anchor.
 func _below(anchor: Control) -> Vector2i:
 	var rect: Rect2 = anchor.get_global_rect()
-	var spot: Vector2 = rect.position + Vector2(0, rect.size.y + 4.0)
+	var bar: Control = anchor.get_tree().root.find_child("TopBar", true, false) as Control
+	var top: float = (bar.get_global_rect().end.y if bar != null else rect.end.y) + 4.0
+	var spot: Vector2 = Vector2(rect.position.x, top)
 	var window: Window = anchor.get_window()
 	if window != null and not is_embedded():
 		spot += Vector2(window.position)
 	var room: float = float(window.size.x) if window != null else 0.0
-	var width: float = get_contents_minimum_size().x
 	if room > 0.0:
-		spot.x = clampf(spot.x, 0.0, maxf(0.0, room - width))
+		spot.x = clampf(spot.x, 0.0, maxf(0.0, room - get_contents_minimum_size().x))
 	return Vector2i(spot)
 
 

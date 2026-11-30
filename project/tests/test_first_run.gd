@@ -245,6 +245,8 @@ func test_picker_opens_under_its_button() -> void:
 	var button: Button = screen.get_node("%AddFromSteam") as Button
 	var spot: Vector2i = card.picker._below(button)
 	var rect: Rect2 = button.get_global_rect()
-	check(float(spot.y) >= rect.end.y, "the popup starts below the button, not over the top bar")
+	var bar: Control = screen.get_node("TopBar") as Control
+	check(float(spot.y) >= bar.get_global_rect().end.y, "the popup starts under the top bar, so the bar stays visible")
+	check(float(spot.x) <= rect.position.x + 0.5, "and lines up with the button's left edge (or is pushed left to fit)")
 	screen.free()
 	_finish(model)
