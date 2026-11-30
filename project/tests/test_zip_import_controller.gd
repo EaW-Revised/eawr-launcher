@@ -17,15 +17,23 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	model.game = {"root": base.path_join("game")}
 	controller.sync()
 	check(not screen.menus.is_disabled(TopMenus.ADD_ZIP), "Workshop menu entry is on with a game and an idle launcher")
+	check(not controller.bar_button.disabled, "bar button is on with a game and an idle launcher")
+	check(controller.bar_button.pressed.is_connected(controller.request), "bar button uses the existing request")
+	model.busy = true
+	controller.sync()
+	check(controller.bar_button.disabled, "bar button is disabled while the launcher is busy")
+	model.busy = false
 	model.game = {}
 	controller.sync()
 	check(screen.menus.is_disabled(TopMenus.ADD_ZIP), "entry is off without a game")
+	check(controller.bar_button.disabled, "bar button is off without a game")
 	check_contains(controller.unavailable_reason(), "game", "the reason says why")
 	model.game = {"root": base.path_join("game")}
 	controller.sync()
 	var zip: String = base.path_join("Leaf Two.zip")
 	ZipFixture.write(zip, [{"name": "Data/a.xml", "data": "x"}])
 	controller.open_zip(zip)
+	check(controller.bar_button.disabled, "bar button is disabled while importing")
 	controller.wait_for_finish()
 	check(controller.result_line.visible, "result line shown after the add")
 	check_contains(controller.result_label.text, "Leaf Two", "result line names the mod")

@@ -7,7 +7,7 @@ extends PanelContainer
 signal notes_requested
 
 var _panel: UpdatesPanel = null
-var _label: Label = Label.new()
+var _label: RichTextLabel = RichTextLabel.new()
 var _bar: ProgressBar = ProgressBar.new()
 var _buttons: Dictionary = {}
 
@@ -19,8 +19,11 @@ func bind(panel: UpdatesPanel) -> void:
 	row.add_theme_constant_override("separation", 10)
 	add_child(row)
 	_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label.fit_content = true
+	_label.scroll_active = false
+	_label.bbcode_enabled = true
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.add_theme_color_override("font_color", StripStyle.TEXT)
+	_label.add_theme_color_override("default_color", StripStyle.TEXT)
 	row.add_child(_label)
 	_bar.custom_minimum_size = Vector2(160, 14)
 	_bar.show_percentage = false
@@ -49,7 +52,12 @@ func render() -> void:
 	var state: Dictionary = UpdateStripSnapshot.strip(_panel)
 	visible = state["visible"] == true
 	add_theme_stylebox_override("panel", StripStyle.background(str(state["kind"])))
-	_label.text = str(state["text"])
+	var message: String = str(state["text"]).replace("[", "[lb]")
+	if state["kind"] == UpdateStripModel.KIND_AVAILABLE:
+		var version: String = str(state.get("version", "")).replace("[", "[lb]")
+		if not version.is_empty():
+			message = message.replace("Update available: " + version, "[b]Update available: " + version + "[/b]")
+	_label.text = message
 	var progress: float = UpdateData.number(state["progress"])
 	_bar.visible = state["kind"] == UpdateStripModel.KIND_DOWNLOADING and progress >= 0.0
 	_bar.value = progress * 100.0

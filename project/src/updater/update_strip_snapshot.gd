@@ -13,11 +13,13 @@ static func strip(panel: UpdatesPanel) -> Dictionary:
 	var version: String = UpdateData.text(client.manifest.get("version", ""))
 	if version.is_empty() and client.settings.update_pending(client.installed_version):
 		version = client.settings.available_version()
-	return UpdateStripModel.describe({
+	var state: Dictionary = UpdateStripModel.describe({
 		"enabled": client.settings.enabled(), "phase": panel.phase, "failure": panel.failure, "progress": panel.progress,
 		"version": version, "channel": client.settings.channel(), "last_check": client.settings.last_check(),
 		"offset_minutes": offset_minutes(), "can_install": not client.manifest.is_empty(),
 	})
+	state["version"] = version
+	return state
 
 
 ## True while an update is known or on its way (the badge on About).
