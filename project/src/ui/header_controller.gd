@@ -1,13 +1,12 @@
 class_name HeaderController
 extends Node
-## The main window's header: "Game <version>", the launcher version and release date line, the About button with
-## its badge, the always-visible update strip, and the About panel.
+## The main window's header: "Game <version>", the launcher version and release date line, the About button, the always-visible update strip, and the About panel.
 
 var _updates: UpdatesPanel = null
 var _about: AboutPanel = null
 var _title: Label = null
 var _subtitle: Label = null
-var _button: AboutButton = null
+var _button: Button = null
 var _problem: Control = null
 var _status: Label = null
 var _hello: Dictionary = {}
@@ -20,7 +19,7 @@ func setup(updates: UpdatesPanel, root: Control) -> void:
 	_updates = updates
 	_title = root.get_node("%TitleLabel") as Label
 	_subtitle = root.get_node("%SubtitleLabel") as Label
-	_button = root.get_node("%AboutButton") as AboutButton
+	_button = root.get_node("%AboutButton") as Button
 	_problem = root.get_node("%Problem") as Control
 	_status = root.get_node("%StatusLabel") as Label
 	var column: Control = root.get_node("Margin/Column") as Control
@@ -57,7 +56,6 @@ func open_about() -> void:
 	_about.popup_centered_clamped(Vector2i(640, 560), 0.9)
 
 
-## The second line and the badge follow what the updates panel knows.
+## The second line follows what the updates panel knows.
 func refresh() -> void:
 	_subtitle.text = AboutText.subtitle(UpdateStripSnapshot.release_date(_updates))
-	_button.badge = UpdateStripSnapshot.update_known(_updates)

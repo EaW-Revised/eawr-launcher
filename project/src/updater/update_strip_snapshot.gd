@@ -22,11 +22,6 @@ static func strip(panel: UpdatesPanel) -> Dictionary:
 	return state
 
 
-## True while an update is known or on its way (the badge on About).
-static func update_known(panel: UpdatesPanel) -> bool:
-	return strip(panel).get("kind") == UpdateStripModel.KIND_AVAILABLE or panel.phase == "downloading"
-
-
 static func last_checked_line(panel: UpdatesPanel) -> String:
 	var stamp: int = panel.client.settings.last_check()
 	if stamp <= 0:
