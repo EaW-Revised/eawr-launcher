@@ -140,6 +140,6 @@ func test_a_very_long_mod_name_does_not_widen_the_window() -> void:
 	check(not controller.result_label.text.contains(name), "the title in the line is shortened")
 	check_contains(controller.result_label.tooltip_text, name, "the full title is in the tooltip")
 	check(controller.path_link.text.length() < 70, "the path in the link is shortened")
-	check(controller.result_line.get_combined_minimum_size().x <= before + 1.0, "the result line minimum width did not grow with the name: %s" % controller.result_label.text)
+	check(controller.result_line.get_combined_minimum_size().x <= before + 1.0, "the result line minimum width did not grow with the name: %d vs %d, label %d, link %d" % [before, controller.result_line.get_combined_minimum_size().x, controller.result_label.text.length(), controller.path_link.text.length()])
 	check(controller.folder_button.is_visible_in_tree(), "Show folder is still there")
 	_end()
