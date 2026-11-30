@@ -12,6 +12,10 @@ func _write(path: String, text: String) -> void:
 	file.close()
 
 
+func _engine(folder: String) -> String:
+	return folder + "/godot/Godot_v4.7.2-stable_win64.exe"
+
+
 ## A player folder as the package lays it out (only the files the identity check and the stub care about).
 func _original(base: String, name: String = "kit") -> String:
 	var folder: String = base.path_join(name)
@@ -33,7 +37,8 @@ func _world(name: String) -> Dictionary:
 	check(store.activate("0.3.11", "b"), "0.3.11 selected")
 	var original: String = _original(base)
 	var log_path: String = base.path_join("EAWR Viewer/launcher/launcher.log")
-	_write(log_path, "2026-11-29 20:00:00 launcher started\r\n2026-11-29 20:00:01 starting %s/godot/Godot_v4.7.2-stable_win64.exe\r\n" % original)
+	_write(log_path, "2026-11-29 20:00:00 launcher started\r\n2026-11-29 20:00:01 starting %s/godot/Godot_v4.7.2-stable_win64.exe\r\n" % original
+		+ "2026-11-29 20:01:00 starting %s\r\n" % _engine(store.version_dir("0.3.11")))
 	return {"store": store, "original": original, "base": base, "log": log_path}
 
 
@@ -51,12 +56,16 @@ func test_the_last_start_line_names_the_original_folder() -> void:
 	var log_path: String = world["log"]
 	var versions: String = store.versions_dir()
 	check_equal(UpdateOriginalHeal.last_original(log_path, versions), str(world["original"]), "the original is found")
-	# Managed folders are never the answer; an older original is not used when the last start was not a player folder.
-	var text: String = FileAccess.get_file_as_string(log_path)
-	_write(log_path, text + "2026-11-29 20:05:00 starting %s/godot/Godot_v4.7.2-stable_win64.exe\n" % store.version_dir("0.3.11"))
-	check_equal(UpdateOriginalHeal.last_original(log_path, versions), str(world["original"]), "a managed start line is skipped")
-	_write(log_path, text + "2026-11-29 20:07:00 starting %s/other/godot/Godot_v4.7.2-stable_win64.exe\n" % str(world["base"]))
-	check_equal(UpdateOriginalHeal.last_original(log_path, versions), "", "the last start is not a player folder: nothing, never an older line")
+	# Only the line directly before this session's own (managed) line counts, and only when it is a player folder.
+	var original_line: String = "2026-11-29 20:00:01 starting %s\n" % _engine(str(world["original"]))
+	var other_line: String = "2026-11-29 20:02:00 starting %s\n" % _engine(str(world["base"]).path_join("other"))
+	var own_line: String = "2026-11-29 20:03:00 starting %s\n" % _engine(store.version_dir("0.3.11"))
+	_write(log_path, original_line + other_line + own_line)
+	check_equal(UpdateOriginalHeal.last_original(log_path, versions), "", "the line before ours is not a player folder: nothing, never an older line")
+	_write(log_path, original_line + own_line)
+	check_equal(UpdateOriginalHeal.last_original(log_path, versions), str(world["original"]), "original, then ours")
+	_write(log_path, original_line)
+	check_equal(UpdateOriginalHeal.last_original(log_path, versions), "", "no session line of ours: nothing")
 	check_equal(UpdateOriginalHeal.last_original(str(world["base"]).path_join("missing.log"), versions), "", "no log, no folder")
 
 
@@ -70,13 +79,51 @@ func test_a_log_naming_several_originals_heals_only_the_last() -> void:
 	check(not DirAccess.dir_exists_absolute(older.path_join("launcher/handover")), "no stub in the older copy")
 
 
+func test_a_managed_to_managed_update_heals_nothing() -> void:
+	var world: Dictionary = _world("heal-m2m")
+	var store: UpdateStore = world["store"]
+	var log_path: String = world["log"]
+	# Version 0.3.9 (managed) started 0.3.11: the log is [original, managed 0.3.9, managed 0.3.11].
+	_write(log_path, "2026-11-01 10:00:00 starting %s\n" % _engine(str(world["original"]))
+		+ "2026-11-29 20:00:00 starting %s\n" % _engine(store.version_dir("0.3.9"))
+		+ "2026-11-29 20:01:00 starting %s\n" % _engine(store.version_dir("0.3.11")))
+	check_equal(UpdateOriginalHeal.last_original(log_path, store.versions_dir()), "", "a managed line before ours: nothing")
+	check_equal(_first_start(world).size(), 0, "the stale original is not healed")
+	check_equal(FileAccess.get_file_as_string(str(world["original"]).path_join("launcher/project.godot")), PROJECT_TEXT, "the original is untouched")
+	check(not FileAccess.file_exists(str(world["original"]).path_join("launcher/project.godot.before-handover")), "no backup made")
+	check_equal(store.heal_target(), "", "nothing remembered")
+
+
+func test_an_original_to_managed_update_heals_that_one_folder() -> void:
+	var world: Dictionary = _world("heal-o2m")
+	check_equal(_first_start(world), PackedStringArray([str(world["original"])]), "the one original that started the update")
+
+
+func test_interleaved_sessions_of_two_installs_heal_the_right_folder_each() -> void:
+	var world: Dictionary = _world("heal-two")
+	var store: UpdateStore = world["store"]
+	var log_path: String = world["log"]
+	var second: String = _original(str(world["base"]), "second-install")
+	var first_line: String = "2026-11-29 20:00:01 starting %s\n" % _engine(str(world["original"]))
+	var second_line: String = "2026-11-29 20:00:02 starting %s\n" % _engine(second)
+	var own_line: String = "2026-11-29 20:03:00 starting %s\n" % _engine(store.version_dir("0.3.11"))
+	# Either order: the install that started this update is the line right before ours.
+	_write(log_path, first_line + second_line + own_line)
+	check_equal(UpdateOriginalHeal.last_original(log_path, store.versions_dir()), second, "first install, then second, then ours")
+	_write(log_path, second_line + first_line + own_line)
+	check_equal(UpdateOriginalHeal.last_original(log_path, store.versions_dir()), str(world["original"]), "second install, then first, then ours")
+	check_equal(_first_start(world), PackedStringArray([str(world["original"])]), "healed the one before ours only")
+	check_equal(FileAccess.get_file_as_string(second.path_join("launcher/project.godot")), PROJECT_TEXT, "the other install is untouched")
+
+
 func test_backslash_and_unicode_windows_paths_are_found() -> void:
 	var world: Dictionary = _world("heal-win")
 	var store: UpdateStore = world["store"]
 	var folder: String = _original(str(world["base"]), "Spiel Ordner äö")
 	var log_path: String = world["log"]
 	var slash: String = char(92)
-	_write(log_path, "2026-11-29 20:00:01 starting %s%sgodot%sGodot_v4.7.2-stable_win64.exe\r\n" % [folder.replace("/", slash), slash, slash])
+	_write(log_path, "2026-11-29 20:00:01 starting %s%sgodot%sGodot_v4.7.2-stable_win64.exe\r\n" % [folder.replace("/", slash), slash, slash]
+		+ "2026-11-29 20:01:00 starting %s\r\n" % _engine(store.version_dir("0.3.11")).replace("/", slash))
 	check_equal(UpdateOriginalHeal.last_original(log_path, store.versions_dir()), folder, "backslashes and unicode survive")
 
 

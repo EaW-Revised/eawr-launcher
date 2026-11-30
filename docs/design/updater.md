@@ -189,15 +189,16 @@ live in and never read `updates/`. So the pointer is honoured in the launcher it
     to its own log `<user-data>/launcher/launcher.log` (`launcher_flow.cpp`, `log.line("starting ...")`; instances 2 to 8 use
     `<user-data>/instances/<n>/launcher/launcher.log`): the folder that holds `next-action.json`. The user-data folder is NOT
     the launcher's own `user://` (`EAWR Mods`): by default it is `%APPDATA%\Godot\app_userdata\EAWR Viewer`. The new version
-    reads the log of its own session (`UpdateHandover.native_log`) and takes the LAST start line that is not a managed folder:
-    the session that was replaced. Nothing in `user://updates` records the original folder (the `state.json` journal holds
+    reads the log of its own session (`UpdateHandover.native_log`) and takes ONLY the start line directly before its own
+    start line, and only when that line is a player folder (not a managed one): the session that was replaced. A managed
+    version started from another managed version (versions/A to versions/B) therefore heals nothing; older lines are never read. Nothing in `user://updates` records the original folder (the `state.json` journal holds
     only the two versions; the helper's arguments are not kept), so the native log is the only source. It exists for updates
     started by an old 0.1.37 launcher, because the native launcher writes it, not the updater. No log, a last start that is
-    not a player folder, or only older lines: nothing is healed (never a guess).
+    not a player folder, or a managed folder before our own line: nothing is healed (never a guess).
   - *What it does.* The folder is remembered in `state.json` (`heal_folder`), checked as a player folder (`EAWR.exe`,
     `EAWR Mods.exe`, `launcher/project.godot` named "EAWR Mods", `launcher/main.tscn`), and only its start scene line changes
     to `res://handover/handover_stub.tscn`. The new text is written to `project.godot.tmp` in the same folder, read back, and
-    renamed over `project.godot`. A failed or short write removes the temp file and leaves `project.godot` as it was (the
+    renamed over `project.godot` (on Windows the rename may remove the target first, so a crash in that microsecond window could leave no `project.godot`; the backup is the way back). A failed or short write removes the temp file and leaves `project.godot` as it was (the
     kept `heal_folder` retries it at the next managed start). A backup `project.godot.before-handover` is taken from the
     file as it is just before the change. The stub and a copy of the helper go to `launcher/handover/`; after a failure the
     copied stub files or the backup may remain (nothing starts them).

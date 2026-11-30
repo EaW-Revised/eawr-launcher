@@ -47,12 +47,12 @@ enum Result { HEALED, REFUSED, RETRY }
 static var store_override: Callable = Callable()
 
 
-## The player folder of the LAST engine start the log names that is not a managed folder; "" when that start is not a
-## player folder (older lines are never used: only the folder that started this update counts).
+## The player folder of the start line directly before THIS session's own start line (the last line of the log); ""
+## when that line is not a player folder, or this session's own line is not a managed one. Older lines are never used:
+## a managed-to-managed update has a managed line there and heals nothing.
 static func last_original(log_path: String, versions_dir: String) -> String:
-	var found: String = ""
+	var starts: PackedStringArray = PackedStringArray()
 	var expression: RegEx = RegEx.create_from_string(START_PATTERN)
-	var managed: String = versions_dir.replace("\\", "/").trim_suffix("/") + "/"
 	for line: String in FileAccess.get_file_as_string(log_path).split("\n"):
 		var hit: RegExMatch = expression.search(line)
 		if hit == null:
@@ -60,9 +60,12 @@ static func last_original(log_path: String, versions_dir: String) -> String:
 		var folder: String = hit.get_string(1).replace("\\", "/")
 		if folder.get_file().to_lower() == "godot":
 			folder = folder.get_base_dir()
-		if not folder.begins_with(managed):
-			found = folder
-	return found if not found.is_empty() and is_player_folder(found) else ""
+		starts.append(folder)
+	var managed: String = versions_dir.replace("\\", "/").trim_suffix("/").to_lower() + "/"
+	if starts.size() < 2 or not starts[starts.size() - 1].to_lower().begins_with(managed):
+		return ""
+	var previous: String = starts[starts.size() - 2]
+	return previous if not previous.to_lower().begins_with(managed) and is_player_folder(previous) else ""
 
 
 static func is_player_folder(folder: String) -> bool:
