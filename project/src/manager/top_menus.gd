@@ -86,6 +86,9 @@ func set_tooltip(key: String, text: String) -> void:
 func _fill(button: MenuButton, entries: Array) -> void:
 	var popup: PopupMenu = button.get_popup()
 	popup.min_size.x = 230
+	popup.visibility_changed.connect(func() -> void:
+		if popup.visible:
+			popup.size.x = maxi(popup.size.x, 230))
 	popup.window_input.connect(func(event: InputEvent) -> void:
 		var mouse: InputEventMouseButton = event as InputEventMouseButton
 		if mouse != null and mouse.button_index == MOUSE_BUTTON_LEFT:
