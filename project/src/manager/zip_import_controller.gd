@@ -138,6 +138,7 @@ static func style_link(link: LinkButton) -> void:
 	link.add_theme_color_override("font_hover_pressed_color", StripStyle.BLUE.lightened(0.2))
 	link.add_theme_color_override("font_pressed_color", StripStyle.BLUE.lightened(0.2))
 	link.add_theme_color_override("font_focus_color", StripStyle.BLUE.lightened(0.5))
+	link.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.45))
 
 
 ## A very long mod title must not widen the window: keep head and tail, the full text goes in the tooltip.

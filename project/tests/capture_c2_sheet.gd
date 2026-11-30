@@ -3,11 +3,15 @@ extends RefCounted
 ## The Add from zip / first-run button sheet for the C2 pictures, kept out of capture_menus.gd for the line cap.
 
 
+static var _sheet: ColorRect = null
+
+
 static func build(host: Node, manager: ManagerScreen, row: Callable) -> void:
 	var real: Dictionary[String, Image] = {}
 	for state: String in ["hover", "pressed"]:
 		real[state] = await _real_state(host, (manager.get_node("ZipImport") as ZipImportController).path_link, state)
 	var sheet: ColorRect = ColorRect.new()
+	_sheet = sheet
 	sheet.color = Color("2e2e2e")
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
 	host.get_tree().root.add_child(sheet)
@@ -86,6 +90,9 @@ static func _real_state(host: Node, original: LinkButton, state: String) -> Imag
 
 ## The zip result line for a 120+ character mod name, as the real window draws it.
 static func long_name(host: Node, manager: ManagerScreen, save: Callable) -> void:
+	if _sheet != null:
+		_sheet.free()
+		_sheet = null
 	var zip: ZipImportController = manager.get_node("ZipImport") as ZipImportController
 	var title: String = "Thrawn's Revenge Ultimate Edition Remastered Overhaul Pack (Balanced, Extended Campaign, Extra Factions, HD Textures) v3.1.4 final"
 	zip._plan = {"title": title}
