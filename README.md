@@ -157,6 +157,10 @@ python tools/release.py --version 0.1.2      # out/release/: zip, zip.sha256, ma
 
 - `lint.py` prints one line per finding and exits 1 if there is any. `--no-godot` runs the text rules only.
 - `run_tests.py` prints `PASS`/`FAIL` per test and a `SUMMARY {json}` line, and exits 1 on any failure.
+  Every Godot process it starts gets a throwaway APPDATA / XDG_DATA_HOME (deleted afterwards), so the tests'
+  `user://` never is the real launcher's folder. The test scenes (`tests/runner.tscn`,
+  `tests/update_integration.tscn`) refuse to start outside that sandbox: use `--filter` instead of starting them
+  by hand. The run fails (`guard::real_user_dir_untouched`) if the real user folder changed during it.
 - `release.py` requires `--version` to equal `config/version` in `project.godot`. The zip is deterministic:
   the same tree gives the same SHA-256.
 

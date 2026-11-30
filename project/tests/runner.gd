@@ -5,11 +5,19 @@ extends Node
 ## ("PASS file::method" or "FAIL file::method: reason") and one "TEST-SUMMARY {json}" line, then quits
 ## with exit code 0 when everything passed and 1 otherwise.
 ## User argument --filter=<text> runs only tests whose "file::method" contains the text.
+## Refuses to run (exit 3) unless user:// lies inside EAWR_TEST_USER_ROOT (set by tools/run_tests.py), so a
+## direct Godot start can never write test files into the real launcher's user folder.
 
 const TESTS_DIR: String = "res://tests"
 
 
 func _ready() -> void:
+	var problem: String = TestCase.sandbox_problem()
+	if not problem.is_empty():
+		print("TEST-SANDBOX refused: " + problem)
+		get_tree().quit(3)
+		return
+	print("TEST-USER-DIR " + OS.get_user_data_dir())
 	var filter: String = ""
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--filter="):
