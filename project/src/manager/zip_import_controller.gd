@@ -104,7 +104,7 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	content.custom_minimum_size = Vector2(490, 0)
 	var heading: Label = Label.new()
 	heading.text = "A mod with this name already exists"
-	heading.add_theme_font_override("font", heading.get_theme_font("bold", "RichTextLabel"))
+	heading.add_theme_font_override("font", heading.get_theme_font("bold_font", "RichTextLabel"))
 	heading.add_theme_font_size_override("font_size", 18)
 	content.add_child(heading)
 	clash_body = Label.new()

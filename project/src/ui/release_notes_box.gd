@@ -40,23 +40,35 @@ func shown_text() -> String:
 	return _label.text
 
 
-## The newest version's part of `notes`: up to the second heading of the first heading's level (the notes of the
-## version before), and at most PREVIEW_LINES lines.
+## The newest version's part of `notes`: from the start up to the next heading, after the first version heading
+## (one that names a version such as 0.3.11), of that heading's level or higher (the notes of the version before),
+## and at most PREVIEW_LINES lines. A title above the versions (`# Release notes`, then `## 0.3.11`) does not count;
+## notes without a version heading cut at the second heading of the first heading's level.
 static func newest(notes: String) -> String:
 	var lines: PackedStringArray = notes.split("\n")
+	var anchor: int = -1
+	for index: int in lines.size():
+		if _heading_marks(lines[index]).is_empty():
+			continue
+		if _names_version(lines[index]):
+			anchor = index
+			break
+		if anchor < 0:
+			anchor = index
+	var depth: int = _heading_marks(lines[anchor]).length() if anchor >= 0 else 0
 	var kept: PackedStringArray = PackedStringArray()
-	var level: String = ""
-	for line: String in lines:
-		var marks: String = _heading_marks(line)
-		if not marks.is_empty():
-			if level.is_empty():
-				level = marks
-			elif marks == level:
-				break
+	for index: int in lines.size():
+		var marks: String = _heading_marks(lines[index])
+		if anchor >= 0 and index > anchor and not marks.is_empty() and marks.length() <= depth:
+			break
 		if kept.size() >= PREVIEW_LINES:
 			break
-		kept.append(line)
+		kept.append(lines[index])
 	return "\n".join(kept).strip_edges() if kept.size() < lines.size() else notes
+
+
+static func _names_version(line: String) -> bool:
+	return RegEx.create_from_string("\\d+\\.\\d+").search(line) != null
 
 
 static func _heading_marks(line: String) -> String:

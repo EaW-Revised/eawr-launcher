@@ -33,7 +33,7 @@ func bind(updates: UpdatesPanel) -> void:
 	var heading: Label = Label.new()
 	heading.text = "About EAWR Mods"
 	heading.name = "Heading"
-	heading.add_theme_font_override("font", heading.get_theme_font("bold", "RichTextLabel"))
+	heading.add_theme_font_override("font", heading.get_theme_font("bold_font", "RichTextLabel"))
 	heading.add_theme_font_size_override("font_size", 18)
 	column.add_child(heading)
 	_grid.columns = 2

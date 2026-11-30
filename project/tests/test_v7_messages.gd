@@ -100,3 +100,98 @@ func test_about_has_no_title_bar_and_monospace_values() -> void:
 	if value != null:
 		check(value.get_theme_font("font") is SystemFont, "values in monospace")
 	about.free()  # frees `updates` (bind made it a child) and with it the client and the dialogs
+
+
+## A client whose check answers at once with `answer` (no network) and calls `during` while it runs.
+class StubCheckClient extends UpdateClient:
+	var answer: Dictionary = {}
+	var during: Callable = Callable()
+
+	func check(_manual: bool, _now: int = 0) -> Dictionary:
+		if during.is_valid():
+			during.call()
+		if answer.get("update") == true:
+			manifest = {"version": "0.3.11"}
+		return answer
+
+	func release_notes() -> String:
+		return "# EaW Revised v0.3.11\n- new"
+
+
+## An About panel in the tree around an updates panel with checks off, plus a strip on it to press.
+func _off_about(answer: Dictionary) -> Dictionary:
+	var work: String = UpdateFixture.temp_dir("about-notes-v7")
+	var download: UpdateDownload = UpdateDownload.new()
+	var settings: UpdateSettings = UpdateSettings.new(work.path_join("settings.json"))
+	settings.set_enabled(false)
+	var client: StubCheckClient = StubCheckClient.new(settings, UpdateStore.new(work.path_join("updates")), download)
+	client.add_child(download)
+	client.installed_version = "0.3.10"
+	client.answer = answer
+	var updates: UpdatesPanel = UpdatesPanel.new(client)
+	updates.startup_checks_allowed = false
+	var about: AboutPanel = AboutPanel.new()
+	about.bind(updates)
+	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(about)
+	var strip: UpdateStrip = UpdateStrip.new()
+	strip.bind(updates)
+	return {"about": about, "updates": updates, "client": client, "strip": strip,
+		"notes": updates.find_child("ReleaseNotes", true, false) as ReleaseNotesBox}
+
+
+func _press_notes(parts: Dictionary) -> Array[String]:
+	var seen: Array[String] = []
+	var strip: UpdateStrip = parts["strip"]
+	var notes: ReleaseNotesBox = parts["notes"]
+	var updates: UpdatesPanel = parts["updates"]
+	var client: StubCheckClient = parts["client"]
+	client.during = func() -> void: seen.append("check (phase %s, strip: %s)" % [updates.phase, UpdateStripSnapshot.strip(updates)["text"]])
+	strip.notes_requested.connect(func() -> void: seen.append("about: " + notes.text))
+	(strip.get_node("NotesButton") as Button).pressed.emit()
+	return seen
+
+
+func test_what_is_new_with_checks_off_opens_about_after_the_check_with_its_notes() -> void:
+	var parts: Dictionary = _off_about({"ok": true, "error": "", "update": true})
+	var seen: Array[String] = _press_notes(parts)
+	check_equal(seen.size(), 2, "one check, then About once")
+	if seen.size() == 2:
+		check(seen[0].begins_with("check (phase checking"), "the check runs first, phase checking")
+		check_contains(seen[0], "Checking for updates", "the strip says it is checking")
+		check_contains(seen[1], "EaW Revised v0.3.11", "About opens with the notes the check loaded")
+	(parts["strip"] as UpdateStrip).free()
+	(parts["about"] as AboutPanel).free()
+
+
+func test_what_is_new_with_checks_off_and_a_failed_check_shows_the_failure_line() -> void:
+	var parts: Dictionary = _off_about({"ok": false, "error": "no connection.", "update": false})
+	var seen: Array[String] = _press_notes(parts)
+	check_equal(seen.size(), 2, "one check, then About once")
+	if seen.size() == 2:
+		check_equal(seen[1], "about: Could not check for updates: no connection", "the plain failure line, not empty notes")
+	(parts["strip"] as UpdateStrip).free()
+	(parts["about"] as AboutPanel).free()
+
+
+func test_release_notes_cut_at_the_first_version_heading_under_a_title() -> void:
+	var titled: String = "# EaW Revised release notes\n## 0.3.11\n- one\n### Fixes\n- two\n## 0.3.10\n- older"
+	check_equal(ReleaseNotesBox.newest(titled), "# EaW Revised release notes\n## 0.3.11\n- one\n### Fixes\n- two",
+		"one # title and ## versions: cut at the older version, keep the sub-heading")
+	var flat: String = "0.3.11\n# EaW Revised v0.3.11\n- one\n# EaW Revised v0.3.10\n- older"
+	check_equal(ReleaseNotesBox.newest(flat), "0.3.11\n# EaW Revised v0.3.11\n- one", "# version headings: cut at the older one")
+
+
+func test_about_heading_is_bold_and_update_now_is_the_light_button() -> void:
+	var parts: Dictionary = _off_about({})
+	var about: AboutPanel = parts["about"]
+	var heading: Label = about.find_child("Heading", true, false) as Label
+	var plain: Label = Label.new()
+	about.add_child(plain)
+	check(heading != null and heading.get_theme_font("font") == heading.get_theme_font("bold_font", "RichTextLabel"),
+		"the heading uses RichTextLabel's bold font")
+	check(heading != null and heading.get_theme_font("font") != plain.get_theme_font("font"), "not the plain label font")
+	(parts["strip"] as UpdateStrip).free()
+	about.free()
+	check(UpdateStrip.is_primary(UpdateStripModel.ACTION_UPDATE), "Update now is the light button")
+	check(not UpdateStrip.is_primary(UpdateStripModel.ACTION_CHECK), "Check now is a normal one")
+	check(not UpdateStrip.is_primary(UpdateStripModel.ACTION_NOTES), "What is new is a normal one")

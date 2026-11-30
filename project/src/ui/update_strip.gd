@@ -40,7 +40,7 @@ func bind(panel: UpdatesPanel) -> void:
 		button.name = action.capitalize() + "Button"
 		button.text = str(UpdateStripModel.LABELS[action])
 		button.focus_mode = Control.FOCUS_ALL
-		StripStyle.style_button(button, action != UpdateStripModel.ACTION_NOTES and action != UpdateStripModel.ACTION_CANCEL)
+		StripStyle.style_button(button, is_primary(action))
 		var handler: Callable = handlers[action]
 		button.pressed.connect(handler)
 		row.add_child(button)
@@ -69,8 +69,15 @@ func render() -> void:
 		button.disabled = _panel.phase != "idle" and action != UpdateStripModel.ACTION_CANCEL
 
 
-## What is new. With checks off and no update loaded yet, it first runs the one manual check that fetches the notes.
+## The light (primary) buttons, as v7: Update now and Retry. Check now, What is new and Cancel are the normal ones.
+static func is_primary(action: String) -> bool:
+	return action == UpdateStripModel.ACTION_UPDATE or action == UpdateStripModel.ACTION_RETRY
+
+
+## What is new. With checks off and no update loaded yet, it first runs the one manual check that fetches the notes
+## and opens About only when that check is over (the strip says "Checking" meanwhile); a failed check leaves its line
+## where the notes go.
 func _on_notes() -> void:
 	if _panel.client.manifest.is_empty() and not _panel.client.settings.enabled():
-		_panel.check_now()
+		await _panel.check_and_wait()
 	notes_requested.emit()

@@ -140,7 +140,8 @@ func _refresh() -> void:
 		_status.text = "Updates are off."
 	if not on:
 		if client.manifest.is_empty():
-			_notes.text = ""
+			# No notes loaded: a failed manual check's line stands in their place.
+			_notes.text = failure
 	state_changed.emit()
 
 
@@ -358,12 +359,17 @@ func update_now() -> void:
 	if client.manifest.is_empty():
 		if client.settings.enabled():
 			return
-		check_now()
-		while _busy:
-			await get_tree().process_frame
+		await check_and_wait()
 		if client.manifest.is_empty() or not failure.is_empty():
 			return
 	_update_now()
+
+
+## One manual check (as Check now), awaited until it is over.
+func check_and_wait() -> void:
+	check_now()
+	while _busy:
+		await get_tree().process_frame
 
 
 func cancel_download() -> void:
