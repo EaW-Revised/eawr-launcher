@@ -121,8 +121,7 @@ func save_launch(fps: int, play: bool = false, use_my_setting: bool = false, no_
 		if banner.is_empty():
 			show_error("This profile cannot play until the game and all its layers are available.")
 		return
-	var copy: Dictionary = selected.duplicate(true)
-	copy["launch"] = LaunchFlags.build(null if use_my_setting else fps, no_fog)
+	var copy: Dictionary = selected.duplicate(true).merged({"launch": LaunchFlags.build(null if use_my_setting else fps, no_fog)}, true)
 	_play_after_save = false
 	if play and order_check.unchecked and names.check_mods_before_playing():
 		unchecked_play_requested.emit(copy)
@@ -219,6 +218,7 @@ func _send(method: String, params: Dictionary = {}) -> void:
 	if not client.has_capability(method):
 		_failed(-1, method, "Unavailable", "This EAWR service does not support %s yet." % method)
 		return
+	params = LaunchFlags.outgoing(method, params)
 	var id: int = client.request(method, params)
 	if id > 0:
 		_requests[id] = params

@@ -14,7 +14,6 @@ func prepare_copy(source: Dictionary, target: String) -> void:
 
 
 func prepare_save(profile: Dictionary) -> void:
-	LaunchFlags.drop_retired(profile)
 	if not copying or pending.get("id") != profile.get("id"):
 		copying = false
 		pending = state.read(profile)

@@ -30,10 +30,11 @@ static func without_retired(profile: Dictionary) -> Dictionary:
 	return copy
 
 
-## Removes the retired launch keys from a profile about to be saved (every save goes through ManagerModel._save).
-static func drop_retired(profile: Dictionary) -> void:
-	if profile.get("launch") is Dictionary:
-		profile["launch"] = without_retired(profile)["launch"]
+## The params of an outgoing request: a profile.save loses the retired launch keys (a copy; the caller's profile is kept).
+static func outgoing(method: String, params: Dictionary) -> Dictionary:
+	if method != "profile.save" or not (params.get("profile") is Dictionary):
+		return params
+	return params.merged({"profile": without_retired(ManagerState.object(params.get("profile")))}, true)
 
 
 ## True only for a real boolean true (a string or a number never turns a flag on).
