@@ -210,11 +210,9 @@ script = ExtResource("2")
 [node name="ListTools" type="HBoxContainer" parent="ProfilesAndPlay/LoadOrder"]
 layout_mode = 2
 
-[node name="Filter" type="LineEdit" parent="ProfilesAndPlay/LoadOrder/ListTools"]
-unique_name_in_owner = true
+[node name="ToolsSpacer" type="Control" parent="ProfilesAndPlay/LoadOrder/ListTools"]
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Filter mods…"
 
 [node name="SaveOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/ListTools"]
 unique_name_in_owner = true

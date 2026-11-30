@@ -43,12 +43,6 @@ func bind(state: ManagerModel, session: SessionWatchdog = null) -> void:
 	model.changed.connect(render)
 	render()
 
-## A small secondary button at the right end of the strip, left of Force close.
-func add_secondary(button: Button) -> void:
-	button.add_theme_font_size_override("font_size", SMALL_FONT)
-	row.add_child(button)
-	row.move_child(button, force_button.get_index())
-
 func _process(delta: float) -> void:
 	if model == null or ((model.instances == null or model.instances.rows.is_empty()) and (watchdog == null or not watchdog.configured())):
 		_elapsed = 0.0

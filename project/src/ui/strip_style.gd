@@ -7,7 +7,6 @@ const ORANGE: Color = Color("b8651b")
 const BLUE: Color = Color("2f5f9e")
 const RED: Color = Color("9c2f2f")
 const GRAY: Color = Color("3a3a3a")
-const BADGE: Color = Color("f0821e")
 const TEXT: Color = Color("ffffff")
 
 

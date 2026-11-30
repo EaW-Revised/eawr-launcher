@@ -68,15 +68,6 @@ func _ready() -> void:
 		_running_panel.name = "RunningPanel"
 		_manager.add_child(_running_panel)
 		_running_panel.bind(_model, _watchdog)
-		var clean: Button = Button.new()
-		clean.name = "CleanInstances"
-		clean.text = "Clean instance folders"
-		_running_panel.add_secondary(clean)
-		_cleanup_dialog = ConfirmationDialog.new()
-		_cleanup_dialog.dialog_text = "Remove stopped instance folders? Their settings, logs, replays and caches are deleted. Shared saves and fonts are kept."
-		add_child(_cleanup_dialog)
-		clean.pressed.connect(func() -> void: _cleanup_dialog.popup_centered())
-		_cleanup_dialog.confirmed.connect(_clean_instances)
 		_instance_note = AcceptDialog.new()
 		_instance_note.title = "More than one game"
 		_instance_note.dialog_text = "Each instance uses its own GPU memory, threads and disk cache."
@@ -89,6 +80,11 @@ func _ready() -> void:
 		add_child(workshop)
 		workshop.bind(_model, _manager)
 	_add_updates_panel(not arguments.has("--eawr-mods-replay"))
+	_cleanup_dialog = ConfirmationDialog.new()
+	_cleanup_dialog.dialog_text = "Remove stopped instance folders? Their settings, logs, replays and caches are deleted. Shared saves and fonts are kept."
+	add_child(_cleanup_dialog)
+	_cleanup_dialog.confirmed.connect(_clean_instances)
+	_header.about_panel().cleanup_requested.connect(func() -> void: _cleanup_dialog.popup_centered())
 	_model.play_requested.connect(_play)
 	_stale_dialog = ConfirmationDialog.new()
 	_stale_dialog.title = "Clear instance 1 state"
@@ -367,6 +363,9 @@ func _play_extra(profile: Dictionary, game_root: String) -> void:
 
 
 func _clean_instances() -> void:
+	if _instances == null:
+		_model.show_error("Cleaned 0 stopped instance folder(s).")
+		return
 	var count: int = InstanceCleanup.clean(_instances.root)
 	_model.show_error("Cleaned %d stopped instance folder(s)." % count)
 

@@ -90,13 +90,8 @@ func test_panes_tabs_filter_import_and_priority() -> void:
 	editor.extras.import_text("+Unknown\n")
 	check_equal(editor.draft, before, "unknown import applies nothing")
 	check_contains(model.banner, "Unknown", "unknown line listed for player")
-	var filter: LineEdit = screen.get_node("%Filter") as LineEdit
-	filter.text = "no matching layer"
-	filter.text_changed.emit(filter.text)
-	check(not tree.get_root().get_child(0).visible, "filter hides nonmatches")
-	filter.text = ""
-	filter.text_changed.emit("")
-	check(tree.get_root().get_child(0).visible, "clearing filter restores rows")
+	check(screen.get_node_or_null("%Filter") == null, "the Filter mods field is gone")
+	check(tree.get_root().get_child(0).visible, "every row stays shown")
 	screen.free()
 	_finish(model)
 
@@ -140,10 +135,8 @@ func test_multi_selection_steps_and_collapsed_separator_filter() -> void:
 	tree.get_root().get_child(0).select(0)
 	editor.extras._context_action(4)
 	check(not tree.get_root().get_child(1).visible, "collapsed separator hides its group")
-	var filter: LineEdit = screen.get_node("%Filter") as LineEdit
-	filter.text = "Third"
-	editor.extras.apply_filter()
-	check(tree.get_root().get_child(1).visible, "filter reveals matching rows inside collapsed group")
+	editor.extras.apply_collapsed()
+	check(not tree.get_root().get_child(1).visible, "a collapsed group stays hidden")
 	var group_id: String = str(ManagerState.rows(editor.draft["separators"])[0]["id"])
 	check_equal(ManagerState.object(editor.draft.get("collapsed")).get(group_id), true, "collapse state is keyed by separator ID")
 	screen.free()

@@ -292,7 +292,7 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Suggested", "Create", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Filter", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Suggested", "Create", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
@@ -319,9 +319,6 @@ func _focus_order() -> void:
 				controls.append(spin.get_line_edit())
 			else:
 				controls.append(control)
-	var panel: Node = get_node_or_null("RunningPanel")
-	var clean: Control = panel.find_child("CleanInstances", true, false) as Control if panel != null else null
-	if clean != null and clean.is_visible_in_tree(): controls.append(clean)
 	for index: int in controls.size():
 		var before: NodePath = controls[index].get_path_to(controls[(index - 1 + controls.size()) % controls.size()])
 		var after: NodePath = controls[index].get_path_to(controls[(index + 1) % controls.size()])

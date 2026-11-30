@@ -208,8 +208,7 @@ result; a Steam download still blocks Play. Protocol 1.2 services keep the exist
 
 Choose a profile in the toolbar, then edit its list on the left. The strongest layer is at the top;
 its priority number is the highest (higher # wins). Fixed game bases remain last. Use drag, Alt+Up/Down,
-or controller shoulders to move selected rows; Ctrl/Shift selects several rows. Filter searches names,
-keys and state. The context menu is available with right-click, Menu or Shift+F10. The compact toolbar and Add… popup keep the list tall; Save/Revert sit beside the filter.
+or controller shoulders to move selected rows; Ctrl/Shift selects several rows. The context menu is available with right-click, Menu or Shift+F10. The compact toolbar and Add… popup keep the list tall; Save/Revert sit at the right of the list toolbar.
 Renaming changes a manager display name only. Opening a folder never writes mod files from the manager.
 
 The divider between the list and the Details tabs (Details, Load check, Launch, Conflicts, Files, Records) is draggable: grab the line with the grip in the gap between them. The position is remembered per user (`launcher-settings.json`, key `ui`, `split:mods`, as the list's share of the width), keeps its proportion when the window is resized, and never leaves either side narrower than a usable width. Without a saved position the list takes about 42 % of the width. The buttons above the list wrap onto a second row instead of overlapping the Details tabs in a narrow window.
