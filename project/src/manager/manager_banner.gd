@@ -74,9 +74,19 @@ static func fill_warning_details(details: Button, dialog: AcceptDialog) -> void:
 	var scroll: ScrollContainer = dialog.get_node("Scroll") as ScrollContainer
 	var text: Label = scroll.get_node("Text") as Label
 	text.text = str(details.get_meta("details", ""))
-	var lines: int = text.text.count("\n") + 2
+	var width: float = DETAILS_WIDTH - 40.0
 	var cap: float = details_height_cap(details.get_viewport_rect().size.y)
-	scroll.custom_minimum_size = Vector2(DETAILS_WIDTH - 40, minf(cap, lines * float(text.get_line_height())))
+	scroll.custom_minimum_size = Vector2(width, minf(cap, wrapped_lines(text, width - 16.0) * float(text.get_line_height()) + 8.0))
+
+
+## How many lines the text takes once wrapped at `width` (the room left beside the scroll bar).
+static func wrapped_lines(text: Label, width: float) -> int:
+	var font: Font = text.get_theme_font("font")
+	var size: int = text.get_theme_font_size("font_size")
+	var count: int = 0
+	for line: String in text.text.split("\n"):
+		count += maxi(1, ceili(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / width))
+	return count
 
 
 static func details_height_cap(window_height: float) -> float:

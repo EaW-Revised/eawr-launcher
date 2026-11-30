@@ -69,6 +69,10 @@ func test_details_dialog_height_is_capped_and_scrolls() -> void:
 	screen.render()
 	ManagerBanner.fill_warning_details(details, dialog)
 	check(scroll.custom_minimum_size.y < cap, "a short list keeps a short dialog")
+	var wrapped: int = ManagerBanner.wrapped_lines(text, scroll.custom_minimum_size.x - 16.0)
+	check(wrapped >= 2, "wrapped lines are counted: %d" % wrapped)
+	check(scroll.custom_minimum_size.y >= wrapped * float(text.get_line_height()),
+		"a short list is shown whole, wrapped lines included (no scrolling for a few warnings)")
 	main.free()
 	_finish(model)
 
