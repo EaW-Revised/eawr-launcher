@@ -57,7 +57,15 @@ func test_top_row_is_36_px_in_the_52_px_play_row() -> void:
 		check_equal(control.get_theme_font_size("font_size"), 16, name + " keeps the 16 px top-row text")
 	var play: Button = screen.get_node("%Play") as Button
 	check_equal(play.get_combined_minimum_size().y, 52.0, "PLAY keeps its size")
-	check_equal((screen.get_node("TopBar") as Control).get_theme_constant("h_separation"), 8, "normal gap between the top-row controls")
+	var bar: Control = screen.get_node("TopBar") as Control
+	check_equal(bar.get_theme_constant("h_separation"), 8, "normal gap between the top-row controls")
+	# 1200 px window minus the 16 px margins: PLAY must stay on the picker's row (a flow container wraps otherwise).
+	var row: float = 0.0
+	for node: Node in bar.get_children():
+		var child: Control = node as Control
+		if child != null and child.visible:
+			row += child.get_combined_minimum_size().x + (8.0 if row > 0.0 else 0.0)
+	check(row <= 1168.0, "the top row fits 1200 px with PLAY on it (%s px)" % row)
 	_finish(model)
 
 
