@@ -10,7 +10,7 @@ extends RefCounted
 
 const KEY: String = "split:mods"
 const DEFAULT_SHARE: float = 0.85 / (0.85 + 1.15)
-## Narrowest usable load order: the filter and tool row plus a list row.
+## Narrowest usable load order: the tool row plus a list row.
 const MIN_LEFT: float = 260.0
 ## Narrowest usable Details pane (the scene's own minimum for it).
 const MIN_RIGHT: float = 330.0

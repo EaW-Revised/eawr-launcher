@@ -216,7 +216,13 @@ func _about_shots(main: Control, updates: UpdatesPanel, header: HeaderController
 	header.open_about()
 	await _frames()
 	var cleanup: Button = about_panel.find_child("RemoveLeftoverFolders", true, false) as Button
-	about_panel.size = Vector2i(660, 760)
+	# About opens at its own size; the button sits at the bottom, so scroll there the way a player would.
+	var scrolls: Array[Node] = about_panel.find_children("*", "ScrollContainer", true, false)
+	var scroll: ScrollContainer = scrolls[0] as ScrollContainer if not scrolls.is_empty() else null
+	await _frames()
+	if scroll != null:
+		print("CAPTURE-ABOUT size=%s scroll_max=%s" % [str(about_panel.size), str(scroll.get_v_scroll_bar().max_value)])
+		scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 	await _frames()
 	await _save("about-with-leftover-folders")
 	for state: String in ["normal", "hover", "pressed", "disabled"]:

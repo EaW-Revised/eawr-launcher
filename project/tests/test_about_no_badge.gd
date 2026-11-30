@@ -37,6 +37,56 @@ func test_the_header_controller_sets_no_badge() -> void:
 	check(not header_source.contains("badge"), "the header controller sets no badge")
 
 
+## What the About button draws, in the things a badge would change: a child node, an icon, a script, a draw
+## callback, or a style or colour override.
+func _button_look(button: Button) -> Dictionary:
+	var overrides: Array[String] = []
+	for name: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		if button.has_theme_stylebox_override(name):
+			overrides.append("stylebox:" + name)
+	for name: String in ["font_color", "font_hover_color", "font_pressed_color", "icon_normal_color"]:
+		if button.has_theme_color_override(name):
+			overrides.append("color:" + name)
+	return {"children": button.get_child_count(true), "icon": button.icon, "script": button.get_script(),
+		"draw_calls": button.get_signal_connection_list("draw").size(), "overrides": overrides, "text": button.text}
+
+
+func test_with_an_update_offered_about_has_no_badge_node_or_drawing() -> void:
+	var work: String = UpdateFixture.temp_dir("about-offered")
+	var download: UpdateDownload = UpdateDownload.new()
+	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(work.path_join("settings.json")), UpdateStore.new(work.path_join("updates")), download)
+	client.add_child(download)
+	client.installed_version = "0.3.8"
+	client.settings.set_enabled(true)
+	var updates: UpdatesPanel = UpdatesPanel.new(client)
+	# The real main scene, not added to the tree so it starts no service connection; the header is wired to it.
+	var main: Control = (load("res://main.tscn") as PackedScene).instantiate() as Control
+	var header: HeaderController = HeaderController.new()
+	var host: Node = Node.new()
+	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(host)
+	host.add_child(header)
+	header.setup(updates, main)
+	var button: Button = main.get_node("%AboutButton") as Button
+	var before: Dictionary = _button_look(button)
+	check_equal(UpdateStripSnapshot.strip(updates).get("kind"), UpdateStripModel.KIND_NONE, "no update known yet")
+	client.manifest = {"version": "0.3.11"}
+	updates._refresh()
+	header.refresh()
+	var offered: Dictionary = UpdateStripSnapshot.strip(updates)
+	check_equal(offered.get("kind"), UpdateStripModel.KIND_AVAILABLE, "an update is offered now")
+	check_contains(str(offered.get("text")), "0.3.11", "the strip names the offered update")
+	var after: Dictionary = _button_look(button)
+	check_equal(after, before, "offering an update changes nothing on the About button")
+	check_equal(after.get("children"), 0, "no badge node under About")
+	check(after.get("icon") == null, "no badge icon on About")
+	check(after.get("script") == null, "no script draws on About")
+	check_equal(after.get("draw_calls"), 0, "nothing draws over About")
+	check_equal(after.get("overrides"), [], "no badge colour or style on About")
+	check_equal(after.get("text"), "About", "the label stays About")
+	host.free()
+	main.free()
+
+
 func test_remove_leftover_game_folders_lives_in_about() -> void:
 	var work: String = UpdateFixture.temp_dir("about-cleanup")
 	var download: UpdateDownload = UpdateDownload.new()
@@ -56,6 +106,13 @@ func test_remove_leftover_game_folders_lives_in_about() -> void:
 		about.cleanup_requested.connect(func() -> void: asked[0] += 1)
 		button.pressed.emit()
 		check_equal(asked[0], 1, "pressing it asks the main window to clean (which confirms first)")
+		var holder: Node = button.get_parent()
+		while holder != null and not holder is ScrollContainer:
+			holder = holder.get_parent()
+		var scroll: ScrollContainer = holder as ScrollContainer
+		check(scroll != null, "the button is inside About's scrolling area, so a player can scroll down to it")
+		if scroll != null:
+			check(scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED, "About scrolls vertically, with its scrollbar shown when it overflows")
 	var note: Label = about.find_child("RemoveLeftoverNote", true, false) as Label
 	check(note != null and note.text.begins_with("Deletes the folders of stopped extra game copies"), "one plain line under it")
 	host.free()

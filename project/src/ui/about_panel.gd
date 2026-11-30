@@ -50,7 +50,6 @@ func bind(updates: UpdatesPanel) -> void:
 	_strip.bind(updates)
 	column.add_child(_strip)
 	column.add_child(updates)
-	column.add_child(_caption("GAME FOLDERS"))
 	var cleanup: Button = Button.new()
 	cleanup.name = "RemoveLeftoverFolders"
 	cleanup.text = "Remove leftover game folders"
