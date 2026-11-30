@@ -159,7 +159,7 @@ func render() -> void:
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Play").disabled = not model.can_request_play() or _order.dirty
-	_button("Play").text = "Play another instance" if model.instances != null and model.instances.count() > 0 else "PLAY"
+	_button("Play").text = "Play another instance" if model.instances != null and model.instances.count() > 0 else "▶ PLAY"
 	_button("Play").tooltip_text = PlayReason.text(model, _order.dirty) if _button("Play").disabled else ""
 	_button("SaveLaunch").disabled = model.busy or model.selected_locked() or model.selected.is_empty() or _order.dirty
 	var launch_locked: bool = _launch_locked()

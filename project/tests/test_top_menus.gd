@@ -48,6 +48,7 @@ func test_play_has_four_green_looks_and_a_reason_when_disabled() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var play: Button = screen.get_node("%Play") as Button
+	check_equal(play.text, "▶ PLAY", "Play glyph survives render")
 	check(play.custom_minimum_size.x >= 150.0 and play.custom_minimum_size.y >= 48.0, "Play is big")
 	var looks: Array[Color] = []
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
