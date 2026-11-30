@@ -65,6 +65,7 @@ func _capture() -> void:
 	header.open_about()
 	await _frames()
 	await _save("about")
+	await _about_shots(main, updates, header, client)
 	await _sheet(main)
 	# The pictures are synthetic: leave no settings or release listing behind in the user-data folder.
 	DirAccess.remove_absolute(UpdateSettings.SETTINGS_PATH)
@@ -164,3 +165,76 @@ func _sheet(main: Control) -> void:
 					button.add_theme_color_override(colour, button.get_theme_color("font_" + state + "_color"))
 	await _frames()
 	await _save("button-states")
+
+
+## The header with no badge on About, in four update states, and the About button in its four looks; the About panel
+## with the Remove leftover game folders button; the list header without the Filter mods field. Header pictures are
+## the top of the window, so they are cropped to the header and the strip.
+func _about_shots(main: Control, updates: UpdatesPanel, header: HeaderController, client: UpdateClient) -> void:
+	header.about_panel().hide()
+	var about_button: Button = main.get_node("%AboutButton") as Button
+	var states: Array[Array] = [["1-update-available", "available"], ["2-up-to-date", "current"], ["3-check-error", "error"], ["4-checking", "checking"]]
+	for entry: Array in states:
+		updates.failure = ""
+		updates.phase = "idle"
+		updates.progress = -1.0
+		client.manifest = {"version": "0.1.38"} if entry[1] == "available" else {}
+		if entry[1] == "error":
+			updates.failure = "Update check failed: could not reach the update server"
+		if entry[1] == "checking":
+			updates.phase = "checking"
+		_hide_dialogs()
+		updates.show_message("")
+		updates._refresh()
+		header.refresh()
+		await _frames()
+		await _crop("header-%s" % entry[0], Rect2i(0, 0, 1200, 150))
+	updates.failure = ""
+	updates.phase = "idle"
+	client.manifest = {"version": "0.1.38"}
+	updates._refresh()
+	header.refresh()
+	await _frames()
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		about_button.disabled = state == "disabled"
+		for name: String in ["normal", "hover", "pressed", "disabled"]:
+			about_button.remove_theme_stylebox_override(name)
+		if state == "hover" or state == "pressed":
+			about_button.add_theme_stylebox_override("normal", about_button.get_theme_stylebox(state))
+			about_button.add_theme_color_override("font_color", about_button.get_theme_color("font_" + state + "_color"))
+		else:
+			about_button.remove_theme_color_override("font_color")
+		await _frames()
+		await _crop("about-button-%s" % state, Rect2i(840, 0, 360, 110))
+	about_button.disabled = false
+	for name: String in ["normal", "hover", "pressed", "disabled"]:
+		about_button.remove_theme_stylebox_override(name)
+	about_button.remove_theme_color_override("font_color")
+	await _frames()
+	await _crop("list-header-no-filter", Rect2i(0, 150, 1200, 520))
+	header.open_about()
+	await _frames()
+	var cleanup: Button = header.about_panel().find_child("RemoveLeftoverFolders", true, false) as Button
+	var about_panel: Window = header.about_panel()
+	about_panel.size = Vector2i(660, 760)
+	await _frames()
+	await _save("about-with-leftover-folders")
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		cleanup.disabled = state == "disabled"
+		for name: String in ["normal", "hover", "pressed", "disabled"]:
+			cleanup.remove_theme_stylebox_override(name)
+		if state == "hover" or state == "pressed":
+			cleanup.add_theme_stylebox_override("normal", cleanup.get_theme_stylebox(state))
+		await _frames()
+		await _save("leftover-button-%s" % state)
+	cleanup.disabled = false
+	for name: String in ["normal", "hover", "pressed", "disabled"]:
+		cleanup.remove_theme_stylebox_override(name)
+	about_panel.hide()
+
+
+func _crop(name: String, area: Rect2i) -> void:
+	RenderingServer.force_draw()
+	var image: Image = get_tree().root.get_texture().get_image()
+	var error: Error = image.get_region(area).save_png(_out.path_join(name + ".png"))
+	print("CAPTURE-PNG ", name, " ", error)
