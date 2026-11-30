@@ -108,7 +108,7 @@ func test_limits_missing_and_broken_files_never_error() -> void:
 	_write(root.path_join("Huge.png"), big)
 	_write(root.path_join("Broken.png"), PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]))
 	_write(root.path_join("Tiny.jpg"), PackedByteArray([1, 2]))
-	var wide: Image = Image.create(2049, 8, false, Image.FORMAT_RGBA8)
+	var wide: Image = Image.create(ModIconFiles.MAX_SIDE + 1, 8, false, Image.FORMAT_RGBA8)
 	_write(root.path_join("Wide.png"), wide.save_png_to_buffer())
 	var store: ModIconStore = _store()
 	var result: Dictionary = store.load_now({"key": "mods:Limits", "root": root, "icon": "Missing.ico"})
