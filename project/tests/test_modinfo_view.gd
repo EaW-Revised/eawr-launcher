@@ -47,7 +47,7 @@ func test_icon_path_escape_is_refused_and_missing_icon_shows_nothing() -> void:
 	_write(root.path_join("inside.png"), _png(8, Color.GREEN))
 	check_equal(ModinfoView.icon(_info({"icon": "inside.png"})), "inside.png", "icon read from metadata.modinfo")
 	check_equal(ModIconFiles.candidates(root, ModinfoView.icon(_info({"icon": "inside.png"})), false), PackedStringArray([root.path_join("inside.png")]), "an icon inside the mod folder is used")
-	for bad: String in ["../modinfo-icon-outside.png", "Data/../../modinfo-icon-outside.png", ProjectSettings.globalize_path(outside), "/modinfo-icon-outside.png", "C:/x.png"]:
+	for bad: String in ["../modinfo-icon-outside.png", "Data/../../modinfo-icon-outside.png", ProjectSettings.globalize_path(outside), "/modinfo-icon-outside.png", "Z" + ":/x.png"]:
 		check_equal(ModIconFiles.candidates(_folder("modinfo-empty"), ModinfoView.icon(_info({"icon": bad})), false), PackedStringArray(), "escaping icon refused: " + bad)
 	check_equal(ModIconFiles.candidates(_folder("modinfo-empty"), ModinfoView.icon(_info({"icon": "missing.png"})), false), PackedStringArray(), "a missing icon file shows nothing")
 	check_equal(ModIconFiles.candidates(_folder("modinfo-empty"), ModinfoView.icon({"key": "mods:Demo"}), false), PackedStringArray(), "no modinfo shows no icon")

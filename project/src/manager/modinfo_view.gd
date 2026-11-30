@@ -19,12 +19,7 @@ static func _compile(pattern: String) -> RegEx:
 
 ## The modinfo object of one service record; {} when there is none.
 static func of(info: Dictionary) -> Dictionary:
-	var metadata: Variant = info.get("metadata")
-	if metadata is Dictionary:
-		var found: Variant = (metadata as Dictionary).get("modinfo")
-		if found is Dictionary:
-			return found
-	return {}
+	return ManagerState.object(ManagerState.object(info.get("metadata")).get("modinfo"))
 
 
 static func _text(info: Dictionary, field: String) -> String:
