@@ -41,6 +41,21 @@ func _capture() -> void:
 	print("CAPTURE-READY")
 	_hide_dialogs()
 	await _save("main-play-enabled")
+	var editor: LoadOrderEditor = _manager.get_node("%LoadOrder") as LoadOrderEditor
+	var sample: Dictionary = _manager.model.records[0]
+	sample["metadata"] = {"modinfo": {"version": "1.5.5", "summary": "A synthetic mod summary for the details pane."}}
+	var sample_image: Image = Image.create(120, 120, false, Image.FORMAT_RGBA8)
+	sample_image.fill(Color("52799b"))
+	editor.extras.icons.apply({"key": str(sample["key"]), "small": sample_image, "large": sample_image,
+		"source": "sample.png", "dimensions": Vector2i(512, 512)})
+	_manager.model.layer_rows = _manager.model.records.duplicate(true)
+	editor.render()
+	editor._selected = 0
+	editor.extras.show_details()
+	await _save("details-summary-and-icon")
+	editor._selected = 1
+	editor.extras.show_details()
+	await _save("details-no-summary-or-icon")
 	_manager.model.service_locks = {"synthetic": [1]}
 	_manager.model.profiles = [{"id": "synthetic", "name": LONG_NAME, "status": "ok"}]
 	_manager.render()
