@@ -51,6 +51,11 @@ func set_connection(state_word: String, title: String) -> void:
 	_status.add_theme_color_override("font_color", Color.WHITE if state_word == "ready" else Color("e5534b"))
 
 
+## The About panel, so the main window can wire its Remove leftover game folders button.
+func about_panel() -> AboutPanel:
+	return _about
+
+
 func open_about() -> void:
 	_about.show_info(_hello, _state_text, UpdateStripSnapshot.release_date(_updates))
 	_about.popup_centered_clamped(Vector2i(640, 560), 0.9)

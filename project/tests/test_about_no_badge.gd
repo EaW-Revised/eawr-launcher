@@ -18,14 +18,15 @@ func test_about_button_is_a_plain_button_with_no_drawing_script() -> void:
 	var about: Dictionary = _about_node_state()
 	check(not about.is_empty(), "the main scene has an About button")
 	check_equal(about.get("type"), &"Button", "About is a plain Button")
-	var properties: Dictionary = about.get("properties", {}) as Dictionary
+	var properties: Dictionary = about.get("properties", {})
 	check(not properties.has("script"), "no script on About, so nothing draws a badge over it")
 	check_equal(properties.get("text"), "About", "label kept")
 
 
 func test_no_badge_class_or_colour_is_left() -> void:
 	for entry: Dictionary in ProjectSettings.get_global_class_list():
-		check(entry.get("class") != &"AboutButton", "the AboutButton badge class is gone")
+		var class_name_found: StringName = entry.get("class", &"")
+		check(class_name_found != &"AboutButton", "the AboutButton badge class is gone")
 	var style: Script = load("res://src/ui/strip_style.gd") as Script
 	var constants: Dictionary = style.get_script_constant_map()
 	check(not constants.has("BADGE"), "no badge colour in StripStyle")
@@ -34,3 +35,24 @@ func test_no_badge_class_or_colour_is_left() -> void:
 func test_the_header_controller_sets_no_badge() -> void:
 	var header_source: String = FileAccess.get_file_as_string("res://src/ui/header_controller.gd")
 	check(not header_source.contains("badge"), "the header controller sets no badge")
+
+
+func test_remove_leftover_game_folders_lives_in_about() -> void:
+	var work: String = UpdateFixture.temp_dir("about-cleanup")
+	var download: UpdateDownload = UpdateDownload.new()
+	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(work.path_join("settings.json")), UpdateStore.new(work.path_join("updates")), download)
+	client.add_child(download)
+	var updates: UpdatesPanel = UpdatesPanel.new(client)
+	var about: AboutPanel = AboutPanel.new()
+	about.bind(updates)
+	var button: Button = about.find_child("RemoveLeftoverFolders", true, false) as Button
+	check(button != null, "About has the Remove leftover game folders button")
+	if button != null:
+		check_equal(button.text, "Remove leftover game folders", "label")
+		var asked: Array[int] = [0]
+		about.cleanup_requested.connect(func() -> void: asked[0] += 1)
+		button.pressed.emit()
+		check_equal(asked[0], 1, "pressing it asks the main window to clean (which confirms first)")
+	var note: Label = about.find_child("RemoveLeftoverNote", true, false) as Label
+	check(note != null and note.text.begins_with("Deletes the folders of stopped extra game copies"), "one plain line under it")
+	about.free()

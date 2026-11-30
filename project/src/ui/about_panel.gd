@@ -5,6 +5,10 @@ extends AcceptDialog
 ## button of its own: Copy details.
 
 const CAPTION_SIZE: int = 12
+const CLEANUP_NOTE: String = "Deletes the folders of stopped extra game copies (their settings, logs and replays). Your saves, profiles and fonts stay."
+
+## The player pressed Remove leftover game folders; the main window asks first and then does it.
+signal cleanup_requested
 
 var details_text: String = ""
 var _values: Dictionary = {}
@@ -46,6 +50,19 @@ func bind(updates: UpdatesPanel) -> void:
 	_strip.bind(updates)
 	column.add_child(_strip)
 	column.add_child(updates)
+	column.add_child(_caption("GAME FOLDERS"))
+	var cleanup: Button = Button.new()
+	cleanup.name = "RemoveLeftoverFolders"
+	cleanup.text = "Remove leftover game folders"
+	cleanup.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	cleanup.pressed.connect(cleanup_requested.emit)
+	column.add_child(cleanup)
+	var note: Label = Label.new()
+	note.name = "RemoveLeftoverNote"
+	note.text = CLEANUP_NOTE
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.modulate = Color(1, 1, 1, 0.7)
+	column.add_child(note)
 	add_button("Copy details", false, "copy")
 	custom_action.connect(_on_action)
 

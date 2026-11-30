@@ -119,9 +119,6 @@ func test_running_strip_is_one_line_with_divider_and_secondary_button() -> void:
 	check_equal(panel.summary.text, "No games running.", "idle line")
 	check(panel.force_button.visible and panel.force_button.disabled, "no supervisor: Force close shown, disabled")
 	check_equal(panel.force_button.get_parent(), panel.row, "Force close on the strip's row")
-	var clean: Button = Button.new()
-	clean.name = "CleanInstances"
-	panel.add_secondary(clean)
-	check_equal(clean.get_parent(), panel.row, "Clean instance folders sits on the same row")
-	check(clean.get_index() < panel.force_button.get_index(), "Force close stays at the far right")
+	check_equal(panel.force_button.get_index(), panel.row.get_child_count() - 1, "Force close stays at the far right")
+	check(panel.find_child("CleanInstances", true, false) == null, "Clean instance folders is no longer on the Running strip")
 	panel.free()

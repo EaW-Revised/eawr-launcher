@@ -3,7 +3,6 @@ extends RefCounted
 ## Presentation-only list tools; no dependency decisions or writes to installed mods.
 
 var editor: LoadOrderEditor
-var filter: LineEdit
 var details: TextEdit
 var icons: ModIconStore = ModIconStore.new()
 var _chains: ChainParents
@@ -21,9 +20,7 @@ var collapsed: Dictionary = {}
 
 func _init(owner_editor: LoadOrderEditor) -> void:
 	editor = owner_editor
-	filter = editor.get_node("%Filter") as LineEdit
 	details = editor.get_node("%LayerDetails") as TextEdit
-	filter.text_changed.connect(func(_value: String) -> void: apply_filter())
 	_build_picture_header()
 	editor.add_child(icons)
 	icons.icon_ready.connect(func(_key: String) -> void:
@@ -220,10 +217,10 @@ func render() -> void:
 				+ ("\n" + counts if not counts.is_empty() else ""))
 			row.set_tooltip_text(3, "Profile load check: " + editor.model.load_check.status())
 		row = row.get_next()
-	apply_filter()
+	apply_collapsed()
 
 
-func apply_filter() -> void:
+func apply_collapsed() -> void:
 	var root: TreeItem = editor._tree.get_root()
 	if root == null:
 		return
@@ -236,8 +233,7 @@ func apply_filter() -> void:
 			hidden_group = collapsed.get(str(heading.get("separator", -1)), false) == true
 			row.visible = true
 		elif metadata is int:
-			row.visible = (not hidden_group or not filter.text.is_empty()) and (filter.text.is_empty() or
-				(row.get_text(2) + " " + row.get_tooltip_text(2) + " " + row.get_text(3)).to_lower().contains(filter.text.to_lower()))
+			row.visible = not hidden_group
 		row = row.get_next()
 
 

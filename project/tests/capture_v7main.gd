@@ -36,13 +36,6 @@ func _capture() -> void:
 	panel.name = "RunningPanel"
 	_manager.add_child(panel)
 	panel.bind(_manager.model, watchdog)
-	var clean: Button = Button.new()
-	clean.name = "CleanInstances"
-	clean.text = "Clean instance folders"
-	if panel.has_method("add_secondary"):
-		panel.call("add_secondary", clean)
-	else:
-		panel.add_child(clean)
 	_write_status(status_path, false)
 	panel.render()
 	await _save("01-main-idle")
@@ -93,7 +86,7 @@ func _sheet(panel: RunningPanel) -> void:
 		var label: Label = Label.new()
 		label.text = heading
 		grid.add_child(label)
-	var source: Array[Button] = [panel.force_button, panel.find_child("CleanInstances", true, false) as Button]
+	var source: Array[Button] = [panel.force_button]
 	for button: Button in source:
 		var caption: Label = Label.new()
 		caption.text = button.text
