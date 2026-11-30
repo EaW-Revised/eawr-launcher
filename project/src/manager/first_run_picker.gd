@@ -10,6 +10,9 @@ const HINT: String = "Load order matters: higher numbers win, so put base mods f
 const KINDS: Dictionary = {"workshop": "Workshop", "mods-folder": "Mods folder", "manual": "Manual"}
 const WARNING_FILL: Color = Color("5a4a14")
 const WARNING_EDGE: Color = Color("c9a227")
+## The panel is opaque (mock-up v6 --panel #363636 with the #1c1c1c line): the card and the top bar must not show through.
+const PANEL_FILL: Color = Color("363636")
+const PANEL_EDGE: Color = Color("1c1c1c")
 
 var picks: FirstRunPicks = FirstRunPicks.new()
 var _model: ManagerModel
@@ -26,6 +29,13 @@ var _boxes: Dictionary = {}
 
 func _init() -> void:
 	name = "FirstRunPicker"
+	var panel: StyleBoxFlat = StyleBoxFlat.new()
+	panel.bg_color = PANEL_FILL
+	panel.border_color = PANEL_EDGE
+	panel.set_border_width_all(1)
+	panel.set_corner_radius_all(6)
+	panel.set_content_margin_all(14.0)
+	add_theme_stylebox_override("panel", panel)
 	var form: VBoxContainer = VBoxContainer.new()
 	form.custom_minimum_size = Vector2(560, 0)
 	add_child(form)

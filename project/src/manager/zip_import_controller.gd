@@ -89,9 +89,10 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	# copy, is only ever a deliberate click on its own red button.
 	clash_dialog.get_ok_button().hide()
 	clash_dialog.cancel_button_text = "Cancel"
-	keep_both_button = clash_dialog.add_button("Keep both", false, ZipModImport.KEEP_BOTH)
-	replace_button = clash_dialog.add_button("Replace", false, ZipModImport.REPLACE)
-	replace_button.add_theme_color_override("font_color", Color(1.0, 0.55, 0.55))
+	# Order as in mock-up v7 and the owner's answer: Cancel / Keep both / Replace (the right-hand buttons sit after Cancel).
+	keep_both_button = clash_dialog.add_button("Keep both", true, ZipModImport.KEEP_BOTH)
+	replace_button = clash_dialog.add_button("Replace", true, ZipModImport.REPLACE)
+	ReplaceStyle.apply(replace_button)
 	clash_dialog.custom_action.connect(_clash_action)
 	add_child(clash_dialog)
 	model.changed.connect(sync)
@@ -141,7 +142,7 @@ func open_zip(path: String) -> void:
 	if existing.is_empty():
 		_install("")
 		return
-	clash_dialog.dialog_text = "\"%s\" is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. This cannot be reversed." % existing
+	clash_dialog.dialog_text = "\"%s\" is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good." % existing
 	keep_both_button.text = "Keep both (%s)" % ZipModImport.free_name(dir, str(_plan["name"]))
 	clash_dialog.popup_centered()
 	clash_dialog.get_cancel_button().grab_focus()

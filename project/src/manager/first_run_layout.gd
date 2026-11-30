@@ -1,0 +1,130 @@
+class_name FirstRunLayout
+extends RefCounted
+## The look of the first-run card, as in the owner's mock-up (v4 pictures 12-14, v6 13b): a centred "Welcome to EAWR Mods"
+## card with three numbered steps. The step that is active (blue number and a blue outline) follows what the player has
+## done: step 1 until something is picked, then step 2. Step 3 is text only: the card is gone once a profile exists.
+## The controls themselves (suggestion list, buttons, name field) are the scene's own nodes, moved into the steps.
+
+const CARD_FILL: Color = Color("363636")
+const CARD_EDGE: Color = Color("1c1c1c")
+const ACTIVE: Color = Color("4a86c5")
+const IDLE: Color = Color("454545")
+const DIM: Color = Color(1, 1, 1, 0.6)
+
+var active: int = 0 ## index of the highlighted step (0 = step 1)
+var _owner: Node = null
+var _blocks: Array[PanelContainer] = []
+var _circles: Array[PanelContainer] = []
+
+
+## Rebuilds `first` (the scene's FirstRun container): the old text lines go, the controls move into the card.
+func build(first: VBoxContainer) -> void:
+	_owner = first.owner
+	var suggested: Control = first.get_node("%Suggested")
+	var actions: Control = first.get_node("Actions")
+	var picks_row: Control = first.get_node("PicksRow")
+	for old: String in ["Title", "Step2", "Step3"]:
+		var line: Node = first.get_node_or_null(old)
+		if line != null:
+			first.remove_child(line)
+			line.queue_free()
+	for control: Control in [suggested, actions, picks_row]:
+		first.remove_child(control)
+	suggested.size_flags_vertical = Control.SIZE_FILL
+	suggested.custom_minimum_size = Vector2(0, 64)
+	var center: CenterContainer = CenterContainer.new()
+	center.name = "FirstRunCenter"
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	first.add_child(center)
+	var card: PanelContainer = PanelContainer.new()
+	card.name = "Card"
+	card.custom_minimum_size = Vector2(800, 0)
+	card.add_theme_stylebox_override("panel", _box(CARD_FILL, CARD_EDGE, 8, 20))
+	center.add_child(card)
+	var form: VBoxContainer = VBoxContainer.new()
+	form.add_theme_constant_override("separation", 8)
+	card.add_child(form)
+	var title: Label = Label.new()
+	title.name = "WelcomeTitle"
+	title.text = "Welcome to EAWR Mods"
+	title.add_theme_font_size_override("font_size", 24)
+	form.add_child(title)
+	form.add_child(_dim("Three quick steps to your first game."))
+	_step(form, "1", "New profile", "Pick a name, or tick the suggested profiles below. A profile is one saved set of mods.", [suggested, actions])
+	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop, game Mods folder) and make a profile.", [picks_row])
+	_step(form, "3", "Play", "Start Empire at War with your mods: the green PLAY button above.", [])
+	show_active(0)
+
+
+## Highlights step 1 (nothing picked yet) or step 2 (something picked).
+func show_active(picked: int) -> void:
+	active = 1 if picked > 0 else 0
+	for index: int in _blocks.size():
+		var on: bool = index == active
+		_blocks[index].add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), ACTIVE if on else Color(0, 0, 0, 0), 6, 10, 1))
+		_circles[index].add_theme_stylebox_override("panel", _circle(ACTIVE if on else IDLE))
+
+
+func _step(form: VBoxContainer, number: String, title: String, help: String, controls: Array[Control]) -> void:
+	var block: PanelContainer = PanelContainer.new()
+	block.name = "Step" + number
+	form.add_child(block)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	block.add_child(row)
+	var circle: PanelContainer = PanelContainer.new()
+	circle.custom_minimum_size = Vector2(34, 34)
+	circle.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var digit: Label = Label.new()
+	digit.text = number
+	digit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	digit.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	circle.add_child(digit)
+	row.add_child(circle)
+	var body: VBoxContainer = VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 4)
+	row.add_child(body)
+	var heading: Label = Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 18)
+	body.add_child(heading)
+	var text: Label = _dim(help)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(text)
+	for control: Control in controls:
+		body.add_child(control)
+		_own(control)
+	_blocks.append(block)
+	_circles.append(circle)
+
+
+## Moving a node out of and into the tree clears its owner, and the scene's %unique names need it.
+func _own(node: Node) -> void:
+	node.owner = _owner
+	for child: Node in node.get_children():
+		_own(child)
+
+
+static func _dim(text: String) -> Label:
+	var label: Label = Label.new()
+	label.text = text
+	label.modulate = DIM
+	return label
+
+
+static func _box(fill: Color, edge: Color, radius: int, margin: int, width: int = 1) -> StyleBoxFlat:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = edge
+	box.set_border_width_all(width)
+	box.set_corner_radius_all(radius)
+	box.set_content_margin_all(float(margin))
+	return box
+
+
+static func _circle(fill: Color) -> StyleBoxFlat:
+	var box: StyleBoxFlat = StyleBoxFlat.new()
+	box.bg_color = fill
+	box.set_corner_radius_all(17)
+	return box

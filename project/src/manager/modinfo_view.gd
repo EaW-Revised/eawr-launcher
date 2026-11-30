@@ -8,6 +8,7 @@ const SUMMARY_LIMIT: int = 600
 
 ## Steam BBCode tags that carry no text of their own. Tags that wrap content keep the content.
 static var _tag: RegEx = _compile(r"\[/?(?:b|i|u|s|strike|h[1-6]|url|list|olist|quote|code|noparse|spoiler|hr|table|tr|th|td|img|previewyoutube|color|size|center|left|right|p)(?:=[^\]]*)?\]")
+static var _image: RegEx = _compile(r"(?s)\[img(?:=[^\]]*)?\].*?\[/img\]")
 static var _item: RegEx = _compile(r"\[\*\]")
 
 
@@ -27,13 +28,9 @@ static func _text(info: Dictionary, field: String) -> String:
 	return str(value).strip_edges() if value is String or value is int or value is float else ""
 
 
-## The version text as the file has it. Records of the built-in layer carry no modinfo and keep a top-level version.
+## The version text as the modinfo file has it.
 static func version(info: Dictionary) -> String:
-	var text: String = _text(info, "version")
-	if text.is_empty() and not info.has("metadata") and info.get("version") != null:
-		return str(info.get("version")).strip_edges()
-	return text
-
+	return _text(info, "version")
 
 ## The `icon` path exactly as written; ModIconFiles decides whether it is safe and exists.
 static func icon(info: Dictionary) -> String:
@@ -49,6 +46,7 @@ static func summary(info: Dictionary) -> String:
 
 static func plain(source: String, limit: int = SUMMARY_LIMIT) -> String:
 	var text: String = source.replace("\r\n", "\n").replace("\r", "\n")
+	text = _image.sub(text, "", true)
 	text = _item.sub(text, "\u2022 ", true)
 	text = _tag.sub(text, "", true)
 	var lines: PackedStringArray = PackedStringArray()

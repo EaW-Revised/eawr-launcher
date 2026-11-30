@@ -226,8 +226,8 @@ func _sheet_controls(manager: ManagerScreen) -> void:
 		label.text = heading
 		grid.add_child(label)
 	var real: Array[Array] = [["Profile menu", "TopBar/ProfileMenu"], ["Workshop menu", "TopBar/WorkshopMenu"],
-		["PLAY", "TopBar/Play"], ["Create selected", "FirstRun/Actions/Create"], ["Skip", "FirstRun/Actions/Skip"],
-		["Add from Steam", "FirstRun/PicksRow/AddFromSteam"], ["Create profile from picks", "FirstRun/PicksRow/CreateFromPicks"]]
+		["PLAY", "TopBar/Play"], ["Create selected", "%Create"], ["Skip", "%Skip"],
+		["Add from Steam", "%AddFromSteam"], ["Create profile from picks", "%CreateFromPicks"]]
 	for row: Array in real:
 		var path: String = str(row[1])
 		_row(grid, str(row[0]), func() -> Button: return (manager.get_node(path) as Button).duplicate(0) as Button)
