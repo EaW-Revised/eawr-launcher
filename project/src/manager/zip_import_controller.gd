@@ -260,6 +260,15 @@ func _add_to_profile() -> void:
 	if _added.is_empty() or model.selected.is_empty():
 		return
 	var key: String = "mods:" + str(_added["name"])
+	var layers: Array[Dictionary] = ManagerModel.rows(order.draft.get("layers"))
+	for layer: Dictionary in layers:
+		if str(layer.get("key", "")).to_lower() == key.to_lower():
+			if not order._tree.locked:
+				layer["enabled"] = true
+				layer["root"] = str(_added["path"])
+				order.draft["layers"] = layers
+				order._edit()
+			return
 	var record: Dictionary = {"key": key, "root": str(_added["path"])}
 	for known: Dictionary in model.records:
 		if str(known.get("key", "")).to_lower() == key.to_lower():
