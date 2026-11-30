@@ -68,6 +68,27 @@ func test_sole_provider_null_hash_and_identical_flag_display_verbatim() -> void:
 	_finish_files()
 
 
+## The service's JSON numbers parse as floats; the detail text must not say "2048.0 bytes".
+func test_candidate_size_is_a_whole_number() -> void:
+	_open_files()
+	_sync_files()
+	var result: Dictionary = _file_page()
+	var sole: Dictionary = {"layer": "mods:Leaf", "origin": "loose", "source": "only.bin",
+		"size": 2048.0, "sha256": null, "role": "only", "identical_to_winner": false}
+	result["rows"] = [{"path": "data/only.bin", "winner": sole, "candidates": [sole], "identical": false}]
+	_answer(_latest_id(), result)
+	var screen: ManagerScreen = _files_screen()
+	var view: FileConflictsView = screen.get_node("%Conflicts") as FileConflictsView
+	var table: Tree = view.get_node("%ConflictRows") as Tree
+	table.get_root().get_first_child().select(0)
+	table.item_selected.emit()
+	var details: String = (view.get_node("%ConflictDetails") as TextEdit).text
+	check_contains(details, "— 2048 bytes", "whole-number size")
+	check(not details.contains("2048.0"), "no decimal size")
+	screen.free()
+	_finish_files()
+
+
 func test_other_layers_precede_same_layer_copy_note() -> void:
 	_open_files()
 	_sync_files()

@@ -215,6 +215,7 @@ func _step_running() -> void:
 	await _save("16-running-strip-real")
 	_note("running=%s summary='%s' force_visible=%s" % [str(running), panel.summary.text, str(panel.force_button.visible)])
 	await get_tree().create_timer(25.0).timeout
+	# lint: allow-process (capture driver)
 	OS.execute("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", OS.get_environment("EAWR_CAPTURE_REAL_SHOT"),
 		_out.path_join("desktop-game-running.png")], [], true)
 	await _save("17-running-strip-game-window-open-real")

@@ -41,7 +41,7 @@ func _poll_state() -> void:
 			if int(str(result.get("exit_code", 0))) == 74:
 				error_message = "The game stopped: GPU reset."
 			elif str(result["status"]) == "failed":
-				error_message = "The game could not be launched (exit code %s)." % str(result.get("exit_code", 0))
+				error_message = "The game could not be launched (exit code %s)." % CountText.whole(result.get("exit_code", 0))
 			pending_profile = ""
 	var state: Dictionary = {}
 	if FileAccess.file_exists(state_path):
