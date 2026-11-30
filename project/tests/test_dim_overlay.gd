@@ -70,5 +70,5 @@ func test_clash_dialog_buttons_sit_together_on_the_right() -> void:
 	check_equal(row.alignment, BoxContainer.ALIGNMENT_END, "right-aligned")
 	check_equal(row.get_theme_constant("separation"), DialogButtons.GAP, "a small gap between the buttons")
 	for child: Node in row.get_children():
-		check(child is Button or not (child as Control).visible, "no spacer left to spread the buttons")
+		check(child is Button or (child as Control).size_flags_horizontal & Control.SIZE_EXPAND == 0, "no spacer left that spreads the buttons")
 	dialog.free()
