@@ -22,7 +22,7 @@ func _init(settings_path: String = SETTINGS_PATH, known_path: String = KNOWN_CHA
 
 func max_instances() -> int:
 	var raw: Variant = _document().get("max_instances", 4)
-	var value: String = str(int(raw)) if raw is float else str(raw)  # JSON numbers parse as floats: str(6.0) is "6.0"
+	var value: String = str(int(str(raw).to_float())) if raw is float else str(raw)  # JSON numbers parse as floats: str(6.0) is "6.0"
 	return clampi(int(value), 1, 8) if value.is_valid_int() else 4
 
 
