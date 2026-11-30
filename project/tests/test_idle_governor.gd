@@ -154,8 +154,7 @@ func test_loop_wait_keeps_loops_one_sleep_apart_whatever_wakes_the_engine() -> v
 
 
 func test_every_frame_is_drawn_until_the_shown_window_has_presented_its_first_frames() -> void:
-	# PWL12 11-30: an unfocused window with no input stayed the engine's grey for 140 s (drawn_per_s 0.08): the frames
-	# with the UI were drawn before the window reached the screen and low-processor mode never drew them again.
+	# Hardening: the first UI frames reach the screen whatever the focus or input; low-processor mode only after that.
 	var governor: IdleGovernor = IdleGovernor.new()
 	governor.update(false, false, false, false)
 	check(not OS.low_processor_usage_mode, "a new window draws every frame, unfocused or not")

@@ -30,9 +30,9 @@ const QUIET_SLEEP_USEC: int = 50000
 const QUIET_AFTER_MSEC: int = 10000
 ## Loop sleep while a game runs, the window is unfocused or minimized, and no request is open: 4 wakeups per second.
 const UNATTENDED_SLEEP_USEC: int = 250000
-## Low-processor mode only redraws what changed, so a frame drawn before the window reached the screen is never drawn
-## again and the window stays the engine's grey until input arrives (PWL12, 11-30: 140 s grey, drawn_per_s 0.08). The
-## loop therefore draws every frame until the shown window has presented SETTLE_FRAMES frames over SETTLE_MSEC, and
+## Low-processor mode only redraws what changed: a frame drawn before the window reached the screen would not be drawn
+## again until something changed or input arrived. Hardening, so the first UI frames always reach the screen: the
+## loop draws every frame until the shown window has presented SETTLE_FRAMES frames over SETTLE_MSEC, and
 ## again for WAKE_MSEC after the window gains or loses focus, is shown or hidden, or is resized.
 const SETTLE_FRAMES: int = 10
 const SETTLE_MSEC: int = 1500
