@@ -71,7 +71,7 @@ func _ready() -> void:
 		var clean: Button = Button.new()
 		clean.name = "CleanInstances"
 		clean.text = "Clean instance folders"
-		_running_panel.add_child(clean)
+		_running_panel.add_secondary(clean)
 		_cleanup_dialog = ConfirmationDialog.new()
 		_cleanup_dialog.dialog_text = "Remove stopped instance folders? Their settings, logs, replays and caches are deleted. Shared saves and fonts are kept."
 		add_child(_cleanup_dialog)
