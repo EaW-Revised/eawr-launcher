@@ -185,4 +185,8 @@ static func _source(key: String, info: Dictionary) -> String:
 	if key.begins_with("workshop:"):
 		return "Workshop"
 	var kind: String = str(info.get("kind", ""))
-	return kind.capitalize() if not kind.is_empty() else "Local"
+	if kind.is_empty():
+		return "Local"
+	# Sentence case as in mock-up v7: "mods-folder" reads "Mods folder", not "Mods Folder".
+	var words: String = kind.replace("-", " ").replace("_", " ")
+	return words.left(1).to_upper() + words.substr(1)

@@ -16,21 +16,25 @@ text = "Load check: not run"
 layout_mode = 2
 
 [node name="RunLoadCheck" type="Button" parent="Actions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Run load check"
 
 [node name="CancelLoadCheck" type="Button" parent="Actions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Cancel load check"
 
 [node name="LoadCheckDetails" type="Button" parent="Actions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Details"
 
 [node name="SkipLoadCheck" type="Button" parent="Actions"]
+theme_type_variation = &"SmallButton"
 unique_name_in_owner = true
 layout_mode = 2
 text = "Skip and Play"
