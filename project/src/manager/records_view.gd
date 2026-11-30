@@ -309,6 +309,6 @@ func _matches_text() -> String:
 		return records.matches_text()
 	if records.rows.is_empty() and records.total == 0 and records.unfiltered_total >= 0:
 		if records.filters_active():
-			return "No objects match the current filters. Use Clear filters to see all %d." % records.unfiltered_total
+			return "No objects match the current filters. Use Clear filters to see all %s." % CountText.grouped(records.unfiltered_total)
 		return "This profile has no records."
 	return records.matches_text()
