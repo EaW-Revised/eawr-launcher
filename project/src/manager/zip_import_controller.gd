@@ -1,5 +1,6 @@
 class_name ZipImportController
 extends Node
+signal availability_changed
 ## "Add from zip" (Workshop menu entry TopMenus.ADD_ZIP): the file dialog, the name-clash prompt (Cancel / Keep both / Replace) and the result line
 ## with "Add to this profile". `request()` is the entry point the Workshop menu calls. There is no undo anywhere.
 
@@ -104,6 +105,7 @@ func sync() -> void:
 	menus.set_disabled(TopMenus.ADD_ZIP, not reason.is_empty())
 	menus.set_tooltip(TopMenus.ADD_ZIP, reason if not reason.is_empty() else "Pick a .zip with a mod. It is unpacked into the game's Mods folder.")
 	add_button.disabled = model.selected.is_empty() or model.busy or _in_order or is_running()
+	availability_changed.emit()
 
 
 ## Why Add from zip cannot be used right now, or "".
@@ -225,9 +227,10 @@ func _complete(done: Dictionary) -> void:
 		_fail(str(done["error"]))
 		return
 	_added = {"path": str(done["path"]), "name": str(done["name"]), "title": str(_plan["title"])}
-	var shown: String = str(done["path"]).replace("/", "\\")
+	var full_path: String = str(done["path"]).replace("/", "\\")
+	var shown: String = "…\\Corruption\\Mods\\" + str(done["name"])
 	result_label.text = "✓ Added \"%s\" to the game's Mods folder: %s" % [str(_plan["title"]), shown]
-	result_label.tooltip_text = result_label.text
+	result_label.tooltip_text = full_path
 	add_button.text = "Add to this profile"
 	_in_order = false
 	sync()

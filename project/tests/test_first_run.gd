@@ -157,6 +157,11 @@ func test_card_is_the_numbered_welcome_card_and_the_active_step_follows_the_pick
 	for step: String in ["Step1", "Step2", "Step3"]:
 		check(screen.find_child(step, true, false) != null, step + " is a block of the card")
 	check_equal(card.layout.active, 0, "step 1 is active before anything is picked")
+	check(is_equal_approx((screen.find_child("Step3", true, false) as Control).modulate.a, 0.45), "unreachable Play step is greyed")
+	var zip: Button = screen.get_node("%AddFromZip") as Button
+	var importer: ZipImportController = screen.get_node("ZipImport") as ZipImportController
+	check(zip.pressed.is_connected(importer.request), "zip button uses the Workshop importer")
+	check_equal(zip.disabled, not importer.unavailable_reason().is_empty(), "zip button follows importer availability")
 	check((screen.get_node("%Suggested") as Control).is_inside_tree(), "the scene's own controls are still in the tree and found by name")
 	card.picks.set_keys(["mods:Leaf"] as Array[String])
 	card.update()
