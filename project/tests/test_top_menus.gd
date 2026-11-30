@@ -5,6 +5,26 @@ extends ManagerTestCase
 const LONGEST: String = "Remake 4.0 + FFT - Patched - ok - in use by instance 1"
 
 
+func test_popup_press_style_is_restored_on_release_and_close() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var popup: PopupMenu = (screen.get_node("%ProfileMenu") as MenuButton).get_popup()
+	var mouse: InputEventMouseButton = InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.pressed = true
+	popup.window_input.emit(mouse)
+	check(popup.has_theme_stylebox_override("hover"), "press applies menu item style")
+	mouse.pressed = false
+	popup.window_input.emit(mouse)
+	check(not popup.has_theme_stylebox_override("hover"), "release restores hover style")
+	mouse.pressed = true
+	popup.window_input.emit(mouse)
+	popup.popup_hide.emit()
+	check(not popup.has_theme_stylebox_override("hover"), "closing restores hover style")
+	screen.free()
+	_finish(model)
+
+
 func test_profile_menu_entries_follow_the_selection() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
