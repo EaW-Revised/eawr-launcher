@@ -47,6 +47,8 @@ func test_add_popup_sits_on_its_own_panel_beside_the_load_check_text() -> void:
 func test_add_picker_shows_icons_from_memory_only() -> void:
 	var model: ManagerModel = _open([], true)
 	model.records.append({"key": "mods:Third", "name": "Third Party", "kind": "manual"})
+	# Real window 11-30 (Laptop-Jerre): a long Workshop name made the picker, and so the popup, 686 px wide.
+	model.records.append({"key": "mods:Long", "name": "Stargate - Empire at War: Pegasus Chronicles [Open Beta] ".repeat(3), "kind": "manual"})
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	var choice: OptionButton = screen.get_node("%AddLayerChoice") as OptionButton
@@ -64,6 +66,8 @@ func test_add_picker_shows_icons_from_memory_only() -> void:
 	screen.render()
 	check_equal(editor.extras.icons.disk_reads, reads, "opening the picker and re-rendering read nothing from disk")
 	check(choice.get_popup().get_theme_constant("icon_max_width") <= ModIconStore.SMALL, "icons at most 24 px in the list")
+	check(not choice.fit_to_longest_item and choice.clip_text, "the picker does not grow to its longest name")
+	check(choice.get_combined_minimum_size().x < float(AddPopupPlace.MIN_WIDTH) / 2.0, "so the popup keeps the pane's width: %s" % choice.get_combined_minimum_size().x)
 	screen.free()
 	_finish(model)
 
