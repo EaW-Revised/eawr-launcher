@@ -120,16 +120,20 @@ func _capture() -> void:
 	card.update()
 	await _frames()
 	await _save("firstrun-2-card-with-picks")
-	card.picker.open(_manager.model, card.picks.keys_low_to_high(), card.picks.chains)
+	card.picker.open(_manager.model, card.picks.keys_low_to_high(), card.picks.chains, _manager.get_node("%AddFromSteam") as Button)
 	await _frames()
 	await _save("firstrun-3-picker-ok")
 	card.picker.picks.set_keys(["workshop:2794270450", "workshop:1770851727"] as Array[String])
 	await _frames()
 	await _save("firstrun-4-picker-warning")
+	card.picker.picks.set_keys(["workshop:2794270450"] as Array[String])
+	await _frames()
+	await _save("firstrun-5-picker-one-pick-hugs-content")
 	card.picker.hide()
 	await _frames()
 	_fill(_manager, true)
 	await _capture_dialogs()
+	await _clash_dialog()
 	_sheet_controls(_manager)
 	await _frames()
 	await _save("controls-states")
@@ -328,7 +332,22 @@ func _sheet_controls(manager: ManagerScreen) -> void:
 			button.text = text
 			if text.length() == 1:
 				button.custom_minimum_size = Vector2(32, 0)
+			if text.begins_with("Add "):
+				PrimaryStyle.apply(button)
 			return button)
+
+
+## The zip name-clash prompt over the dimmed window (mock-up v7 frame 3).
+func _clash_dialog() -> void:
+	var zip: ZipImportController = _manager.get_node("ZipImport") as ZipImportController
+	zip.clash_dialog.dialog_text = "\"RaW\" is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good."
+	zip.keep_both_button.text = "Keep both (RaW 2)"
+	zip.clash_dialog.popup_centered()
+	zip.clash_dialog.get_cancel_button().grab_focus()
+	await _frames()
+	await _save("clash-dialog-dimmed")
+	zip.clash_dialog.hide()
+	await _frames()
 
 
 func _row(grid: GridContainer, caption: String, make: Callable) -> void:

@@ -101,6 +101,7 @@ func _ready() -> void:
 	var quit_seconds: int = int(str(arguments.get("--quit-after-seconds", "-1")))
 	_quit_after_msec = Time.get_ticks_msec() + quit_seconds * 1000 if quit_seconds >= 0 else -1
 	_diagnostics = IdleDiagnostics.new(Time.get_ticks_msec(), Engine.get_process_frames(), Engine.get_frames_drawn())
+	DimOverlay.install(self)
 	get_window().focus_entered.connect(_update_idle)
 	_update_idle()
 	_client.state_changed.connect(_on_state_changed)
