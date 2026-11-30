@@ -261,9 +261,11 @@ func _texture(key: String) -> Texture2D:
 
 
 func _picture_ready(key: String) -> void:
-	for rect: Variant in _pictures.get(key, []):
-		if is_instance_valid(rect):
-			(rect as TextureRect).texture = _texture(key)
+	var holders: Array = _pictures.get(key, [])
+	for holder: Variant in holders:
+		if holder is TextureRect and is_instance_valid(holder):
+			var rect: TextureRect = holder
+			rect.texture = _texture(key)
 
 
 func _tool(text: String, tip: String, enabled: bool, action: Callable) -> Button:
