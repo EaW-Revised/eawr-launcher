@@ -43,7 +43,8 @@ static func icon(info: Dictionary) -> String:
 ## The summary as plain text: BBCode tags dropped (link text and list items kept), blank runs
 ## collapsed, cut at SUMMARY_LIMIT characters.
 static func summary(info: Dictionary) -> String:
-	return plain(_text(info, "summary"))
+	var value: Variant = of(info).get("summary")
+	return plain(str(value)) if value is String else ""
 
 
 static func plain(source: String, limit: int = SUMMARY_LIMIT) -> String:
