@@ -71,7 +71,8 @@ func render(editor: LoadOrderEditor) -> void:
 		if enabled and not editor.dirty:
 			_file_flags(row, editor.model.file_conflicts, key)
 		row.set_metadata(3, status)
-		if not unmanaged and needs_action(state, layers[index].get("collection_missing", false) == true, editor.model.discovery_complete):
+		var gone: bool = layers[index].get("collection_missing", false) == true
+		if not unmanaged and needs_action(state, gone, editor.model.discovery_complete):
 			if not row.get_text(2).ends_with(" ⚠"):
 				row.set_text(2, row.get_text(2) + " ⚠")
 			row.set_custom_color(2, Color("e8b85a"))
