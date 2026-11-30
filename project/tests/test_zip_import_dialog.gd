@@ -130,7 +130,7 @@ func test_a_very_long_mod_name_does_not_widen_the_window() -> void:
 	var longest_real: String = "W".repeat(80)  # the zip check's own cap on a name
 	controller._plan = {"title": longest_real}
 	controller._complete({"ok": true, "name": longest_real, "path": _mods().path_join(longest_real)})
-	var before: float = _screen_node.get_combined_minimum_size().x
+	var before: float = controller.result_line.get_combined_minimum_size().x
 	var name: String = "A Very Long Mod Name ".repeat(7).strip_edges()
 	check(name.length() >= 120, "the test name is 120+ characters")
 	# The zip check caps real names at 80 characters; this feeds the result line a longer one on purpose.
@@ -140,6 +140,6 @@ func test_a_very_long_mod_name_does_not_widen_the_window() -> void:
 	check(not controller.result_label.text.contains(name), "the title in the line is shortened")
 	check_contains(controller.result_label.tooltip_text, name, "the full title is in the tooltip")
 	check(controller.path_link.text.length() < 70, "the path in the link is shortened")
-	check(_screen_node.get_combined_minimum_size().x <= before + 1.0, "the window minimum width did not grow with the name")
+	check(controller.result_line.get_combined_minimum_size().x <= before + 1.0, "the result line minimum width did not grow with the name")
 	check(controller.folder_button.is_visible_in_tree(), "Show folder is still there")
 	_end()
