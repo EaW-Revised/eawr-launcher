@@ -86,11 +86,11 @@ func render() -> void:
 	if rebuild:
 		_rows_signature = signature.duplicate(true)
 		rows_view.render(self)
-	_note.text = "Unsaved load order" if dirty else "Drag layers, Alt+Up/Down, or controller shoulders to reorder."
+	_note.text = OrderStatusLine.text(model, draft, dirty)
+	_note.tooltip_text = OrderStatusLine.tooltip(model, draft, dirty)
+	_note.mouse_filter = Control.MOUSE_FILTER_STOP
 	if WorkshopCollectionProfile.incomplete(model):
-		_note.text = "Collection draft has unavailable members. Install them in Steam and import again, or remove them before Play."
-	if not dirty and str(draft.get("order_source")) == "player" and not model.client.has_capability("chain.check"):
-		_note.text = "Order not checked by this EAWR version."
+		_note.text += "\nCollection draft has unavailable members. Install them in Steam and import again, or remove them before Play."
 	if not rows_view.missing.is_empty():
 		_note.text += "\n" + rows_view.missing_notice()
 	for node_name: String in ["AddLayer", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AddMenu"]:

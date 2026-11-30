@@ -138,9 +138,7 @@ func render() -> void:
 		var kind: String = str(record.get("kind", "manual"))
 		counts[kind] = int(str(counts.get(kind, 0))) + 1
 	_game.tooltip_text = _game.text
-	_counts.text = "All installed: Workshop %s | Mods folder %s | Manual %s%s" % [
-		str(counts["workshop"]), str(counts["mods-folder"]), str(counts["manual"]),
-		" - Working..." if model.busy else ""]
+	_counts.text = installed_text(counts, model.busy)
 	if not model.discovery_complete:
 		_counts.text = "All installed: discovering..." if model.client.state == ModsServiceClient.State.READY else "All installed: unknown"
 	_render_banner()
@@ -186,6 +184,15 @@ func render() -> void:
 		_pending_action = Callable()
 		if not _order.dirty and action.is_valid():
 			action.call()
+
+## "All installed: 3 mods (Workshop 0 | Mods folder 3 | Manual 0)", with the busy note at the end.
+static func installed_text(counts: Dictionary, busy: bool) -> String:
+	var workshop: int = int(str(counts.get("workshop", 0)))
+	var folder: int = int(str(counts.get("mods-folder", 0)))
+	var manual: int = int(str(counts.get("manual", 0)))
+	var total: int = workshop + folder + manual
+	return "All installed: %d mod%s (Workshop %d | Mods folder %d | Manual %d)%s" % [
+		total, "" if total == 1 else "s", workshop, folder, manual, " - Working..." if busy else ""]
 
 func _render_profiles() -> void:
 	_profiles.clear()
@@ -306,7 +313,8 @@ func _focus_order() -> void:
 				controls.append(spin.get_line_edit())
 			else:
 				controls.append(control)
-	var clean: Control = get_node_or_null("RunningPanel/CleanInstances") as Control
+	var panel: Node = get_node_or_null("RunningPanel")
+	var clean: Control = panel.find_child("CleanInstances", true, false) as Control if panel != null else null
 	if clean != null and clean.is_visible_in_tree(): controls.append(clean)
 	for index: int in controls.size():
 		var before: NodePath = controls[index].get_path_to(controls[(index - 1 + controls.size()) % controls.size()])
