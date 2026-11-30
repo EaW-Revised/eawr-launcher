@@ -1,0 +1,70 @@
+18:46:38 ok: discovery after 286 ms
+18:46:39 hiding dialog 'Mod names': EAWR looks up mod names on Steam. Only Workshop item numbers are sent. You can turn this off in Settings.
+18:46:39 png raw-00-start 0
+18:46:39 game root D:\SteamLibrary\steamapps\common\Star Wars Empire at War
+18:46:39 profile layers 15
+18:46:39 ok: save step 0 after 32 ms
+18:46:39 banner: EAWR-MODS-0019 Empire at War Remake: Clone Wars Holdout Factions Submod (workshop:2794270450): declared order requires workshop:2794270450 above workshop:1770851727\nEAWR-MODS-0019 French Fried Taters EAW Remake + CW Holdouts SubMod (WIP) (workshop:3229239424): declared order requires workshop:3229239424 above workshop:2794270450\nEAWR-MODS-0019 French Fried Taters EAW Remake + CW Holdouts SubMod (WIP) (workshop:3229239424): declared order requires workshop:3229239424 above workshop:1770851727
+18:46:39 accepting order warnings
+18:46:40 ok: save step 1 after 882 ms
+18:46:40 ok: profile after 0 ms
+18:46:40 ok: page title 3844242299 after 0 ms
+18:46:40 lookup enabled=true cache 3844242299={ "title": "Multiplayer Patch for Remake Clone Wars Holdouts & Crimson Twilight", "time_updated": 0, "fetched_at": 1796060799 }
+18:46:40 name 3844242299: Multiplayer Patch for Remake Clone Wars Holdouts & Crimson Twilight
+18:46:40 hiding dialog 'Please Confirm...': Update ready: 0.3.11 on stable. Update now?
+18:46:41 ICON workshop:1125571106 | Thrawn's Revenge | picture | TRIcon.ico | (256, 256)
+18:46:41 ICON workshop:1129810972 | Republic at War | picture | RaW.ico | (128, 128)
+18:46:41 ICON workshop:1145741406 | Stargate - Empire at War: Pegasus Chronicles [Open Beta] | picture | logo_beta.png | (350, 350)
+18:46:41 ICON workshop:1770851727 | Empire at War: Remake 4.0 – [OFFICIAL] | picture | Icon.ico | (256, 256)
+18:46:41 ICON workshop:1976399102 | Fall of the Republic | picture | FotRIcon.ico | (256, 256)
+18:46:41 ICON workshop:2046607781 | 1v1v1 GC ONLINE (x64) | picture | logo.jpg | (872, 736)
+18:46:41 ICON workshop:2191440256 | Alliance at War | picture | Alliance at War (icon v2).ico | (128, 128)
+18:46:41 ICON workshop:2712013423 | Star Wars Battlefront Commander GCW 1.1 | picture | icon.ico | (117, 128)
+18:46:41 ICON workshop:2794270450 | Empire at War Remake: Clone Wars Holdout Factions Submod | picture | RemakeCloneWarsSteam.jpg | (1000, 1000)
+18:46:41 ICON workshop:3229239424 | French Fried Taters EAW Remake + CW Holdouts SubMod (WIP) | picture | Mod_Icon.jpg | (998, 1000)
+18:46:41 ICON workshop:3387971722 | Awakening of the Clone Wars | badge |  | (0, 0)
+18:46:41 ICON workshop:3460641869 | Humanity's Retaliation Experimental Branch | picture | HR.gif | (1000, 1000)
+18:46:41 ICON workshop:3689306867 | Empire at War: Remake 5.0 – [OFFICIAL] | picture | Workshop_Preview.png | (512, 512)
+18:46:41 ICON workshop:3690009359 | Crimson Twilight 1.0 Heirs of Darkness | picture | Sith-Symbol.ico | (128, 128)
+18:46:41 ICON workshop:3844242299 | Multiplayer Patch for Remake Clone Wars Holdouts & Crimson Twilight | picture | Icon.ico | (256, 256)
+18:46:41 ICON workshop:9990000001 | FFT patches | badge |  | (0, 0)
+18:46:41 ICON workshop:9990000002 | FFT patches 2 (Lua fix + no outpost penalty) | badge |  | (0, 0)
+18:46:41 ICON workshop:9990000003 | FFT patches 3 (mod data fixed) | badge |  | (0, 0)
+18:46:41 ICON workshop:9990000004 | FFT patches 4 (minor AI build-time tolerance only) | badge |  | (0, 0)
+18:46:41 ICON workshop:1125571106 | Thrawn's Revenge | picture | TRIcon.ico | (256, 256)
+18:46:41 ICON workshop:1129810972 | Republic at War | picture | RaW.ico | (128, 128)
+18:46:41 ICON workshop:1145741406 | Stargate - Empire at War: Pegasus Chronicles [Open Beta] | picture | logo_beta.png | (350, 350)
+18:46:41 ICON workshop:1770851727 | Empire at War: Remake 4.0 – [OFFICIAL] | picture | Icon.ico | (256, 256)
+18:46:41 ICON workshop:1976399102 | Fall of the Republic | picture | FotRIcon.ico | (256, 256)
+18:46:41 ICON workshop:2046607781 | 1v1v1 GC ONLINE (x64) | picture | logo.jpg | (872, 736)
+18:46:41 ICON workshop:2191440256 | Alliance at War | picture | Alliance at War (icon v2).ico | (128, 128)
+18:46:41 ICON workshop:2712013423 | Star Wars Battlefront Commander GCW 1.1 | picture | icon.ico | (117, 128)
+18:46:41 ICON workshop:2794270450 | Empire at War Remake: Clone Wars Holdout Factions Submod | picture | RemakeCloneWarsSteam.jpg | (1000, 1000)
+18:46:41 ICON workshop:3229239424 | French Fried Taters EAW Remake + CW Holdouts SubMod (WIP) | picture | Mod_Icon.jpg | (998, 1000)
+18:46:41 ICON workshop:3387971722 | Awakening of the Clone Wars | badge |  | (0, 0)
+18:46:41 ICON workshop:3460641869 | Humanity's Retaliation Experimental Branch | picture | HR.gif | (1000, 1000)
+18:46:41 ICON workshop:3689306867 | Empire at War: Remake 5.0 – [OFFICIAL] | picture | Workshop_Preview.png | (512, 512)
+18:46:41 ICON workshop:3690009359 | Crimson Twilight 1.0 Heirs of Darkness | picture | Sith-Symbol.ico | (128, 128)
+18:46:41 ICON workshop:3844242299 | Multiplayer Patch for Remake Clone Wars Holdouts & Crimson Twilight | picture | Icon.ico | (256, 256)
+18:46:41 ICON builtin:revised | Revised | badge |  | (0, 0)
+18:46:41 ICON base:eaw | picture | StarWarsG.exe | (48, 48)
+18:46:41 ICON base:foc | picture | StarWarsG.exe | (48, 48)
+18:46:41 ICON builtin:revised | tile |  | (0, 0)
+18:46:41 png 01-list-icons 0
+18:46:42 selected workshop:1125571106
+18:46:42 png 02-details-1125571106 0
+18:46:43 selected workshop:2191440256
+18:46:44 png 02-details-2191440256 0
+18:46:45 selected workshop:3690009359
+18:46:46 png 02-details-3690009359 0
+18:46:47 selected workshop:1770851727
+18:46:48 png 02-details-1770851727 0
+18:46:49 selected workshop:3844242299
+18:46:49 unnamed row tooltip/status: Multiplayer Patch for Remake Clone Wars Holdouts & Crimson Twilight || Multiplayer Patch for Remake Clone Wars Holdouts & Crimson Twilight\nworkshop:3844242299\ninstalled || installed
+18:46:49 png 03-unnamed-row 0
+18:46:50 png 04-base-rows 0
+18:46:52 add popup visible=true rect=[P: (16, 471), S: (491, 91)] details=[P: (519.0, 403.0), S: (665.0, 339.0)] loadorder=[P: (16.0, 403.0), S: (491.0, 339.0)]
+18:46:53 png 05-add-popup-loadcheck 0
+18:46:53 picker items 4, with icon 4
+18:46:54 png 06-add-picker-icons 0
+18:46:55 steps done
