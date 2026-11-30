@@ -1,0 +1,19 @@
+12:19:45 ok: discovery after 0 ms
+12:19:45 first_run=true profiles=1 records=0 game=C:\eawr-build\game\Star Wars Empire at War banner=''
+12:19:46 png real-01-firstrun-card 0
+12:19:46 png real-02-name-step 0
+12:19:48 png real-03-empty-name-message 0
+12:19:48 ok: first profile created and selected after 325 ms
+12:19:49 selected=My first profile profiles=["Unmodded FoC", "My first profile"] banner=''
+12:19:50 png real-04-main-after-first-profile 0
+12:19:51 png real-05-picker-lists-unmodded 0
+12:19:52 ok: built-in selected (saved on first use) after 277 ms
+12:19:53 builtin selected=true launchable=true can_play=true banner=''
+12:19:54 png real-06-unmodded-selected-play-enabled 0
+12:19:54 play disabled=false text='▶ PLAY'
+12:19:54 ok: game started after 758 ms
+12:19:54 game pid 3836
+12:20:42 ok: screen grab of the game after 2531 ms
+12:20:45 ok: game gone (the staging script ends it) after 2828 ms
+12:20:47 png real-08-after-game-quit 0
+12:20:47 quit
