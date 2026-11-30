@@ -30,6 +30,9 @@ func test_one_overlay_serves_several_dialogs_and_dialogs_added_later() -> void:
 	host.add_child(first)
 	var overlay: DimOverlay = DimOverlay.install(host)
 	var late: ConfirmationDialog = ConfirmationDialog.new()
+	# Two modal dialogs cannot be open at once in the engine; this checks the overlay's own bookkeeping.
+	first.exclusive = false
+	late.exclusive = false
 	host.add_child(late)
 	first.popup_centered()
 	late.popup_centered()

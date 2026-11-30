@@ -4,7 +4,7 @@ extends ColorRect
 ## whole window). One overlay per window: it is shown while any watched dialog is open, so every dialog and the
 ## picker share it and none draws its own.
 
-const SCENE: PackedScene = preload("res://scenes/dim_overlay.tscn")
+const SCENE_PATH: String = "res://scenes/dim_overlay.tscn"
 const SHADE: Color = Color("000000aa")
 
 var _watched: Array[Window] = []
@@ -12,7 +12,8 @@ var _watched: Array[Window] = []
 
 ## Adds the overlay to `host` (a full-window control) and starts watching every dialog under it, now and later.
 static func install(host: Control) -> DimOverlay:
-	var overlay: DimOverlay = SCENE.instantiate() as DimOverlay
+	var scene: PackedScene = load(SCENE_PATH)
+	var overlay: DimOverlay = scene.instantiate() as DimOverlay
 	host.add_child(overlay)
 	for node: Node in host.find_children("*", "Window", true, false):
 		if dims(node):
