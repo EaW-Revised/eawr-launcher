@@ -9,7 +9,8 @@ extends Node
 ##   EAWR_CAPTURE_SANDBOX=1       the same guard as capture_menus: it writes profiles and a Mods folder, so run it
 ##                                only with an isolated APPDATA / --user-data
 ##   EAWR_CAPTURE_REAL_OUT=<dir>  where the PNGs and driver.log go
-## Optional: EAWR_CAPTURE_REAL_ZIP=<big .zip> (a mod zip large enough to still be unpacking a moment later).
+## Optional: EAWR_CAPTURE_REAL_ZIP=<big .zip> (a mod zip large enough to still be unpacking a moment later) and
+## EAWR_CAPTURE_REAL_SHOT=<.ps1 that saves a desktop picture to its argument>.
 ## It ends by writing <dir>/capture-done.txt and quitting the launcher.
 
 const TIMEOUT_SECONDS: float = 120.0
@@ -130,7 +131,6 @@ func _step_unsaved() -> void:
 
 ## Every menu entry that carries a tooltip, hovered for real.
 func _step_menus() -> void:
-	var index: int = 0
 	for menu_name: String in ["ProfileMenu", "WorkshopMenu"]:
 		var button: MenuButton = _manager.get_node("TopBar/" + menu_name) as MenuButton
 		var popup: PopupMenu = button.get_popup()
@@ -150,7 +150,6 @@ func _step_menus() -> void:
 			await _frames(2)
 			_popup_motion(popup, point)
 			await get_tree().create_timer(1.3).timeout
-			index += 1
 			var tip: String = popup.get_item_tooltip(item)
 			if not tip.is_empty() or popup.is_item_disabled(item):
 				await _save("08-%s-item-%d-tooltip-real" % [menu_name.to_snake_case(), item])
@@ -276,21 +275,6 @@ func _zip_fraction(controller: ZipImportController) -> float:
 	var progress: Dictionary = controller._job.progress()
 	var total: int = int(str(progress["total"]))
 	return float(int(str(progress["done"]))) / float(total) if total > 0 else 0.0
-
-func _suspend(pid: int, hold: bool) -> void:
-	var call: String = "NtSuspendProcess" if hold else "NtResumeProcess"
-	var script_path: String = _out.path_join("suspend.ps1")
-	var script: FileAccess = FileAccess.open(script_path, FileAccess.WRITE)
-	script.store_string("Add-Type -Name N -Namespace W -MemberDefinition '[DllImport(\"ntdll.dll\")] public static extern int %s(IntPtr h);'
-" % call
-		+ "$p = Get-Process -Id %d
-[W.N]::%s($p.Handle)
-" % [pid, call])
-	script.close()
-	var output: Array = []
-	OS.execute("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script_path], output, true)
-	_note("suspend=%s -> %s" % [str(hold), str(output)])
-
 
 func _frames(count: int = 6) -> void:
 	for frame: int in count:
