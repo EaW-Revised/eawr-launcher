@@ -147,3 +147,19 @@ func test_card_returns_after_skip_when_every_profile_is_deleted() -> void:
 	_pump(model)
 	check(model.first_run, "back once no profile is left, even after Skip")
 	_finish(model)
+
+
+func test_card_is_the_numbered_welcome_card_and_the_active_step_follows_the_picks() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	var card: FirstRunCard = screen.first_run_card
+	check_equal((screen.find_child("WelcomeTitle", true, false) as Label).text, "Welcome to EAWR Mods", "the card has the mock-up's title")
+	for step: String in ["Step1", "Step2", "Step3"]:
+		check(screen.find_child(step, true, false) != null, step + " is a block of the card")
+	check_equal(card.layout.active, 0, "step 1 is active before anything is picked")
+	check((screen.get_node("%Suggested") as Control).is_inside_tree(), "the scene's own controls are still in the tree and found by name")
+	card.picks.set_keys(["mods:Leaf"] as Array[String])
+	card.update()
+	check_equal(card.layout.active, 1, "step 2 is active once something is picked")
+	screen.free()
+	_finish(model)
