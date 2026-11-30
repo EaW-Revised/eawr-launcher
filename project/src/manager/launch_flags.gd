@@ -4,11 +4,30 @@ extends RefCounted
 
 
 ## The profile's launch settings. no_fog is written only when on, so other profiles stay unchanged.
-static func build(mode: String, render_thread: String, fps: Variant, no_fog: bool) -> Dictionary:
-	var launch: Dictionary = {"mode": mode, "render_thread": render_thread, "frame_rate_limit": fps}
+## Mode and Render thread are gone (owner 2026-11-30: outdated): the launcher never sends them, and the service fills its
+## own defaults (front-end, Separate: the only render thread the game runs).
+static func build(fps: Variant, no_fog: bool) -> Dictionary:
+	var launch: Dictionary = {"frame_rate_limit": fps}
 	if no_fog:
 		launch["no_fog"] = true
 	return launch
+
+
+## The launch keys the launcher no longer writes. Old values in a profile are ignored (no migration).
+const RETIRED: Array[String] = ["mode", "render_thread"]
+
+
+## A profile for profile.save without the retired launch keys (the service fills its own defaults).
+static func without_retired(profile: Dictionary) -> Dictionary:
+	var trimmed: Dictionary = ManagerModel.object(profile.get("launch")).duplicate()
+	var found: bool = false
+	for key: String in RETIRED:
+		found = trimmed.erase(key) or found
+	if not found:
+		return profile
+	var copy: Dictionary = profile.duplicate()
+	copy["launch"] = trimmed
+	return copy
 
 
 ## True only for a real boolean true (a string or a number never turns a flag on).

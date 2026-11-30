@@ -27,8 +27,9 @@ func _boxed(button: Button, label: String) -> void:
 func test_order_tools_and_load_check_buttons_are_small_boxed_buttons() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
+	var load_check: Node = screen.get_node("%LoadCheck")
 	for name: String in ORDER_TOOLS + LOAD_CHECK + ["SaveOrder", "RevertOrder", "SaveLaunch", "RefreshSteamNames"]:
-		var button: Button = screen.get_node("%" + name) as Button
+		var button: Button = (load_check if LOAD_CHECK.has(name) else screen).get_node("%" + name) as Button
 		_boxed(button, name)
 		check_equal(button.get_theme_font_size("font_size"), 14, name + " text size")
 		var height: float = button.get_combined_minimum_size().y
@@ -63,8 +64,10 @@ func test_top_row_is_36_px_in_the_52_px_play_row() -> void:
 func test_list_and_details_text_is_14_px_and_check_boxes_stay_unboxed() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
-	for name: String in ["Layers", "LayerDetails", "Details", "OrderNote", "LoadCheckStatus"]:
+	for name: String in ["Layers", "LayerDetails", "Details", "OrderNote"]:
 		check_equal((screen.get_node("%" + name) as Control).get_theme_font_size("font_size"), 14, name + " text size")
+	var status: Label = screen.get_node("%LoadCheck").get_node("%LoadCheckStatus") as Label
+	check_equal(status.get_theme_font_size("font_size"), 14, "load check status text size")
 	var fog: CheckBox = screen.get_node("%NoFog") as CheckBox
 	check(not (fog.get_theme_stylebox("normal") is StyleBoxFlat), "a check box is not drawn as a button box")
 	_finish(model)
@@ -75,3 +78,14 @@ func test_mods_folder_source_is_sentence_case() -> void:
 	check_equal(OrderListRows._source("manual:x", {"kind": "manual"}), "Manual", "manual")
 	check_equal(OrderListRows._source("x", {}), "Local", "no kind")
 	check_equal(OrderListRows._source("workshop:1", {"kind": "workshop"}), "Workshop", "workshop")
+
+
+func test_launch_settings_no_longer_carry_mode_or_render_thread() -> void:
+	check_equal(LaunchFlags.build(72, false), {"frame_rate_limit": 72}, "only the frame rate")
+	check_equal(LaunchFlags.build(null, true), {"frame_rate_limit": null, "no_fog": true}, "fog flag kept")
+	var old: Dictionary = {"id": "p", "launch": {"mode": "front-end", "render_thread": "safe", "frame_rate_limit": 30}}
+	var saved: Dictionary = LaunchFlags.without_retired(old)
+	check_equal(saved["launch"], {"frame_rate_limit": 30}, "old values are dropped on save")
+	check_equal(old["launch"]["render_thread"], "safe", "the loaded profile itself is not changed")
+	var clean: Dictionary = {"id": "q", "launch": {"frame_rate_limit": null}}
+	check_equal(LaunchFlags.without_retired(clean), clean, "nothing to drop")

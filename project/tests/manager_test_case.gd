@@ -75,6 +75,8 @@ func _list_load(plan: Array[Dictionary], resolution: int = 4) -> void:
 func _add(plan: Array[Dictionary], method: String, params: Dictionary, response_id: int) -> void:
 	if method == "chain.check":
 		params["known_chains"] = _resolve_params()["known_chains"]
+	if method == "profile.save" and typeof(params.get("profile")) == TYPE_DICTIONARY:
+		params["profile"] = LaunchFlags.without_retired(ManagerModel.object(params.get("profile")))
 	plan.append({"dir": "c2s", "msg": {"id": response_id, "method": method, "params": params}})
 	plan.append({"dir": "s2c", "msg": _response(response_id)})
 

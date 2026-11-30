@@ -59,7 +59,7 @@ func test_default_play_does_not_start_the_load_check_or_prompt() -> void:
 	var launches: Array[bool] = []
 	model.unchecked_play_requested.connect(func(_profile: Dictionary) -> void: asked.append(true))
 	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
-	model.save_launch("front-end", "safe", 120, true)
+	model.save_launch(120, true)
 	check(asked.is_empty(), "default: no unchecked-order prompt")
 	check_equal(transport.sent.back()["method"], "profile.save", "default: Play goes straight to save")
 	_answer(_latest_id(), {"profile": model.selected})
@@ -83,7 +83,7 @@ func test_on_runs_the_load_check_before_launching() -> void:
 	var model: ManagerModel = _model()
 	var launches: Array[bool] = []
 	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
-	model.save_launch("front-end", "safe", 120, true)
+	model.save_launch(120, true)
 	_answer(_latest_id(), {"profile": model.selected})
 	check_equal(transport.sent.back()["method"], "loadcheck.result", "check requested")
 	check(launches.is_empty(), "no launch before the check")
@@ -98,7 +98,7 @@ func test_off_launches_without_a_check_request() -> void:
 	check(model.names.set_check_mods_before_playing(false), "off saved")
 	var launches: Array[bool] = []
 	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
-	model.save_launch("front-end", "safe", 120, true)
+	model.save_launch(120, true)
 	_answer(_latest_id(), {"profile": model.selected})
 	check_equal(launches, [true], "Play launches directly")
 	check(not _methods().any(func(method: String) -> bool: return method.begins_with("loadcheck.")), "no check request: %s" % [_methods()])
@@ -111,7 +111,7 @@ func test_skip_and_play_still_works_when_on() -> void:
 	var model: ManagerModel = _model()
 	var launches: Array[bool] = []
 	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
-	model.save_launch("front-end", "safe", 120, true)
+	model.save_launch(120, true)
 	_answer(_latest_id(), {"profile": model.selected})
 	_cached(null)
 	check(model.load_check.can_skip_play(), "skip offered while checking")
@@ -128,11 +128,11 @@ func test_unchecked_order_confirmation_follows_the_setting() -> void:
 	var launches: Array[bool] = []
 	model.unchecked_play_requested.connect(func(_profile: Dictionary) -> void: asked.append(true))
 	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void: launches.append(true))
-	model.save_launch("front-end", "safe", 120, true)
+	model.save_launch(120, true)
 	check_equal(asked, [true], "on: unchecked order asks first")
 	check_equal(_methods().count("profile.save"), 0, "on: nothing saved before the answer")
 	model.names.set_check_mods_before_playing(false)
-	model.save_launch("front-end", "safe", 120, true)
+	model.save_launch(120, true)
 	check_equal(asked, [true], "off: no unchecked confirmation")
 	check_equal(transport.sent.back()["method"], "profile.save", "off: goes straight to save")
 	_answer(_latest_id(), {"profile": model.selected})

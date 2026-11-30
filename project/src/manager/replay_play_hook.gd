@@ -19,4 +19,4 @@ func due(frames: int) -> bool:
 
 
 func profile() -> Dictionary:
-	return {"id": "window-probe", "launch": {"render_thread": "separate", "frame_rate_limit": 60}}
+	return {"id": "window-probe", "launch": {"frame_rate_limit": 60}}
