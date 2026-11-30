@@ -135,26 +135,44 @@ size_flags_vertical = 3
 layout_mode = 2
 text = "Welcome to EAWR Mods. Step 1, New profile: tick the suggested profiles you want (a profile is one saved set of mods)."
 
-[node name="Suggested" type="Tree" parent="FirstRun"]
+[node name="FirstName" type="LineEdit" parent="FirstRun"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 0)
+layout_mode = 2
+placeholder_text = "Profile name"
+
+[node name="NameError" type="Label" parent="FirstRun"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="SuggestedScroll" type="ScrollContainer" parent="FirstRun"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 0
+
+[node name="Suggested" type="VBoxContainer" parent="FirstRun/SuggestedScroll"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
-columns = 2
-column_titles_visible = true
-hide_root = true
+size_flags_horizontal = 3
 
 [node name="Actions" type="HBoxContainer" parent="FirstRun"]
 layout_mode = 2
+theme_override_constants/separation = 16
 
 [node name="Create" type="Button" parent="FirstRun/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Create suggested"
+text = "Create profile"
 
-[node name="Skip" type="Button" parent="FirstRun/Actions"]
+[node name="Skip" type="LinkButton" parent="FirstRun/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "New profile…"
+size_flags_vertical = 4
+text = "Set up profiles myself"
 
 [node name="Step2" type="Label" parent="FirstRun"]
 layout_mode = 2

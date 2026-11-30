@@ -228,8 +228,7 @@ func test_delete_last_profile_restores_first_run_and_dialog_suggestions() -> voi
 		model.delete_profile()
 		_pump(model)
 		check(model.first_run, "last deletion returns to first run")
-		var suggested: Tree = screen.get_node("%Suggested") as Tree
-		check_equal(suggested.get_root().get_child_count(), 1, "unmodded suggestion survives cancelled dialog")
+		check_equal((screen.get_node("%FirstName") as LineEdit).text, "Unmodded FoC", "unmodded suggestion survives cancelled dialog")
 		screen.free()
 		_finish(model)
 
@@ -255,7 +254,7 @@ func test_first_run_focus_and_main_focus_order() -> void:
 	for existing: bool in [false, true]:
 		var model: ManagerModel = _open([], existing)
 		var screen: ManagerScreen = _screen(model)
-		var names: Array[String] = ["Suggested", "Create", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks"]
+		var names: Array[String] = ["FirstName", "Create", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks"]
 		if existing:
 			names = ["ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu", "SaveOrder", "RevertOrder"]
 		for index: int in names.size() - 1:

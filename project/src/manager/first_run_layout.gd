@@ -3,7 +3,7 @@ extends RefCounted
 ## The look of the first-run card, as in the owner's mock-up (v4 pictures 12-14, v6 13b): a centred "Welcome to EAWR Mods"
 ## card with three numbered steps. The step that is active (blue number and a blue outline) follows what the player has
 ## done: step 1 until something is picked, then step 2. Step 3 is text only: the card is gone once a profile exists.
-## The controls themselves (suggestion list, buttons, name field) are the scene's own nodes, moved into the steps.
+## The controls themselves (name field, suggestion rows, buttons) are the scene's own nodes, moved into the steps.
 
 const CARD_FILL: Color = Color("363636")
 const CARD_EDGE: Color = Color("1c1c1c")
@@ -20,7 +20,9 @@ var _circles: Array[PanelContainer] = []
 ## Rebuilds `first` (the scene's FirstRun container): the old text lines go, the controls move into the card.
 func build(first: VBoxContainer) -> void:
 	_owner = first.owner
-	var suggested: Control = first.get_node("%Suggested")
+	var field: Control = first.get_node("%FirstName")
+	var error: Control = first.get_node("%NameError")
+	var suggested: Control = first.get_node("%SuggestedScroll")
 	var actions: Control = first.get_node("Actions")
 	var picks_row: Control = first.get_node("PicksRow")
 	var zip: Button = Button.new()
@@ -28,16 +30,13 @@ func build(first: VBoxContainer) -> void:
 	zip.unique_name_in_owner = true
 	zip.text = "＋ Add from zip…"
 	picks_row.add_child(zip)
-	actions.move_child(first.get_node("%Skip"), 0)
 	for old: String in ["Title", "Step2", "Step3"]:
 		var line: Node = first.get_node_or_null(old)
 		if line != null:
 			first.remove_child(line)
 			line.queue_free()
-	for control: Control in [suggested, actions, picks_row]:
+	for control: Control in [field, error, suggested, actions, picks_row]:
 		first.remove_child(control)
-	suggested.size_flags_vertical = Control.SIZE_FILL
-	suggested.custom_minimum_size = Vector2(0, 64)
 	var center: CenterContainer = CenterContainer.new()
 	center.name = "FirstRunCenter"
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -56,7 +55,7 @@ func build(first: VBoxContainer) -> void:
 	title.add_theme_font_size_override("font_size", 24)
 	form.add_child(title)
 	form.add_child(_dim("Three quick steps to your first game."))
-	_step(form, "1", "New profile", "Pick a name, or tick the suggested profiles below. A profile is one saved set of mods.", [suggested, actions])
+	_step(form, "1", "New profile", "Name your first profile. A profile is one saved set of mods.", [field, error, suggested, actions])
 	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop, game Mods folder), or add a zip.", [picks_row])
 	_step(form, "3", "Play", "Start Empire at War with your mods: the green PLAY button above.", [])
 	show_active(0)
@@ -69,7 +68,7 @@ func show_active(picked: int, ready: bool = true) -> void:
 		var on: bool = index == active
 		_blocks[index].add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), ACTIVE if on else Color(0, 0, 0, 0), 6, 10, 1))
 		_circles[index].add_theme_stylebox_override("panel", _circle(ACTIVE if on else IDLE))
-		# Both profile creation paths are reachable on this card; Play requires a profile.
+		# Steps 2 and 3 wait for a profile.
 		_blocks[index].modulate = Color(1, 1, 1, 0.45) if index >= 1 and not ready else Color.WHITE
 
 

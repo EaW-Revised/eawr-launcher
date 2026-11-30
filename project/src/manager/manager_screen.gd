@@ -292,12 +292,14 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Suggested", "Create", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "FirstName", "Create", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator"]
 	for control_name: String in names:
+		if control_name == "Create":
+			controls.append_array(first_run_card.focus_controls())
 		if control_name == "Play" and (%Records as RecordsView).is_visible_in_tree():
 			controls.append_array((%Records as RecordsView).focus_controls())
 		if control_name == "Play" and _files.is_visible_in_tree():

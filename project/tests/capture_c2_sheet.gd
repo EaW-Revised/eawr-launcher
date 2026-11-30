@@ -25,7 +25,7 @@ static func build(host: Node, manager: ManagerScreen, row: Callable) -> void:
 		var heading: Label = Label.new()
 		heading.text = title
 		grid.add_child(heading)
-	for spec: Array in [["New profile", "%Skip"], ["Create suggested", "%Create"]]:
+	for spec: Array in [["Create profile", "%Create"]]:
 		var path: String = str(spec[1])
 		row.call(grid, str(spec[0]), func() -> Button: return (manager.get_node(path) as Button).duplicate(0) as Button)
 	var label: Label = Label.new()
