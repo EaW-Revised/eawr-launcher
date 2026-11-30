@@ -353,7 +353,7 @@ func _clash_dialog() -> void:
 	var zip: ZipImportController = _manager.get_node("ZipImport") as ZipImportController
 	zip.clash_body.text = "“RaW” is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good."
 	zip.keep_both_button.text = "Keep both (RaW 2)"
-	zip.clash_dialog.popup_centered()
+	zip.clash_dialog.popup_centered(Vector2i(550, 200))
 	zip.clash_dialog.get_cancel_button().grab_focus()
 	await _frames()
 	await _save("clash-dialog-dimmed")
