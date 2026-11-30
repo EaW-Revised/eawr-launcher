@@ -5,6 +5,8 @@ extends RefCounted
 ## are dropped, entities decoded, control characters removed, length capped (LayerNames._clean).
 
 const URL: String = "https://steamcommunity.com/sharedfiles/filedetails/?id="
+## Plain headers (no cookies, no account): only the item number in the URL identifies anything.
+const HEADERS: PackedStringArray = ["User-Agent: EAWR-Launcher (Workshop name lookup)", "Accept: */*"]
 const OPEN: String = "<div class=\"workshopItemTitle\">"
 ## The title sits near the top of the page; nothing past this many characters is searched.
 const SEARCH_LIMIT: int = 2 * 1024 * 1024

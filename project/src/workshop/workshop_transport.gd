@@ -51,6 +51,8 @@ func request_page(id: String) -> void:
 		_page = HTTPRequest.new()
 		_page.timeout = 8.0
 		_page.body_size_limit = WorkshopPage.SEARCH_LIMIT
+		# Real run 11-30: with Godot's default request headers Steam answered 429; with these it answers 200.
+		_page.accept_gzip = false
 		add_child(_page)
 		_page.request_completed.connect(func(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 			page_completed.emit(_page_id, result == HTTPRequest.RESULT_SUCCESS and status == 200, body.get_string_from_utf8()))
@@ -61,7 +63,7 @@ func request_page(id: String) -> void:
 	_last_page_ms = Time.get_ticks_msec()
 	if _page_id != id:
 		return
-	if _page.request(WorkshopPage.url(id)) != OK:
+	if _page.request(WorkshopPage.url(id), WorkshopPage.HEADERS) != OK:
 		page_completed.emit(id, false, "")
 
 

@@ -156,7 +156,10 @@ func test_exe_resources_give_the_application_icon() -> void:
 	var image: Image = PeIconReader.load_icon(exe, 24)
 	check(image != null and image.get_width() == 32, "its 32 px image decodes")
 	var store: ModIconStore = _store()
-	var result: Dictionary = store.load_now({"key": OrderListRows.EAW, "files": PackedStringArray([exe])})
+	# Steam's sweaw.exe is a stub with no icon; StarWarsG.exe beside it has one: the first that gives an icon wins.
+	var stub: String = root.path_join("GameData").path_join("stub.exe")
+	_write(stub, _exe_with_icon(Color.MAGENTA).slice(0, 0x200))
+	var result: Dictionary = store.load_now({"key": OrderListRows.EAW, "files": PackedStringArray([stub, exe])})
 	var small: Image = result["small"]
 	check(small != null and small.get_pixel(12, 12).r > 0.9 and small.get_pixel(12, 12).b > 0.9, "base row icon from the exe")
 	store.free()
@@ -176,7 +179,9 @@ func test_real_game_executables_give_icons_when_present() -> void:
 	if game.is_empty() or not FileAccess.file_exists(game.path_join("GameData/sweaw.exe")):
 		print("SKIPPED test_real_game_executables_give_icons_when_present: EAWR_EAW_GAME_ROOT is not set to a game folder")
 		return
-	for relative: String in ["GameData/sweaw.exe", "corruption/swfoc.exe"]:
+	for relative: String in ["GameData/StarWarsG.exe", "corruption/StarWarsG.exe"]:
+		if not FileAccess.file_exists(game.path_join(relative)):
+			continue
 		var small: Image = PeIconReader.load_icon(game.path_join(relative), 24)
 		var large: Image = PeIconReader.load_icon(game.path_join(relative), 120)
 		check(small != null, relative + " has an icon")

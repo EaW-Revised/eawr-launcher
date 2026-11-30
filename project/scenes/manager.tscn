@@ -596,7 +596,8 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-clip_text = true
+tooltip_text = "The mod to add. Long names end in … here; the list shows them in full."
+text_overrun_behavior = 3
 fit_to_longest_item = false
 
 [node name="AddLayer" type="Button" parent="AddPopup/Form/LayerActions"]
