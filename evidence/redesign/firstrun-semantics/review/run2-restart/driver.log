@@ -1,0 +1,8 @@
+11:39:54 ok: discovery after 0 ms
+11:39:54 restart: first_run=false skipped=false card_visible=false profiles=["Unmodded FoC", "My first profile"] selected=My first profile
+11:39:54 png review-restart-main 0
+11:39:54 ok: built-in selected after 183 ms
+11:39:55 rename builtin: name_before=Unmodded FoC name_after=Unmodded FoC banner=''
+11:39:55 delete builtin: profiles_before=2 after=2 selected=true banner=''
+11:39:56 png review-builtin-after-rename-delete 0
+11:39:56 quit
