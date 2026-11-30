@@ -9,6 +9,7 @@ extends RefCounted
 const DEFAULT_NAME: String = "My first profile"
 const SCROLL_ABOVE: int = 6 ## tick rows: no scroll container up to this many, a scrolling box above
 const ROW_HEIGHT: int = 28
+const SCROLL_HEIGHT: int = 210 ## six rows (a row is 28 px plus the 7 px gap)
 
 var picks: FirstRunPicks = FirstRunPicks.new()
 var picker: FirstRunPicker = FirstRunPicker.new()
@@ -158,7 +159,7 @@ func update() -> void:
 	var several: bool = _suggestions.size() > 1
 	_scroll.visible = several
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if _suggestions.size() > SCROLL_ABOVE else ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.custom_minimum_size = Vector2(0, ROW_HEIGHT * SCROLL_ABOVE) if _suggestions.size() > SCROLL_ABOVE else Vector2.ZERO
+	_scroll.custom_minimum_size = Vector2(0, SCROLL_HEIGHT) if _suggestions.size() > SCROLL_ABOVE else Vector2.ZERO
 	_first_name.editable = ticked.size() <= 1
 	_first_name.placeholder_text = "Profile name" if ticked.size() <= 1 else "Each profile gets its mod's name"
 	_create.text = "Create %d profiles" % ticked.size() if ticked.size() > 1 else "Create profile"
