@@ -87,6 +87,7 @@ func test_load_scales_to_both_sizes_and_reports_the_source() -> void:
 	check(small.get_pixel(12, 12).r > 0.9, "list uses the .ico (red)")
 	check(large.get_pixel(60, 60).b > 0.9, "Details uses the picture (blue)")
 	check_equal(result["source"], "splash.png", "Details says where its picture came from")
+	check_equal(result["dimensions"], Vector2i(512, 512), "original dimensions accompany the scaled image")
 	store.free()
 	_wipe(root)
 
@@ -191,3 +192,8 @@ func test_idle_store_does_no_work_per_frame() -> void:
 		store.request("mods:Idle", "", "")
 	check_equal(store.disk_reads, before, "asking again and again reads nothing")
 	store.free()
+
+
+func test_gif_is_read_by_the_bounded_reader_and_a_broken_one_falls_back() -> void:
+	check_equal(ModIconFiles.kind_of("preview.gif"), "gif", "a GIF is a picture (first frame)")
+	check(ModIconFiles.decode(PackedByteArray([71, 73, 70, 56, 57, 97, 1, 0]), "gif") == null, "a broken GIF gives no picture, so the initials tile stays")

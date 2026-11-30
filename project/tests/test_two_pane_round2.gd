@@ -170,7 +170,7 @@ func test_context_collapse_is_enabled_only_for_separators_and_unmanaged_is_untic
 	editor.render()
 	var row: TreeItem = editor._tree.get_root().get_child(1)
 	check(not row.is_checked(1), "even legacy unmanaged enabled=true appears unticked")
-	check_contains(row.get_text(3), "unmanaged, not loaded", "unmanaged launch state explicit")
+	check_contains(row.get_tooltip_text(2), "unmanaged, not loaded", "unmanaged launch state explicit")
 	screen.free()
 	_finish(model)
 
