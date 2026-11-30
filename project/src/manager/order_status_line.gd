@@ -10,6 +10,11 @@ static func unchecked(model: ManagerModel, draft: Dictionary, dirty: bool) -> bo
 
 
 static func text(model: ManagerModel, draft: Dictionary, dirty: bool) -> String:
+	# Never claim a check that did not run: an edit resets the check, and only a player order is ever checked.
+	if dirty:
+		return "Unsaved changes: load order · not checked since edit"
+	if str(draft.get("order_source")) != "player":
+		return "Unsaved changes: none"
 	var check_state: String = "order checked"
 	if unchecked(model, draft, dirty):
 		check_state = "order not checked"
@@ -17,7 +22,7 @@ static func text(model: ManagerModel, draft: Dictionary, dirty: bool) -> String:
 		check_state = "order has errors"
 	elif model.order_check.can_accept():
 		check_state = "order has warnings"
-	return "Unsaved changes: %s · %s" % ["load order" if dirty else "none", check_state]
+	return "Unsaved changes: none · %s" % check_state
 
 
 ## The reorder hint (and the old "not checked by this version" sentence) moves to the line's tooltip.
