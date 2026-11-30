@@ -16,6 +16,8 @@ var _cache_path: String
 var _cache: Dictionary = {}
 var _attempted: Dictionary = {}
 var _pending: PackedStringArray = []
+## Items the Web API gave no title (result 9 and the like): their public page is read one at a time, same setting.
+var _pages: PackedStringArray = []
 var _collection_id: String = ""
 var _transport: WorkshopTransport
 
@@ -30,6 +32,7 @@ func _init(transport: WorkshopTransport, settings_path: String = LayerNames.SETT
 	_cache = _read(_cache_path)
 	_transport.completed.connect(_completed)
 	_transport.collection_completed.connect(_collection_completed)
+	_transport.page_completed.connect(_page_completed)
 
 
 func titles() -> Dictionary:
@@ -50,6 +53,7 @@ func set_enabled(value: bool, acknowledge: bool = false) -> bool:
 	enabled = value
 	noted = noted or acknowledge
 	if not enabled:
+		_pages.clear()
 		_transport.cancel()
 		for id: String in _pending:
 			_attempted.erase(id)
@@ -94,8 +98,14 @@ func _completed(success: bool, details: Array[Dictionary]) -> void:
 	if not enabled or _pending.is_empty():
 		return
 	var received: PackedStringArray = []
+	var now: int = int(str(clock.call()))
 	for detail: Dictionary in details:
 		var id: String = str(detail.get("publishedfileid", ""))
+		if success and _pending.has(id) and (int(str(detail.get("result", 0))) != 1 or not detail.get("title") is String):
+			var checked: int = int(str(ManagerState.object(_cache.get(id)).get("page_checked_at", 0)))
+			if not _pages.has(id) and not (now >= checked and now - checked < MAX_AGE):
+				_pages.append(id)
+			continue
 		if not success or not _pending.has(id) or int(str(detail.get("result", 0))) != 1 or not detail.get("title") is String:
 			continue
 		var title: String = LayerNames._clean(str(detail["title"]))
@@ -109,6 +119,28 @@ func _completed(success: bool, details: Array[Dictionary]) -> void:
 	if not received.is_empty():
 		_write(_cache_path, _cache)
 	changed.emit()
+	_next_page()
+
+
+func _next_page() -> void:
+	if enabled and not _pages.is_empty():
+		_transport.request_page(_pages[0])
+
+
+## A page title is cached like an API title (7 days); a page without one is remembered for 7 days too, so a
+## private item's page is not read again every start.
+func _page_completed(id: String, success: bool, html: String) -> void:
+	if not enabled or _pages.is_empty() or _pages[0] != id:
+		return
+	_pages.remove_at(0)
+	if success:
+		var title: String = WorkshopPage.title(html)
+		var now: int = int(str(clock.call()))
+		_cache[id] = {"title": title, "time_updated": 0, "fetched_at": now} if not title.is_empty() else {"page_checked_at": now}
+		_write(_cache_path, _cache)
+		if not title.is_empty():
+			changed.emit()
+	_next_page()
 
 
 static func _read(path: String) -> Dictionary:

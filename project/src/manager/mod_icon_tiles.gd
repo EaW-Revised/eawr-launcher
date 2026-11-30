@@ -7,6 +7,11 @@ extends Node
 
 signal tile_ready(key: String, side: int)
 
+## The built-in Revised layer's placeholder until it has art of its own: a neutral grey tile with one 'R'
+## (no game art). Every other key keeps its initials and its hashed colour.
+const PLACEHOLDERS: Dictionary = {"builtin:revised": "R"}
+const NEUTRAL: Color = Color(0.40, 0.42, 0.45)
+
 var _textures: Dictionary = {}
 var _queue: Array[Dictionary] = []
 var _running: bool = false
@@ -29,7 +34,7 @@ func texture(key: String, mod_name: String, side: int) -> Texture2D:
 
 static func plain_tile(key: String, side: int) -> Image:
 	var image: Image = Image.create(side, side, false, Image.FORMAT_RGBA8)
-	var color: Color = ModIconFiles.tile_color(key)
+	var color: Color = color_of(key)
 	image.fill(color)
 	var radius: int = maxi(2, side / 8)
 	for corner: Vector2i in [Vector2i(0, 0), Vector2i(side - 1, 0), Vector2i(0, side - 1), Vector2i(side - 1, side - 1)]:
@@ -41,6 +46,14 @@ static func plain_tile(key: String, side: int) -> Image:
 				if Vector2(x, y).distance_to(center) > radius:
 					image.set_pixel(x, y, Color(color, 0.0))
 	return image
+
+
+static func color_of(key: String) -> Color:
+	return NEUTRAL if PLACEHOLDERS.has(key) else ModIconFiles.tile_color(key)
+
+
+static func text_of(key: String, mod_name: String) -> String:
+	return str(PLACEHOLDERS[key]) if PLACEHOLDERS.has(key) else ModIconFiles.initials(mod_name)
 
 
 func _drain() -> void:
@@ -77,14 +90,14 @@ class TileCanvas extends Control:
 
 	func setup(key: String, mod_name: String, side: int) -> void:
 		_key = key
-		_text = ModIconFiles.initials(mod_name)
+		_text = ModIconTiles.text_of(key, mod_name)
 		_side = side
 		size = Vector2(side, side)
 		queue_redraw()
 
 	func _draw() -> void:
 		var box: StyleBoxFlat = StyleBoxFlat.new()
-		box.bg_color = ModIconFiles.tile_color(_key)
+		box.bg_color = ModIconTiles.color_of(_key)
 		box.set_corner_radius_all(maxi(2, _side / 8))
 		box.anti_aliasing = true
 		draw_style_box(box, Rect2(Vector2.ZERO, Vector2(_side, _side)))

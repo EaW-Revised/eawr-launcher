@@ -1,21 +1,33 @@
 class_name IcoReader
 extends RefCounted
-## Reads a Windows .ico (Godot cannot). Picks the largest image; an entry is a PNG or a BMP DIB.
-## Returns null for anything malformed. Never errors, never reads past the buffer.
+## Reads a Windows .ico (Godot cannot). An entry is a PNG or a BMP DIB (1/4/8/24/32 bit, 32 bit with alpha).
+## With `side` > 0 it picks the smallest image at least that big (a 24 px list icon takes the 24/32 px entry the
+## artist drew for small sizes, a 120 px tile the 128/256 px one); with none that big, or `side` 0, the largest.
+## Deeper colour wins between entries of the same size. Returns null for anything malformed. Never errors, never
+## reads past the buffer. A chosen entry that fails to decode falls back to the next best one.
 
 ## 256 is the format maximum; anything larger is refused before a byte of it is decoded.
 const MAX_SIDE: int = 256
 const PNG_MAGIC: PackedByteArray = [0x89, 0x50, 0x4E, 0x47]
 
 
-static func decode(bytes: PackedByteArray) -> Image:
+static func decode(bytes: PackedByteArray, side: int = 0) -> Image:
+	for index: int in ranked(bytes, side):
+		var image: Image = _entry(bytes, index)
+		if image != null:
+			return image
+	return null
+
+
+## Entry indexes, best first for `side` (see the class note); entries whose data lies outside the file are left out.
+static func ranked(bytes: PackedByteArray, side: int = 0) -> Array[int]:
+	var order: Array[int] = []
 	if bytes.size() < 22 or _u16(bytes, 0) != 0 or _u16(bytes, 2) != 1:
-		return null
+		return order
 	var count: int = _u16(bytes, 4)
 	if count == 0 or 6 + count * 16 > bytes.size():
-		return null
-	var best: int = -1
-	var best_score: int = -1
+		return order
+	var scores: Dictionary = {}
 	for index: int in count:
 		var at: int = 6 + index * 16
 		var width: int = bytes[at] if bytes[at] != 0 else 256
@@ -24,13 +36,22 @@ static func decode(bytes: PackedByteArray) -> Image:
 		var offset: int = _u32(bytes, at + 12)
 		if size <= 0 or offset < 6 or offset + size > bytes.size():
 			continue
-		var score: int = width * height * 64 + _u16(bytes, at + 6)
-		if score > best_score:
-			best_score = score
-			best = index
-	if best < 0:
-		return null
-	var entry: int = 6 + best * 16
+		var edge: int = mini(width, height)
+		# Big enough entries first, smallest of them first; then the too-small ones, largest first.
+		var fits: bool = side > 0 and edge >= side
+		var score: int = (1 << 40) - edge * 1024 if fits else edge * 1024
+		score += mini(_u16(bytes, at + 6), 64)
+		scores[index] = score
+		order.append(index)
+	order.sort_custom(func(first: int, second: int) -> bool:
+		var a: int = scores[first]
+		var b: int = scores[second]
+		return a > b or (a == b and first < second))
+	return order
+
+
+static func _entry(bytes: PackedByteArray, index: int) -> Image:
+	var entry: int = 6 + index * 16
 	var start: int = _u32(bytes, entry + 12)
 	var data: PackedByteArray = bytes.slice(start, start + _u32(bytes, entry + 8))
 	if data.slice(0, 4) == PNG_MAGIC:

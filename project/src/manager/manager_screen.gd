@@ -47,7 +47,7 @@ func bind(state: ManagerModel) -> void:
 	_game.mouse_filter = Control.MOUSE_FILTER_PASS
 	_heading.mouse_filter = Control.MOUSE_FILTER_PASS
 	_button("AddMenu").pressed.connect(func() -> void:
-		(%AddPopup as PopupPanel).popup_centered()
+		AddPopupPlace.open(%AddPopup as PopupPanel, _button("AddMenu"), _order)
 		_focus_order())
 	(%AddPopup as PopupPanel).popup_hide.connect(_focus_order)
 	var profile_menu: MenuButton = %ProfileMenu

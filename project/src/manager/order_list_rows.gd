@@ -7,6 +7,16 @@ const BASE_GAME: String = "Base game"
 const ALWAYS_LAST: String = "Always last (fixed): the base game loads after every mod."
 ## Service row states a player must act on. Anything else (update available, downloading, still discovering) is no warning.
 const ACTION_STATES: PackedStringArray = ["missing", "broken", "invalid", "error"]
+## Icon keys of the rows that are not mods: the two base games (their exe's own icon) and the built-in Revised layer
+## (a placeholder tile until it has art of its own).
+const EAW: String = "base:eaw"
+const FOC: String = "base:foc"
+const REVISED: String = "builtin:revised"
+## A Workshop item Steam will not name (private, friends-only or unlisted: the public lookup answers result 9) and
+## that has no modinfo name keeps "Workshop item <id>"; the row says why and how to give it a name. No local file
+## holds a real title: appworkshop_32470.acf lists only ids, sizes and times, and picture file names are no titles.
+const UNNAMED_MARK: String = "  (no name from Steam)"
+const UNNAMED_HINT: String = "Steam does not share this item's name (private or unlisted). Right-click > Rename display name."
 
 var by_key: Dictionary = {}
 var missing: PackedStringArray = PackedStringArray()
@@ -58,6 +68,10 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_checked(1, enabled)
 		row.set_text(2, editor.model.names.display(key, str(info.get("name", ""))))
 		_icon(editor, row, key, info)
+		var hint: String = unnamed_hint(key, row.get_text(2))
+		if not hint.is_empty():
+			row.set_text(2, row.get_text(2) + UNNAMED_MARK)
+			row.set_tooltip_text(2, hint)
 		var state: String = str(info.get("state", "missing" if editor.model.discovery_complete else "unknown"))
 		var status: String = "unmanaged, not loaded" if unmanaged else _state_text(state)
 		row.set_text(3, _source(key, info))
@@ -70,6 +84,8 @@ func render(editor: LoadOrderEditor) -> void:
 			status += " • Update available"
 		if enabled and not editor.dirty:
 			_file_flags(row, editor.model.file_conflicts, key)
+		if not hint.is_empty():
+			status += " • " + hint
 		row.set_metadata(3, status)
 		var gone: bool = layers[index].get("collection_missing", false) == true
 		if not unmanaged and needs_action(state, gone, editor.model.discovery_complete):
@@ -89,6 +105,7 @@ func render(editor: LoadOrderEditor) -> void:
 			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
 			builtin.set_tooltip_text(1, "Applies on the next game start")
 			builtin.set_tooltip_text(2, "Version: " + AboutText.version_cell(info.get("version")))
+			_fixed_icon(editor, builtin, REVISED, "Revised")
 			if info.get("state") == "missing":
 				builtin.set_text(2, builtin.get_text(2) + " ⚠")
 				builtin.set_custom_color(2, Color("e8b85a"))
@@ -98,6 +115,17 @@ func render(editor: LoadOrderEditor) -> void:
 	var base: TreeItem = editor._row(root, "Empire at War", "", BASE_GAME)
 	expansion.set_tooltip_text(2, ALWAYS_LAST)
 	base.set_tooltip_text(2, ALWAYS_LAST)
+	var game_root: String = editor.model.game_root()
+	# Steam's sweaw.exe / swfoc.exe are small launcher stubs with no icon resource (real run 11-30); the game exe
+	# next to them, StarWarsG.exe, carries it. The first file that gives an icon wins.
+	for pair: Array in [[expansion, FOC, "corruption"], [base, EAW, "GameData"]]:
+		var game_row: TreeItem = pair[0]
+		var key: String = pair[1]
+		if not game_root.is_empty():
+			var folder: String = game_root.path_join(str(pair[2]))
+			var launcher: String = "swfoc.exe" if key == FOC else "sweaw.exe"
+			editor.extras.icons.request_files(key, PackedStringArray([folder.path_join(launcher), folder.path_join("StarWarsG.exe")]))
+		_fixed_icon(editor, game_row, key, game_row.get_text(2))
 	if not editor.dirty:
 		_file_flags(expansion, editor.model.file_conflicts, "expansion")
 		_file_flags(base, editor.model.file_conflicts, "base")
@@ -128,6 +156,11 @@ func render(editor: LoadOrderEditor) -> void:
 		var selected: int = new_keys.find(old_key)
 		if selected >= 0:
 			editor._add.select(selected)
+	for record: Dictionary in available:
+		var info: Dictionary = ManagerState.object(by_key.get(str(record.get("key", ""))))
+		info.merge(record, false)
+		editor.extras.icons.request(str(record.get("key", "")), str(info.get("root", "")), icon_name(info))
+	apply_add_icons(editor)
 
 
 ## Icon before the name: the mod's own picture when it has one, else the initials tile.
@@ -139,6 +172,13 @@ func _icon(editor: LoadOrderEditor, row: TreeItem, key: String, info: Dictionary
 	row.set_metadata(2, key)
 
 
+## Base rows and the built-in Revised row: a fixed key (the game's exe icon once read, else its tile).
+func _fixed_icon(editor: LoadOrderEditor, row: TreeItem, key: String, label: String) -> void:
+	row.set_icon_max_width(2, ModIconStore.SMALL)
+	row.set_icon(2, editor.extras.icons.small_texture(key, label))
+	row.set_metadata(2, key)
+
+
 func apply_icons(editor: LoadOrderEditor) -> void:
 	var row: TreeItem = editor._tree.get_root().get_first_child() if editor._tree.get_root() != null else null
 	while row != null:
@@ -146,6 +186,24 @@ func apply_icons(editor: LoadOrderEditor) -> void:
 		if key is String:
 			row.set_icon(2, editor.extras.icons.small_texture(str(key), row.get_text(2)))
 		row = row.get_next()
+	apply_add_icons(editor)
+
+
+## The Add-layer picker shows the same 24 px icon (or tile) left of each name, straight from the icon store's
+## memory: opening the picker reads nothing from disk.
+func apply_add_icons(editor: LoadOrderEditor) -> void:
+	editor._add.add_theme_constant_override("icon_max_width", ModIconStore.SMALL)
+	editor._add.get_popup().add_theme_constant_override("icon_max_width", ModIconStore.SMALL)
+	var count: int = mini(editor._add.item_count, editor._available.size())
+	for index: int in count:
+		var key: String = str(editor._available[index].get("key", ""))
+		editor._add.set_item_icon(index, editor.extras.icons.small_texture(key, editor._add.get_item_text(index)))
+
+
+## The hint for a row still showing the "Workshop item <id>" fallback, else "".
+static func unnamed_hint(key: String, shown: String) -> String:
+	var id: String = LayerNames.workshop_id(key)
+	return UNNAMED_HINT if not id.is_empty() and shown == "Workshop item " + id else ""
 
 
 static func icon_name(info: Dictionary) -> String:

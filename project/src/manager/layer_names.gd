@@ -6,6 +6,12 @@ extends RefCounted
 const SETTINGS_PATH: String = "user://launcher-settings.json"
 const KNOWN_CHAINS_PATH: String = "res://data/known-chains.json"
 const MAX_LENGTH: int = 80
+const FORMAT_RANGES: Array[Vector2i] = [Vector2i(0xAD, 0xAD), Vector2i(0x600, 0x605), Vector2i(0x61C, 0x61C),
+	Vector2i(0x6DD, 0x6DD), Vector2i(0x70F, 0x70F), Vector2i(0x890, 0x891), Vector2i(0x8E2, 0x8E2), Vector2i(0x180E, 0x180E),
+	Vector2i(0x200B, 0x200F), Vector2i(0x202A, 0x202E), Vector2i(0x2060, 0x2064), Vector2i(0x2066, 0x206F),
+	Vector2i(0xFEFF, 0xFEFF), Vector2i(0xFFF9, 0xFFFB), Vector2i(0x110BD, 0x110BD), Vector2i(0x110CD, 0x110CD),
+	Vector2i(0x13430, 0x1343F), Vector2i(0x1BCA0, 0x1BCA3), Vector2i(0x1D173, 0x1D17A), Vector2i(0xE0001, 0xE0001),
+	Vector2i(0xE0020, 0xE007F)]
 
 ## Filled from the local Steam title cache.
 var cached_titles: Dictionary = {}
@@ -160,11 +166,26 @@ static func workshop_id(key: String) -> String:
 	return id
 
 
+## Plain one-line text: control codes become spaces; invisible format characters (Unicode Cf: bidi overrides and
+## isolates, zero-width spaces and joiners, BOM, soft hyphen, tags...) are dropped so a title cannot reorder or hide
+## the text around it. Callers decode entities first (WorkshopPage), so "&#x202E;" is caught too.
 static func _clean(name: String) -> String:
 	var text: String = ""
 	for character: String in name:
-		text += " " if character.unicode_at(0) < 32 else character
+		var code: int = character.unicode_at(0)
+		if code < 32 or (code >= 0x7F and code < 0xA0):
+			text += " "
+		elif not is_format_character(code):
+			text += character
 	return text.strip_edges().left(MAX_LENGTH).strip_edges()
+
+
+## Unicode general category Cf (format), as listed in UnicodeData.txt.
+static func is_format_character(code: int) -> bool:
+	for range_pair: Vector2i in FORMAT_RANGES:
+		if code >= range_pair.x and code <= range_pair.y:
+			return true
+	return false
 
 
 func _load_known(path: String) -> void:

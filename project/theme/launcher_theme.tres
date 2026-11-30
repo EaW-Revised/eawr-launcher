@@ -201,6 +201,7 @@ SmallButton/styles/hover = SubResource("small_hover")
 SmallButton/styles/pressed = SubResource("small_pressed")
 SmallButton/styles/hover_pressed = SubResource("small_pressed")
 SmallButton/styles/disabled = SubResource("small_disabled")
+PopupPanel/styles/panel = SubResource("popup")
 PopupMenu/font_sizes/font_size = 16
 PopupMenu/constants/h_separation = 12
 PopupMenu/constants/v_separation = 14

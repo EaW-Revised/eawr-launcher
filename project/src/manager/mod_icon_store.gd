@@ -51,6 +51,20 @@ func request(key: String, root: String, modinfo_icon: String = "") -> void:
 	_wake.post()
 
 
+## Ask for an icon taken from fixed files (the base games' executables), first readable one wins. Once per key.
+func request_files(key: String, files: PackedStringArray) -> void:
+	var signature: String = "files|" + "|".join(files)
+	if key.is_empty() or _known.get(key) == signature:
+		return
+	_known[key] = signature
+	if files.is_empty():
+		return
+	_mutex.lock()
+	_jobs.append({"key": key, "files": files})
+	_mutex.unlock()
+	_wake.post()
+
+
 ## The one worker thread starts when the store enters the tree and is joined when it leaves. Jobs
 ## requested before that wait in the queue.
 func _enter_tree() -> void:
@@ -99,8 +113,11 @@ func load_now(job: Dictionary) -> Dictionary:
 	var root: String = str(job.get("root", ""))
 	var icon: String = str(job.get("icon", ""))
 	var seen: Dictionary = {}
-	var small: Image = _first(job, ModIconFiles.candidates(root, icon, true), SMALL, seen)
-	var large: Image = _first(job, ModIconFiles.candidates(root, icon, false), LARGE, seen)
+	var fixed: Variant = job.get("files")
+	var small_paths: PackedStringArray = fixed if fixed is PackedStringArray else ModIconFiles.candidates(root, icon, true)
+	var large_paths: PackedStringArray = fixed if fixed is PackedStringArray else ModIconFiles.candidates(root, icon, false)
+	var small: Image = _first(job, small_paths, SMALL, seen)
+	var large: Image = _first(job, large_paths, LARGE, seen)
 	return {"key": str(job.get("key", "")), "small": small, "large": large,
 		"source": str(seen.get("source", "")), "dimensions": seen.get("dimensions", Vector2i.ZERO)}
 
@@ -115,13 +132,16 @@ func _first(job: Dictionary, paths: PackedStringArray, side: int, seen: Dictiona
 				seen["source"] = path.get_file()
 				seen["dimensions"] = _cached_dimensions(cached, path)
 				return kept
-		var image: Image = seen.get(path)
+		# An .ico or .exe holds several sizes and gives its best one per side, so those are read per side.
+		var several: bool = ["ico", "exe"].has(path.get_extension().to_lower())
+		var seen_key: String = path + ("|%s" % side if several else "")
+		var image: Image = seen.get(seen_key)
 		if image == null:
 			disk_reads += 1
-			image = ModIconFiles.load_image(path)
+			image = PeIconReader.load_icon(path, side) if path.get_extension().to_lower() == "exe" else ModIconFiles.load_image(path, side)
 		if image == null:
 			continue
-		seen[path] = image
+		seen[seen_key] = image
 		var scaled: Image = ModIconFiles.fit_square(image, side)
 		_save(scaled, cached, image.get_size())
 		seen["source"] = path.get_file()

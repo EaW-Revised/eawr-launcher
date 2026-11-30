@@ -14,6 +14,11 @@ class FakeTransport extends WorkshopTransport:
 	func cancel() -> void:
 		canceled = true
 
+	var pages: PackedStringArray = []
+
+	func request_page(id: String) -> void:
+		pages.append(id)
+
 
 func _fresh() -> WorkshopLookup:
 	DirAccess.remove_absolute(SETTINGS)
@@ -196,3 +201,51 @@ func test_off_at_view_startup_and_profile_switch_and_note_seen_on_second_bind() 
 func test_item_request_body_encodes_two_ids() -> void:
 	var fields: PackedStringArray = WorkshopTransport._item_fields(PackedStringArray(["123", "a b"]))
 	check_equal("&".join(fields), "itemcount=2&publishedfileids%5B0%5D=123&publishedfileids%5B1%5D=a%20b", "item request body")
+
+
+## Owner 11-30 (fix D): an unlisted item the Web API will not describe (result 9) is named from its public page.
+## Stub pages only: no live Steam.
+func test_unlisted_item_is_named_from_its_public_page_and_private_ones_are_not_read_again() -> void:
+	var lookup: WorkshopLookup = _fresh()
+	var fake: FakeTransport = lookup._transport as FakeTransport
+	lookup.clock = func() -> int: return 2000000
+	var rows: Array[Dictionary] = [{"key": "workshop:3844242299"}, {"key": "workshop:777"}]
+	lookup.lookup(rows, _names_for_test())
+	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "3844242299", "result": 9}, {"publishedfileid": "777", "result": 9}]))
+	check_equal(fake.pages, PackedStringArray(["3844242299"]), "one page at a time, only after the API gave no title")
+	var page: String = "<html><div class=\"workshopItemTitle\">Multiplayer Patch for Remake Clone Wars Holdouts &amp; Crimson Twilight</div></html>"
+	fake.page_completed.emit("3844242299", true, page)
+	check_equal(str(lookup.titles().get("3844242299", "")), "Multiplayer Patch for Remake Clone Wars Holdouts & Crimson Twilight", "title from the page, unescaped")
+	check_equal(fake.pages, PackedStringArray(["3844242299", "777"]), "then the next item")
+	fake.page_completed.emit("777", true, "<html><div class=\"error_ctn\">This item is private.</div></html>")
+	check(not lookup.titles().has("777"), "a private item's page has no title")
+	var names: LayerNames = _names_for_test()
+	names.cached_titles = lookup.titles()
+	check_equal(names.display("workshop:3844242299"), "Multiplayer Patch for Remake Clone Wars Holdouts & Crimson Twilight", "the row shows it")
+	check(OrderListRows.unnamed_hint("workshop:3844242299", names.display("workshop:3844242299")).is_empty(), "no '(no name from Steam)' hint")
+	check(not OrderListRows.unnamed_hint("workshop:777", names.display("workshop:777")).is_empty(), "the private one keeps the hint")
+	var restart: WorkshopLookup = WorkshopLookup.new(fake, SETTINGS, CACHE)
+	restart.clock = func() -> int: return 2000000 + 3600
+	restart.lookup(rows, _names_for_test())
+	check_equal(fake.requests[fake.requests.size() - 1], PackedStringArray(["777"]), "a cached page title is not asked again")
+	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "777", "result": 9}]))
+	check_equal(fake.pages.size(), 2, "the private item's page is not read again within 7 days")
+	lookup.set_enabled(false, true)
+	fake.free()
+
+
+func test_page_title_parsing_is_plain_text_only() -> void:
+	check_equal(WorkshopPage.title("<div class=\"workshopItemTitle\"><b>Bold</b> &lt;x&gt; &#39;q&#39; &#x263A;</div>"), "Bold <x> 'q' \u263a", "tags dropped, entities decoded")
+	check_equal(WorkshopPage.title("<div class=\"workshopItemTitle\">" + "A".repeat(500) + "</div>").length(), LayerNames.MAX_LENGTH, "length capped")
+	check_equal(WorkshopPage.title("<div class=\"workshopItemTitle\">a&#1;b&#x0;c</div>"), "a b c", "control characters removed")
+	check_equal(WorkshopPage.title("<html>no title here</html>"), "", "no block, no title")
+	# Review fix: bidi overrides/isolates, zero-width and other format characters, also when entity-encoded.
+	var tricky: String = "<div class=\"workshopItemTitle\">Safe&#x202E;txt.exe&#x202C; &#8203;Mod\u2066X\u2069\ufeff&#xAD;</div>"
+	check_equal(WorkshopPage.title(tricky), "Safetxt.exe ModX", "format characters dropped after entity decoding")
+	check(LayerNames.is_format_character(0x200F) and LayerNames.is_format_character(0xE0041), "Cf ranges")
+	check(not LayerNames.is_format_character(0x263A) and not LayerNames.is_format_character(0x41), "visible characters kept")
+	check_equal(LayerNames._clean("A\u202eB"), "AB", "API titles are cleaned the same way")
+	check_equal(WorkshopPage.title("<div class=\"workshopItemTitle\">never closed"), "", "an unclosed block gives nothing")
+	check_equal(WorkshopTransport.page_wait_ms(10000, 10200), 800, "a page right after another waits out the interval")
+	check_equal(WorkshopTransport.page_wait_ms(10000, 11500), 0, "later pages go at once")
+	check_equal(WorkshopPage.url("3844242299"), "https://steamcommunity.com/sharedfiles/filedetails/?id=3844242299", "only the item number goes out")
