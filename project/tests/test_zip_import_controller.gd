@@ -11,8 +11,6 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	UpdateStore.remove_tree(base)
 	DirAccess.make_dir_recursive_absolute(base)
 	var plan: Array[Dictionary] = []
-	_discovery(plan)
-	_list_load(plan)
 	var model: ManagerModel = _open(plan, true)
 	var screen: ManagerScreen = _screen(model)
 	var controller: ZipImportController = _controller(screen)
