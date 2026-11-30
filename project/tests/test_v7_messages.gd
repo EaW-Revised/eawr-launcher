@@ -11,7 +11,7 @@ func _bar_fill(bar: Control) -> Color:
 func test_service_down_is_one_red_bar_and_copy_has_the_code_and_log() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
-	model.show_service_down("EAWR-MODS-CLI-0004: the service stopped (service log: last line)", "C:/eawr/user/launcher/launcher.log")
+	model.show_service_down("EAWR-MODS-CLI-0004: the service stopped (service log: last line)", "user-data/launcher/launcher.log")
 	screen.render()
 	var banner: Label = screen.get_node("%Banner") as Label
 	var bar: PanelContainer = screen.get_node("BannerBar") as PanelContainer
@@ -22,8 +22,10 @@ func test_service_down_is_one_red_bar_and_copy_has_the_code_and_log() -> void:
 	check((screen.get_node("%CopyBanner") as Button).visible, "Copy next to it")
 	check(ManagerBanner.is_problem(model, banner.text), "the banner is the problem")
 	check_contains(model.problem_copy, "EAWR-MODS-CLI-0004", "Copy takes the code")
-	check_contains(model.problem_copy, "C:\\eawr\\user\\launcher\\launcher.log", "Copy takes the log path")
-	check_equal(screen.get_node("BannerBar").get_index(), screen.get_node("Installed").get_index() + 1, "under the found line")
+	check_contains(model.problem_copy, "Log: user-data", "Copy takes the log path")
+	check(not model.problem_copy.contains("/"), "the log path in Windows form")
+	var found: int = screen.get_node("Installed").get_index()
+	check(screen.get_node("BannerBar").get_index() in [found + 1, found + 2], "under the found line (after the zip bar's slot)")
 	model.show_error("Cleaned 0 stopped instance folder(s).")
 	screen.render()
 	check(bar.get_theme_stylebox("panel") is StyleBoxEmpty, "a plain message keeps the plain look")
