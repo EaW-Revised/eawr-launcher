@@ -46,7 +46,7 @@ func test_order_rows_refresh_for_actual_changes() -> void:
 	editor._toggle_row(row)
 	check_equal(ManagerState.rows(editor.draft.get("layers"))[0].get("enabled"), false, "toggle updates draft")
 	row = tree.get_root().get_first_child()
-	check_equal(row.get_text(2), "Renamed test layer", "toggle rebuilds row")
+	check_equal(row.get_text(2).trim_suffix(" ⚠"), "Renamed test layer", "toggle rebuilds row")
 	check(not row.is_checked(1), "enable toggle refreshes row")
 	editor.add_layer(model.records[1])
 	check_equal(ManagerState.rows(editor.draft.get("layers")).size(), 2, "add refreshes layers")
@@ -284,7 +284,7 @@ func test_builtin_row_switch_and_old_service() -> void:
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
 	var row: TreeItem = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
-	check_equal(row.get_text(2), "Revised", "built-in row precedes fixed bases")
+	check_equal(row.get_text(2).trim_suffix(" ⚠"), "Revised", "built-in row precedes fixed bases")
 	check_contains(row.get_tooltip_text(2), "Revised data folder is missing", "missing note shown")
 	check(row.is_checked(1) and row.is_editable(1), "built-in enabled switch")
 	row.select(0)
