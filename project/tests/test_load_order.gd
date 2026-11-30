@@ -37,7 +37,7 @@ func test_order_rows_refresh_for_actual_changes() -> void:
 	model.file_conflicts.layers = [{"key": key, "wins": 3}]
 	model.file_conflicts.changed.emit()
 	var row: TreeItem = tree.get_root().get_first_child()
-	check_contains(row.get_text(3), "+3", "conflict flags refresh")
+	check_contains(row.get_tooltip_text(2), "+3", "conflict flags refresh")
 	model.rename_layer(key, "Renamed test layer")
 	row = tree.get_root().get_first_child()
 	check_equal(row.get_text(2), "Renamed test layer", "rename refreshes row")

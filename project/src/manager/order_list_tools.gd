@@ -9,6 +9,7 @@ var icons: ModIconStore = ModIconStore.new()
 var picture: TextureRect
 var picture_name: Label
 var picture_note: Label
+var picture_priority: Label
 var menu: PopupMenu
 var exchange: AcceptDialog
 var text: TextEdit
@@ -99,8 +100,11 @@ func _build_picture_header() -> void:
 	picture_note = Label.new()
 	picture_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	picture_note.modulate = Color(1, 1, 1, 0.65)
+	picture_priority = Label.new()
+	picture_priority.modulate = Color(1, 1, 1, 0.65)
 	texts.add_child(picture_name)
 	texts.add_child(picture_note)
+	texts.add_child(picture_priority)
 	header.add_child(texts)
 	header.visible = false
 	details.get_parent().add_child(header)
@@ -113,14 +117,20 @@ func refresh_picture() -> void:
 	(picture.get_parent() as Control).visible = not key.is_empty()
 	if key.is_empty():
 		return
-	var info: Dictionary = editor._info(key)
 	var shown: String = editor.model.layer_name(key)
 	picture.texture = icons.large_texture(key, shown)
 	picture_name.text = shown
 	var origin: String = icons.source_of(key)
-	picture_note.text = "Picture: " + origin if not origin.is_empty() else "No picture found: initials tile"
-	if str(info.get("root", "")).is_empty():
-		picture_note.text = "Not installed: initials tile"
+	var source: String = "Workshop item " + key.trim_prefix("workshop:") if key.begins_with("workshop:") else "Local mod"
+	var dimensions: Vector2i = icons.dimensions_of(key)
+	var image: String = "no picture found: initials tile"
+	if not origin.is_empty():
+		image = "image: " + origin
+		if dimensions != Vector2i.ZERO:
+			image += " (%sx%s, shown scaled)" % [dimensions.x, dimensions.y]
+	picture_note.text = source + " · " + image
+	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
+	picture_priority.text = "Layers: 1 · Priority %s" % (layers.size() - editor._selected)
 
 
 func popup(position: Vector2) -> void:
@@ -179,17 +189,17 @@ func render() -> void:
 		if row.get_metadata(0) is int:
 			var index: int = int(str(row.get_metadata(0)))
 			var key: String = str(layers[index].get("key", ""))
-			row.set_tooltip_text(2, row.get_text(2) + "
-" + key)
-			for plain: int in [4, 5]:
-				if row.get_tooltip_text(plain).is_empty():
-					row.set_tooltip_text(plain, row.get_text(plain))
+			var status: String = str(row.get_metadata(3))
 			var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
 			if not flags.is_empty():
-				row.set_text(3, row.get_text(3) + " • " + " | ".join(flags))
+				status += " • " + " | ".join(flags)
+				if not row.get_text(2).ends_with(" ⚠"):
+					row.set_text(2, row.get_text(2) + " ⚠")
+					row.set_custom_color(2, Color("e8b85a"))
 			var counts: String = row.get_tooltip_text(3)
-			row.set_tooltip_text(3, row.get_text(3) + ("\n" + counts if not counts.is_empty() else "")
-				+ "\nProfile load check: " + editor.model.load_check.status())
+			row.set_tooltip_text(2, row.get_text(2) + "\n" + key + "\n" + status
+				+ ("\n" + counts if not counts.is_empty() else ""))
+			row.set_tooltip_text(3, "Profile load check: " + editor.model.load_check.status())
 		row = row.get_next()
 	apply_filter()
 
@@ -223,6 +233,9 @@ func show_details() -> void:
 	for field: String in ["name", "root", "kind", "source", "why", "state", "parents", "parent_reasons", "requirements", "warnings"]:
 		if info.has(field):
 			lines.append(field.capitalize() + ":\n" + _readable(info[field]))
+	var updated: String = str(info.get("updated", info.get("time_updated", "")))
+	if not updated.is_empty():
+		lines.append("Updated: " + updated)
 	var version: String = ModinfoView.version(info)
 	if not version.is_empty():
 		lines.append("Version: " + version)

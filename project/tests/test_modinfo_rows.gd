@@ -1,5 +1,5 @@
 extends OrderTestCase
-## The Version column and the details pane read the modinfo of the service record (#8962, #8963).
+## The details pane retains modinfo and update data when the list uses the compact columns.
 
 
 func test_version_column_and_details_show_modinfo() -> void:
@@ -8,21 +8,24 @@ func test_version_column_and_details_show_modinfo() -> void:
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	var key: String = str(model.records[0].get("key", ""))
 	model.records[0].erase("version")
+	model.records[0]["updated"] = "2026-01-02"
 	model.records[0]["metadata"] = {"modinfo": {"version": "1.5.5", "summary": "[b]Big[/b] mod", "icon": "icon.png", "languages": ["en"]}}
 	editor.add_layer(model.records[0])
 	editor.render()
 	var row: TreeItem = editor._tree.get_root().get_first_child()
-	check_equal(row.get_text(4), "1.5.5", "Version column filled from metadata.modinfo.version")
+	check_equal(editor._tree.get_column_title(2), "Mod", "mod column")
+	check_equal(editor._tree.get_column_title(3), "Source", "source column")
 	editor._selected = ManagerState.rows(editor.draft.get("layers")).size() - 1
 	editor.extras.show_details()
 	var text: String = editor.extras.details.text
 	check_contains(text, "Version: 1.5.5", "details show the version")
+	check_contains(text, "Updated: 2026-01-02", "details retain the update date")
 	check_contains(text, "Summary:\nBig mod", "details show the plain summary")
 	check(not text.contains("[b]"), "no BBCode in the details")
 	model.records[0]["metadata"] = {}
 	editor.render()
 	row = editor._tree.get_root().get_first_child()
-	check_equal(row.get_text(4), "", "absent modinfo leaves the Version column empty")
+	check_equal(editor._tree.columns, 4, "compact list includes the enable checkbox")
 	editor.extras.show_details()
 	check(not editor.extras.details.text.contains("Summary"), "absent modinfo shows no summary")
 	check(not editor.extras.details.text.contains("Version:"), "absent modinfo shows no version line")

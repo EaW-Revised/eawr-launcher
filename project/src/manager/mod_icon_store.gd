@@ -21,6 +21,7 @@ var disk_reads: int = 0
 var _small: Dictionary = {}
 var _large: Dictionary = {}
 var _source: Dictionary = {}
+var _dimensions: Dictionary = {}
 var _known: Dictionary = {}
 var _jobs: Array[Dictionary] = []
 var _done: Array[Dictionary] = []
@@ -83,6 +84,10 @@ func source_of(key: String) -> String:
 	return str(_source.get(key, ""))
 
 
+func dimensions_of(key: String) -> Vector2i:
+	return _dimensions.get(key, Vector2i.ZERO)
+
+
 func _tile(key: String, mod_name: String, side: int) -> Texture2D:
 	if ModIconFiles.BLANK_INSTEAD_OF_TILE:
 		return null
@@ -97,7 +102,7 @@ func load_now(job: Dictionary) -> Dictionary:
 	var small: Image = _first(job, ModIconFiles.candidates(root, icon, true), SMALL, seen)
 	var large: Image = _first(job, ModIconFiles.candidates(root, icon, false), LARGE, seen)
 	return {"key": str(job.get("key", "")), "small": small, "large": large,
-		"source": str(seen.get("source", ""))}
+		"source": str(seen.get("source", "")), "dimensions": seen.get("dimensions", Vector2i.ZERO)}
 
 
 func _first(job: Dictionary, paths: PackedStringArray, side: int, seen: Dictionary) -> Image:
@@ -108,6 +113,7 @@ func _first(job: Dictionary, paths: PackedStringArray, side: int, seen: Dictiona
 			var kept: Image = Image.load_from_file(cached)
 			if kept != null and not kept.is_empty():
 				seen["source"] = path.get_file()
+				seen["dimensions"] = _file_dimensions(path)
 				return kept
 		var image: Image = seen.get(path)
 		if image == null:
@@ -119,8 +125,16 @@ func _first(job: Dictionary, paths: PackedStringArray, side: int, seen: Dictiona
 		var scaled: Image = ModIconFiles.fit_square(image, side)
 		_save(scaled, cached)
 		seen["source"] = path.get_file()
+		seen["dimensions"] = image.get_size()
 		return scaled
 	return null
+
+
+func _file_dimensions(path: String) -> Vector2i:
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() > ModIconFiles.MAX_BYTES:
+		return Vector2i.ZERO
+	return ModIconFiles.dimensions(file.get_buffer(file.get_length()), ModIconFiles.kind_of(path))
 
 
 ## Cache files live under user:// only; anywhere else nothing is written.
@@ -204,6 +218,7 @@ func apply(result: Dictionary) -> void:
 	if large != null:
 		_large[key] = ImageTexture.create_from_image(large)
 	_source[key] = str(result.get("source", ""))
+	_dimensions[key] = result.get("dimensions", Vector2i.ZERO)
 	icon_ready.emit(key)
 
 

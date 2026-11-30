@@ -53,18 +53,22 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_text(2, editor.model.names.display(key, str(info.get("name", ""))))
 		_icon(editor, row, key, info)
 		var state: String = str(info.get("state", "missing" if editor.model.discovery_complete else "unknown"))
-		row.set_text(3, "unmanaged, not loaded" if unmanaged else _state_text(state))
+		var status: String = "unmanaged, not loaded" if unmanaged else _state_text(state)
+		row.set_text(3, _source(key, info))
 		if state == "missing" and not unmanaged and layers[index].get("collection_missing", false) != true:
 			missing.append(row.get_text(2))
-			row.set_tooltip_text(3, "%s is no longer installed. It stays in your order until you remove it." % row.get_text(2))
+			status += ": no longer installed; stays in your order until removed"
 		if layers[index].get("collection_missing", false) == true:
-			row.set_text(3, "Collection member: not installed / unknown")
+			status = "Collection member: not installed / unknown"
 		if editor.model.workshop_updates.get(key, false) == true:
-			row.set_text(3, row.get_text(3) + " • Update available")
+			status += " • Update available"
 		if enabled and not editor.dirty:
 			_file_flags(row, editor.model.file_conflicts, key)
-		row.set_text(4, AboutText.version_cell(ModinfoView.version(info)))
-		row.set_text(5, str(info.get("updated", info.get("time_updated", ""))))
+		row.set_metadata(3, status)
+		if status not in ["", "ok", "installed", "ready"]:
+			if not row.get_text(2).ends_with(" ⚠"):
+				row.set_text(2, row.get_text(2) + " ⚠")
+			row.set_custom_color(2, Color("e8b85a"))
 		row.set_metadata(0, index)
 		if editor._selected_keys.has(key) or (editor._selected_keys.is_empty() and index == editor._selected):
 			row.select(0)
@@ -76,9 +80,8 @@ func render(editor: LoadOrderEditor) -> void:
 			var builtin_enabled: bool = editor._builtin_pending if editor._builtin_request >= 0 else info.get("enabled") == true
 			builtin.set_checked(1, builtin_enabled)
 			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
-			# Only what the service reports; the launcher cannot read the layer manifest itself.
-			builtin.set_text(4, AboutText.version_cell(info.get("version")))
 			builtin.set_tooltip_text(1, "Applies on the next game start")
+			builtin.set_tooltip_text(2, "Version: " + AboutText.version_cell(info.get("version")))
 			if info.get("state") == "missing":
 				builtin.set_text(3, "built-in • " + str(info.get("note", "")))
 				builtin.set_custom_color(3, editor.get_theme_color("font_disabled_color", "Label"))
@@ -145,8 +148,9 @@ static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -
 	var totals: Dictionary = files.layer_totals(key)
 	if totals.is_empty():
 		return
-	row.set_text(3, row.get_text(3) + " | " + FileConflictsModel.flags(totals))
-	row.set_tooltip_text(3, FileConflictsModel.counts_text(totals))
+	row.set_text(2, row.get_text(2) + " ⚠")
+	row.set_custom_color(2, Color("e8b85a"))
+	row.set_tooltip_text(3, FileConflictsModel.flags(totals) + "\n" + FileConflictsModel.counts_text(totals))
 
 
 static func _state_text(state: String) -> String:
@@ -159,3 +163,10 @@ static func _state_text(state: String) -> String:
 
 func missing_notice() -> String:
 	return "" if missing.is_empty() else "%s is no longer installed. The missing layer stays in your order until you remove it." % ", ".join(missing)
+
+
+static func _source(key: String, info: Dictionary) -> String:
+	if key.begins_with("workshop:"):
+		return "Workshop"
+	var kind: String = str(info.get("kind", ""))
+	return kind.capitalize() if not kind.is_empty() else "Local"
