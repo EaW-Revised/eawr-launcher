@@ -113,7 +113,7 @@ func _first(job: Dictionary, paths: PackedStringArray, side: int, seen: Dictiona
 			var kept: Image = Image.load_from_file(cached)
 			if kept != null and not kept.is_empty():
 				seen["source"] = path.get_file()
-				seen["dimensions"] = _file_dimensions(path)
+				seen["dimensions"] = _cached_dimensions(cached, path)
 				return kept
 		var image: Image = seen.get(path)
 		if image == null:
@@ -123,11 +123,21 @@ func _first(job: Dictionary, paths: PackedStringArray, side: int, seen: Dictiona
 			continue
 		seen[path] = image
 		var scaled: Image = ModIconFiles.fit_square(image, side)
-		_save(scaled, cached)
+		_save(scaled, cached, image.get_size())
 		seen["source"] = path.get_file()
 		seen["dimensions"] = image.get_size()
 		return scaled
 	return null
+
+
+func _cached_dimensions(cached: String, path: String) -> Vector2i:
+	var meta: FileAccess = FileAccess.open(cached + ".size", FileAccess.READ)
+	if meta != null:
+		var parts: PackedStringArray = meta.get_as_text().split("x")
+		if parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int():
+			return Vector2i(parts[0].to_int(), parts[1].to_int())
+	# Older cache entries have no size metadata; read their source once.
+	return _file_dimensions(path)
 
 
 func _file_dimensions(path: String) -> Vector2i:
@@ -138,11 +148,14 @@ func _file_dimensions(path: String) -> Vector2i:
 
 
 ## Cache files live under user:// only; anywhere else nothing is written.
-func _save(image: Image, file: String) -> void:
+func _save(image: Image, file: String, original_size: Vector2i = Vector2i.ZERO) -> void:
 	if not cache_folder.begins_with("user://"):
 		return
 	DirAccess.make_dir_recursive_absolute(cache_folder)
 	image.save_png(file)
+	var meta: FileAccess = FileAccess.open(file + ".size", FileAccess.WRITE)
+	if meta != null:
+		meta.store_string("%sx%s" % [original_size.x, original_size.y])
 	_saved_since_prune += 1
 	if _saved_since_prune >= CACHE_PRUNE_EVERY:
 		prune_cache()
@@ -171,6 +184,7 @@ func prune_cache(limit: int = CACHE_LIMIT) -> void:
 	for index: int in paths.size() - limit:
 		var doomed: String = ordered[index]
 		DirAccess.remove_absolute(doomed)
+		DirAccess.remove_absolute(doomed + ".size")
 
 
 func _cache_file(key: String, path: String, side: int) -> String:

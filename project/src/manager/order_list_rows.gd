@@ -83,8 +83,9 @@ func render(editor: LoadOrderEditor) -> void:
 			builtin.set_tooltip_text(1, "Applies on the next game start")
 			builtin.set_tooltip_text(2, "Version: " + AboutText.version_cell(info.get("version")))
 			if info.get("state") == "missing":
-				builtin.set_text(3, "built-in • " + str(info.get("note", "")))
-				builtin.set_custom_color(3, editor.get_theme_color("font_disabled_color", "Label"))
+				builtin.set_text(2, builtin.get_text(2) + " ⚠")
+				builtin.set_custom_color(2, Color("e8b85a"))
+				builtin.set_tooltip_text(2, builtin.get_tooltip_text(2) + "\n" + str(info.get("note", "")))
 			break
 	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "always last (fixed)", "base game")
 	var base: TreeItem = editor._row(root, "Empire at War", "always last (fixed)", "base game")
