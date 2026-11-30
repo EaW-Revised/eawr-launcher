@@ -59,6 +59,9 @@ focus_mode = 2
 text = "About"
 script = ExtResource("4_about")
 
+[node name="HeaderDivider" type="HSeparator" parent="Margin/Column"]
+layout_mode = 2
+
 [node name="Problem" type="VBoxContainer" parent="Margin/Column"]
 unique_name_in_owner = true
 visible = false

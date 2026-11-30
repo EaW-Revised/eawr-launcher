@@ -33,7 +33,7 @@ func setup(updates: UpdatesPanel, root: Control) -> void:
 	strip.bind(updates)
 	strip.notes_requested.connect(open_about)
 	column.add_child(strip)
-	column.move_child(strip, 1)
+	column.move_child(strip, 2)
 	_button.pressed.connect(open_about)
 	updates.state_changed.connect(refresh)
 	refresh()

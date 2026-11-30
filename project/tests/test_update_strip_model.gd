@@ -22,7 +22,7 @@ func test_available_offers_update_and_notes() -> void:
 	var state: Dictionary = _describe({"version": "0.1.38"})
 	check(UpdateData.flag(state["visible"]), "visible")
 	check_equal(state["kind"], UpdateStripModel.KIND_AVAILABLE, "kind")
-	check_equal(state["text"], "Update available: 0.1.38", "text")
+	check_equal(state["text"], "Update available: 0.1.38 (launcher)", "text")
 	check_equal(state["actions"], ["update", "notes"], "buttons")
 
 
@@ -57,7 +57,7 @@ func test_checks_off_shows_the_last_result_with_its_date_and_check_now() -> void
 	check_contains(str(never["text"]), "never checked", "never checked")
 	var known: Dictionary = _describe({"enabled": false, "version": "0.1.38", "last_check": stamp})
 	check_equal(known["actions"], ["check"], "an update known from before needs a fresh Check now first")
-	check_contains(str(known["text"]), "Update available: 0.1.38", "update still named")
+	check_contains(str(known["text"]), "Update available: 0.1.38 (launcher)", "update still named")
 	var loaded: Dictionary = _describe({"enabled": false, "version": "0.1.38", "last_check": stamp, "can_install": true})
 	check_equal(loaded["actions"], ["update", "notes", "check"], "after Check now the update can be installed")
 
@@ -78,5 +78,5 @@ func test_header_texts() -> void:
 	var version: String = ServiceProtocol.client_version()
 	check_equal(AboutText.game_title({"game_release": "0.3.8"}), "Game 0.3.8", "top line")
 	check_equal(AboutText.game_title({}), AboutText.TITLE, "unknown game keeps the product name")
-	check_equal(AboutText.subtitle("27 Nov 2026"), "Launcher %s - game build released 27 Nov 2026" % version, "second line")
+	check_equal(AboutText.subtitle("27 Nov 2026"), "Launcher %s · game build released 27 Nov 2026" % version, "second line")
 	check_equal(AboutText.subtitle(""), "Launcher " + version, "no date, no claim")

@@ -37,7 +37,7 @@ static func game_title(hello: Dictionary) -> String:
 ## The header's second line: the launcher version and, when known, the release date of the game build.
 static func subtitle(release_date: String) -> String:
 	var text: String = "Launcher " + ServiceProtocol.client_version()
-	return text + " - game build released " + release_date if not release_date.is_empty() else text
+	return text + " · game build released " + release_date if not release_date.is_empty() else text
 
 
 static func field(source: Dictionary, key: String) -> String:
