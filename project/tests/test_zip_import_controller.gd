@@ -9,6 +9,8 @@ func _controller(screen: ManagerScreen) -> ZipImportController:
 func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	var base: String = ProjectSettings.globalize_path("user://zip-import-ui-test")
 	UpdateStore.remove_tree(base)
+
+
 	DirAccess.make_dir_recursive_absolute(base)
 	var plan: Array[Dictionary] = []
 	_discovery(plan)
@@ -36,13 +38,38 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	check_equal(controller.result_label.tooltip_text, base.path_join("game/corruption/Mods/Leaf Two").replace("/", "\\"), "tooltip holds the full path")
 	check(DirAccess.dir_exists_absolute(base.path_join("game/corruption/Mods/Leaf Two/Data")), "mod unpacked into the game's Mods folder")
 	_pump(model)
-	controller.add_to_profile()
 	var layers: Array[Dictionary] = ManagerModel.rows((screen.get_node("%LoadOrder") as LoadOrderEditor).draft.get("layers"))
 	check_equal(str(layers[layers.size() - 1].get("key")), "mods:Leaf Two", "added as the last layer of the order being edited")
-	check(controller.add_button.disabled, "Add to this profile is used up")
+	check(controller.result_line.find_child("Add to this profile", true, false) == null, "no separate add button")
 	controller.open_zip(base.path_join("nothing.zip"))
 	check(not controller.result_line.visible, "a failed add hides the result line")
 	check_contains(model.banner, "nothing.zip", "failure names the zip")
 	screen.free()
 	_finish(model)
 	UpdateStore.remove_tree(base)
+
+
+func test_completion_respects_profile_and_clash_choice() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var controller: ZipImportController = _controller(screen)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	controller._plan = {"title": "Leaf"}
+	model.busy = true # avoid a service refresh during these synthetic completions
+	var before: Array[Dictionary] = ManagerModel.rows(editor.draft.get("layers")).duplicate(true)
+	model.selected = {}
+	controller._mode = ""
+	controller._complete({"ok": true, "name": "Leaf", "path": "user://game/Corruption/Mods/Leaf"})
+	check_equal(editor.draft.get("layers"), before, "no active profile leaves the order alone")
+	model.selected = {"id": "fixture"}
+	controller._mode = ZipModImport.KEEP_BOTH
+	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
+	var layers: Array[Dictionary] = ManagerModel.rows(editor.draft.get("layers"))
+	check_equal(str(layers.back().get("key")), "mods:Leaf 2", "Keep both adds the new copy")
+	var after_copy: Array[Dictionary] = layers.duplicate(true)
+	controller._mode = ZipModImport.REPLACE
+	controller._complete({"ok": true, "name": "Leaf", "path": "user://game/Corruption/Mods/Leaf"})
+	check_equal(editor.draft.get("layers"), after_copy, "Replace preserves the existing tick state")
+	screen.free()
+	_finish(model)
+

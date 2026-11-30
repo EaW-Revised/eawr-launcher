@@ -2,7 +2,7 @@ class_name ZipImportController
 extends Node
 signal availability_changed
 ## "Add from zip" (Workshop menu entry TopMenus.ADD_ZIP): the file dialog, the name-clash prompt (Cancel / Keep both / Replace) and the result line
-## with "Add to this profile". `request()` is the entry point the Workshop menu calls. There is no undo anywhere.
+## `request()` is shared by the Workshop menu and first-run card. There is no undo anywhere.
 
 var model: ManagerModel
 var order: LoadOrderEditor
@@ -10,7 +10,6 @@ var shell_open: Callable = OS.shell_open
 var menus: TopMenus
 var result_line: HBoxContainer
 var result_label: Label
-var add_button: Button
 var folder_button: Button
 var file_dialog: FileDialog
 var clash_dialog: ConfirmationDialog
@@ -27,7 +26,6 @@ var cancel_after_bytes: int = -1
 var _plan: Dictionary = {}
 var _zip_path: String = ""
 var _added: Dictionary = {}
-var _in_order: bool = false
 
 
 ## Adds the result line and the dialogs to the manager screen and wires the Workshop menu entry.
@@ -54,10 +52,6 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	result_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result_line.add_child(result_label)
-	add_button = Button.new()
-	add_button.text = "Add to this profile"
-	add_button.pressed.connect(add_to_profile)
-	result_line.add_child(add_button)
 	folder_button = Button.new()
 	folder_button.text = "Show folder"
 	folder_button.pressed.connect(func() -> void: shell_open.call(str(_added.get("path", ""))))
@@ -104,7 +98,6 @@ func sync() -> void:
 	var reason: String = unavailable_reason()
 	menus.set_disabled(TopMenus.ADD_ZIP, not reason.is_empty())
 	menus.set_tooltip(TopMenus.ADD_ZIP, reason if not reason.is_empty() else "Pick a .zip with a mod. It is unpacked into the game's Mods folder.")
-	add_button.disabled = model.selected.is_empty() or model.busy or _in_order or is_running()
 	availability_changed.emit()
 
 
@@ -231,8 +224,8 @@ func _complete(done: Dictionary) -> void:
 	var shown: String = "…\\Corruption\\Mods\\" + str(done["name"])
 	result_label.text = "✓ Added \"%s\" to the game's Mods folder: %s" % [str(_plan["title"]), shown]
 	result_label.tooltip_text = full_path
-	add_button.text = "Add to this profile"
-	_in_order = false
+	if _mode != ZipModImport.REPLACE and not model.selected.is_empty():
+		_add_to_profile()
 	sync()
 	result_line.visible = true
 	model.banner = ""
@@ -247,7 +240,7 @@ func _fail(message: String) -> void:
 
 
 ## Puts the added mod at the end of the order being edited. The player still saves the order.
-func add_to_profile() -> void:
+func _add_to_profile() -> void:
 	if _added.is_empty() or model.selected.is_empty():
 		return
 	var key: String = "mods:" + str(_added["name"])
@@ -257,6 +250,3 @@ func add_to_profile() -> void:
 			record = known
 			break
 	order.add_layer(record)
-	_in_order = true
-	add_button.disabled = true
-	add_button.text = "Added - save the order"
