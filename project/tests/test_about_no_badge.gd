@@ -55,4 +55,6 @@ func test_remove_leftover_game_folders_lives_in_about() -> void:
 		check_equal(asked[0], 1, "pressing it asks the main window to clean (which confirms first)")
 	var note: Label = about.find_child("RemoveLeftoverNote", true, false) as Label
 	check(note != null and note.text.begins_with("Deletes the folders of stopped extra game copies"), "one plain line under it")
+	updates._confirm.free()
 	about.free()
+	client.free()
