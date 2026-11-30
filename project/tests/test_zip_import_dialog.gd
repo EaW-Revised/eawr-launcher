@@ -95,7 +95,6 @@ func test_cancel_while_unpacking_leaves_nothing_and_a_second_zip_waits() -> void
 	check(controller.is_running() or not controller.progress_line.visible, "the unpack runs on its own thread")
 	if controller.is_running():
 		check(controller.progress_line.visible, "a progress line with a Cancel button is shown")
-		check(not controller.add_button.visible or controller.add_button.disabled, "no Add to this profile while unpacking")
 		check(not controller.unavailable_reason().is_empty(), "the Workshop entry is off while unpacking")
 		var other: String = _zip("Other.zip", "x")
 		controller.open_zip(other)

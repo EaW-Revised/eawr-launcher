@@ -78,5 +78,5 @@ func test_header_texts() -> void:
 	var version: String = ServiceProtocol.client_version()
 	check_equal(AboutText.game_title({"game_release": "0.3.8"}), "Game 0.3.8", "top line")
 	check_equal(AboutText.game_title({}), AboutText.TITLE, "unknown game keeps the product name")
-	check_equal(AboutText.subtitle("27 Nov 2026"), "Launcher %s - game build released 27 Nov 2026" % version, "second line")
+	check_equal(AboutText.subtitle("27 Nov 2026"), "Launcher %s · game build released 27 Nov 2026" % version, "second line")
 	check_equal(AboutText.subtitle(""), "Launcher " + version, "no date, no claim")

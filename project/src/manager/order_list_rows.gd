@@ -63,7 +63,7 @@ func render(editor: LoadOrderEditor) -> void:
 			row.set_text(3, row.get_text(3) + " • Update available")
 		if enabled and not editor.dirty:
 			_file_flags(row, editor.model.file_conflicts, key)
-		row.set_text(4, AboutText.version_cell(info.get("version")))
+		row.set_text(4, AboutText.version_cell(ModinfoView.version(info)))
 		row.set_text(5, str(info.get("updated", info.get("time_updated", ""))))
 		row.set_metadata(0, index)
 		if editor._selected_keys.has(key) or (editor._selected_keys.is_empty() and index == editor._selected):
@@ -136,11 +136,7 @@ func apply_icons(editor: LoadOrderEditor) -> void:
 
 
 static func icon_name(info: Dictionary) -> String:
-	var modinfo: Variant = info.get("modinfo")
-	if modinfo is Dictionary:
-		var fields: Dictionary = modinfo
-		return str(fields.get("icon", ""))
-	return ""
+	return ModinfoView.icon(info)
 
 
 static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -> void:

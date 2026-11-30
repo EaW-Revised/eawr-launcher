@@ -20,7 +20,21 @@ const ADD_ZIP: String = "add-zip"
 var _items: Dictionary = {}
 
 
+static func set_popup_pressed(popup: PopupMenu, pressed: bool) -> void:
+	if pressed:
+		var box: StyleBoxFlat = popup.get_theme_stylebox("hover").duplicate() as StyleBoxFlat
+		box.bg_color = Color("444444")
+		popup.add_theme_stylebox_override("hover", box)
+	else:
+		popup.remove_theme_stylebox_override("hover")
+
+
 func bind(profile_menu: MenuButton, workshop_menu: MenuButton) -> void:
+	var image: Image = Image.new()
+	image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M4 5l4 4 4-4" fill="none" stroke="#eee" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+	var chevron: ImageTexture = ImageTexture.create_from_image(image)
+	profile_menu.icon = chevron
+	workshop_menu.icon = chevron
 	_fill(profile_menu, [
 		[NEW_PROFILE, "New profile…", ""],
 		[NEW_COPY, "New copy…", ""],
@@ -76,6 +90,16 @@ func set_tooltip(key: String, text: String) -> void:
 
 func _fill(button: MenuButton, entries: Array) -> void:
 	var popup: PopupMenu = button.get_popup()
+	# Window size includes the theme's 8 px shadow on each side.
+	popup.min_size.x = 246
+	popup.visibility_changed.connect(func() -> void:
+		if popup.visible:
+			popup.size.x = maxi(popup.size.x, 246))
+	popup.window_input.connect(func(event: InputEvent) -> void:
+		var mouse: InputEventMouseButton = event as InputEventMouseButton
+		if mouse != null and mouse.button_index == MOUSE_BUTTON_LEFT:
+			set_popup_pressed(popup, mouse.pressed))
+	popup.popup_hide.connect(func() -> void: set_popup_pressed(popup, false))
 	popup.clear()
 	for entry: Array in entries:
 		if entry.is_empty():

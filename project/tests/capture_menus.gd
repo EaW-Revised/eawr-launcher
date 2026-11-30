@@ -41,6 +41,12 @@ func _capture() -> void:
 	print("CAPTURE-READY")
 	_hide_dialogs()
 	await _save("main-play-enabled")
+	var zip_import: ZipImportController = _manager.get_node("ZipImport") as ZipImportController
+	zip_import._plan = {"title": "Thrawns Revenge 3.1"}
+	zip_import._complete({"ok": true, "name": "ThrawnsRevenge31", "path": "<synthetic>/Corruption/Mods/ThrawnsRevenge31"})
+	await _save("zip-result")
+	zip_import.result_line.hide()
+	zip_import.order.revert_order()
 	_manager.model.service_locks = {"synthetic": [1]}
 	_manager.model.profiles = [{"id": "synthetic", "name": LONG_NAME, "status": "ok"}]
 	_manager.render()
@@ -65,8 +71,10 @@ func _capture() -> void:
 	details.current_tab = 0
 	await _popup("menu-profile-open", "ProfileMenu", -1)
 	await _popup("menu-profile-hover-item", "ProfileMenu", 2)
+	await _popup("menu-profile-pressed-item", "ProfileMenu", 2, true)
 	await _popup("menu-workshop-open", "WorkshopMenu", -1)
 	await _popup("menu-workshop-hover-item", "WorkshopMenu", 1)
+	await _popup("menu-workshop-pressed-item", "WorkshopMenu", 1, true)
 	_manager.model.busy = true
 	_manager.render()
 	await _popup("menu-profile-disabled-busy", "ProfileMenu", -1)
@@ -104,12 +112,28 @@ func _capture() -> void:
 	await _save("firstrun-5-picker-one-pick-hugs-content")
 	card.picker.hide()
 	await _frames()
+	_fill(_manager, true)
+	await _capture_dialogs()
 	await _clash_dialog()
 	_sheet_controls(_manager)
 	await _frames()
 	await _save("controls-states")
 	_restore()
 	get_tree().quit(0)
+
+
+func _capture_dialogs() -> void:
+	var index: int = 0
+	for node: Node in _main.find_children("*", "AcceptDialog", true, false):
+		var dialog: AcceptDialog = node as AcceptDialog
+		if dialog == null or dialog is FileDialog or str(dialog.name).begins_with("@"):
+			continue
+		_hide_dialogs()
+		dialog.popup_centered()
+		await _frames()
+		await _save("dialog-%02d-%s" % [index, str(dialog.name).to_snake_case()])
+		dialog.hide()
+		index += 1
 
 
 ## Remembers a file's bytes (or that it was absent) before the capture changes it.
@@ -180,9 +204,10 @@ func _fill(manager: ManagerScreen, with_profile: bool) -> void:
 		model.profiles = []
 		model.selected_launchable = false
 	manager.render()
+	model.changed.emit()
 
 
-func _popup(name: String, button_name: String, focus_index: int) -> void:
+func _popup(name: String, button_name: String, focus_index: int, pressed: bool = false) -> void:
 	var button: MenuButton = _manager.get_node("TopBar/" + button_name) as MenuButton
 	var popup: PopupMenu = button.get_popup()
 	var origin: Vector2i = Vector2i(button.get_global_rect().position + Vector2(0, button.size.y + 2))
@@ -190,6 +215,8 @@ func _popup(name: String, button_name: String, focus_index: int) -> void:
 	await _frames()
 	if focus_index >= 0:
 		popup.set_focused_item(focus_index)
+	if pressed:
+		TopMenus.set_popup_pressed(popup, true)
 	await _frames()
 	await _save(name)
 	popup.hide()
@@ -214,9 +241,9 @@ func _sheet_controls(manager: ManagerScreen) -> void:
 		var label: Label = Label.new()
 		label.text = heading
 		grid.add_child(label)
-	var real: Array[Array] = [["Profile menu", "TopBar/ProfileMenu"], ["Workshop menu", "TopBar/WorkshopMenu"],
+	var real: Array[Array] = [["Profile menu", "TopBar/ProfileMenu"], ["Workshop menu", "TopBar/WorkshopMenu"], ["Add from zip", "TopBar/AddZip"],
 		["PLAY", "TopBar/Play"], ["Create selected", "%Create"], ["Skip", "%Skip"],
-		["Add from Steam", "%AddFromSteam"], ["Create profile from picks", "%CreateFromPicks"]]
+		["Add from Steam", "%AddFromSteam"], ["Add from zip", "%AddFromZip"], ["Create profile from picks", "%CreateFromPicks"]]
 	for row: Array in real:
 		var path: String = str(row[1])
 		_row(grid, str(row[0]), func() -> Button: return (manager.get_node(path) as Button).duplicate(0) as Button)
