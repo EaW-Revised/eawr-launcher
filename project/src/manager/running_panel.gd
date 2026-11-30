@@ -2,33 +2,52 @@ class_name RunningPanel
 extends VBoxContainer
 ## Live instances and the native supervisor's hung-window warning.
 
+const SMALL_FONT: int = 13
+
 var model: ManagerModel
 var summary: Label
 var _elapsed: float = 0.0
 var watchdog: SessionWatchdog
 var force_button: Button
 var warning: Label
+var row: HBoxContainer
 
 func bind(state: ManagerModel, session: SessionWatchdog = null) -> void:
 	model = state
 	watchdog = session
+	add_child(HSeparator.new())
+	row = HBoxContainer.new()
+	row.name = "RunningRow"
+	add_child(row)
 	var heading: Label = Label.new()
-	heading.text = "Running"
-	add_child(heading)
+	heading.text = "Running ·"
+	heading.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var bold: FontVariation = FontVariation.new()
+	bold.variation_embolden = 0.6
+	heading.add_theme_font_override("font", bold)
+	row.add_child(heading)
 	summary = Label.new()
 	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(summary)
-	warning = Label.new()
-	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(warning)
+	summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(summary)
 	force_button = Button.new()
 	force_button.name = "ForceClose"
 	force_button.text = "Force close"
 	force_button.tooltip_text = "End this session: its game, mod manager, mods service and helpers. Unsaved progress is lost."
-	add_child(force_button)
+	force_button.add_theme_font_size_override("font_size", SMALL_FONT)
+	row.add_child(force_button)
+	warning = Label.new()
+	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(warning)
 	force_button.pressed.connect(_force_close)
 	model.changed.connect(render)
 	render()
+
+## A small secondary button at the right end of the strip, left of Force close.
+func add_secondary(button: Button) -> void:
+	button.add_theme_font_size_override("font_size", SMALL_FONT)
+	row.add_child(button)
+	row.move_child(button, force_button.get_index())
 
 func _process(delta: float) -> void:
 	if model == null or ((model.instances == null or model.instances.rows.is_empty()) and (watchdog == null or not watchdog.configured())):
@@ -42,10 +61,11 @@ func _process(delta: float) -> void:
 func render() -> void:
 	if watchdog != null:
 		watchdog.poll()
-	force_button.visible = watchdog != null and (watchdog.hung or watchdog.closing)
-	force_button.disabled = watchdog != null and watchdog.closing
+	var hung: bool = watchdog != null and (watchdog.hung or watchdog.closing)
+	force_button.visible = true
+	force_button.disabled = not hung or watchdog.closing
 	warning.text = "Closing this session..." if watchdog != null and watchdog.closing else "A game window is not responding. Force close ends this session and its helpers."
-	warning.visible = force_button.visible
+	warning.visible = hung
 	if model.instances == null or model.instances.rows.is_empty():
 		summary.text = "No games running."
 		return

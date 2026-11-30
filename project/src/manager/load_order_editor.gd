@@ -86,11 +86,11 @@ func render() -> void:
 	if rebuild:
 		_rows_signature = signature.duplicate(true)
 		rows_view.render(self)
-	_note.text = "Unsaved load order" if dirty else "Drag layers, Alt+Up/Down, or controller shoulders to reorder."
+	_note.text = status_text()
+	_note.tooltip_text = HINT + ("\nOrder not checked by this EAWR version." if _order_unchecked() else "")
+	_note.mouse_filter = Control.MOUSE_FILTER_STOP
 	if WorkshopCollectionProfile.incomplete(model):
-		_note.text = "Collection draft has unavailable members. Install them in Steam and import again, or remove them before Play."
-	if not dirty and str(draft.get("order_source")) == "player" and not model.client.has_capability("chain.check"):
-		_note.text = "Order not checked by this EAWR version."
+		_note.text += "\nCollection draft has unavailable members. Install them in Steam and import again, or remove them before Play."
 	if not rows_view.missing.is_empty():
 		_note.text += "\n" + rows_view.missing_notice()
 	for node_name: String in ["AddLayer", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AddMenu"]:
@@ -106,6 +106,22 @@ func render() -> void:
 		extras.render()
 	_rendering = false
 	_selection_changed()
+
+const HINT: String = "Drag layers, Alt+Up/Down, or controller shoulders to reorder."
+
+func _order_unchecked() -> bool:
+	return not dirty and str(draft.get("order_source")) == "player" and not model.client.has_capability("chain.check")
+
+## "Unsaved changes: <what> · <check state>", as in the mock-up; the facts are the ones the line showed before.
+func status_text() -> String:
+	var check_state: String = "order checked"
+	if _order_unchecked():
+		check_state = "order not checked"
+	elif not model.order_check.diagnostics.is_empty():
+		check_state = "order has errors"
+	elif model.order_check.can_accept():
+		check_state = "order has warnings"
+	return "Unsaved changes: %s · %s" % ["load order" if dirty else "none", check_state]
 
 func _row_inputs() -> Dictionary:
 	var names: Dictionary = {}
