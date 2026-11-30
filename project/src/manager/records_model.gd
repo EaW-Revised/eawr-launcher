@@ -120,8 +120,8 @@ func matches_text() -> String:
 	if unfiltered_total < 0 and rows.is_empty() and total <= 0:
 		return ""
 	if filters_active() and unfiltered_total >= 0:
-		return "%d of %d objects" % [total, unfiltered_total]
-	return "%d objects" % total
+		return "%s of %s objects" % [CountText.grouped(total), CountText.grouped(unfiltered_total)]
+	return "%s objects" % CountText.grouped(total)
 
 
 func next_page() -> void:

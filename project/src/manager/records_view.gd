@@ -291,7 +291,7 @@ func _inputs_dirty() -> bool:
 
 ## Keeps the "changed by layer" pick-list in step with the chain's layers (lowest priority first).
 func _update_layers() -> void:
-	if records.layer_order == _layer_items:
+	if records.layer_order == _layer_items and _layer_filter.item_count > 0:
 		return
 	var wanted: String = str(records.filters.get("changed_by_layer", ""))
 	_layer_items.assign(records.layer_order)
