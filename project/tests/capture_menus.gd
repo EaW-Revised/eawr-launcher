@@ -65,8 +65,10 @@ func _capture() -> void:
 	details.current_tab = 0
 	await _popup("menu-profile-open", "ProfileMenu", -1)
 	await _popup("menu-profile-hover-item", "ProfileMenu", 2)
+	await _popup("menu-profile-pressed-item", "ProfileMenu", 2, true)
 	await _popup("menu-workshop-open", "WorkshopMenu", -1)
 	await _popup("menu-workshop-hover-item", "WorkshopMenu", 1)
+	await _popup("menu-workshop-pressed-item", "WorkshopMenu", 1, true)
 	_manager.model.busy = true
 	_manager.render()
 	await _popup("menu-profile-disabled-busy", "ProfileMenu", -1)
@@ -178,7 +180,7 @@ func _fill(manager: ManagerScreen, with_profile: bool) -> void:
 	manager.render()
 
 
-func _popup(name: String, button_name: String, focus_index: int) -> void:
+func _popup(name: String, button_name: String, focus_index: int, pressed: bool = false) -> void:
 	var button: MenuButton = _manager.get_node("TopBar/" + button_name) as MenuButton
 	var popup: PopupMenu = button.get_popup()
 	var origin: Vector2i = Vector2i(button.get_global_rect().position + Vector2(0, button.size.y + 2))
@@ -186,6 +188,8 @@ func _popup(name: String, button_name: String, focus_index: int) -> void:
 	await _frames()
 	if focus_index >= 0:
 		popup.set_focused_item(focus_index)
+	if pressed:
+		TopMenus.set_popup_pressed(popup, true)
 	await _frames()
 	await _save(name)
 	popup.hide()

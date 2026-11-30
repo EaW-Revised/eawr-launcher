@@ -30,10 +30,11 @@ corner_radius_top_right = 3
 corner_radius_bottom_right = 3
 corner_radius_bottom_left = 3
 
-[sub_resource type="StyleBoxFlat" id="separator"]
+[sub_resource type="StyleBoxLine" id="separator"]
 content_margin_top = 4.0
 content_margin_bottom = 4.0
-bg_color = Color(0.133333, 0.133333, 0.133333, 1)
+color = Color(0.133333, 0.133333, 0.133333, 1)
+thickness = 1
 
 [resource]
 default_font_size = 16

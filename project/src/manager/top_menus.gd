@@ -20,6 +20,15 @@ const ADD_ZIP: String = "add-zip"
 var _items: Dictionary = {}
 
 
+static func set_popup_pressed(popup: PopupMenu, pressed: bool) -> void:
+	if pressed:
+		var box: StyleBoxFlat = popup.get_theme_stylebox("hover").duplicate() as StyleBoxFlat
+		box.bg_color = Color("444444")
+		popup.add_theme_stylebox_override("hover", box)
+	else:
+		popup.remove_theme_stylebox_override("hover")
+
+
 func bind(profile_menu: MenuButton, workshop_menu: MenuButton) -> void:
 	_fill(profile_menu, [
 		[NEW_PROFILE, "New profile…", ""],
@@ -76,6 +85,11 @@ func set_tooltip(key: String, text: String) -> void:
 
 func _fill(button: MenuButton, entries: Array) -> void:
 	var popup: PopupMenu = button.get_popup()
+	popup.min_size.x = 230
+	popup.window_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			set_popup_pressed(popup, event.pressed))
+	popup.popup_hide.connect(func() -> void: set_popup_pressed(popup, false))
 	popup.clear()
 	for entry: Array in entries:
 		if entry.is_empty():

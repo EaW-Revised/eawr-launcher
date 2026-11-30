@@ -56,7 +56,7 @@ func render() -> void:
 	if state["kind"] == UpdateStripModel.KIND_AVAILABLE:
 		var version: String = str(state.get("version", "")).replace("[", "[lb]")
 		if not version.is_empty():
-			message = message.replace("Update available: " + version, "Update available: [b]" + version + "[/b]")
+			message = message.replace("Update available: " + version, "[b]Update available: " + version + "[/b]")
 	_label.text = message
 	var progress: float = UpdateData.number(state["progress"])
 	_bar.visible = state["kind"] == UpdateStripModel.KIND_DOWNLOADING and progress >= 0.0
