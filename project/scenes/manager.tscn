@@ -135,10 +135,27 @@ layout_mode = 2
 text = "Clear stale state (only if the game crashed)"
 visible = false
 
-[node name="Warnings" type="Label" parent="."]
+[node name="WarningsRow" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Warnings" type="Label" parent="WarningsRow"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 autowrap_mode = 3
+
+[node name="WarningDetails" type="Button" parent="WarningsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 0
+text = "Details"
+tooltip_text = "List every warning in full."
+
+[node name="WarningDetailsDialog" type="AcceptDialog" parent="WarningsRow"]
+unique_name_in_owner = true
+title = "Warnings"
+dialog_autowrap = true
+size = Vector2i(720, 0)
 
 [node name="FirstRun" type="VBoxContainer" parent="."]
 unique_name_in_owner = true
@@ -376,12 +393,16 @@ size_flags_vertical = 3
 editable = false
 wrap_mode = 1
 
-[node name="Load check" type="VBoxContainer" parent="ProfilesAndPlay/Details"]
+[node name="Load check" type="ScrollContainer" parent="ProfilesAndPlay/Details"]
 layout_mode = 2
+horizontal_scroll_mode = 0
+follow_focus = true
 
 [node name="LoadCheck" parent="ProfilesAndPlay/Details/Load check" instance=ExtResource("4")]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 
 [node name="Launch" type="VBoxContainer" parent="ProfilesAndPlay/Details"]
 layout_mode = 2
@@ -473,13 +494,27 @@ dialog_close_on_escape = false
 exclusive = true
 size = Vector2i(560, 0)
 
-[node name="Conflicts" parent="ProfilesAndPlay/Details" instance=ExtResource("5")]
-unique_name_in_owner = true
+[node name="Conflicts" type="ScrollContainer" parent="ProfilesAndPlay/Details"]
 layout_mode = 2
+horizontal_scroll_mode = 0
+follow_focus = true
 
-[node name="Files" parent="ProfilesAndPlay/Details" instance=ExtResource("6")]
+[node name="Conflicts" parent="ProfilesAndPlay/Details/Conflicts" instance=ExtResource("5")]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Files" type="ScrollContainer" parent="ProfilesAndPlay/Details"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Files" parent="ProfilesAndPlay/Details/Files" instance=ExtResource("6")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 
 
 [node name="ProfileDialog" type="ConfirmationDialog" parent="."]
@@ -613,6 +648,13 @@ size_flags_vertical = 3
 editable = false
 wrap_mode = 1
 
-[node name="Records" parent="ProfilesAndPlay/Details" instance=ExtResource("7")]
+[node name="Records" type="ScrollContainer" parent="ProfilesAndPlay/Details"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Records" parent="ProfilesAndPlay/Details/Records" instance=ExtResource("7")]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3

@@ -46,15 +46,20 @@ static func copy(model: ManagerModel, banner: Label, game: Label) -> void:
 	DisplayServer.clipboard_set("\n".join(parts))
 
 
-## Discovery and per-mod warnings, one per line; hidden when there are none.
+## Discovery and per-mod warnings under the found line: repeated codes collapse into one counted line (WarningLines),
+## Details lists them all. The row is hidden when there are none.
 static func render_warnings(model: ManagerModel, label: Label) -> void:
-	var messages: PackedStringArray = PackedStringArray()
-	for warning: Dictionary in model.discovery_warnings:
-		messages.append("%s: %s" % [str(warning.get("code", "")), str(warning.get("message", ""))])
-	for record: Dictionary in model.records:
-		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
-			messages.append("%s - %s: %s" % [model.layer_name(str(record.get("key", ""))),
-				str(warning.get("code", "")), str(warning.get("message", ""))])
+	var all: Array[Dictionary] = WarningLines.entries(model)
+	var shown: PackedStringArray = WarningLines.lines(all)
 	label.text = "
-".join(messages)
-	label.visible = not messages.is_empty()
+".join(shown)
+	label.get_parent_control().visible = not all.is_empty()
+	var details: Button = label.get_node("../WarningDetails") as Button
+	details.visible = shown.size() < all.size()
+	details.set_meta("details", WarningLines.details(all))
+
+
+## Opens the full warning list (every line, also the ones a counted line stands for).
+static func show_warning_details(details: Button, dialog: AcceptDialog) -> void:
+	dialog.dialog_text = str(details.get_meta("details", ""))
+	dialog.popup_centered(Vector2i(720, 0))

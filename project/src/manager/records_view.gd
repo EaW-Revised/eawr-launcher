@@ -94,9 +94,11 @@ func sync(blocked: bool) -> void:
 	if blocked:
 		_started = false
 	var supported: bool = records.available()
-	var tabs: TabContainer = get_parent() as TabContainer
-	if tabs != null and not (popout != null and popout.moving) and get_index() < tabs.get_tab_count():
-		tabs.set_tab_hidden(get_index(), not supported)
+	# The view sits in its tab's scroll page; popped out, its parent is the window and no tab is touched.
+	var page: Node = get_parent()
+	var tabs: TabContainer = page.get_parent() as TabContainer if page != null else null
+	if tabs != null and not (popout != null and popout.moving) and page.get_index() < tabs.get_tab_count():
+		tabs.set_tab_hidden(page.get_index(), not supported)
 	records.sync(manager.selected, blocked)
 	if supported and not blocked and not profile.is_empty() and is_visible_in_tree() and not _started:
 		_started = true
