@@ -45,6 +45,21 @@ func test_recorded_filter_sessions_drive_the_filter_requests() -> void:
 	_finish_files()
 
 
+## A filter set before the first unfiltered index returns must not make a filtered count read "indexed".
+func test_note_says_counting_until_the_unfiltered_total_is_known() -> void:
+	_open_files(9)
+	var records: RecordsModel = _records()
+	records.set_filters({"object": "a"})
+	check_equal(str(transport.sent.back()["method"]), "records.index", "the filter went out before any unfiltered index")
+	_answer(_latest_id(), {"chain_fingerprint": "fixture", "layers": [], "counts": {}, "total": 5, "rows": [], "next_cursor": "more"})
+	check_equal(records.unfiltered_total, -1, "the unfiltered total is still unknown")
+	check_equal(records.note, "Records: counting…", "a filtered count is not called indexed")
+	records.clear_filters()
+	_answer(_latest_id(), {"chain_fingerprint": "fixture", "layers": [], "counts": {}, "total": 18204, "rows": [], "next_cursor": "more"})
+	check_equal(records.note, "Records: 18,204 objects indexed", "once the unfiltered count is known it is indexed")
+	_finish_files()
+
+
 func test_filter_change_cancels_the_running_request_and_waits_for_it() -> void:
 	_open_files(9)
 	var records: RecordsModel = _records()
@@ -151,6 +166,10 @@ func test_typing_is_debounced_and_escape_clears() -> void:
 	_answer(_latest_id(), _first_page_stub(2))
 	var sent_before: int = transport.sent.size()
 	var search: LineEdit = view.get_node("%ObjectSearch") as LineEdit
+	check_equal(search.placeholder_text, "Object id…", "object placeholder")
+	check_contains(search.tooltip_text, "Ctrl+F", "keyboard shortcut in tooltip")
+	check_equal((view.get_node("%TagSearch") as LineEdit).placeholder_text, "Tag…", "tag placeholder")
+	check_equal((view.get_node("%LayerFilter") as OptionButton).get_item_text(0), "All layers", "default layer wording")
 	var delay: Timer = view.get_node("%FilterDelay") as Timer
 	for text: String in ["u", "un", "uni"]:
 		search.text = text

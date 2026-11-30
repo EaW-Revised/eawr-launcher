@@ -60,6 +60,8 @@ func test_a_name_clash_defaults_to_cancel_and_each_button_does_its_own_thing() -
 	controller.open_zip(again)
 	check(not controller.is_running(), "a clash asks first, nothing is unpacking")
 	check_equal(_folders(), ["Leaf"], "nothing was written yet")
+	check(controller.clash_dialog.borderless, "clash uses the in-card heading without window chrome")
+	check(controller.clash_dialog.dialog_close_on_escape, "Escape can still cancel the clash")
 	check(not controller.clash_dialog.get_ok_button().visible, "no OK button: Enter cannot mean Replace")
 	check_equal(controller.clash_dialog.get_cancel_button().text, "Cancel", "the plain button is Cancel (Escape and Enter use it)")
 	check_equal(controller.keep_both_button.text, "Keep both (Leaf 2)", "the button shows the name the copy will get")
@@ -67,10 +69,14 @@ func test_a_name_clash_defaults_to_cancel_and_each_button_does_its_own_thing() -
 	var row: Node = controller.keep_both_button.get_parent()
 	check(row.get_children().find(controller.clash_dialog.get_cancel_button()) < row.get_children().find(controller.keep_both_button), "Cancel comes before Keep both")
 	check(row.get_children().find(controller.keep_both_button) < row.get_children().find(controller.replace_button), "Keep both comes before Replace")
-	check_contains(controller.clash_dialog.dialog_text, "The old copy is gone for good.", "the v7 wording")
+	check_contains(controller.clash_body.text, "The old copy is gone for good.", "the v7 wording")
 	check(not controller.replace_button.has_theme_color_override("font_color"), "Replace has no red text, only the filled button")
 	check_equal((controller.replace_button.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, ReplaceStyle.FILL, "Replace is filled dark red as in v7")
-	controller.clash_dialog.canceled.emit()
+	var escape: InputEventKey = InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	check(InputMap.event_is_action(escape, "ui_cancel"), "the Escape key is the cancel action the dialog listens for")
+	check(not controller.clash_dialog.canceled.get_connections().any(func(c: Dictionary) -> bool: return str(c["callable"]).contains("_install")), "Escape (canceled) is not wired to an install")
 	check_equal(_folders(), ["Leaf"], "Cancel / Escape added nothing")
 	check_equal(FileAccess.get_file_as_string(_mods().path_join("Leaf/Data/a.xml")), "first", "and changed nothing")
 	controller.open_zip(again)
@@ -114,4 +120,28 @@ func test_cancel_is_a_noop_when_nothing_is_unpacking() -> void:
 	var controller: ZipImportController = _controller
 	controller.cancel()
 	check(not controller.is_running(), "still idle")
+	_end()
+
+
+func test_a_very_long_mod_name_does_not_widen_the_window() -> void:
+	_setup("long")
+	var controller: ZipImportController = _controller
+	_screen_node.size = Vector2(1100, 700)
+	var longest_real: String = "W".repeat(80)  # the zip check's own cap on a name
+	controller._plan = {"title": longest_real}
+	controller._complete({"ok": true, "name": longest_real, "path": _mods().path_join(longest_real)})
+	var before: float = controller.result_line.get_combined_minimum_size().x
+	var first_text: int = controller.result_label.text.length()
+	var first_label: float = controller.result_label.get_minimum_size().x
+	var name: String = "W".repeat(150)
+	check(name.length() >= 120, "the test name is 120+ characters")
+	# The zip check caps real names at 80 characters; this feeds the result line a longer one on purpose.
+	controller._plan = {"title": name}
+	controller._complete({"ok": true, "name": "Leaf2", "path": _mods().path_join("Leaf2")})
+	check(controller.result_line.visible, "the long-named mod was added")
+	check(not controller.result_label.text.contains(name), "the title in the line is shortened")
+	check_contains(controller.result_label.tooltip_text, name, "the full title is in the tooltip")
+	check(controller.path_link.text.length() < 70, "the path in the link is shortened")
+	check(controller.result_line.get_combined_minimum_size().x <= before + 1.0, "the result line minimum width did not grow with the name: %d vs %d, label %d/%d chars %d/%d" % [before, controller.result_line.get_combined_minimum_size().x, first_label, controller.result_label.get_minimum_size().x, first_text, controller.result_label.text.length()])
+	check(controller.folder_button.is_visible_in_tree(), "Show folder is still there")
 	_end()

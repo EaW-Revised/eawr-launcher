@@ -120,8 +120,8 @@ func matches_text() -> String:
 	if unfiltered_total < 0 and rows.is_empty() and total <= 0:
 		return ""
 	if filters_active() and unfiltered_total >= 0:
-		return "%d of %d objects" % [total, unfiltered_total]
-	return "%d objects" % total
+		return "%s of %s objects" % [CountText.grouped(total), CountText.grouped(unfiltered_total)]
+	return "%s objects" % CountText.grouped(total)
 
 
 func next_page() -> void:
@@ -342,7 +342,7 @@ func _apply_index(result: Dictionary) -> void:
 	_set_layers(result.get("layers"))
 	counts = ManagerState.object(result.get("counts"))
 	next_cursor = str(result["next_cursor"]) if result.get("next_cursor") is String else ""
-	note = "%s records — page %s" % [CountText.whole(total), page + 1]
+	note = "Records: %s objects indexed" % CountText.grouped(unfiltered_total) if unfiltered_total >= 0 else "Records: counting…"  # a filtered total is not "indexed"
 	if _history.has(next_cursor):
 		# Opaque cursors never repeat; if one does the service is faulty, so say so.
 		next_cursor = ""

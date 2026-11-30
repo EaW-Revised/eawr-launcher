@@ -145,7 +145,10 @@ func render() -> void:
 	ManagerBanner.render_warnings(model, _warnings)
 	_first.visible = model.loaded and model.first_run
 	(%ProfilesAndPlay as VisibleSplit).visible = model.loaded and not model.first_run
-	_button("Refresh").disabled = model.busy
+	_button("Refresh").disabled = model.busy or _first.visible
+	(_button("ProfileMenu") as MenuButton).disabled = _first.visible
+	(_button("WorkshopMenu") as MenuButton).disabled = _first.visible
+	_button("AddZip").disabled = _first.visible or not (get_node("ZipImport") as ZipImportController).unavailable_reason().is_empty()
 	if _first.visible:
 		first_run_card.render()
 	else:
@@ -156,7 +159,10 @@ func render() -> void:
 	menus.set_disabled(TopMenus.IMPORT_LIST, _order.extras.is_locked())
 	menus.set_disabled(TopMenus.EXPORT_LIST, _order.extras.is_locked())
 	menus.set_disabled(TopMenus.NEW_PROFILE, model.busy or model.game_root().is_empty())
-	_picker.disabled = model.busy
+	if model.profiles.is_empty():
+		_picker.clear()
+		_picker.add_item("No profile yet")
+	_picker.disabled = model.busy or _first.visible
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
 	_button("Play").disabled = not model.can_request_play() or _order.dirty

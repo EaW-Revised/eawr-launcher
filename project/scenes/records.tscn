@@ -32,7 +32,7 @@ custom_minimum_size = Vector2(230, 0)
 layout_mode = 2
 tooltip_text = "Object id contains this text (case-insensitive). Ctrl+F focuses, Esc clears."
 accessibility_name = "Search by object id"
-placeholder_text = "Search object id (Ctrl+F)"
+placeholder_text = "Object id…"
 clear_button_enabled = true
 
 [node name="TagSearch" type="LineEdit" parent="RecordFilters"]
@@ -41,7 +41,7 @@ custom_minimum_size = Vector2(190, 0)
 layout_mode = 2
 tooltip_text = "Tag name contains this text (case-insensitive)"
 accessibility_name = "Search by tag name"
-placeholder_text = "Search tag name"
+placeholder_text = "Tag…"
 clear_button_enabled = true
 
 [node name="LayerFilter" type="OptionButton" parent="RecordFilters"]

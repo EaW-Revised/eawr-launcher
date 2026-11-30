@@ -36,7 +36,7 @@ func bind(model: ManagerModel, screen: ManagerScreen, transport: WorkshopTranspo
 	model.changed.connect(_discover)
 	_updated()
 	if not lookup.noted:
-		_note.popup_centered()
+		_note.popup_centered(Vector2i(560, 120))
 		_note.get_ok_button().grab_focus()
 
 

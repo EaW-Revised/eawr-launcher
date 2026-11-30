@@ -5,3 +5,13 @@ extends RefCounted
 
 static func whole(value: Variant) -> String:
 	return str(int(str(value)))
+
+
+static func grouped(value: Variant) -> String:
+	var digits: String = whole(value)
+	var start: int = 1 if digits.begins_with("-") else 0
+	var at: int = digits.length() - 3
+	while at > start:
+		digits = digits.substr(0, at) + "," + digits.substr(at)
+		at -= 3
+	return digits

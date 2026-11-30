@@ -11,9 +11,11 @@ var menus: TopMenus
 var bar_button: Button
 var result_line: HBoxContainer
 var result_label: Label
+var path_link: LinkButton
 var folder_button: Button
 var file_dialog: FileDialog
 var clash_dialog: ConfirmationDialog
+var clash_body: Label
 var keep_both_button: Button
 var replace_button: Button
 var progress_line: HBoxContainer
@@ -52,10 +54,17 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	result_line.name = "ZipResult"
 	result_line.visible = false
 	result_label = Label.new()
-	result_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	result_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	result_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	result_label.mouse_filter = Control.MOUSE_FILTER_PASS  # the full path is its tooltip, which a Label ignoring the mouse never shows
 	result_line.add_child(result_label)
+	path_link = LinkButton.new()
+	style_link(path_link)
+	path_link.pressed.connect(func() -> void: shell_open.call(str(_added.get("path", ""))))
+	result_line.add_child(path_link)
+	var spacer: Control = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	result_line.add_child(spacer)
 	folder_button = Button.new()
 	folder_button.text = "Show folder"
 	folder_button.pressed.connect(func() -> void: shell_open.call(str(_added.get("path", ""))))
@@ -84,6 +93,19 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	add_child(file_dialog)
 	clash_dialog = ConfirmationDialog.new()
 	clash_dialog.title = "A mod with this name already exists"
+	clash_dialog.borderless = true
+	var content: VBoxContainer = VBoxContainer.new()
+	content.custom_minimum_size = Vector2(490, 0)
+	var heading: Label = Label.new()
+	heading.text = "A mod with this name already exists"
+	heading.add_theme_font_override("font", heading.get_theme_font("bold", "RichTextLabel"))
+	heading.add_theme_font_size_override("font_size", 18)
+	content.add_child(heading)
+	clash_body = Label.new()
+	clash_body.custom_minimum_size = Vector2(490, 0)
+	clash_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(clash_body)
+	clash_dialog.add_child(content)
 	# Enter and Escape both mean Cancel: the OK button (which Enter presses) is hidden, and Replace, which destroys the old
 	# copy, is only ever a deliberate click on its own red button.
 	clash_dialog.get_ok_button().hide()
@@ -104,9 +126,27 @@ func sync() -> void:
 	var tooltip: String = reason if not reason.is_empty() else "Pick a .zip with a mod. It is unpacked into the game's Mods folder."
 	menus.set_disabled(TopMenus.ADD_ZIP, not reason.is_empty())
 	menus.set_tooltip(TopMenus.ADD_ZIP, tooltip)
-	bar_button.disabled = not reason.is_empty()
+	bar_button.disabled = model.first_run or not reason.is_empty()
 	bar_button.tooltip_text = tooltip
 	availability_changed.emit()
+
+
+## Zip path link: lighter blue on hover, darker on press, both from the strip's blue (the default theme barely tells them apart).
+static func style_link(link: LinkButton) -> void:
+	link.add_theme_color_override("font_color", StripStyle.BLUE.lightened(0.5))
+	link.add_theme_color_override("font_hover_color", StripStyle.BLUE.lightened(0.8))
+	link.add_theme_color_override("font_hover_pressed_color", StripStyle.BLUE.lightened(0.2))
+	link.add_theme_color_override("font_pressed_color", StripStyle.BLUE.lightened(0.2))
+	link.add_theme_color_override("font_focus_color", StripStyle.BLUE.lightened(0.5))
+	link.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.45))
+
+
+## A very long mod title must not widen the window: keep head and tail, the full text goes in the tooltip.
+static func shorten(text: String, limit: int = 48) -> String:
+	if text.length() <= limit:
+		return text
+	var head: int = (limit - 1) / 2
+	return text.substr(0, head) + "…" + text.substr(text.length() - (limit - 1 - head))
 
 
 ## Why Add from zip cannot be used right now, or "".
@@ -147,9 +187,9 @@ func open_zip(path: String) -> void:
 	if existing.is_empty():
 		_install("")
 		return
-	clash_dialog.dialog_text = "\"%s\" is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good." % existing
+	clash_body.text = "“%s” is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good." % existing
 	keep_both_button.text = "Keep both (%s)" % ZipModImport.free_name(dir, str(_plan["name"]))
-	clash_dialog.popup_centered()
+	clash_dialog.popup_centered(Vector2i(550, 200))
 	clash_dialog.get_cancel_button().grab_focus()
 
 
@@ -166,7 +206,7 @@ func _install(mode: String) -> void:
 	_job = ZipImportJob.new()
 	_job.cancel_after_bytes = cancel_after_bytes
 	_thread = Thread.new()
-	progress_label.text = "Unpacking \"%s\"…" % str(_plan["title"])
+	progress_label.text = "Unpacking \"%s\"…" % shorten(str(_plan["title"]))
 	progress_line.visible = true
 	cancel_button.disabled = false
 	sync()
@@ -201,7 +241,7 @@ func poll() -> void:
 		if not _job.is_cancelled():
 			var state: Dictionary = _job.progress()
 			var total: int = maxi(UpdateData.integer(state["total"]), 1)
-			progress_label.text = "Unpacking \"%s\": %d%% (%d of %d MB)" % [str(_plan["title"]), 100 * UpdateData.integer(state["done"]) / total,
+			progress_label.text = "Unpacking \"%s\": %d%% (%d of %d MB)" % [shorten(str(_plan["title"])), 100 * UpdateData.integer(state["done"]) / total,
 				UpdateData.integer(state["done"]) / 1048576, UpdateData.integer(state["total"]) / 1048576]
 		return
 	_thread.wait_to_finish()
@@ -241,9 +281,13 @@ func _complete(done: Dictionary) -> void:
 		model.records.append({"key": key, "root": str(done["path"]), "name": str(_plan["title"]), "kind": "mods-folder", "state": "installed"})
 	var full_path: String = str(done["path"]).replace("/", "\\")
 	var slash: String = String.chr(92)
-	var shown: String = slash.join(["…", "Corruption", "Mods", str(done["name"])])
-	result_label.text = "✓ Added \"%s\" to the game's Mods folder: %s" % [str(_plan["title"]), shown]
-	result_label.tooltip_text = full_path
+	var shown: String = slash.join(["…", "Corruption", "Mods", shorten(str(done["name"]))])
+	var title: String = str(_plan["title"])
+	result_label.text = "✓ Added “%s” to the game's Mods folder:" % shorten(title)
+	path_link.text = shown
+	path_link.tooltip_text = full_path
+	result_label.tooltip_text = full_path if shorten(title) == title else title + "
+" + full_path
 	if _mode != ZipModImport.REPLACE and not model.selected.is_empty():
 		_add_to_profile()
 		var found: bool = false
@@ -262,7 +306,7 @@ func _complete(done: Dictionary) -> void:
 
 
 func _fail(message: String) -> void:
-	model.show_error("✕ \"%s\": %s" % [_zip_path.get_file(), message])
+	model.show_error("✕ “%s”: %s" % [_zip_path.get_file(), message])
 
 
 ## Puts the added mod at the end of the order being edited. The player still saves the order.
