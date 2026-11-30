@@ -287,7 +287,7 @@ func _fetch_next_slice(result: Dictionary) -> bool:
 	tags.append_array(ManagerState.rows(result.get("tags")))
 	_detail_slices = result.duplicate()
 	_detail_slices["tags"] = tags
-	note = "Loading record tags: %d / %s" % [tags.size(), str(result.get("tag_count", "?"))]
+	note = "Loading record tags: %d / %s" % [tags.size(), CountText.whole(result["tag_count"]) if result.has("tag_count") else "?"]
 	return true
 
 

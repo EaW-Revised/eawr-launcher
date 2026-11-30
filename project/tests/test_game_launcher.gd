@@ -130,6 +130,22 @@ func test_stay_open_pending_running_and_result() -> void:
 	DirAccess.remove_absolute(path)
 
 
+func test_failure_exit_code_is_a_whole_number() -> void:
+	var path: String = "user://test-exit-code-action.json"
+	var state_path: String = "user://game-running.json"
+	var result_path: String = "user://launch-result.json"
+	DirAccess.remove_absolute(state_path)
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": path, "--eawr-launch-loop-stay-open": state_path})
+	check(launcher.play({"id": "profile-a"}, ""), "stay-open request succeeds")
+	var result: FileAccess = FileAccess.open(result_path, FileAccess.WRITE)
+	result.store_string('{"profile": "profile-a", "status": "failed", "exit_code": 7.0}')
+	result.close()
+	launcher.poll()
+	check_contains(launcher.error_message, "exit code 7)", "exit code has no decimals")
+	DirAccess.remove_absolute(result_path)
+	DirAccess.remove_absolute(path)
+
+
 func test_clear_stale_running_state() -> void:
 	var state_path: String = "user://game-running.json"
 	var state: FileAccess = FileAccess.open(state_path, FileAccess.WRITE)

@@ -154,6 +154,16 @@ func test_slice_chain_is_capped_with_visible_note() -> void:
 	_finish_files()
 
 
+## The service's JSON numbers parse as floats; the loading note must not say "1 / 5.0".
+func test_loading_note_tag_count_is_a_whole_number() -> void:
+	var records: RecordsModel = _open_records()
+	records.select_record({"id": "Big", "category": "game_objects"})
+	_answer(_latest_id(), {"id": "Big", "category": "game_objects", "tags": [_tag("A")], "truncated": true,
+		"next_tag_offset": 1, "tag_count": 5.0, "tag_offset": 0})
+	check_equal(records.note, "Loading record tags: 1 / 5", "tag count has no decimals")
+	_finish_files()
+
+
 func test_failed_later_slice_strips_paging_members_and_keeps_too_large_note() -> void:
 	var records: RecordsModel = _open_records()
 	records.select_record({"id": "Big", "category": "game_objects"})

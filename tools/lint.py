@@ -35,7 +35,10 @@ PY_MAX_LINES = 600
 # Process boundaries: service pipes and the game's direct-launch fallback.
 PROCESS_ALLOWED = {"project/src/service/pipe_transport.gd", "project/src/manager/game_launcher.gd",
                    "project/src/updater/update_apply.gd", "project/src/updater/apply_update_helper.gd",
-                   "project/tests/link_maker.gd", "project/tests/capture_real.gd"}
+                   "project/tests/link_maker.gd"}
+# The capture driver may start one process, on the line right after this marker comment; nothing else in the file.
+PROCESS_MARKER = "lint: allow-process (capture driver)"
+PROCESS_MARKER_FILES = {"project/tests/capture_real.gd"}
 PROCESS_PATTERN = re.compile(r"\bOS\s*\.\s*(execute\w*|create_process|create_instance|kill)\b")
 
 # Network access is reserved for the Workshop (W2) code and the updater transport.
@@ -138,7 +141,8 @@ def check_text(rel: str, text: str, findings: list[str]) -> None:
                 if word and word_digest(word) in FORBIDDEN_DIGESTS:
                     findings.append(f"{rel}:{number}: forbidden word (owner or host name)")
         code = line.split("#", 1)[0] if rel.endswith(".gd") else line
-        if rel.endswith(".gd") and rel not in PROCESS_ALLOWED and PROCESS_PATTERN.search(code):
+        marked = rel in PROCESS_MARKER_FILES and number > 1 and PROCESS_MARKER in lines[number - 2]
+        if rel.endswith(".gd") and rel not in PROCESS_ALLOWED and not marked and PROCESS_PATTERN.search(code):
             findings.append(f"{rel}:{number}: processes may only be started in {', '.join(sorted(PROCESS_ALLOWED))}")
         if rel.endswith((".gd", ".tscn")) and not rel.startswith(NETWORK_ALLOWED_PREFIXES):
             match = NETWORK_PATTERN.search(code)
