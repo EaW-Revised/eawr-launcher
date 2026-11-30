@@ -64,6 +64,7 @@ func _capture() -> void:
 	zip_import._plan = {"title": "Thrawns Revenge 3.1"}
 	zip_import._complete({"ok": true, "name": "ThrawnsRevenge31", "path": "<synthetic>/Corruption/Mods/ThrawnsRevenge31"})
 	await _save("zip-result")
+	zip_import.result_line.hide()
 	var records_view: RecordsView = _manager.get_node("%Records") as RecordsView
 	var record_tabs: TabContainer = records_view.get_parent() as TabContainer
 	record_tabs.set_tab_hidden(records_view.get_index(), false)
