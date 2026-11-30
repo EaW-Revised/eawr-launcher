@@ -3,6 +3,8 @@ extends Node
 ## New profile…, the name step, the empty-name message, the created profile selected, and the built-in Unmodded FoC.
 ## An autoload of a STAGED launcher folder only (the staging script appends [autoload] CaptureFirstRunReal=...). It does
 ## nothing unless EAWR_CAPTURE_SANDBOX=1 and EAWR_CAPTURE_REAL_OUT=<dir> are set (isolated APPDATA / --user-data).
+## Last it presses PLAY on Unmodded FoC: once the game runs it writes <dir>/game-ready.txt, waits for the staging script's
+## screen grab (<dir>/game-shot.txt), ends the game and takes one more launcher picture.
 ## It ends by writing <dir>/capture-done.txt and quitting the launcher.
 
 const TIMEOUT_SECONDS: float = 90.0
@@ -71,6 +73,7 @@ func _run() -> void:
 	await _frames(30)
 	_note("builtin selected=%s launchable=%s can_play=%s banner='%s'" % [str(_model.selected_is_builtin()), str(_model.selected_launchable), str(_model.can_play()), _model.banner])
 	await _save("real-06-unmodded-selected-play-enabled")
+	await _play_unmodded()
 	var done: FileAccess = FileAccess.open(_out.path_join("capture-done.txt"), FileAccess.WRITE)
 	if done != null:
 		done.store_string("done")
@@ -79,6 +82,36 @@ func _run() -> void:
 	if _log != null:
 		_log.close()
 	get_tree().quit(0)
+
+
+## PLAY through the real button signal: the real game process starts from the launcher with no mod layers.
+func _play_unmodded() -> void:
+	var play: Button = _manager.get_node("%Play") as Button
+	_note("play disabled=%s text='%s'" % [str(play.disabled), play.text])
+	play.pressed.emit()
+	var started: bool = await _wait_until(func() -> bool: return _model.instances != null and not _model.instances.rows.is_empty(), "game started", 60.0)
+	if not started:
+		_note("banner='%s'" % _model.banner)
+		await _save("real-07-play-failed")
+		return
+	var pid: int = int(float(str(_model.instances.rows[0].get("pid", "0"))))
+	_note("game pid %d" % pid)
+	await _wait_seconds(45.0) # the game's own start-up to its main menu
+	var ready: FileAccess = FileAccess.open(_out.path_join("game-ready.txt"), FileAccess.WRITE)
+	if ready != null:
+		ready.store_string(str(pid))
+		ready.close()
+	await _wait_until(func() -> bool: return FileAccess.file_exists(_out.path_join("game-shot.txt")), "screen grab of the game", 60.0)
+	_note("kill %d: %s" % [pid, str(OS.kill(pid))])
+	await _wait_until(func() -> bool: return _model.instances == null or _model.instances.rows.is_empty(), "game gone", 30.0)
+	await _frames(30)
+	await _save("real-08-after-game-quit")
+
+
+func _wait_seconds(seconds: float) -> void:
+	var start: int = Time.get_ticks_msec()
+	while float(Time.get_ticks_msec() - start) < seconds * 1000.0:
+		await get_tree().process_frame
 
 
 func _frames(count: int = 6) -> void:
