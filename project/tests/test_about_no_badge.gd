@@ -51,6 +51,40 @@ func _button_look(button: Button) -> Dictionary:
 		"draw_calls": button.get_signal_connection_list("draw").size(), "overrides": overrides, "text": button.text}
 
 
+## The main window's header nodes, by the same names and paths, with the About button set up exactly as the main
+## scene sets it. (The whole main scene is not used: it starts the service and builds the manager.)
+func _header_root() -> Control:
+	var root: Control = Control.new()
+	var margin: MarginContainer = MarginContainer.new()
+	margin.name = "Margin"
+	root.add_child(margin)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.name = "Column"
+	margin.add_child(column)
+	var header_row: HBoxContainer = HBoxContainer.new()
+	column.add_child(header_row)
+	var titles: VBoxContainer = VBoxContainer.new()
+	header_row.add_child(titles)
+	var about: Button = Button.new()
+	var scene_properties: Dictionary = _about_node_state().get("properties", {})
+	for property: StringName in scene_properties:
+		about.set(property, scene_properties[property])
+	var problem: VBoxContainer = VBoxContainer.new()
+	column.add_child(HSeparator.new())
+	column.add_child(problem)
+	var parts: Dictionary = {"TitleLabel": [titles, Label.new()], "SubtitleLabel": [titles, Label.new()],
+		"AboutButton": [header_row, about], "Problem": [null, problem], "StatusLabel": [problem, Label.new()]}
+	for name: String in parts:
+		var holder: Node = parts[name][0]
+		var node: Node = parts[name][1]
+		node.name = name
+		if holder != null:
+			holder.add_child(node)
+		node.owner = root
+		node.unique_name_in_owner = true
+	return root
+
+
 func test_with_an_update_offered_about_has_no_badge_node_or_drawing() -> void:
 	var work: String = UpdateFixture.temp_dir("about-offered")
 	var download: UpdateDownload = UpdateDownload.new()
@@ -59,11 +93,11 @@ func test_with_an_update_offered_about_has_no_badge_node_or_drawing() -> void:
 	client.installed_version = "0.3.8"
 	client.settings.set_enabled(true)
 	var updates: UpdatesPanel = UpdatesPanel.new(client)
-	# The real main scene, not added to the tree so it starts no service connection; the header is wired to it.
-	var main: Control = (load("res://main.tscn") as PackedScene).instantiate() as Control
-	var header: HeaderController = HeaderController.new()
 	var host: Node = Node.new()
 	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(host)
+	var main: Control = _header_root()
+	host.add_child(main)
+	var header: HeaderController = HeaderController.new()
 	host.add_child(header)
 	header.setup(updates, main)
 	var button: Button = main.get_node("%AboutButton") as Button
@@ -84,7 +118,6 @@ func test_with_an_update_offered_about_has_no_badge_node_or_drawing() -> void:
 	check_equal(after.get("overrides"), [], "no badge colour or style on About")
 	check_equal(after.get("text"), "About", "the label stays About")
 	host.free()
-	main.free()
 
 
 func test_remove_leftover_game_folders_lives_in_about() -> void:
