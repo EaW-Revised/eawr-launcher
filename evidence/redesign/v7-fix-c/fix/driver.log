@@ -1,0 +1,13 @@
+15:40:55 ok: discovery after 299 ms
+15:40:56 ok: startup check idle after 1156 ms
+15:40:56 hiding the startup question: Update ready: 0.3.11 on stable. Update now?
+15:40:56 off: manifest empty=true, strip='Update available: 0.3.11 - last checked 30 Nov 2026 15:40 (automatic checks are off)'
+15:40:56 What is new visible=true
+15:40:56 png off-before 0
+15:40:56 right after the press: phase=checking about visible=false strip='Checking for updates ...'
+15:40:57 png checking 0
+15:40:57 ok: about open after 621 ms
+15:40:57 about requested in phase idle, failure ''
+15:40:58 notes shown=677 full=2007 first line='0.3.11'
+15:40:58 png about-whatsnew 0
+15:40:58 quit
