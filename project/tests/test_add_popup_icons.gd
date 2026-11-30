@@ -1,0 +1,86 @@
+extends OrderTestCase
+## v7 fix D (owner 11-30 on LZ1 0.1.38): the Add layer / Separator popup has its own opaque panel and never lies
+## over the Details / Load check side at 1200x800; the Add-layer picker shows each mod's icon (or tile) from the
+## icon store's memory; the base-game rows and Revised carry icons.
+
+const FITS: String = "res://tests/test_window_fits_warnings.gd"
+const WINDOW: Rect2 = Rect2(0, 0, 1200, 800)
+
+
+func test_add_popup_sits_on_its_own_panel_beside_the_load_check_text() -> void:
+	var model: ManagerModel = _open([], true)
+	var fits: TestCase = (load(FITS) as GDScript).new() as TestCase
+	var main: Control = fits.call("_main_window", model)
+	var screen: ManagerScreen = main.get_node("%Manager") as ManagerScreen
+	(screen.get_node("%Details") as TabContainer).current_tab = 1
+	screen.render()
+	fits.call("_layout", main)
+	var popup: PopupPanel = screen.get_node("%AddPopup") as PopupPanel
+	var anchor: Button = screen.get_node("%AddMenu") as Button
+	var pane: Control = screen.get_node("%LoadOrder") as Control
+	var details: Control = screen.get_node("%Details") as Control
+	var rect: Rect2i = AddPopupPlace.rect_for(anchor.get_global_rect(), pane.get_global_rect(), 96, Vector2i(WINDOW.size))
+	check(Rect2(rect).intersection(details.get_global_rect()).get_area() == 0.0,
+		"popup %s does not cover the Details / Load check side %s" % [rect, details.get_global_rect()])
+	check(WINDOW.encloses(Rect2(rect)), "popup inside the 1200x800 window: %s" % rect)
+	check(rect.position.y >= int(anchor.get_global_rect().end.y), "opens under the Add… button")
+	check(rect.size.x >= AddPopupPlace.MIN_WIDTH, "wide enough for the separator row")
+	var low: Rect2i = AddPopupPlace.rect_for(Rect2(0, 760, 40, 30), Rect2(0, 100, 500, 700), 96, Vector2i(1200, 800))
+	check(low.end.y <= 800 and low.position.y < 760, "near the bottom it opens above the button: %s" % low)
+	AddPopupPlace.open(popup, anchor, pane)
+	var style: StyleBoxFlat = popup.get_theme_stylebox("panel") as StyleBoxFlat
+	check(style != null and style.bg_color.a == 1.0, "the popup draws an opaque panel behind its rows")
+	var themed: StyleBoxFlat = (load("res://theme/launcher_theme.tres") as Theme).get_stylebox("panel", "PopupPanel") as StyleBoxFlat
+	check(themed != null and themed.bg_color.a == 1.0, "every PopupPanel gets an opaque panel from the shared theme")
+	var form: Control = popup.get_child(0) as Control
+	check(form.get_combined_minimum_size().x <= float(popup.size.x), "the rows fit the popup width: %s > %s" % [form.get_combined_minimum_size().x, popup.size.x])
+	popup.hide()
+	main.free()
+	_finish(model)
+
+
+func test_add_picker_shows_icons_from_memory_only() -> void:
+	var model: ManagerModel = _open([], true)
+	model.records.append({"key": "mods:Third", "name": "Third Party", "kind": "manual"})
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var choice: OptionButton = screen.get_node("%AddLayerChoice") as OptionButton
+	check(choice.item_count > 0, "the picker lists mods")
+	for index: int in choice.item_count:
+		check(choice.get_item_icon(index) != null, "entry %d has an icon or tile" % index)
+	var key: String = str(editor._available[choice.item_count - 1].get("key"))
+	var image: Image = Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	image.fill(Color.BLUE)
+	editor.extras.icons.apply({"key": key, "small": image, "large": null, "source": "Icon.ico"})
+	var icon: Texture2D = choice.get_item_icon(choice.item_count - 1)
+	check(icon != null and icon.get_image().get_pixel(12, 12).b > 0.9, "a loaded picture replaces the tile in the picker")
+	var reads: int = editor.extras.icons.disk_reads
+	model.changed.emit()
+	screen.render()
+	check_equal(editor.extras.icons.disk_reads, reads, "opening the picker and re-rendering read nothing from disk")
+	check(choice.get_popup().get_theme_constant("icon_max_width") <= ModIconStore.SMALL, "icons at most 24 px in the list")
+	screen.free()
+	_finish(model)
+
+
+func test_base_rows_carry_icons_and_take_the_exe_icon_once_read() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var tree: Tree = screen.get_node("%Layers") as Tree
+	var rows: Dictionary = {}
+	var row: TreeItem = tree.get_root().get_first_child()
+	while row != null:
+		rows[row.get_text(2)] = row
+		row = row.get_next()
+	for name: String in ["Forces of Corruption", "Empire at War"]:
+		var base: TreeItem = rows.get(name)
+		check(base != null and base.get_icon(2) != null, name + " row has an icon")
+	var image: Image = Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	image.fill(Color.GREEN)
+	editor.extras.icons.apply({"key": OrderListRows.FOC, "small": image, "large": null, "source": "swfoc.exe"})
+	var foc: TreeItem = rows.get("Forces of Corruption")
+	check(foc != null and foc.get_icon(2).get_image().get_pixel(12, 12).g > 0.9, "the exe icon replaces the tile")
+	check_equal(foc.get_metadata(2), OrderListRows.FOC, "keyed for later refreshes")
+	screen.free()
+	_finish(model)

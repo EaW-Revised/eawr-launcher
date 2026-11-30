@@ -9,7 +9,9 @@ const MAX_BYTES: int = 8 * 1024 * 1024
 ## scaled down once; a 4096x4096 RGBA decode is 64 MiB on the worker thread, never on the main one.
 const MAX_SIDE: int = 4096
 const PICTURES: PackedStringArray = ["png", "jpg", "jpeg", "webp", "bmp", "gif"]
-const WORDS: PackedStringArray = ["icon", "logo", "preview", "cover", "splash", "promo", "thumb"]
+## Picture-name words, best first: a file named for one ranks before a file named for a later one (preview.png before
+## logo.jpg before thumbnail.png); files with none of them come after every named one. "thumb" covers thumbnail.*.
+const WORDS: PackedStringArray = ["preview", "icon", "logo", "thumb", "cover", "splash", "promo"]
 ## One-line switch from the owner rule: true draws nothing instead of an initials tile.
 const BLANK_INSTEAD_OF_TILE: bool = false
 
@@ -53,8 +55,9 @@ static func tile_color(key: String) -> Color:
 
 
 ## Ordered candidate paths for a mod root: the modinfo `icon` first, then the pictures found in the
-## root and in Data. `list_first` puts .ico before pictures (24 px list icon); Details wants the
-## big picture first.
+## root and in Data. `list_first` (24 px list icon): .ico, then named pictures (WORDS order), then any other
+## picture. Details (120 px): named pictures, then .ico, then any other picture, so a mod that ships only an .ico
+## and a stray screenshot shows its icon, not the screenshot.
 static func candidates(root: String, modinfo_icon: String, list_first: bool) -> PackedStringArray:
 	var found: PackedStringArray = PackedStringArray()
 	if root.is_empty():
@@ -78,11 +81,12 @@ static func candidates(root: String, modinfo_icon: String, list_first: bool) -> 
 				continue
 			if kind == "ico":
 				icons.append(path)
-			elif _has_word(file_name):
+			elif word_rank(file_name) < WORDS.size():
 				keyed.append(path)
 			else:
 				others.append(path)
-	var rest: PackedStringArray = (icons + keyed + others) if list_first else (keyed + others + icons)
+	keyed = by_word(keyed)
+	var rest: PackedStringArray = (icons + keyed + others) if list_first else (keyed + icons + others)
 	for path: String in rest:
 		if not found.has(path):
 			found.append(path)
@@ -133,16 +137,28 @@ static func safe_relative(value: String) -> String:
 	return path
 
 
-static func _has_word(file_name: String) -> bool:
+## Index of the first WORDS entry the file name holds; WORDS.size() when it holds none.
+static func word_rank(file_name: String) -> int:
 	var lowered: String = file_name.get_basename().to_lower()
-	for word: String in WORDS:
-		if lowered.contains(word):
-			return true
-	return false
+	for index: int in WORDS.size():
+		if lowered.contains(WORDS[index]):
+			return index
+	return WORDS.size()
+
+
+## Stable: same-rank files keep their listing order (root before Data, then by name).
+static func by_word(paths: PackedStringArray) -> PackedStringArray:
+	var ordered: PackedStringArray = PackedStringArray()
+	for rank: int in WORDS.size():
+		for path: String in paths:
+			if word_rank(path.get_file()) == rank:
+				ordered.append(path)
+	return ordered
 
 
 ## Decoded image, or null: too big, unreadable, broken or not a picture.
-static func load_image(path: String) -> Image:
+## `side` is the size the picture is wanted at; an .ico then gives its best entry for it (IcoReader).
+static func load_image(path: String, side: int = 0) -> Image:
 	var kind: String = kind_of(path)
 	if kind == "":
 		return null
@@ -154,10 +170,10 @@ static func load_image(path: String) -> Image:
 		return null
 	var bytes: PackedByteArray = file.get_buffer(file.get_length())
 	file.close()
-	return decode(bytes, kind)
+	return decode(bytes, kind, side)
 
 
-static func decode(bytes: PackedByteArray, kind: String) -> Image:
+static func decode(bytes: PackedByteArray, kind: String, side: int = 0) -> Image:
 	if bytes.size() > MAX_BYTES:
 		return null
 	var image: Image = null
@@ -165,7 +181,7 @@ static func decode(bytes: PackedByteArray, kind: String) -> Image:
 		# First frame only; the reader carries its own caps (file size, side, pixels).
 		return GifReader.decode(bytes)
 	if kind == "ico":
-		image = IcoReader.decode(bytes)
+		image = IcoReader.decode(bytes, side)
 	else:
 		if not within_limit(bytes, kind):
 			return null
