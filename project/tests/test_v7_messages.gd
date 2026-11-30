@@ -97,6 +97,5 @@ func test_about_has_no_title_bar_and_monospace_values() -> void:
 	check(value != null, "the Game build value exists")
 	if value != null:
 		check(value.get_theme_font("font") is SystemFont, "values in monospace")
-	about.free()
-	updates.free()
+	about.free()  # bind() made `updates` a child of the panel: this frees it too
 	client.free()
