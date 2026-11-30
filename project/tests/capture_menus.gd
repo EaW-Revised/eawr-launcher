@@ -146,7 +146,7 @@ func _capture() -> void:
 	_fill(_manager, true)
 	await _capture_dialogs()
 	await _clash_dialog()
-	_sheet_c2(_manager)
+	CaptureC2Sheet.build(self, _manager, _row)
 	await _frames()
 	await _save("c2-controls-states")
 	_sheet_controls(_manager)
@@ -350,37 +350,6 @@ func _sheet_controls(manager: ManagerScreen) -> void:
 			if text.begins_with("Add "):
 				PrimaryStyle.apply(button)
 			return button)
-
-
-func _sheet_c2(manager: ManagerScreen) -> void:
-	var sheet: ColorRect = ColorRect.new()
-	sheet.color = Color("2e2e2e")
-	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
-	get_tree().root.add_child(sheet)
-	var grid: GridContainer = GridContainer.new()
-	grid.columns = 5
-	grid.position = Vector2(24, 24)
-	grid.add_theme_constant_override("h_separation", 20)
-	grid.add_theme_constant_override("v_separation", 12)
-	sheet.add_child(grid)
-	for title: String in ["Control", "Normal", "Hover", "Pressed", "Disabled"]:
-		var heading: Label = Label.new()
-		heading.text = title
-		grid.add_child(heading)
-	for row: Array in [["New profile", "%Skip"], ["Create suggested", "%Create"]]:
-		var path: String = str(row[1])
-		_row(grid, str(row[0]), func() -> Button: return (manager.get_node(path) as Button).duplicate(0) as Button)
-	var label: Label = Label.new()
-	label.text = "Zip folder link"
-	grid.add_child(label)
-	var original: LinkButton = (manager.get_node("ZipImport") as ZipImportController).path_link
-	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		var link: LinkButton = original.duplicate(0) as LinkButton
-		link.text = "…\\Corruption\\Mods\\Example"
-		link.disabled = state == "disabled"
-		grid.add_child(link)
-		if state == "hover" or state == "pressed":
-			link.add_theme_color_override("font_color", link.get_theme_color("font_%s_color" % state))
 
 
 ## The zip name-clash prompt over the dimmed window (mock-up v7 frame 3).
