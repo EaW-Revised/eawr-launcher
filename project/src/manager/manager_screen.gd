@@ -369,7 +369,7 @@ func _confirm_delete() -> void:
 
 
 func copy_banner() -> void:
-	ManagerBanner.copy(_banner, _game)
+	ManagerBanner.copy(model, _banner, _game)
 
 
 func _render_banner() -> void:

@@ -9,7 +9,9 @@ var order: LoadOrderEditor
 var shell_open: Callable = OS.shell_open
 var menus: TopMenus
 var bar_button: Button
-var result_line: HBoxContainer
+## The green result bar (v7 z2) under the found line; `result_row` holds its text, path link and Show folder.
+var result_line: PanelContainer
+var result_row: HBoxContainer
 var result_label: Label
 var path_link: LinkButton
 var folder_button: Button
@@ -50,27 +52,31 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	menus.chosen.connect(func(key: String) -> void:
 		if key == TopMenus.ADD_ZIP:
 			request())
-	result_line = HBoxContainer.new()
+	result_line = PanelContainer.new()
 	result_line.name = "ZipResult"
 	result_line.visible = false
+	result_line.add_theme_stylebox_override("panel", NoticeStyle.box(NoticeStyle.OK))
+	result_row = HBoxContainer.new()
+	result_line.add_child(result_row)
 	result_label = Label.new()
 	result_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	result_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	result_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	result_label.mouse_filter = Control.MOUSE_FILTER_PASS  # the full path is its tooltip, which a Label ignoring the mouse never shows
-	result_line.add_child(result_label)
+	result_row.add_child(result_label)
 	path_link = LinkButton.new()
 	style_link(path_link)
 	path_link.pressed.connect(func() -> void: shell_open.call(str(_added.get("path", ""))))
-	result_line.add_child(path_link)
+	result_row.add_child(path_link)
 	var spacer: Control = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	result_line.add_child(spacer)
+	result_row.add_child(spacer)
 	folder_button = Button.new()
 	folder_button.text = "Show folder"
 	folder_button.pressed.connect(func() -> void: shell_open.call(str(_added.get("path", ""))))
-	result_line.add_child(folder_button)
+	result_row.add_child(folder_button)
 	screen.add_child(result_line)
-	screen.move_child(result_line, bar.get_index() + 1)
+	screen.move_child(result_line, (screen.get_node("Installed") as Control).get_index() + 1)
 	progress_line = HBoxContainer.new()
 	progress_line.name = "ZipProgress"
 	progress_line.visible = false
@@ -190,6 +196,7 @@ func open_zip(path: String) -> void:
 	clash_body.text = "“%s” is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good." % existing
 	keep_both_button.text = "Keep both (%s)" % ZipModImport.free_name(dir, str(_plan["name"]))
 	clash_dialog.popup_centered(Vector2i(550, 200))
+	DialogCentre.keep_centred(clash_dialog)
 	clash_dialog.get_cancel_button().grab_focus()
 
 
@@ -306,7 +313,7 @@ func _complete(done: Dictionary) -> void:
 
 
 func _fail(message: String) -> void:
-	model.show_error("✕ “%s”: %s" % [_zip_path.get_file(), message])
+	model.show_problem("✕ “%s”: %s" % [_zip_path.get_file(), message])
 
 
 ## Puts the added mod at the end of the order being edited. The player still saves the order.

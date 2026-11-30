@@ -108,16 +108,20 @@ autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
 text = "All installed: discovering…"
 
-[node name="BannerRow" type="HBoxContainer" parent="."]
+[node name="BannerBar" type="PanelContainer" parent="."]
+visible = false
 layout_mode = 2
 
-[node name="Banner" type="Label" parent="BannerRow"]
+[node name="BannerRow" type="HBoxContainer" parent="BannerBar"]
+layout_mode = 2
+
+[node name="Banner" type="Label" parent="BannerBar/BannerRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 autowrap_mode = 3
 
-[node name="CopyBanner" type="Button" parent="BannerRow"]
+[node name="CopyBanner" type="Button" parent="BannerBar/BannerRow"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2

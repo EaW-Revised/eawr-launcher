@@ -21,7 +21,7 @@ var _access_button: Button = Button.new()
 var _private_note: Label = Label.new()
 var _confirm: ConfirmationDialog = ConfirmationDialog.new()
 var _status: Label = Label.new()
-var _notes: Label = Label.new()
+var _notes: ReleaseNotesBox = ReleaseNotesBox.new()
 var _check: Button = Button.new()
 var _fetch: Button = Button.new()
 var _install: Button = Button.new()
@@ -88,7 +88,6 @@ func _ready() -> void:
 	_private_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_private_note)
 	add_child(_confirm)
-	_notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_notes)
 	_startup_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_startup_notice)
@@ -351,10 +350,19 @@ func check_now() -> void:
 	_run_check(true)
 
 
-## The strip's Update now: download, verify, then install (the same flow as the startup question's Yes).
+## The strip's Update now: download, verify, then install (the same flow as the startup question's Yes). With
+## automatic checks off and no update loaded yet, it first runs one manual check, as Check now does.
 func update_now() -> void:
-	if _busy or client.manifest.is_empty():
+	if _busy:
 		return
+	if client.manifest.is_empty():
+		if client.settings.enabled():
+			return
+		check_now()
+		while _busy:
+			await get_tree().process_frame
+		if client.manifest.is_empty() or not failure.is_empty():
+			return
 	_update_now()
 
 

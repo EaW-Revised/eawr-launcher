@@ -29,9 +29,10 @@ func bind(panel: UpdatesPanel) -> void:
 	_bar.show_percentage = false
 	_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_bar)
+	# Row order as v7 `off`: Check now, Update now, What is new.
 	var handlers: Dictionary = {
-		UpdateStripModel.ACTION_UPDATE: panel.update_now, UpdateStripModel.ACTION_NOTES: _on_notes,
-		UpdateStripModel.ACTION_CHECK: panel.check_now, UpdateStripModel.ACTION_RETRY: panel.retry,
+		UpdateStripModel.ACTION_CHECK: panel.check_now, UpdateStripModel.ACTION_UPDATE: panel.update_now,
+		UpdateStripModel.ACTION_NOTES: _on_notes, UpdateStripModel.ACTION_RETRY: panel.retry,
 		UpdateStripModel.ACTION_CANCEL: panel.cancel_download,
 	}
 	for action: String in handlers:
@@ -39,7 +40,7 @@ func bind(panel: UpdatesPanel) -> void:
 		button.name = action.capitalize() + "Button"
 		button.text = str(UpdateStripModel.LABELS[action])
 		button.focus_mode = Control.FOCUS_ALL
-		StripStyle.style_button(button, action == UpdateStripModel.ACTION_UPDATE or action == UpdateStripModel.ACTION_RETRY)
+		StripStyle.style_button(button, action != UpdateStripModel.ACTION_NOTES and action != UpdateStripModel.ACTION_CANCEL)
 		var handler: Callable = handlers[action]
 		button.pressed.connect(handler)
 		row.add_child(button)
@@ -53,7 +54,7 @@ func render() -> void:
 	visible = state["visible"] == true
 	add_theme_stylebox_override("panel", StripStyle.background(str(state["kind"])))
 	var message: String = str(state["text"]).replace("[", "[lb]")
-	if state["kind"] == UpdateStripModel.KIND_AVAILABLE:
+	if state["kind"] == UpdateStripModel.KIND_AVAILABLE or state["kind"] == UpdateStripModel.KIND_OFF:
 		var version: String = str(state.get("version", "")).replace("[", "[lb]")
 		if not version.is_empty():
 			message = message.replace("Update available: " + version, "[b]Update available: " + version + "[/b]")
@@ -68,5 +69,8 @@ func render() -> void:
 		button.disabled = _panel.phase != "idle" and action != UpdateStripModel.ACTION_CANCEL
 
 
+## What is new. With checks off and no update loaded yet, it first runs the one manual check that fetches the notes.
 func _on_notes() -> void:
+	if _panel.client.manifest.is_empty() and not _panel.client.settings.enabled():
+		_panel.check_now()
 	notes_requested.emit()

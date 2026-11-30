@@ -47,7 +47,8 @@ func show_hello(hello: Dictionary) -> void:
 ## How the service connection stands. A healthy one is only in About; anything else gets a red line under the header.
 func set_connection(state_word: String, title: String) -> void:
 	_state_text = "connected to the EAWR mods service" if state_word == "ready" else title
-	_problem.visible = state_word != "ready" and state_word != "connecting"
+	# A failed service shows as one red bar in the manager (ManagerState.show_service_down), not here as well.
+	_problem.visible = state_word != "ready" and state_word != "connecting" and state_word != "error"
 	_status.add_theme_color_override("font_color", Color.WHITE if state_word == "ready" else Color("e5534b"))
 
 
@@ -59,6 +60,7 @@ func about_panel() -> AboutPanel:
 func open_about() -> void:
 	_about.show_info(_hello, _state_text, UpdateStripSnapshot.release_date(_updates))
 	_about.popup_centered_clamped(Vector2i(640, 560), 0.9)
+	DialogCentre.keep_centred(_about)
 
 
 ## The second line follows what the updates panel knows.

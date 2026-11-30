@@ -56,10 +56,13 @@ func test_checks_off_shows_the_last_result_with_its_date_and_check_now() -> void
 	var never: Dictionary = _describe({"enabled": false})
 	check_contains(str(never["text"]), "never checked", "never checked")
 	var known: Dictionary = _describe({"enabled": false, "version": "0.1.38", "last_check": stamp})
-	check_equal(known["actions"], ["check"], "an update known from before needs a fresh Check now first")
+	check_equal(known["kind"], UpdateStripModel.KIND_OFF, "grey strip while checks are off (v7 off)")
+	check_equal(known["actions"], ["check", "update", "notes"], "v7 off: Check now, Update now, What is new")
 	check_contains(str(known["text"]), "Update available: 0.1.38", "update still named")
+	check_contains(str(known["text"]), "(automatic checks are off)", "says checks are off")
+	check_contains(str(none["text"]), "(automatic checks are off)", "says checks are off with nothing known")
 	var loaded: Dictionary = _describe({"enabled": false, "version": "0.1.38", "last_check": stamp, "can_install": true})
-	check_equal(loaded["actions"], ["update", "notes", "check"], "after Check now the update can be installed")
+	check_equal(loaded["actions"], ["check", "update", "notes"], "the same buttons once the update is loaded")
 
 
 func test_dates_and_release_stamp() -> void:
