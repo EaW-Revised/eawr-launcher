@@ -195,22 +195,64 @@ func test_built_in_profile_cannot_be_renamed_or_deleted_or_given_mods() -> void:
 	_finish(model)
 
 
-func test_skip_link_selects_the_built_in_profile() -> void:
-	var plan: Array[Dictionary] = []
-	_add(plan, "profile.save", {"profile": {"id": ManagerState.BUILTIN_ID, "name": "Unmodded FoC", "layers": [], "separators": []}}, 5)
-	_list_load(plan)
-	var model: ManagerModel = _open(plan)
+func test_no_skip_link_on_the_card() -> void:
+	var model: ManagerModel = _open([])
 	var screen: ManagerScreen = _screen(model)
-	var skip: LinkButton = screen.get_node("%Skip") as LinkButton
-	check_equal(skip.text, "Just play Unmodded FoC", "small secondary link")
-	check(model.first_run, "the card shows while the player has no profile")
-	skip.pressed.emit()
-	check(not model.first_run, "the link leaves the card")
-	check(model.busy, "the built-in profile is being made ready (first use saves it)")
-	_pump(model)
-	check(not model.busy, "and ready")
+	check(screen.get_node_or_null("%Skip") == null, "no skip node")
+	check(not _card_text(screen).contains("Just play"), "v7 draws no link: Unmodded FoC is in the Profile picker")
+	check(screen.find_child("Card", true, false).find_children("*", "LinkButton", true, false).is_empty(), "no link on the card")
 	screen.free()
 	_finish(model)
+
+
+func test_waiting_steps_show_only_number_title_and_line() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	for step: String in ["Step2", "Step3"]:
+		var block: Control = screen.find_child(step, true, false) as Control
+		check(block.find_children("*", "BaseButton", true, false).filter(func(node: Node) -> bool: return (node as Control).is_visible_in_tree()).is_empty(), step + " shows no buttons while step 1 is current")
+		check(block.find_children("*", "LineEdit", true, false).filter(func(node: Node) -> bool: return (node as Control).is_visible_in_tree()).is_empty(), step + " shows no name field")
+	for node_name: String in ["PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks"]:
+		check(not (screen.get_node("%" + node_name) as Control).is_visible_in_tree(), node_name + " is hidden while step 1 is current")
+	var text: String = _card_text(screen)
+	check_contains(text, "Pick a name. A profile is one saved set of mods.", "one suggestion or none: step 1 does not mention ticking")
+	check_contains(text, "Pick from the mods already on this PC (Steam Workshop + game Mods folder), or add a zip.", "v7 step 2 line")
+	check_contains(text, "Start Empire at War with your mods.", "v7 step 3 line")
+	check_contains(text, "Three quick steps to your first game.", "v7 lead")
+	screen.free()
+	_finish(model)
+
+
+func test_step_one_mentions_ticking_only_with_several_suggestions() -> void:
+	var model: ManagerModel = _with_playables(2)
+	var screen: ManagerScreen = _screen(model)
+	check_contains(_card_text(screen), "Pick a name, or tick the suggested profiles below. A profile is one saved set of mods.", "v7 line with tick rows")
+	screen.free()
+	_finish(model)
+
+
+func test_built_in_rename_and_delete_say_why_once_and_send_nothing() -> void:
+	for action: String in ["rename", "delete"]:
+		var model: ManagerModel = _open([])
+		var screen: ManagerScreen = _screen(model)
+		model.selected = {"id": ManagerState.BUILTIN_ID, "name": "Unmodded FoC", "layers": []}
+		model.changed.emit()
+		var popup: PopupMenu = (screen.get_node("%ProfileMenu") as MenuButton).get_popup()
+		for key: String in [TopMenus.RENAME, TopMenus.DELETE]:
+			check(screen.menus.is_disabled(key), key + " stays disabled for the built-in profile")
+		for index: int in popup.item_count:
+			if popup.get_item_text(index) in ["Rename…", "Delete…"]:
+				check_equal(popup.get_item_tooltip(index), "Unmodded FoC is built in. It cannot be renamed or deleted.", popup.get_item_text(index) + " tooltip")
+		if action == "rename":
+			model.rename_profile("Other")
+		else:
+			model.delete_profile()
+		check_equal(model.banner.count("Unmodded FoC is built in. It cannot be renamed or deleted."), 1, action + ": the sentence shows once")
+		check(not model.busy, action + ": nothing is sent")
+		check_equal(model.client.pending_count(), 0, action + ": no request waits")
+		model.selected = {}
+		screen.free()
+		_finish(model)
 
 
 func test_a_save_error_is_shown_once() -> void:

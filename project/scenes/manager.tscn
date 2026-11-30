@@ -185,12 +185,6 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Cancel"
 
-[node name="Skip" type="LinkButton" parent="FirstRun"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 0
-text = "Just play Unmodded FoC"
-
 [node name="Step2" type="Label" parent="FirstRun"]
 layout_mode = 2
 text = "Step 2, Add a mod: pick from the mods already on this PC (Steam Workshop and the game's Mods folder) and create a profile from them."

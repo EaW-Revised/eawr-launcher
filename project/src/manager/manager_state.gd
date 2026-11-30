@@ -47,6 +47,7 @@ var unreadable_instances: Array[int] = []
 
 const BUILTIN_ID: String = "builtin-unmodded-foc"
 const BUILTIN_NAME: String = "Unmodded FoC"
+const BUILTIN_FIXED: String = "Unmodded FoC is built in. It cannot be renamed or deleted."
 
 ## The profiles the player made (the built-in one does not count).
 func user_profiles() -> Array[Dictionary]:
@@ -88,8 +89,7 @@ func failure_text(method: String, code: String, message: String, data: Dictionar
 		error = "%s - %s" % [method, locked_error(message, data)]
 	for diagnostic: Dictionary in rows(data.get("diagnostics")):
 		if str(diagnostic.get("message", "")) != message:
-			error += "
-%s %s: %s" % [diagnostic.get("code", ""), label_for_key(str(diagnostic.get("key", ""))), diagnostic.get("message", "")]
+			error += "\n%s %s: %s" % [diagnostic.get("code", ""), label_for_key(str(diagnostic.get("key", ""))), diagnostic.get("message", "")]
 	return error
 
 func selected_is_builtin() -> bool:

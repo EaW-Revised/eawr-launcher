@@ -126,13 +126,6 @@ func _sheet() -> void:
 		if state == "hover":
 			box.add_theme_stylebox_override("normal", box.get_theme_stylebox("hover"))
 		_cell(grid, box)
-	_cell(grid, _label("Skip link"))
-	for state: String in states:
-		var link: LinkButton = (_manager.get_node("%Skip") as LinkButton).duplicate(0) as LinkButton
-		link.disabled = state == "disabled"
-		if state != "normal" and state != "disabled":
-			link.add_theme_color_override("font_color", link.get_theme_color("font_hover_color" if state == "hover" else "font_pressed_color"))
-		_cell(grid, link)
 
 
 ## A still picture cannot hold a mouse: hover and pressed copies wear the style the button really uses for that state.

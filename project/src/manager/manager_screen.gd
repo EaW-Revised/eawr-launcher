@@ -157,6 +157,8 @@ func render() -> void:
 	menus.set_disabled(TopMenus.NEW_COPY, model.busy or model.selected.is_empty())
 	menus.set_disabled(TopMenus.RENAME, model.busy or model.selected.is_empty() or model.selected_locked() or model.selected_is_builtin())
 	menus.set_disabled(TopMenus.DELETE, model.busy or model.selected.is_empty() or model.selected_locked() or model.selected_is_builtin())
+	menus.set_tooltip(TopMenus.RENAME, ManagerState.BUILTIN_FIXED if model.selected_is_builtin() else "")
+	menus.set_tooltip(TopMenus.DELETE, ManagerState.BUILTIN_FIXED if model.selected_is_builtin() else "")
 	menus.set_disabled(TopMenus.IMPORT_LIST, _order.extras.is_locked())
 	menus.set_disabled(TopMenus.EXPORT_LIST, _order.extras.is_locked())
 	menus.set_disabled(TopMenus.NEW_PROFILE, model.busy or model.game_root().is_empty())
@@ -272,11 +274,9 @@ func _edit(action: String) -> void:
 	_dialog_action = action
 	_dialog.title = action + " profile"
 	_name.text = "" if action == "New" else str(model.selected.get("name", "")) + (" copy" if action == "Copy" else "")
-	_leaf.visible = action == "New"
+	_dialog_suggestions = model.suggestions()
+	_leaf.visible = action == "New" and not _dialog_suggestions.is_empty()
 	_leaf.clear()
-	var no_mods: Dictionary = {"name": "", "label": "No mods yet (add them later)", "leaf": ""}
-	_dialog_suggestions = [no_mods]
-	_dialog_suggestions.append_array(model.suggestions())
 	for item: Dictionary in _dialog_suggestions:
 		_leaf.add_item(str(item.get("label", item.get("name", ""))))
 	_leaf.refit()
@@ -291,7 +291,9 @@ func _confirm_edit() -> void:
 		return
 	match _dialog_action:
 		"New":
-			var item: Dictionary = _dialog_suggestions[_leaf.selected].duplicate()
+			var item: Dictionary = {"leaf": ""} # no suggestion on this PC: an empty profile
+			if _leaf.selected >= 0 and _leaf.selected < _dialog_suggestions.size():
+				item = _dialog_suggestions[_leaf.selected].duplicate()
 			item["name"] = name_text
 			model.create([item])
 		"Copy": model.copy_profile(name_text)
@@ -304,7 +306,7 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "NewProfile", "FirstName", "Create", "CancelName", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:

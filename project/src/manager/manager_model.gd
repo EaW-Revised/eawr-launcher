@@ -87,13 +87,19 @@ func copy_profile(name: String) -> void:
 	profile_lists.prepare_copy(selected, str(copy["id"]))
 	_save(copy)
 func rename_profile(name: String) -> void:
-	if busy or selected_is_builtin() or selected_locked() or selected.is_empty() or name.strip_edges().is_empty():
+	if not busy and selected_is_builtin():
+		show_error(BUILTIN_FIXED)
+		return
+	if busy or selected_locked() or selected.is_empty() or name.strip_edges().is_empty():
 		return
 	var copy: Dictionary = selected.duplicate(true)
 	copy["name"] = name.strip_edges()
 	_save(copy)
 func delete_profile() -> void:
-	if busy or selected_is_builtin() or selected_locked() or selected.is_empty():
+	if not busy and selected_is_builtin():
+		show_error(BUILTIN_FIXED)
+		return
+	if busy or selected_locked() or selected.is_empty():
 		return
 	banner = ""
 	busy = true

@@ -2,7 +2,7 @@ class_name FirstRunCard
 extends RefCounted
 ## The first-run card, shown only while the player has no profile of their own (Unmodded FoC is built in and does not count).
 ## Step 1: `New profile…` opens a name field and `Create profile`; with several suggestions they are plain tick rows under
-## the field and the button counts them (`Create 2 profiles`). A small link, `Just play Unmodded FoC`, leaves the card.
+## the field and the button counts them (`Create 2 profiles`). Unmodded FoC needs no step: it is in the Profile picker.
 ## Step 2: "Add from Steam" picks, numbered in load order, turned into one profile. Step 3: Play, which is the
 ## normal green button once the profile exists (the card is gone by then).
 
@@ -23,7 +23,6 @@ var _scroll: ScrollContainer
 var _first_name: LineEdit
 var _error: Label
 var _create: Button
-var _skip: LinkButton
 var _edited: bool = false ## the player typed in the name field: stop following the ticked row
 var _name: LineEdit
 var _add: Button
@@ -45,7 +44,6 @@ func bind(screen: Control, model: ManagerModel) -> void:
 	_first_name = screen.get_node("%FirstName") as LineEdit
 	_error = screen.get_node("%NameError") as Label
 	_create = screen.get_node("%Create") as Button
-	_skip = screen.get_node("%Skip") as LinkButton
 	_name = screen.get_node("%PicksName") as LineEdit
 	_add = screen.get_node("%AddFromSteam") as Button
 	_zip = screen.get_node("%AddFromZip") as Button
@@ -55,7 +53,6 @@ func bind(screen: Control, model: ManagerModel) -> void:
 	_from_picks = screen.get_node("%CreateFromPicks") as Button
 	picks.chains = ChainParents.shipped()
 	PrimaryStyle.apply(_create)
-	ZipImportController.style_link(_skip)
 	_error.add_theme_color_override("font_color", Color("e8836b"))
 	_first_name.text_changed.connect(func(_text: String) -> void:
 		_edited = true
@@ -65,7 +62,6 @@ func bind(screen: Control, model: ManagerModel) -> void:
 	_new.pressed.connect(open_name_step)
 	_cancel.pressed.connect(close_name_step)
 	_first_name.text_submitted.connect(func(_text: String) -> void: _create_selected())
-	_skip.pressed.connect(model.skip)
 	_name.text_changed.connect(func(_text: String) -> void: update())
 	_add.pressed.connect(func() -> void:
 		picker.icons = (screen.get_node("%LoadOrder") as LoadOrderEditor).extras.icons
@@ -165,11 +161,11 @@ func update() -> void:
 	_create.text = "Create %d profiles" % ticked.size() if ticked.size() > 1 else "Create profile"
 	_create.disabled = not ready
 	_new.disabled = not ready
-	_skip.disabled = _model.busy
 	_add.disabled = not ready or not step_ready
 	_zip.disabled = not step_ready or not _zip_import.unavailable_reason().is_empty()
 	_zip.tooltip_text = "Create a profile first." if not step_ready else _zip_import.unavailable_reason()
 	layout.show_active(picks.size(), step_ready)
+	layout.show_tick_help(several)
 	_summary.text = "No mods picked yet" if picks.size() == 0 else "%d mod%s picked" % [picks.size(), "" if picks.size() == 1 else "s"]
 	_name.editable = step_ready
 	_from_picks.disabled = not step_ready or not ready or picks.size() == 0 or _name.text.strip_edges().is_empty()

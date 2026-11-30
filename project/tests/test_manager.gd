@@ -259,7 +259,7 @@ func test_first_run_focus_and_main_focus_order() -> void:
 	for existing: bool in [false, true]:
 		var model: ManagerModel = _open([], existing)
 		var screen: ManagerScreen = _screen(model)
-		var names: Array[String] = ["NewProfile", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks"]
+		var names: Array[String] = ["Refresh", "NewProfile", "ProfilePicker"] # step 2 waits: its controls are hidden and out of the focus ring
 		if existing:
 			names = ["ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu", "SaveOrder", "RevertOrder"]
 		for index: int in names.size() - 1:
