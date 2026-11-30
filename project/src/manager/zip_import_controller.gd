@@ -56,9 +56,11 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	result_label = Label.new()
 	result_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	result_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	result_label.clip_text = true  # belt and braces: the text is also shortened, so the width never follows the name
 	result_label.mouse_filter = Control.MOUSE_FILTER_PASS  # the full path is its tooltip, which a Label ignoring the mouse never shows
 	result_line.add_child(result_label)
 	path_link = LinkButton.new()
+	style_link(path_link)
 	path_link.pressed.connect(func() -> void: shell_open.call(str(_added.get("path", ""))))
 	result_line.add_child(path_link)
 	var spacer: Control = Control.new()
@@ -130,6 +132,23 @@ func sync() -> void:
 	availability_changed.emit()
 
 
+## Zip path link: lighter blue on hover, darker on press, both from the strip's blue (the default theme barely tells them apart).
+static func style_link(link: LinkButton) -> void:
+	link.add_theme_color_override("font_color", StripStyle.BLUE.lightened(0.5))
+	link.add_theme_color_override("font_hover_color", StripStyle.BLUE.lightened(0.8))
+	link.add_theme_color_override("font_hover_pressed_color", StripStyle.BLUE.lightened(0.2))
+	link.add_theme_color_override("font_pressed_color", StripStyle.BLUE.lightened(0.2))
+	link.add_theme_color_override("font_focus_color", StripStyle.BLUE.lightened(0.5))
+
+
+## A very long mod title must not widen the window: keep head and tail, the full text goes in the tooltip.
+static func shorten(text: String, limit: int = 48) -> String:
+	if text.length() <= limit:
+		return text
+	var head: int = (limit - 1) / 2
+	return text.substr(0, head) + "…" + text.substr(text.length() - (limit - 1 - head))
+
+
 ## Why Add from zip cannot be used right now, or "".
 func unavailable_reason() -> String:
 	if model.game_root().is_empty():
@@ -187,7 +206,7 @@ func _install(mode: String) -> void:
 	_job = ZipImportJob.new()
 	_job.cancel_after_bytes = cancel_after_bytes
 	_thread = Thread.new()
-	progress_label.text = "Unpacking \"%s\"…" % str(_plan["title"])
+	progress_label.text = "Unpacking \"%s\"…" % shorten(str(_plan["title"]))
 	progress_line.visible = true
 	cancel_button.disabled = false
 	sync()
@@ -222,7 +241,7 @@ func poll() -> void:
 		if not _job.is_cancelled():
 			var state: Dictionary = _job.progress()
 			var total: int = maxi(UpdateData.integer(state["total"]), 1)
-			progress_label.text = "Unpacking \"%s\": %d%% (%d of %d MB)" % [str(_plan["title"]), 100 * UpdateData.integer(state["done"]) / total,
+			progress_label.text = "Unpacking \"%s\": %d%% (%d of %d MB)" % [shorten(str(_plan["title"])), 100 * UpdateData.integer(state["done"]) / total,
 				UpdateData.integer(state["done"]) / 1048576, UpdateData.integer(state["total"]) / 1048576]
 		return
 	_thread.wait_to_finish()
@@ -262,11 +281,13 @@ func _complete(done: Dictionary) -> void:
 		model.records.append({"key": key, "root": str(done["path"]), "name": str(_plan["title"]), "kind": "mods-folder", "state": "installed"})
 	var full_path: String = str(done["path"]).replace("/", "\\")
 	var slash: String = String.chr(92)
-	var shown: String = slash.join(["…", "Corruption", "Mods", str(done["name"])])
-	result_label.text = "✓ Added “%s” to the game's Mods folder:" % str(_plan["title"])
+	var shown: String = slash.join(["…", "Corruption", "Mods", shorten(str(done["name"]))])
+	var title: String = str(_plan["title"])
+	result_label.text = "✓ Added “%s” to the game's Mods folder:" % shorten(title)
 	path_link.text = shown
 	path_link.tooltip_text = full_path
-	result_label.tooltip_text = full_path
+	result_label.tooltip_text = full_path if shorten(title) == title else title + "
+" + full_path
 	if _mode != ZipModImport.REPLACE and not model.selected.is_empty():
 		_add_to_profile()
 		var found: bool = false

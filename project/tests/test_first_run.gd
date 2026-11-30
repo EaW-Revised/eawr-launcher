@@ -200,6 +200,7 @@ func test_card_is_the_numbered_welcome_card_and_the_active_step_follows_the_pick
 	check(is_equal_approx((screen.find_child("Step2", true, false) as Control).modulate.a, 0.45), "step 2 is greyed")
 	check_equal((screen.get_node("%Skip") as Button).text, "New profile…", "manual path label")
 	check_equal((screen.get_node("%Create") as Button).text, "Create suggested", "suggested path label")
+	check((screen.get_node("%Create") as Button).pressed.is_connected(card._create_selected), "Create suggested still runs the old create-selected action")
 	check((screen.get_node("%Suggested") as Control).is_inside_tree(), "the scene's own controls are still in the tree and found by name")
 	card.picks.set_keys(["mods:Leaf"] as Array[String])
 	card.update()

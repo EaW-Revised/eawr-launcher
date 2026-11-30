@@ -342,7 +342,8 @@ func _apply_index(result: Dictionary) -> void:
 	_set_layers(result.get("layers"))
 	counts = ManagerState.object(result.get("counts"))
 	next_cursor = str(result["next_cursor"]) if result.get("next_cursor") is String else ""
-	note = "Records: %s objects indexed" % CountText.grouped(unfiltered_total if unfiltered_total >= 0 else total)
+	# Until the unfiltered count is known a filtered total must not be called "indexed".
+	note = "Records: %s objects indexed" % CountText.grouped(unfiltered_total) if unfiltered_total >= 0 else "Records: counting…"
 	if _history.has(next_cursor):
 		# Opaque cursors never repeat; if one does the service is faulty, so say so.
 		next_cursor = ""
