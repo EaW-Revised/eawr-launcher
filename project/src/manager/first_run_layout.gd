@@ -2,8 +2,9 @@ class_name FirstRunLayout
 extends RefCounted
 ## The look of the first-run card, as in the owner's mock-up (v4 pictures 12-14, v6 13b): a centred "Welcome to EAWR Mods"
 ## card with three numbered steps. The step that is active (blue number and a blue outline) follows what the player has
-## done: step 1 until something is picked, then step 2. Step 3 is text only: the card is gone once a profile exists.
-## The controls themselves (suggestion list, buttons, name field) are the scene's own nodes, moved into the steps.
+## done: step 1 until something is picked, then step 2. As in v7 `guide()`, only the current step shows its controls; a
+## waiting step is its number, title and one line. Step 3 is text only: the card is gone once a profile exists.
+## The controls themselves (name field, suggestion rows, buttons) are the scene's own nodes, moved into the steps.
 
 const CARD_FILL: Color = Color("363636")
 const CARD_EDGE: Color = Color("1c1c1c")
@@ -11,33 +12,35 @@ const ACTIVE: Color = Color("4a86c5")
 const IDLE: Color = Color("454545")
 const DIM: Color = Color(1, 1, 1, 0.6)
 
+const STEP1_HELP: String = "Pick a name. A profile is one saved set of mods."
+const STEP1_HELP_TICK: String = "Pick a name, or tick the suggested profiles below. A profile is one saved set of mods."
+
 var active: int = 0 ## index of the highlighted step (0 = step 1)
 var _owner: Node = null
 var _blocks: Array[PanelContainer] = []
 var _circles: Array[PanelContainer] = []
+var _help1: Label = null
+var _controls: Array[Array] = [] ## per step: the boxes holding its controls, shown only while it is the current step
 
 
 ## Rebuilds `first` (the scene's FirstRun container): the old text lines go, the controls move into the card.
 func build(first: VBoxContainer) -> void:
 	_owner = first.owner
-	var suggested: Control = first.get_node("%Suggested")
-	var actions: Control = first.get_node("Actions")
+	var new_profile: Control = first.get_node("%NewProfile")
+	var name_step: Control = first.get_node("%NameStep")
 	var picks_row: Control = first.get_node("PicksRow")
 	var zip: Button = Button.new()
 	zip.name = "AddFromZip"
 	zip.unique_name_in_owner = true
 	zip.text = "＋ Add from zip…"
 	picks_row.add_child(zip)
-	actions.move_child(first.get_node("%Skip"), 0)
 	for old: String in ["Title", "Step2", "Step3"]:
 		var line: Node = first.get_node_or_null(old)
 		if line != null:
 			first.remove_child(line)
 			line.queue_free()
-	for control: Control in [suggested, actions, picks_row]:
+	for control: Control in [new_profile, name_step, picks_row]:
 		first.remove_child(control)
-	suggested.size_flags_vertical = Control.SIZE_FILL
-	suggested.custom_minimum_size = Vector2(0, 64)
 	var center: CenterContainer = CenterContainer.new()
 	center.name = "FirstRunCenter"
 	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -56,9 +59,9 @@ func build(first: VBoxContainer) -> void:
 	title.add_theme_font_size_override("font_size", 24)
 	form.add_child(title)
 	form.add_child(_dim("Three quick steps to your first game."))
-	_step(form, "1", "New profile", "Pick a name, or tick the suggested profiles below. A profile is one saved set of mods.", [suggested, actions])
-	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop, game Mods folder), or add a zip.", [picks_row])
-	_step(form, "3", "Play", "Start Empire at War with your mods: the green PLAY button above.", [])
+	_step(form, "1", "New profile", STEP1_HELP, [name_step], [new_profile])
+	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop + game Mods folder), or add a zip.", [picks_row])
+	_step(form, "3", "Play", "Start Empire at War with your mods.", [])
 	show_active(0)
 
 
@@ -69,11 +72,19 @@ func show_active(picked: int, ready: bool = true) -> void:
 		var on: bool = index == active
 		_blocks[index].add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), ACTIVE if on else Color(0, 0, 0, 0), 6, 10, 1))
 		_circles[index].add_theme_stylebox_override("panel", _circle(ACTIVE if on else IDLE))
-		# Both profile creation paths are reachable on this card; Play requires a profile.
+		# Steps 2 and 3 wait for a profile.
 		_blocks[index].modulate = Color(1, 1, 1, 0.45) if index >= 1 and not ready else Color.WHITE
+		for holder: Control in _controls[index]:
+			holder.visible = on
 
 
-func _step(form: VBoxContainer, number: String, title: String, help: String, controls: Array[Control]) -> void:
+## Step 1's line mentions ticking only when there are tick rows (more than one suggestion; owner 09:53).
+func show_tick_help(several: bool) -> void:
+	_help1.text = STEP1_HELP_TICK if several else STEP1_HELP
+
+
+## `side` controls sit at the right edge of the step row, as in the mock-up; `controls` go under the text.
+func _step(form: VBoxContainer, number: String, title: String, help: String, controls: Array[Control], side: Array[Control] = []) -> void:
 	var block: PanelContainer = PanelContainer.new()
 	block.name = "Step" + number
 	form.add_child(block)
@@ -98,13 +109,29 @@ func _step(form: VBoxContainer, number: String, title: String, help: String, con
 	heading.add_theme_font_size_override("font_size", 18)
 	body.add_child(heading)
 	var text: Label = _dim(help)
+	text.name = "Step%sHelp" % number
+	if number == "1":
+		_help1 = text
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(text)
+	var under: VBoxContainer = VBoxContainer.new()
+	under.name = "Step%sControls" % number
+	under.add_theme_constant_override("separation", 4)
+	body.add_child(under)
 	for control: Control in controls:
-		body.add_child(control)
+		under.add_child(control)
+		_own(control)
+	var beside: HBoxContainer = HBoxContainer.new()
+	beside.name = "Step%sButtons" % number
+	beside.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(beside)
+	for control: Control in side:
+		beside.add_child(control)
 		_own(control)
 	_blocks.append(block)
 	_circles.append(circle)
+	var holders: Array[Control] = [under, beside]
+	_controls.append(holders)
 
 
 ## Moving a node out of and into the tree clears its owner, and the scene's %unique names need it.

@@ -334,7 +334,7 @@ func _sheet_controls(manager: ManagerScreen) -> void:
 		label.text = heading
 		grid.add_child(label)
 	var real: Array[Array] = [["Profile menu", "TopBar/ProfileMenu"], ["Workshop menu", "TopBar/WorkshopMenu"], ["Add from zip", "TopBar/AddZip"],
-		["PLAY", "TopBar/Play"], ["Create suggested", "%Create"], ["New profile", "%Skip"],
+		["PLAY", "TopBar/Play"], ["Create suggested", "%Create"], ["New profile", "%NewProfile"],
 		["Add from Steam", "%AddFromSteam"], ["Add from zip", "%AddFromZip"], ["Create profile from picks", "%CreateFromPicks"]]
 	for row: Array in real:
 		var path: String = str(row[1])

@@ -3,12 +3,16 @@ extends ManagerTestCase
 ## Requests are asserted strictly by ReplayTransport; no manager response shape is hand-written.
 
 func test_recorded_discovery_pages_and_unknown_roles() -> void:
-	var model: ManagerModel = _open([])
+	var plan: Array[Dictionary] = []
+	_add(plan, "profile.save", {"profile": {"id": ManagerState.BUILTIN_ID, "name": "Unmodded FoC", "layers": [], "separators": []}}, 5)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan)
 	check_equal(model.records.size(), 2, "all catalog pages retained")
 	check_equal(str(model.records[0].get("kind")), "mods-folder", "real kind spelling")
-	check_equal(model.suggestions().size(), 1, "unknown roles are not guessed playable")
+	check_equal(model.suggestions().size(), 0, "unknown roles are not guessed playable (Unmodded FoC is built in, not a suggestion)")
 	check(model.first_run, "empty recorded profile list opens first run")
 	model.skip()
+	_pump(model)
 	check(not model.first_run, "skip opens main view")
 	_finish(model)
 
@@ -21,6 +25,7 @@ func test_missing_game_diagnostics_and_disabled_creation() -> void:
 	check_contains(game.text, "EAWR-MODS-SVC-0012", "recorded diagnostic shown")
 	var create: Button = screen.get_node("%Create") as Button
 	check(create.disabled, "missing game disables creation")
+	check((screen.get_node("%NewProfile") as Button).disabled, "and the New profile button")
 	check(not model.can_play(), "missing game cannot play")
 	screen.free()
 	_finish(model)
@@ -116,7 +121,7 @@ func test_batch_failure_recovers_already_saved_profiles_and_diagnostics() -> voi
 	var model: ManagerModel = _open(plan)
 	model.create([{"name": "Fixture", "leaf": ""}, {"name": "Blocked", "leaf": "mods:unknown"}])
 	_pump(model)
-	check_equal(model.profiles.size(), 1, "earlier service save remains listed")
+	check_equal(model.user_profiles().size(), 1, "earlier service save remains listed")
 	check(not model.first_run, "saved profile prevents duplicate first-run creation")
 	check_contains(model.banner, "EAWR-MODS-0003", "diagnostics survive list/load/revalidation")
 	_finish(model)
@@ -228,8 +233,7 @@ func test_delete_last_profile_restores_first_run_and_dialog_suggestions() -> voi
 		model.delete_profile()
 		_pump(model)
 		check(model.first_run, "last deletion returns to first run")
-		var suggested: Tree = screen.get_node("%Suggested") as Tree
-		check_equal(suggested.get_root().get_child_count(), 1, "unmodded suggestion survives cancelled dialog")
+		check_equal((screen.get_node("%Suggested") as VBoxContainer).get_child_count(), 0, "suggestions survive the cancelled dialog")
 		screen.free()
 		_finish(model)
 
@@ -255,7 +259,11 @@ func test_first_run_focus_and_main_focus_order() -> void:
 	for existing: bool in [false, true]:
 		var model: ManagerModel = _open([], existing)
 		var screen: ManagerScreen = _screen(model)
-		var names: Array[String] = ["Suggested", "Create", "Skip", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks"]
+		var names: Array[String] = ["Refresh", "NewProfile"]
+		if not existing:
+			var opener: Button = screen.get_node("%NewProfile") as Button
+			for waiting: String in ["PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks"]:
+				check(opener.get_node(opener.focus_next) != screen.get_node("%" + waiting), waiting + " waits in step 2: out of the focus ring")
 		if existing:
 			names = ["ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu", "SaveOrder", "RevertOrder"]
 		for index: int in names.size() - 1:

@@ -188,23 +188,25 @@ func test_card_is_the_numbered_welcome_card_and_the_active_step_follows_the_pick
 	for step: String in ["Step1", "Step2", "Step3"]:
 		check(screen.find_child(step, true, false) != null, step + " is a block of the card")
 	check_equal(card.layout.active, 0, "step 1 is active before anything is picked")
-	check_equal((screen.get_node("%ProfilePicker") as OptionButton).get_item_text(0), "No profile yet", "empty picker wording")
+	check_equal((screen.get_node("%ProfilePicker") as OptionButton).get_item_text(0), "Unmodded FoC - ok", "empty store: the picker still lists Unmodded FoC")
 	for node_name: String in ["ProfileMenu", "WorkshopMenu", "AddZip", "Refresh"]:
 		check((screen.get_node("%" + node_name) as BaseButton).disabled, node_name + " is disabled on the welcome card")
-	check((screen.get_node("%Skip") as Button).pressed.is_connected(model.skip), "New profile keeps the manual path")
+	check(screen.get_node_or_null("%Skip") == null, "no skip link: Unmodded FoC is reached through the Profile picker (v7 draws no link)")
 	check(is_equal_approx((screen.find_child("Step3", true, false) as Control).modulate.a, 0.45), "unreachable Play step is greyed")
 	var zip: Button = screen.get_node("%AddFromZip") as Button
 	var importer: ZipImportController = screen.get_node("ZipImport") as ZipImportController
 	check(zip.pressed.is_connected(importer.request), "zip button uses the Workshop importer")
 	check(zip.disabled, "zip button is disabled until a profile exists")
 	check(is_equal_approx((screen.find_child("Step2", true, false) as Control).modulate.a, 0.45), "step 2 is greyed")
-	check_equal((screen.get_node("%Skip") as Button).text, "New profile…", "manual path label")
-	check_equal((screen.get_node("%Create") as Button).text, "Create suggested", "suggested path label")
-	check((screen.get_node("%Create") as Button).pressed.is_connected(card._create_selected), "Create suggested still runs the old create-selected action")
-	check((screen.get_node("%Suggested") as Control).is_inside_tree(), "the scene's own controls are still in the tree and found by name")
+	check_equal((screen.get_node("%NewProfile") as Button).text, "New profile…", "step 1 opener")
+	check_equal((screen.get_node("%Create") as Button).text, "Create profile", "one primary button")
+	check((screen.get_node("%Create") as Button).pressed.is_connected(card._create_selected), "Create profile runs the create action")
+	check((screen.get_node("%FirstName") as Control).is_inside_tree(), "the scene's own controls are still in the tree and found by name")
 	card.picks.set_keys(["mods:Leaf"] as Array[String])
 	card.update()
 	check_equal(card.layout.active, 1, "step 2 is active once something is picked")
+	check((screen.get_node("%AddFromSteam") as Control).is_visible_in_tree(), "the current step 2 shows its controls")
+	check(not (screen.get_node("%NewProfile") as Control).is_visible_in_tree(), "the done step 1 shows none")
 	screen.free()
 	_finish(model)
 

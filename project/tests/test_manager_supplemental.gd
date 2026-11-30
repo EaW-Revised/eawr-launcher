@@ -82,12 +82,12 @@ func test_zero_one_three_playable_suggestions_and_aliases() -> void:
 		_add(boot, "profile.list", {}, 9)
 		var model: ManagerModel = _open([], false, false, 4, boot)
 		check(_transport.is_draft, "playable supplement marked draft")
-		check_equal(model.suggestions().size(), count + 1, "only playable items plus unmodded")
+		check_equal(model.suggestions().size(), count, "only playable items (Unmodded FoC is built in)")
 		if count > 0:
 			check_equal(str(model.suggestions()[0]["name"]), "My name", "player alias preferred")
 		if count > 1:
 			check_equal(str(model.suggestions()[1]["name"]), "Playable 1", "null alias falls back to name")
-		check_equal(str(model.suggestions()[-1]["name"]), "Unmodded FoC", "unmodded always offered")
+		check(not model.suggestions().any(func(item: Dictionary) -> bool: return str(item["name"]) == "Unmodded FoC"), "Unmodded FoC is built in, never a suggestion")
 		_finish(model)
 
 
@@ -119,7 +119,7 @@ func test_batch_creation_serializes_saves_and_reads_profile_pages() -> void:
 	model.create([{"name": "Fixture", "leaf": ""}, {"name": "Second", "leaf": ""}])
 	_pump(model)
 	check(_transport.is_draft, "profile cursor supplement marked draft")
-	check_equal(model.profiles.size(), 2, "both pages appended")
+	check_equal(model.user_profiles().size(), 2, "both pages appended")
 	check_equal(str(model.selected.get("id")), "second", "last saved profile selected")
 	check(model.can_play(), "unmodded profile ready after batch")
 	_finish(model)

@@ -3,14 +3,6 @@ extends ManagerState
 ## Presentation state over finished service rows. No discovery or dependency resolution here.
 const LOCKS_REQUEST: Dictionary = {"locks": true}
 var _requests: Dictionary = {}
-var _creation_queue: Array[Dictionary] = []
-var _play_after_save: bool = false
-var _preferred_id: String = ""
-var _skipped: bool = false
-var _batch_saved: int = 0
-var _pending_error: String = ""
-var _validation_profile: Dictionary = {}
-var _save_after_resolve: bool = false
 func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client = service
 	names = layer_names if layer_names != null else LayerNames.new()
@@ -43,9 +35,10 @@ func refresh() -> void:
 	discovery_warnings.clear()
 	_send("mods.discover")
 	changed.emit()
-func skip() -> void:
+func skip() -> void: # leaves the first-run card for the built-in Unmodded FoC
 	_skipped = true
 	first_run = false
+	if user_profiles().is_empty(): select_profile(BUILTIN_ID)
 	changed.emit()
 func create(items: Array[Dictionary]) -> void:
 	if busy or items.is_empty():
@@ -68,6 +61,14 @@ func select_profile(id: String) -> void:
 	if busy:
 		return
 	banner = ""
+	if id == BUILTIN_ID:
+		_skipped = true
+		first_run = false
+		if builtin_unsaved():
+			_play_after_save = false
+			_preferred_id = BUILTIN_ID # not on disk yet: the first use saves it, the service fills in the launch defaults
+			_save({"id": BUILTIN_ID, "name": BUILTIN_NAME, "layers": []})
+			return
 	_preferred_id = id
 	_play_after_save = false
 	busy = true
@@ -86,13 +87,13 @@ func copy_profile(name: String) -> void:
 	profile_lists.prepare_copy(selected, str(copy["id"]))
 	_save(copy)
 func rename_profile(name: String) -> void:
-	if busy or selected_locked() or selected.is_empty() or name.strip_edges().is_empty():
+	if refuse_builtin() or busy or selected_locked() or selected.is_empty() or name.strip_edges().is_empty():
 		return
 	var copy: Dictionary = selected.duplicate(true)
 	copy["name"] = name.strip_edges()
 	_save(copy)
 func delete_profile() -> void:
-	if busy or selected_locked() or selected.is_empty():
+	if refuse_builtin() or busy or selected_locked() or selected.is_empty():
 		return
 	banner = ""
 	busy = true
@@ -140,6 +141,9 @@ func play_unchecked(profile: Dictionary) -> void:
 func _reported(code: String, message: String) -> void:
 	show_error("%s: %s" % [code, message])
 func _save(profile: Dictionary) -> void:
+	if str(profile.get("id", "")) == BUILTIN_ID and not rows(profile.get("layers")).is_empty():
+		show_error("Unmodded FoC has no mods. Use Profile, New copy… to make a profile you can add mods to.")
+		return
 	profile_lists.prepare_save(profile)
 	profile["separators"] = []
 	banner = ""
@@ -253,15 +257,14 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				loaded = true
 				busy = false
 				refresh_locks()
-				_skipped = _skipped and profiles.is_empty() # a skip only holds while no profile exists
-				first_run = profiles.is_empty() and not _skipped
-				if profiles.is_empty():
+				put_builtin_first()
+				var mine: Array[Dictionary] = user_profiles()
+				_skipped = _skipped and mine.is_empty() # a skip only holds while the player has no profile of their own
+				first_run = mine.is_empty() and not _skipped
+				if mine.is_empty():
 					load_check.reset()
-				if not profiles.is_empty():
-					var pick: String = str(profiles[0].get("id", ""))
-					for profile: Dictionary in profiles:
-						if str(profile.get("id", "")) == _preferred_id:
-							pick = _preferred_id
+				var pick: String = profile_to_select(_preferred_id, _skipped)
+				if not pick.is_empty():
 					select_profile(pick)
 		"profile.load":
 			if str(object(result.get("profile")).get("id", "")) != str(params.get("id", "")):
@@ -356,12 +359,9 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 	if method in ["chain.resolve", "chain.check"]:
 		selected_launchable = false
 		order_check.reset()
-	var error: String = "%s - %s: %s" % [method, code, message]
+	var error: String = failure_text(method, code, message, data)
 	if code == ServiceProtocol.SVC_PROFILE_LOCKED:
-		error = "%s - %s" % [method, locked_error(message, data)]
 		refresh_locks()
-	for diagnostic: Dictionary in rows(data.get("diagnostics")):
-		error += "\n%s %s: %s" % [diagnostic.get("code", ""), label_for_key(str(diagnostic.get("key", ""))), diagnostic.get("message", "")]
 	var recover_batch: bool = not _creation_queue.is_empty() and _batch_saved > 0 \
 		and client.state == ModsServiceClient.State.READY and client.has_capability("profile.list")
 	_creation_queue.clear()

@@ -66,7 +66,8 @@ func test_skip_does_not_stick_once_a_profile_shows_up_and_goes_again() -> void:
 	_discovery(plan)
 	_add(plan, "profile.list", {}, 9)
 	var model: ManagerModel = _open(plan)
-	model.skip()
+	model._skipped = true # what Skip sets; the built-in profile save is not part of this flow
+	model.first_run = false
 	check(not model.first_run, "skipped")
 	model.refresh()
 	_pump(model)

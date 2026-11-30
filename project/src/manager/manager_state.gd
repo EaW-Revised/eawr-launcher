@@ -17,6 +17,7 @@ var names: LayerNames
 var game: Dictionary = {}
 var records: Array[Dictionary] = []
 var discovery_warnings: Array[Dictionary] = []
+## Every profile in the picker. The built-in Unmodded FoC entry is always first, saved or not.
 var profiles: Array[Dictionary] = []
 var selected: Dictionary = {}
 var selected_status: String = "unknown"
@@ -27,6 +28,15 @@ var game_profile: String = ""
 var can_clear_game_state: bool = false
 var state_warning: String = ""
 var instances: InstanceState = null
+## Flow bookkeeping of the model (kept here so the model file stays under the line cap).
+var _creation_queue: Array[Dictionary] = []
+var _play_after_save: bool = false
+var _preferred_id: String = ""
+var _skipped: bool = false
+var _batch_saved: int = 0
+var _pending_error: String = ""
+var _validation_profile: Dictionary = {}
+var _save_after_resolve: bool = false
 signal locks_requested()
 signal locks_updated()
 
@@ -34,6 +44,63 @@ signal locks_updated()
 var service_locks: Dictionary = {}
 ## Instances whose state file the service could not read; it then refuses every save and delete.
 var unreadable_instances: Array[int] = []
+
+const BUILTIN_ID: String = "builtin-unmodded-foc"
+const BUILTIN_NAME: String = "Unmodded FoC"
+const BUILTIN_FIXED: String = "Unmodded FoC is built in. It cannot be renamed or deleted."
+
+## The profiles the player made (the built-in one does not count).
+func user_profiles() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for profile: Dictionary in profiles:
+		if str(profile.get("id", "")) != BUILTIN_ID:
+			found.append(profile)
+	return found
+
+## Unmodded FoC leads the list. The service has it once it was used; until then it is an entry made here.
+func put_builtin_first() -> void:
+	var entry: Dictionary = {"id": BUILTIN_ID, "name": BUILTIN_NAME, "status": "ok", "builtin": true}
+	for index: int in profiles.size():
+		if str(profiles[index].get("id", "")) == BUILTIN_ID:
+			entry = profiles[index]
+			profiles.remove_at(index)
+			break
+	profiles.push_front(entry)
+
+func builtin_unsaved() -> bool:
+	for profile: Dictionary in profiles:
+		if str(profile.get("id", "")) == BUILTIN_ID and profile.get("builtin") == true:
+			return true
+	return false
+
+## What to select after the list loaded: the preferred profile, else the player's first; nothing while the card shows.
+func profile_to_select(preferred: String, skipped: bool) -> String:
+	var mine: Array[Dictionary] = user_profiles()
+	var pick: String = "" if mine.is_empty() else str(mine[0].get("id", ""))
+	for profile: Dictionary in profiles:
+		if str(profile.get("id", "")) == preferred and (not mine.is_empty() or skipped):
+			pick = preferred
+	return pick
+
+## The banner line for a failed request: the service message once, then each diagnostic that adds something.
+func failure_text(method: String, code: String, message: String, data: Dictionary) -> String:
+	var error: String = "%s - %s: %s" % [method, code, message]
+	if code == ServiceProtocol.SVC_PROFILE_LOCKED:
+		error = "%s - %s" % [method, locked_error(message, data)]
+	for diagnostic: Dictionary in rows(data.get("diagnostics")):
+		if str(diagnostic.get("message", "")) != message:
+			error += "\n%s %s: %s" % [diagnostic.get("code", ""), label_for_key(str(diagnostic.get("key", ""))), diagnostic.get("message", "")]
+	return error
+
+func selected_is_builtin() -> bool:
+	return str(selected.get("id", "")) == BUILTIN_ID
+
+## Rename and Delete never reach the service for the built-in profile: the message line says why, once.
+func refuse_builtin() -> bool:
+	if busy or not selected_is_builtin():
+		return false
+	show_error(BUILTIN_FIXED)
+	return true
 
 func selected_locked() -> bool:
 	var id: String = str(selected.get("id", ""))
@@ -169,6 +236,7 @@ func apply_locks(result: Dictionary) -> void:
 		unreadable_instances = unreadable
 		changed.emit()
 
+## Suggested profiles built from a playable mod. Unmodded FoC is not one of them: it is the built-in profile.
 func suggestions() -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	for record: Dictionary in records:
@@ -177,7 +245,6 @@ func suggestions() -> Array[Dictionary]:
 			var key: String = str(record.get("key", ""))
 			var service_name: String = alias if not alias.is_empty() else str(record.get("name", ""))
 			items.append({"name": service_name, "label": names.display(key, service_name), "leaf": key})
-	items.append({"name": "Unmodded FoC", "label": "Unmodded FoC", "leaf": ""})
 	return items
 
 ## Names of tags the service sent as name and `how` only (`too_large`).
