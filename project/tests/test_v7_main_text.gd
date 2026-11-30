@@ -10,16 +10,13 @@ func test_all_installed_has_total_then_the_per_source_counts() -> void:
 
 
 func test_unsaved_line_clean_dirty_and_unchecked() -> void:
-	var editor: LoadOrderEditor = LoadOrderEditor.new()
-	editor.model = ManagerModel.new(ModsServiceClient.new())
-	editor.draft = {"order_source": "manual"}
-	check_equal(editor.status_text(), "Unsaved changes: none \u00b7 order checked", "clean")
-	editor.dirty = true
-	check_equal(editor.status_text(), "Unsaved changes: load order \u00b7 order checked", "dirty")
-	editor.dirty = false
-	editor.draft = {"order_source": "player"}
-	check_equal(editor.status_text(), "Unsaved changes: none \u00b7 order not checked", "player order, service cannot check")
-	editor.model.order_check.diagnostics = [{"code": "X"}]
-	editor.draft = {"order_source": "manual"}
-	check_equal(editor.status_text(), "Unsaved changes: none \u00b7 order has errors", "diagnostics")
-	editor.free()
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var manual: Dictionary = {"order_source": "manual"}
+	check_equal(OrderStatusLine.text(model, manual, false), "Unsaved changes: none · order checked", "clean")
+	check_equal(OrderStatusLine.text(model, manual, true), "Unsaved changes: load order · order checked", "dirty")
+	var player: Dictionary = {"order_source": "player"}
+	check_equal(OrderStatusLine.text(model, player, false), "Unsaved changes: none · order not checked", "player order, service cannot check")
+	check_contains(OrderStatusLine.tooltip(model, player, false), "Alt+Up/Down", "the hint is the tooltip")
+	check_contains(OrderStatusLine.tooltip(model, player, false), "not checked by this EAWR version", "the old note is kept in the tooltip")
+	model.order_check.diagnostics = [{"code": "X"}]
+	check_equal(OrderStatusLine.text(model, manual, false), "Unsaved changes: none · order has errors", "diagnostics")
