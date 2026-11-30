@@ -84,3 +84,11 @@ func test_base_rows_carry_icons_and_take_the_exe_icon_once_read() -> void:
 	check_equal(foc.get_metadata(2), OrderListRows.FOC, "keyed for later refreshes")
 	screen.free()
 	_finish(model)
+
+
+func test_workshop_items_steam_will_not_name_say_why() -> void:
+	var hint: String = OrderListRows.unnamed_hint("workshop:3844242299", "Workshop item 3844242299")
+	check_contains(hint, "private or unlisted", "says why")
+	check_contains(hint, "Rename display name", "says how")
+	check_equal(OrderListRows.unnamed_hint("workshop:3844242299", "My own name"), "", "a renamed item has no hint")
+	check_equal(OrderListRows.unnamed_hint("mods:Local", "Workshop item 1"), "", "local mods never")

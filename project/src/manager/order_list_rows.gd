@@ -12,6 +12,11 @@ const ACTION_STATES: PackedStringArray = ["missing", "broken", "invalid", "error
 const EAW: String = "base:eaw"
 const FOC: String = "base:foc"
 const REVISED: String = "builtin:revised"
+## A Workshop item Steam will not name (private, friends-only or unlisted: the public lookup answers result 9) and
+## that has no modinfo name keeps "Workshop item <id>"; the row says why and how to give it a name. No local file
+## holds a real title: appworkshop_32470.acf lists only ids, sizes and times, and picture file names are no titles.
+const UNNAMED_MARK: String = "  (no name from Steam)"
+const UNNAMED_HINT: String = "Steam does not share this item's name (private or unlisted). Right-click > Rename display name."
 
 var by_key: Dictionary = {}
 var missing: PackedStringArray = PackedStringArray()
@@ -63,6 +68,10 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_checked(1, enabled)
 		row.set_text(2, editor.model.names.display(key, str(info.get("name", ""))))
 		_icon(editor, row, key, info)
+		var hint: String = unnamed_hint(key, row.get_text(2))
+		if not hint.is_empty():
+			row.set_text(2, row.get_text(2) + UNNAMED_MARK)
+			row.set_tooltip_text(2, hint)
 		var state: String = str(info.get("state", "missing" if editor.model.discovery_complete else "unknown"))
 		var status: String = "unmanaged, not loaded" if unmanaged else _state_text(state)
 		row.set_text(3, _source(key, info))
@@ -75,6 +84,8 @@ func render(editor: LoadOrderEditor) -> void:
 			status += " • Update available"
 		if enabled and not editor.dirty:
 			_file_flags(row, editor.model.file_conflicts, key)
+		if not hint.is_empty():
+			status += " • " + hint
 		row.set_metadata(3, status)
 		var gone: bool = layers[index].get("collection_missing", false) == true
 		if not unmanaged and needs_action(state, gone, editor.model.discovery_complete):
@@ -183,6 +194,12 @@ func apply_add_icons(editor: LoadOrderEditor) -> void:
 	for index: int in count:
 		var key: String = str(editor._available[index].get("key", ""))
 		editor._add.set_item_icon(index, editor.extras.icons.small_texture(key, editor._add.get_item_text(index)))
+
+
+## The hint for a row still showing the "Workshop item <id>" fallback, else "".
+static func unnamed_hint(key: String, shown: String) -> String:
+	var id: String = LayerNames.workshop_id(key)
+	return UNNAMED_HINT if not id.is_empty() and shown == "Workshop item " + id else ""
 
 
 static func icon_name(info: Dictionary) -> String:
