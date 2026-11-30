@@ -92,6 +92,10 @@ static func mono_font() -> SystemFont:
 	return font
 
 
+func value_label(row: String) -> Label:
+	return _values.get(row) as Label
+
+
 func value_of(row: String) -> String:
 	var label: Label = _values[row]
 	return label.text

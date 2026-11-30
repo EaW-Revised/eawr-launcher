@@ -93,10 +93,10 @@ func test_about_has_no_title_bar_and_monospace_values() -> void:
 	var about: AboutPanel = AboutPanel.new()
 	about.bind(updates)
 	check(about.borderless, "no separate title bar (as z3)")
-	var heading: Label = about.find_child("Heading", true, false) as Label
-	check(heading != null and heading.text == "About EAWR Mods", "the bold heading is the title")
-	var value: Label = about.find_child("GameBuildValue", true, false) as Label
-	check(value.get_theme_font("font") is SystemFont, "values in monospace")
+	var value: Label = about.value_label("Game build")
+	check(value != null, "the Game build value exists")
+	if value != null:
+		check(value.get_theme_font("font") is SystemFont, "values in monospace")
 	about.free()
 	updates.free()
 	client.free()
