@@ -55,13 +55,7 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	var controller: ZipImportController = _controller(screen)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	controller._plan = {"title": "Leaf"}
-	model.busy = true # avoid a service refresh during these synthetic completions
-	var before: Array[Dictionary] = ManagerModel.rows(editor.draft.get("layers")).duplicate(true)
-	model.selected = {}
-	controller._mode = ""
-	controller._complete({"ok": true, "name": "Leaf", "path": "user://game/Corruption/Mods/Leaf"})
-	check_equal(editor.draft.get("layers"), before, "no active profile leaves the order alone")
-	model.selected = {"id": "fixture"}
+	editor.dirty = true # avoid a service refresh during these synthetic completions
 	controller._mode = ZipModImport.KEEP_BOTH
 	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
 	var layers: Array[Dictionary] = ManagerModel.rows(editor.draft.get("layers"))
@@ -70,5 +64,9 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	controller._mode = ZipModImport.REPLACE
 	controller._complete({"ok": true, "name": "Leaf", "path": "user://game/Corruption/Mods/Leaf"})
 	check_equal(editor.draft.get("layers"), after_copy, "Replace preserves the existing tick state")
+	model.selected = {}
+	controller._mode = ""
+	controller._complete({"ok": true, "name": "Leaf", "path": "user://game/Corruption/Mods/Leaf"})
+	check_equal(ManagerModel.rows(editor.draft.get("layers")).size(), 0, "no active profile leaves no order")
 	screen.free()
 	_finish(model)
