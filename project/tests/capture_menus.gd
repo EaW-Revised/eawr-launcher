@@ -103,11 +103,27 @@ func _capture() -> void:
 	await _save("firstrun-4-picker-warning")
 	card.picker.hide()
 	await _frames()
+	_fill(_manager, true)
+	await _capture_dialogs()
 	_sheet_controls(_manager)
 	await _frames()
 	await _save("controls-states")
 	_restore()
 	get_tree().quit(0)
+
+
+func _capture_dialogs() -> void:
+	var index: int = 0
+	for node: Node in _main.find_children("*", "AcceptDialog", true, false):
+		var dialog: AcceptDialog = node as AcceptDialog
+		if dialog == null:
+			continue
+		_hide_dialogs()
+		dialog.popup_centered()
+		await _frames()
+		await _save("dialog-%02d-%s" % [index, str(dialog.name).to_snake_case()])
+		dialog.hide()
+		index += 1
 
 
 ## Remembers a file's bytes (or that it was absent) before the capture changes it.
