@@ -168,7 +168,7 @@ func _counts_text() -> String:
 		return ""
 	var parts: PackedStringArray = PackedStringArray()
 	for how: String in ["own", "overridden", "inherited", "merged", "added", "dropped"]:
-		parts.append("%s %s" % [RecordTable.how_text(how), RecordsModel.whole_text(records.counts.get(how, 0))])
+		parts.append("%s %s" % [RecordTable.how_text(how), CountText.whole(records.counts.get(how, 0))])
 	return "Tag rows of matching records: " + " · ".join(parts)
 
 

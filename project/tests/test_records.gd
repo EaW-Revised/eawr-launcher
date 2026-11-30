@@ -39,10 +39,10 @@ func test_counts_and_notes_are_whole_numbers() -> void:
 	records.sync(manager.selected, false)
 	records.refresh()
 	_answer(_latest_id(), {"chain_fingerprint": "fixture", "layers": [], "counts": {"own": 95370, "dropped": 1412}, "total": 7378,
-		"rows": [], "next_cursor": null})
+		"rows": [], "next_cursor": "more"})
 	check_equal(records.note, "7378 records — page 1", "records note has no decimals")
-	check_equal(RecordsModel.whole_text(95370.0), "95370", "float count")
-	check_equal(RecordsModel.whole_text(12), "12", "int count")
-	check_equal(RecordsModel.whole_text(null), "0", "missing count")
+	check_equal(CountText.whole(95370.0), "95370", "float count")
+	check_equal(CountText.whole(12), "12", "int count")
+	check_equal(CountText.whole(null), "0", "missing count")
 	_finish_files()
 

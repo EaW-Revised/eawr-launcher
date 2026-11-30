@@ -300,16 +300,11 @@ func _finish_slices(result: Dictionary) -> Dictionary:
 	return merged
 
 
-## A count as the player reads it. The service's JSON numbers arrive as floats, and str(7378.0) is "7378.0".
-static func whole_text(value: Variant) -> String:
-	return str(int(str(value)))
-
-
 func _event(id: int, name: String, data: Dictionary) -> void:
 	if id == _index_request and not _discard_index and name == "records.progress":
 		var whole: float = float(str(data.get("total", 0)))
 		progress = clampf(float(str(data.get("done", 0))) / whole, 0.0, 1.0) if whole > 0.0 else 0.0
-		note = "%s: %s / %s" % [str(data.get("stage", "Building index")), whole_text(data.get("done", 0)), whole_text(data.get("total", 0))]
+		note = "%s: %s / %s" % [str(data.get("stage", "Building index")), CountText.whole(data.get("done", 0)), CountText.whole(data.get("total", 0))]
 		changed.emit()
 
 
@@ -347,7 +342,7 @@ func _apply_index(result: Dictionary) -> void:
 	_set_layers(result.get("layers"))
 	counts = ManagerState.object(result.get("counts"))
 	next_cursor = str(result["next_cursor"]) if result.get("next_cursor") is String else ""
-	note = "%s records — page %s" % [whole_text(total), page + 1]
+	note = "%s records — page %s" % [CountText.whole(total), page + 1]
 	if _history.has(next_cursor):
 		# Opaque cursors never repeat; if one does the service is faulty, so say so.
 		next_cursor = ""
