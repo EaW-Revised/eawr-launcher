@@ -122,6 +122,7 @@ func _capture() -> void:
 	await _save("firstrun-2-card-with-picks")
 	card.picker.open(_manager.model, card.picks.keys_low_to_high(), card.picks.chains, _manager.get_node("%AddFromSteam") as Button)
 	await _frames()
+	print("PICKERPOS ", card.picker.position, " size ", card.picker.size, " embedded ", card.picker.is_embedded(), " bar ", (_manager.get_node("TopBar") as Control).get_global_rect(), " win ", get_window().position, get_window().size, " screen ", DisplayServer.screen_get_usable_rect())
 	await _save("firstrun-3-picker-ok")
 	card.picker.picks.set_keys(["workshop:2794270450", "workshop:1770851727"] as Array[String])
 	await _frames()
