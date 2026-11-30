@@ -95,6 +95,13 @@ func failure_text(method: String, code: String, message: String, data: Dictionar
 func selected_is_builtin() -> bool:
 	return str(selected.get("id", "")) == BUILTIN_ID
 
+## Rename and Delete never reach the service for the built-in profile: the message line says why, once.
+func refuse_builtin() -> bool:
+	if busy or not selected_is_builtin():
+		return false
+	show_error(BUILTIN_FIXED)
+	return true
+
 func selected_locked() -> bool:
 	var id: String = str(selected.get("id", ""))
 	var running: Array = service_locks.get(id, []) if service_locks.get(id) is Array else []
