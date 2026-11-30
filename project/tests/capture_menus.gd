@@ -116,7 +116,7 @@ func _capture_dialogs() -> void:
 	var index: int = 0
 	for node: Node in _main.find_children("*", "AcceptDialog", true, false):
 		var dialog: AcceptDialog = node as AcceptDialog
-		if dialog == null:
+		if dialog == null or dialog is FileDialog or str(dialog.name).begins_with("@"):
 			continue
 		_hide_dialogs()
 		dialog.popup_centered()
