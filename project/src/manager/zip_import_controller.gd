@@ -93,6 +93,7 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	keep_both_button = clash_dialog.add_button("Keep both", true, ZipModImport.KEEP_BOTH)
 	replace_button = clash_dialog.add_button("Replace", true, ZipModImport.REPLACE)
 	ReplaceStyle.apply(replace_button)
+	DialogButtons.group_right(clash_dialog)
 	clash_dialog.custom_action.connect(_clash_action)
 	add_child(clash_dialog)
 	model.changed.connect(sync)

@@ -103,6 +103,36 @@ func test_picker_shows_hint_warning_and_never_blocks_add() -> void:
 	_finish(model)
 
 
+func test_picker_follows_the_v7_look() -> void:
+	var model: ManagerModel = _open([])
+	model.records[0]["parents"] = [{"key": "mods:Parent"}]
+	var screen: ManagerScreen = _screen(model)
+	var picker: FirstRunPicker = screen.first_run_card.picker
+	picker.open(model, ["mods:Leaf", "mods:Parent"] as Array[String], ChainParents.new())
+	for number: int in [1, 2]:
+		var row: PanelContainer = picker.find_child("Pick%d" % number, true, false) as PanelContainer
+		check(row != null, "pick row %d exists" % number)
+		var picture: TextureRect = row.find_child("Picture", true, false) as TextureRect
+		check(picture != null and picture.texture != null, "pick row %d has a picture or an initials tile" % number)
+		check_equal(picture.custom_minimum_size, Vector2(FirstRunPicker.ICON_SIDE, FirstRunPicker.ICON_SIDE), "picture size")
+	var patch_row: PanelContainer = picker.find_child("Pick1", true, false) as PanelContainer
+	var base_row: PanelContainer = picker.find_child("Pick2", true, false) as PanelContainer
+	check_equal((patch_row.get_theme_stylebox("panel") as StyleBoxFlat).bg_color, FirstRunPicker.WARNING_FILL, "the patch row below its base is amber")
+	check_equal((base_row.get_theme_stylebox("panel") as StyleBoxFlat).bg_color, FirstRunPicker.PICK_FILL, "a normal picked row is blue-grey")
+	check_equal((picker.find_child("WarningTriangle", true, false) as Label).text, "⚠", "the warning line has the triangle")
+	check_contains((picker.find_child("AvailableHeading", true, false) as Label).text, "STEAM WORKSHOP (", "heading counts the workshop mods")
+	check_contains((picker.find_child("AvailableHeading", true, false) as Label).text, "GAME MODS FOLDER (", "heading counts the Mods folder")
+	var add: Button = picker.find_child("PickerAdd", true, false) as Button
+	check_equal((add.get_theme_stylebox("normal") as StyleBoxFlat).bg_color, PrimaryStyle.FILL, "Add N mods is the blue primary button")
+	check(add.get_theme_stylebox("disabled") != add.get_theme_stylebox("normal"), "its disabled look differs")
+	(picker.find_child("FixOrder", true, false) as Button).pressed.emit()
+	var fixed: PanelContainer = picker.find_child("Pick1", true, false) as PanelContainer
+	check_equal((fixed.get_theme_stylebox("panel") as StyleBoxFlat).bg_color, FirstRunPicker.PICK_FILL, "no amber row once the order is fixed")
+	picker.hide()
+	screen.free()
+	_finish(model)
+
+
 func test_picker_rows_have_buttons_and_cancel_keeps_the_cards_picks() -> void:
 	var model: ManagerModel = _open([])
 	var screen: ManagerScreen = _screen(model)

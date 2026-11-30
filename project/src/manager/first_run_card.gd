@@ -42,6 +42,7 @@ func bind(screen: Control, model: ManagerModel) -> void:
 	picker.accepted.connect(func(keys: Array[String]) -> void:
 		picks.set_keys(keys)
 		update())
+	picker.icons = (screen.get_node("%LoadOrder") as LoadOrderEditor).extras.icons
 	screen.add_child(picker)
 
 
