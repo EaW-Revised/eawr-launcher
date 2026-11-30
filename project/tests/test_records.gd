@@ -14,7 +14,7 @@ func test_capability_paging_progress_and_cancel() -> void:
 	check_equal(ManagerState.object(transport.sent.back()["params"]).get("limit"), 100.0, "bounded page")
 	transport.replies.append(JSON.stringify({"event": "records.progress", "id": index, "data": {"stage": "index", "done": 1, "total": 2}}))
 	client.poll()
-	check_contains(records.note, "1.0 / 2.0", "progress shown")
+	check_contains(records.note, "1 / 2", "progress shown as whole numbers")
 	records.cancel()
 	check_equal(ManagerState.object(transport.sent.back()["params"]).get("request"), float(index), "cancels original request")
 	transport.replies.append(JSON.stringify({"id": index, "error": {"code": "EAWR-MODS-SVC-0009", "message": "cancelled"}}))
@@ -29,3 +29,20 @@ func test_capability_paging_progress_and_cancel() -> void:
 	records.previous_page()
 	check_equal(ManagerState.object(transport.sent.back()["params"]).get("cursor"), null, "first page cursor")
 	_finish_files()
+
+
+## The service's JSON numbers parse as floats; the note and counts the player reads must not show "7378.0".
+func test_counts_and_notes_are_whole_numbers() -> void:
+	_open_files(8)
+	var records: RecordsModel = RecordsModel.new(client)
+	client.hello_result = {"protocol": {"major": 1, "minor": 9}, "capabilities": ["records.index", "records.get", "records.cancel"]}
+	records.sync(manager.selected, false)
+	records.refresh()
+	_answer(_latest_id(), {"chain_fingerprint": "fixture", "layers": [], "counts": {"own": 95370, "dropped": 1412}, "total": 7378,
+		"rows": [], "next_cursor": null})
+	check_equal(records.note, "7378 records — page 1", "records note has no decimals")
+	check_equal(RecordsModel.whole_text(95370.0), "95370", "float count")
+	check_equal(RecordsModel.whole_text(12), "12", "int count")
+	check_equal(RecordsModel.whole_text(null), "0", "missing count")
+	_finish_files()
+

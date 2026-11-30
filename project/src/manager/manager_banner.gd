@@ -9,7 +9,7 @@ static func render(model: ManagerModel, banner: Label, unchecked: ConfirmationDi
 	if not model.state_warning.is_empty():
 		banner.text += ("\n" if not banner.text.is_empty() else "") + model.state_warning
 	if not model.game_profile.is_empty():
-		banner.text += ("\n" if not banner.text.is_empty() else "") + "Game starting or running: " + model.game_profile
+		banner.text += ("\n" if not banner.text.is_empty() else "") + "Game starting or running: " + profile_label(model, model.game_profile)
 	if not downloading.is_empty():
 		if banner.text != downloading:
 			banner.text += ("\n" if not banner.text.is_empty() else "") + downloading
@@ -18,6 +18,14 @@ static func render(model: ManagerModel, banner: Label, unchecked: ConfirmationDi
 	banner.get_parent_control().visible = banner.visible
 	copy_button.visible = banner.visible
 	stale_button.visible = model.can_clear_game_state
+
+
+## The profile's name (the raw id only when no profile carries it): the id is a file name, not something to read.
+static func profile_label(model: ManagerModel, id: String) -> String:
+	for profile: Dictionary in model.profiles:
+		if str(profile.get("id", "")) == id and not str(profile.get("name", "")).is_empty():
+			return str(profile["name"])
+	return id
 
 
 ## The banner text and the service line (with its diagnostics) on the clipboard.
