@@ -9,7 +9,7 @@ const WINDOW: Rect2 = Rect2(0, 0, 1200, 800)
 
 func test_add_popup_sits_on_its_own_panel_beside_the_load_check_text() -> void:
 	var model: ManagerModel = _open([], true)
-	var fits: TestCase = (load(FITS) as GDScript).new() as TestCase
+	var fits: TestCase = (load(FITS) as GDScript).new()
 	var main: Control = fits.call("_main_window", model)
 	var screen: ManagerScreen = main.get_node("%Manager") as ManagerScreen
 	(screen.get_node("%Details") as TabContainer).current_tab = 1

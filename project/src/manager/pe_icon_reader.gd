@@ -31,9 +31,9 @@ static func icon_file(path: String) -> PackedByteArray:
 	var section: Dictionary = _resource_section(file, length)
 	var result: PackedByteArray = PackedByteArray()
 	if not section.is_empty():
-		file.seek(int(section["offset"]))
-		var data: PackedByteArray = file.get_buffer(int(section["size"]))
-		result = from_resources(data, int(section["rva"]))
+		file.seek(int(str(section["offset"])))
+		var data: PackedByteArray = file.get_buffer(int(str(section["size"])))
+		result = from_resources(data, int(str(section["rva"])))
 	file.close()
 	return result
 
@@ -88,7 +88,7 @@ static func from_resources(data: PackedByteArray, base: int) -> PackedByteArray:
 		return PackedByteArray()
 	var icons: Dictionary = {}
 	for pair: Array in _named_leaves(data, base, RT_ICON):
-		icons[int(pair[0])] = int(pair[1])
+		icons[int(str(pair[0]))] = int(str(pair[1]))
 	var group: PackedByteArray = _leaf_data(data, base, groups[0])
 	if group.size() < 6 or _u16(group, 0) != 0 or _u16(group, 2) != 1:
 		return PackedByteArray()
@@ -104,7 +104,7 @@ static func from_resources(data: PackedByteArray, base: int) -> PackedByteArray:
 		var id: int = _u16(group, at + 12)
 		if not icons.has(id):
 			continue
-		var image: PackedByteArray = _leaf_data(data, base, int(icons[id]))
+		var image: PackedByteArray = _leaf_data(data, base, int(str(icons[id])))
 		if image.is_empty():
 			continue
 		pending.append({"head": group.slice(at, at + 8), "image": image})
@@ -130,7 +130,7 @@ static func from_resources(data: PackedByteArray, base: int) -> PackedByteArray:
 static func _leaf_offsets(data: PackedByteArray, base: int, type: int) -> Array[int]:
 	var found: Array[int] = []
 	for pair: Array in _named_leaves(data, base, type):
-		found.append(int(pair[1]))
+		found.append(int(str(pair[1])))
 	return found
 
 
