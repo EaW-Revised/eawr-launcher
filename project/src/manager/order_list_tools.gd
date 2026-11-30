@@ -230,9 +230,6 @@ func show_details() -> void:
 		return
 	var info: Dictionary = editor._info(key)
 	var lines: PackedStringArray = PackedStringArray(["ID: " + key, "Display name: " + editor.model.layer_name(key)])
-	for field: String in ["name", "root", "kind", "source", "why", "state", "parents", "parent_reasons", "requirements", "warnings"]:
-		if info.has(field):
-			lines.append(field.capitalize() + ":\n" + _readable(info[field]))
 	var updated: String = str(info.get("updated", info.get("time_updated", "")))
 	if not updated.is_empty():
 		lines.append("Updated: " + updated)
@@ -242,6 +239,9 @@ func show_details() -> void:
 	var summary: String = ModinfoView.summary(info)
 	if not summary.is_empty():
 		lines.append("Summary:\n" + summary)
+	for field: String in ["name", "root", "kind", "source", "why", "state", "parents", "parent_reasons", "requirements", "warnings"]:
+		if info.has(field):
+			lines.append(field.capitalize() + ":\n" + _readable(info[field]))
 	var shown: Dictionary = ModinfoView.of(info).duplicate()
 	for long: String in ["summary", "icon"]:
 		shown.erase(long)
