@@ -287,7 +287,7 @@ func _info(key: String) -> Dictionary:
 func _row(root: TreeItem, text: String, why: String, state: String) -> TreeItem:
 	var row: TreeItem = _tree.create_item(root)
 	row.set_text(2, text)
-	row.set_text(3, why + " " + state)
+	row.set_text(3, (why + " " + state).strip_edges())
 	return row
 
 

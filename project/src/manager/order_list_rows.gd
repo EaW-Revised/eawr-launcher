@@ -2,6 +2,12 @@ class_name OrderListRows
 extends RefCounted
 ## Native row presentation; service records are indexed once for each render.
 
+## Source text of the two base-game rows (as the mock-up's Source column); the fixed position is a tooltip.
+const BASE_GAME: String = "Base game"
+const ALWAYS_LAST: String = "Always last (fixed): the base game loads after every mod."
+## Service row states a player must act on. Anything else (update available, downloading, still discovering) is no warning.
+const ACTION_STATES: PackedStringArray = ["missing", "broken", "invalid", "error"]
+
 var by_key: Dictionary = {}
 var missing: PackedStringArray = PackedStringArray()
 
@@ -65,7 +71,7 @@ func render(editor: LoadOrderEditor) -> void:
 		if enabled and not editor.dirty:
 			_file_flags(row, editor.model.file_conflicts, key)
 		row.set_metadata(3, status)
-		if status not in ["", "ok", "installed", "ready"]:
+		if not unmanaged and needs_action(state, layers[index].get("collection_missing", false) == true, editor.model.discovery_complete):
 			if not row.get_text(2).ends_with(" ⚠"):
 				row.set_text(2, row.get_text(2) + " ⚠")
 			row.set_custom_color(2, Color("e8b85a"))
@@ -87,8 +93,10 @@ func render(editor: LoadOrderEditor) -> void:
 				builtin.set_custom_color(2, Color("e8b85a"))
 				builtin.set_tooltip_text(2, builtin.get_tooltip_text(2) + "\n" + str(info.get("note", "")))
 			break
-	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "always last (fixed)", "base game")
-	var base: TreeItem = editor._row(root, "Empire at War", "always last (fixed)", "base game")
+	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "", BASE_GAME)
+	var base: TreeItem = editor._row(root, "Empire at War", "", BASE_GAME)
+	expansion.set_tooltip_text(2, ALWAYS_LAST)
+	base.set_tooltip_text(2, ALWAYS_LAST)
 	if not editor.dirty:
 		_file_flags(expansion, editor.model.file_conflicts, "expansion")
 		_file_flags(base, editor.model.file_conflicts, "base")
@@ -153,6 +161,11 @@ static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -
 		row.set_text(2, row.get_text(2) + " ⚠")
 		row.set_custom_color(2, Color("e8b85a"))
 	row.set_tooltip_text(3, FileConflictsModel.flags(totals) + "\n" + FileConflictsModel.counts_text(totals))
+
+
+## True only for what a player must act on: a missing, broken or invalid mod. Never while discovery runs.
+static func needs_action(state: String, collection_missing: bool, discovery_complete: bool) -> bool:
+	return discovery_complete and (collection_missing or ACTION_STATES.has(state))
 
 
 static func _state_text(state: String) -> String:

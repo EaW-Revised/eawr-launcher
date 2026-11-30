@@ -6,6 +6,7 @@ var editor: LoadOrderEditor
 var filter: LineEdit
 var details: TextEdit
 var icons: ModIconStore = ModIconStore.new()
+var _chains: ChainParents
 var picture: TextureRect
 var picture_name: Label
 var picture_note: Label
@@ -130,7 +131,25 @@ func refresh_picture() -> void:
 			image += " (%sx%s, shown scaled)" % [dimensions.x, dimensions.y]
 	picture_note.text = source + " · " + image
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
-	picture_priority.text = "Layers: 1 · Priority %s" % (layers.size() - editor._selected)
+	picture_priority.text = "Layers: %s · Priority %s" % [chain_layers(key), layers.size() - editor._selected]
+
+
+## Layers in the selected mod's chain: the mod itself plus every mod it is a patch of that is in this
+## order (known chains and `parents` on the service row). One for a mod with no known parent.
+func chain_layers(key: String) -> int:
+	if _chains == null:
+		_chains = ChainParents.shipped()
+	var records: Dictionary = {}
+	for record: Dictionary in editor.model.layer_rows + editor.model.records:
+		records[str(record.get("key", ""))] = record
+	var present: Dictionary = {}
+	for layer: Dictionary in ManagerState.rows(editor.draft.get("layers")):
+		present[str(layer.get("key", ""))] = true
+	var count: int = 1
+	for ancestor: String in _chains.ancestors_of(key, records):
+		if present.has(ancestor):
+			count += 1
+	return count
 
 
 func popup(position: Vector2) -> void:
@@ -193,7 +212,7 @@ func render() -> void:
 			var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
 			if not flags.is_empty():
 				status += " • " + " | ".join(flags)
-				if not row.get_text(2).ends_with(" ⚠"):
+				if editor.model.discovery_complete and not row.get_text(2).ends_with(" ⚠"):
 					row.set_text(2, row.get_text(2) + " ⚠")
 					row.set_custom_color(2, Color("e8b85a"))
 			var counts: String = row.get_tooltip_text(3)
