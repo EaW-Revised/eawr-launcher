@@ -60,6 +60,8 @@ func test_a_name_clash_defaults_to_cancel_and_each_button_does_its_own_thing() -
 	controller.open_zip(again)
 	check(not controller.is_running(), "a clash asks first, nothing is unpacking")
 	check_equal(_folders(), ["Leaf"], "nothing was written yet")
+	check(controller.clash_dialog.borderless, "clash uses the in-card heading without window chrome")
+	check(controller.clash_dialog.dialog_close_on_escape, "Escape can still cancel the clash")
 	check(not controller.clash_dialog.get_ok_button().visible, "no OK button: Enter cannot mean Replace")
 	check_equal(controller.clash_dialog.get_cancel_button().text, "Cancel", "the plain button is Cancel (Escape and Enter use it)")
 	check_equal(controller.keep_both_button.text, "Keep both (Leaf 2)", "the button shows the name the copy will get")

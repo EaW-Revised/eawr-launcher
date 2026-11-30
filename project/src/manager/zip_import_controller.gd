@@ -92,6 +92,7 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	add_child(file_dialog)
 	clash_dialog = ConfirmationDialog.new()
 	clash_dialog.title = "A mod with this name already exists"
+	clash_dialog.borderless = true
 	var content: VBoxContainer = VBoxContainer.new()
 	content.custom_minimum_size = Vector2(490, 0)
 	var heading: Label = Label.new()
