@@ -219,9 +219,6 @@ func _send(method: String, params: Dictionary = {}) -> void:
 	if not client.has_capability(method):
 		_failed(-1, method, "Unavailable", "This EAWR service does not support %s yet." % method)
 		return
-	if method == "profile.save" and typeof(params.get("profile")) == TYPE_DICTIONARY:
-		params = params.duplicate()
-		params["profile"] = LaunchFlags.without_retired(ManagerModel.object(params.get("profile")))
 	var id: int = client.request(method, params)
 	if id > 0:
 		_requests[id] = params

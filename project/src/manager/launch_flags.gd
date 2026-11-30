@@ -30,6 +30,12 @@ static func without_retired(profile: Dictionary) -> Dictionary:
 	return copy
 
 
+## Removes the retired launch keys from a profile about to be saved (every save goes through ManagerModel._save).
+static func drop_retired(profile: Dictionary) -> void:
+	if profile.get("launch") is Dictionary:
+		profile["launch"] = without_retired(profile)["launch"]
+
+
 ## True only for a real boolean true (a string or a number never turns a flag on).
 static func enabled(values: Dictionary, key: String) -> bool:
 	return typeof(values.get(key)) == TYPE_BOOL and values[key]
