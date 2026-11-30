@@ -7,6 +7,7 @@ var model: ManagerModel
 var order: LoadOrderEditor
 var shell_open: Callable = OS.shell_open
 var menus: TopMenus
+var bar_button: Button
 var result_line: HBoxContainer
 var result_label: Label
 var add_button: Button
@@ -43,6 +44,8 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	order = screen.get_node("%LoadOrder") as LoadOrderEditor
 	var bar: Control = screen.get_node("TopBar") as Control
 	menus = screen.menus
+	bar_button = screen.get_node("%AddZip") as Button
+	bar_button.pressed.connect(request)
 	menus.chosen.connect(func(key: String) -> void:
 		if key == TopMenus.ADD_ZIP:
 			request())
@@ -101,8 +104,11 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 
 func sync() -> void:
 	var reason: String = unavailable_reason()
+	var tooltip: String = reason if not reason.is_empty() else "Pick a .zip with a mod. It is unpacked into the game's Mods folder."
 	menus.set_disabled(TopMenus.ADD_ZIP, not reason.is_empty())
-	menus.set_tooltip(TopMenus.ADD_ZIP, reason if not reason.is_empty() else "Pick a .zip with a mod. It is unpacked into the game's Mods folder.")
+	menus.set_tooltip(TopMenus.ADD_ZIP, tooltip)
+	bar_button.disabled = not reason.is_empty()
+	bar_button.tooltip_text = tooltip
 	add_button.disabled = model.selected.is_empty() or model.busy or _in_order or is_running()
 
 

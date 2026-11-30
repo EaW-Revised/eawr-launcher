@@ -30,6 +30,11 @@ static func set_popup_pressed(popup: PopupMenu, pressed: bool) -> void:
 
 
 func bind(profile_menu: MenuButton, workshop_menu: MenuButton) -> void:
+	var image: Image = Image.new()
+	image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M4 5l4 4 4-4" fill="none" stroke="#eee" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+	var chevron: ImageTexture = ImageTexture.create_from_image(image)
+	profile_menu.icon = chevron
+	workshop_menu.icon = chevron
 	_fill(profile_menu, [
 		[NEW_PROFILE, "New profile…", ""],
 		[NEW_COPY, "New copy…", ""],

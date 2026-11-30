@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://src/manager/manager_screen.gd" id="1"]
 
@@ -11,7 +11,6 @@
 [ext_resource type="PackedScene" path="res://scenes/records.tscn" id="7"]
 [ext_resource type="Script" path="res://src/ui/middle_option_button.gd" id="8"]
 [ext_resource type="Script" path="res://src/ui/visible_split.gd" id="9"]
-[ext_resource type="Texture2D" path="res://theme/menu_chevron.svg" id="10"]
 
 
 [node name="Manager" type="VBoxContainer"]
@@ -33,7 +32,6 @@ script = ExtResource("8")
 unique_name_in_owner = true
 layout_mode = 2
 text = "Profile"
-icon = ExtResource("10")
 icon_alignment = 2
 theme_override_constants/h_separation = 6
 flat = false
@@ -43,11 +41,15 @@ focus_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 text = "Workshop"
-icon = ExtResource("10")
 icon_alignment = 2
 theme_override_constants/h_separation = 6
 flat = false
 focus_mode = 2
+
+[node name="AddZip" type="Button" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "＋ Add from zip…"
 
 [node name="Refresh" type="Button" parent="TopBar"]
 unique_name_in_owner = true
