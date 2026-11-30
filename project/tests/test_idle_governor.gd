@@ -9,6 +9,14 @@ func _restore_engine() -> void:
 	OS.low_processor_usage_mode_sleep_usec = _saved_sleep
 
 
+## A governor whose window has been shown and has presented its first frames.
+static func _settled() -> IdleGovernor:
+	var governor: IdleGovernor = IdleGovernor.new()
+	governor.note_time(0, true, 0)
+	governor.note_time(IdleGovernor.SETTLE_MSEC, true, IdleGovernor.SETTLE_FRAMES)
+	return governor
+
+
 func test_choice_is_unattended_whenever_the_window_is_not_focused_or_is_minimized() -> void:
 	check_equal(IdleGovernor.choose(true, false, false), IdleGovernor.Mode.ATTENDED, "focused, no game")
 	check_equal(IdleGovernor.choose(false, false, false), IdleGovernor.Mode.UNATTENDED, "unfocused, no game: nobody is using it")
@@ -20,7 +28,7 @@ func test_choice_is_unattended_whenever_the_window_is_not_focused_or_is_minimize
 
 
 func test_update_sets_low_processor_mode_and_reports_only_mode_changes() -> void:
-	var governor: IdleGovernor = IdleGovernor.new()
+	var governor: IdleGovernor = _settled()
 	check(governor.update(true, false, false, false), "the first update always reports")
 	check(OS.low_processor_usage_mode, "low-processor mode is on while attended")
 	check_equal(OS.low_processor_usage_mode_sleep_usec, IdleGovernor.ATTENDED_SLEEP_USEC, "attended sleep")
@@ -143,3 +151,44 @@ func test_loop_wait_keeps_loops_one_sleep_apart_whatever_wakes_the_engine() -> v
 	check_equal(governor.wait_usec(1000 + 3 * IdleGovernor.UNATTENDED_SLEEP_USEC), 0, "a late loop does not wait")
 	governor.update(true, false, false, true)
 	check_equal(governor.wait_usec(1030), IdleGovernor.ATTENDED_SLEEP_USEC - 30, "an open request keeps the short sleep")
+
+
+func test_every_frame_is_drawn_until_the_shown_window_has_presented_its_first_frames() -> void:
+	# PWL12 11-30: an unfocused window with no input stayed the engine's grey for 140 s (drawn_per_s 0.08): the frames
+	# with the UI were drawn before the window reached the screen and low-processor mode never drew them again.
+	var governor: IdleGovernor = IdleGovernor.new()
+	governor.update(false, false, false, false)
+	check(not OS.low_processor_usage_mode, "a new window draws every frame, unfocused or not")
+	check(not governor.low_processor(), "not settled yet")
+	governor.note_time(0, false, 0)
+	governor.note_time(5000, false, 50)
+	check(not OS.low_processor_usage_mode, "frames drawn while the window is not shown do not count")
+	governor.note_time(5000, true, 50)
+	governor.note_time(5000 + IdleGovernor.SETTLE_MSEC, true, 50 + IdleGovernor.SETTLE_FRAMES - 1)
+	check(not OS.low_processor_usage_mode, "too few frames presented since the window was shown")
+	governor.note_time(5000 + IdleGovernor.SETTLE_MSEC - 1 + 100, true, 50 + IdleGovernor.SETTLE_FRAMES)
+	check(OS.low_processor_usage_mode, "enough frames over enough time: low-processor mode")
+	check_equal(OS.low_processor_usage_mode_sleep_usec, IdleGovernor.UNATTENDED_SLEEP_USEC, "with the unattended sleep")
+	_restore_engine()
+
+
+func test_focus_visibility_and_resize_draw_every_frame_for_a_moment() -> void:
+	var governor: IdleGovernor = _settled()
+	governor.update(false, false, false, false)
+	check(OS.low_processor_usage_mode, "settled and idle")
+	governor.wake(10000)
+	check(not OS.low_processor_usage_mode, "woken: every frame drawn")
+	governor.note_time(10000 + IdleGovernor.WAKE_MSEC - 1, true, 500)
+	check(not OS.low_processor_usage_mode, "still within the wake")
+	governor.note_time(10000 + IdleGovernor.WAKE_MSEC, true, 520)
+	check(OS.low_processor_usage_mode, "the wake ends")
+	governor.note_time(20000)
+	check(OS.low_processor_usage_mode, "a call without a frame count leaves the drawing state alone")
+	_restore_engine()
+
+
+func test_main_scene_settles_the_governor_on_the_shown_window() -> void:
+	var source: String = FileAccess.get_file_as_string("res://src/main.gd")
+	check_contains(source, "_idle.watch_window(get_window())", "focus, visibility and size changes wake the window")
+	check_contains(source, "_idle.note_time(now_msec, get_window().visible and get_window().mode != Window.MODE_MINIMIZED, Engine.get_frames_drawn())",
+		"the shown state and the drawn frames reach the governor every frame")

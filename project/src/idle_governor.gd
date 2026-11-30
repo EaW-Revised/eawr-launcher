@@ -30,6 +30,13 @@ const QUIET_SLEEP_USEC: int = 50000
 const QUIET_AFTER_MSEC: int = 10000
 ## Loop sleep while a game runs, the window is unfocused or minimized, and no request is open: 4 wakeups per second.
 const UNATTENDED_SLEEP_USEC: int = 250000
+## Low-processor mode only redraws what changed, so a frame drawn before the window reached the screen is never drawn
+## again and the window stays the engine's grey until input arrives (PWL12, 11-30: 140 s grey, drawn_per_s 0.08). The
+## loop therefore draws every frame until the shown window has presented SETTLE_FRAMES frames over SETTLE_MSEC, and
+## again for WAKE_MSEC after the window gains or loses focus, is shown or hidden, or is resized.
+const SETTLE_FRAMES: int = 10
+const SETTLE_MSEC: int = 1500
+const WAKE_MSEC: int = 500
 
 var mode: Mode = Mode.ATTENDED
 var _requests_open: bool = false
@@ -41,6 +48,13 @@ var _last_input_msec: int = 0
 var _applied: bool = false
 ## When the previous loop ended (microseconds); 0 before the first loop.
 var _last_loop_usec: int = 0
+## True until the window has presented its first frames, and during a wake: every frame is drawn.
+var _drawing_all: bool = true
+var _presented: bool = false
+## When the window was first seen shown (msec) and the drawn-frame count then; -1 while not shown yet.
+var _shown_msec: int = -1
+var _shown_frames: int = 0
+var _awake_until_msec: int = 0
 
 
 ## UNATTENDED while the window has no focus or is minimized. `game_active` only matters to the Workshop poll.
@@ -92,12 +106,46 @@ func note_input(now_msec: int) -> void:
 
 
 ## Called every frame: after QUIET_AFTER_MSEC without input an attended window sleeps longer between loops.
-func note_time(now_msec: int) -> void:
+## `shown` (window visible and not minimized) and `frames_drawn` (Engine.get_frames_drawn()) settle the start:
+## see SETTLE_FRAMES. A caller that passes no frame count (-1) leaves the drawing state alone.
+func note_time(now_msec: int, shown: bool = true, frames_drawn: int = -1) -> void:
 	var quiet: bool = now_msec - _last_input_msec >= QUIET_AFTER_MSEC
-	if quiet != _quiet:
-		_quiet = quiet
+	var changed: bool = quiet != _quiet
+	_quiet = quiet
+	if frames_drawn >= 0 and not _presented:
+		if not shown:
+			_shown_msec = -1
+		elif _shown_msec < 0:
+			_shown_msec = now_msec
+			_shown_frames = frames_drawn
+		elif frames_drawn - _shown_frames >= SETTLE_FRAMES and now_msec - _shown_msec >= SETTLE_MSEC:
+			_presented = true
+	var drawing_all: bool = not _presented or now_msec < _awake_until_msec
+	if frames_drawn >= 0 and drawing_all != _drawing_all:
+		_drawing_all = drawing_all
+		changed = true
+	if changed and _applied:
+		_write()
+
+
+## Draws every frame for WAKE_MSEC: the window gained or lost focus, was shown or hidden, or was resized.
+func wake(now_msec: int) -> void:
+	_awake_until_msec = now_msec + WAKE_MSEC
+	if not _drawing_all:
+		_drawing_all = true
 		if _applied:
 			_write()
+
+
+## Wakes the governor whenever `window` changes focus, visibility or size.
+func watch_window(window: Window) -> void:
+	for changed: Signal in [window.focus_entered, window.focus_exited, window.visibility_changed, window.size_changed]:
+		changed.connect(func() -> void: wake(Time.get_ticks_msec()))
+
+
+## False until the window has presented its first frames, and during a wake: then every frame is drawn.
+func low_processor() -> bool:
+	return not _drawing_all
 
 
 ## Microseconds this loop still has to wait so loops stay `current_sleep_usec()` apart. The engine's own sleep ends
@@ -124,5 +172,5 @@ func workshop_watching(window_visible: bool, window_focused: bool) -> bool:
 
 
 func _write() -> void:
-	OS.low_processor_usage_mode = true
+	OS.low_processor_usage_mode = not _drawing_all
 	OS.low_processor_usage_mode_sleep_usec = current_sleep_usec()

@@ -99,6 +99,7 @@ func _ready() -> void:
 	_diagnostics = IdleDiagnostics.new(Time.get_ticks_msec(), Engine.get_process_frames(), Engine.get_frames_drawn())
 	DimOverlay.install(self)
 	get_window().focus_entered.connect(_update_idle)
+	_idle.watch_window(get_window())
 	_update_idle()
 	_client.state_changed.connect(_on_state_changed)
 	var replay_path: String = str(arguments.get("--eawr-mods-replay", ""))
@@ -156,7 +157,7 @@ func _process(delta: float) -> void:
 	PipeTransport.reap_exited()
 	_idle.note_requests(_client.pending_count() > 0)
 	var now_msec: int = Time.get_ticks_msec()
-	_idle.note_time(now_msec)
+	_idle.note_time(now_msec, get_window().visible and get_window().mode != Window.MODE_MINIMIZED, Engine.get_frames_drawn())
 	if _diagnostics.due(now_msec):
 		print(_diagnostics.sample(now_msec, Engine.get_process_frames(), Engine.get_frames_drawn(), _idle_state()))
 	_frames += 1
