@@ -68,7 +68,7 @@ static func newest(notes: String) -> String:
 
 
 static func _names_version(line: String) -> bool:
-	return RegEx.create_from_string("\\d+\\.\\d+").search(line) != null
+	return RegEx.create_from_string("[0-9]+[.][0-9]+").search(line) != null
 
 
 static func _heading_marks(line: String) -> String:
