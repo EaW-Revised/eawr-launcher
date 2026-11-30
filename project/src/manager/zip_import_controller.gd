@@ -232,7 +232,8 @@ func _complete(done: Dictionary) -> void:
 	if not known:
 		model.records.append({"key": key, "root": str(done["path"]), "name": str(_plan["title"]), "kind": "mods-folder", "state": "installed"})
 	var full_path: String = str(done["path"]).replace("/", "\\")
-	var shown: String = "…\\Corruption\\Mods\\" + str(done["name"])
+	var slash: String = String.chr(92)
+	var shown: String = slash.join(["…", "Corruption", "Mods", str(done["name"])])
 	result_label.text = "✓ Added \"%s\" to the game's Mods folder: %s" % [str(_plan["title"]), shown]
 	result_label.tooltip_text = full_path
 	if _mode != ZipModImport.REPLACE and not model.selected.is_empty():

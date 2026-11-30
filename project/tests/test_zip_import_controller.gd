@@ -32,7 +32,7 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	check(controller.result_line.visible, "result line shown after the add")
 	check_contains(controller.result_label.text, "Leaf Two", "result line names the mod")
 	check_contains(controller.result_label.text, "Mods", "result line says where it went")
-	check_contains(controller.result_label.text, "…\\Corruption\\Mods\\Leaf Two", "result uses the short path")
+	check_contains(controller.result_label.text, String.chr(92).join(["…", "Corruption", "Mods", "Leaf Two"]), "result uses the short path")
 	check_equal(controller.result_label.tooltip_text, base.path_join("game/corruption/Mods/Leaf Two").replace("/", "\\"), "tooltip holds the full path")
 	check(DirAccess.dir_exists_absolute(base.path_join("game/corruption/Mods/Leaf Two/Data")), "mod unpacked into the game's Mods folder")
 	_pump(model)
