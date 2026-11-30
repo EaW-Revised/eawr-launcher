@@ -251,12 +251,17 @@ func _force_prompt(path: String, panel: RunningPanel) -> bool:
 	data["hung"] = true
 	data["prompt"] = true
 	data["hung_ms"] = 20000
+	_note("watchdog token option '%s' file token '%s'" % [str(LauncherArguments.from_command_line().get("--eawr-watchdog-token", "")), str(data.get("token", ""))])
 	for step: int in 40:
 		var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 		if file != null:
 			file.store_string(JSON.stringify(data))
 			file.close()
+		else:
+			_note("could not open the watchdog file: %s" % str(FileAccess.get_open_error()))
 		await get_tree().create_timer(0.1).timeout
+		if step % 10 == 9:
+			_note("step %d hung=%s visible=%s file=%s" % [step, str(panel.watchdog.hung), str(panel.force_button.visible), FileAccess.get_file_as_string(path)])
 		if panel.force_button.visible and step > 15:
 			return true
 	return panel.force_button.visible
