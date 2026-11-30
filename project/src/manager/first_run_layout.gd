@@ -28,6 +28,7 @@ func build(first: VBoxContainer) -> void:
 	zip.unique_name_in_owner = true
 	zip.text = "＋ Add from zip…"
 	picks_row.add_child(zip)
+	actions.move_child(first.get_node("%Skip"), 0)
 	for old: String in ["Title", "Step2", "Step3"]:
 		var line: Node = first.get_node_or_null(old)
 		if line != null:
@@ -69,7 +70,7 @@ func show_active(picked: int, ready: bool = true) -> void:
 		_blocks[index].add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), ACTIVE if on else Color(0, 0, 0, 0), 6, 10, 1))
 		_circles[index].add_theme_stylebox_override("panel", _circle(ACTIVE if on else IDLE))
 		# Both profile creation paths are reachable on this card; Play requires a profile.
-		_blocks[index].modulate = Color(1, 1, 1, 0.45) if index == 2 or (index == 1 and not ready) else Color.WHITE
+		_blocks[index].modulate = Color(1, 1, 1, 0.45) if index >= 1 and not ready else Color.WHITE
 
 
 func _step(form: VBoxContainer, number: String, title: String, help: String, controls: Array[Control]) -> void:

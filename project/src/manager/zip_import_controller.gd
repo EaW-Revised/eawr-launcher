@@ -11,6 +11,7 @@ var menus: TopMenus
 var bar_button: Button
 var result_line: HBoxContainer
 var result_label: Label
+var path_link: LinkButton
 var folder_button: Button
 var file_dialog: FileDialog
 var clash_dialog: ConfirmationDialog
@@ -52,10 +53,16 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	result_line.name = "ZipResult"
 	result_line.visible = false
 	result_label = Label.new()
-	result_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	result_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	result_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result_label.mouse_filter = Control.MOUSE_FILTER_PASS  # the full path is its tooltip, which a Label ignoring the mouse never shows
 	result_line.add_child(result_label)
+	path_link = LinkButton.new()
+	path_link.pressed.connect(func() -> void: shell_open.call(str(_added.get("path", ""))))
+	result_line.add_child(path_link)
+	var spacer: Control = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	result_line.add_child(spacer)
 	folder_button = Button.new()
 	folder_button.text = "Show folder"
 	folder_button.pressed.connect(func() -> void: shell_open.call(str(_added.get("path", ""))))
@@ -104,7 +111,7 @@ func sync() -> void:
 	var tooltip: String = reason if not reason.is_empty() else "Pick a .zip with a mod. It is unpacked into the game's Mods folder."
 	menus.set_disabled(TopMenus.ADD_ZIP, not reason.is_empty())
 	menus.set_tooltip(TopMenus.ADD_ZIP, tooltip)
-	bar_button.disabled = not reason.is_empty()
+	bar_button.disabled = model.first_run or not reason.is_empty()
 	bar_button.tooltip_text = tooltip
 	availability_changed.emit()
 
@@ -147,7 +154,7 @@ func open_zip(path: String) -> void:
 	if existing.is_empty():
 		_install("")
 		return
-	clash_dialog.dialog_text = "\"%s\" is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good." % existing
+	clash_dialog.dialog_text = "“%s” is already in the game's Mods folder.\nReplacing it deletes the old copy and puts the new one in its place. The old copy is gone for good." % existing
 	keep_both_button.text = "Keep both (%s)" % ZipModImport.free_name(dir, str(_plan["name"]))
 	clash_dialog.popup_centered()
 	clash_dialog.get_cancel_button().grab_focus()
@@ -242,7 +249,9 @@ func _complete(done: Dictionary) -> void:
 	var full_path: String = str(done["path"]).replace("/", "\\")
 	var slash: String = String.chr(92)
 	var shown: String = slash.join(["…", "Corruption", "Mods", str(done["name"])])
-	result_label.text = "✓ Added \"%s\" to the game's Mods folder: %s" % [str(_plan["title"]), shown]
+	result_label.text = "✓ Added “%s” to the game's Mods folder:" % str(_plan["title"])
+	path_link.text = shown
+	path_link.tooltip_text = full_path
 	result_label.tooltip_text = full_path
 	if _mode != ZipModImport.REPLACE and not model.selected.is_empty():
 		_add_to_profile()
@@ -262,7 +271,7 @@ func _complete(done: Dictionary) -> void:
 
 
 func _fail(message: String) -> void:
-	model.show_error("✕ \"%s\": %s" % [_zip_path.get_file(), message])
+	model.show_error("✕ “%s”: %s" % [_zip_path.get_file(), message])
 
 
 ## Puts the added mod at the end of the order being edited. The player still saves the order.

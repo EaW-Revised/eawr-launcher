@@ -80,14 +80,16 @@ func update() -> void:
 			any_selected = any_selected or row.is_checked(0)
 			row = row.get_next()
 	var ready: bool = not _model.busy and not _model.game_root().is_empty()
+	var step_ready: bool = not _model.profiles.is_empty()
 	_create.disabled = not ready or not any_selected
 	_skip.disabled = _model.busy
-	_add.disabled = not ready
-	_zip.disabled = not _zip_import.unavailable_reason().is_empty()
+	_add.disabled = not ready or not step_ready
+	_zip.disabled = not step_ready or not _zip_import.unavailable_reason().is_empty()
 	_zip.tooltip_text = _zip_import.unavailable_reason()
-	layout.show_active(picks.size(), ready)
+	layout.show_active(picks.size(), step_ready)
 	_summary.text = "No mods picked yet" if picks.size() == 0 else "%d mod%s picked" % [picks.size(), "" if picks.size() == 1 else "s"]
-	_from_picks.disabled = not ready or picks.size() == 0 or _name.text.strip_edges().is_empty()
+	_name.editable = step_ready
+	_from_picks.disabled = not step_ready or not ready or picks.size() == 0 or _name.text.strip_edges().is_empty()
 	_from_picks.tooltip_text = "" if not _from_picks.disabled else _from_picks_reason(ready)
 
 

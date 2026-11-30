@@ -168,7 +168,7 @@ func _counts_text() -> String:
 		return ""
 	var parts: PackedStringArray = PackedStringArray()
 	for how: String in ["own", "overridden", "inherited", "merged", "added", "dropped"]:
-		parts.append("%s %s" % [RecordTable.how_text(how), CountText.whole(records.counts.get(how, 0))])
+		parts.append("%s %s" % [RecordTable.how_text(how), CountText.grouped(records.counts.get(how, 0))])
 	return "Tag rows of matching records: " + " · ".join(parts)
 
 
@@ -296,7 +296,7 @@ func _update_layers() -> void:
 	var wanted: String = str(records.filters.get("changed_by_layer", ""))
 	_layer_items.assign(records.layer_order)
 	_layer_filter.clear()
-	_layer_filter.add_item("(any layer)")
+	_layer_filter.add_item("All layers")
 	for key: String in _layer_items:
 		_layer_filter.add_item(key)
 		if key == wanted:
