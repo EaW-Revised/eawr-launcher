@@ -35,8 +35,7 @@ func refresh() -> void:
 	discovery_warnings.clear()
 	_send("mods.discover")
 	changed.emit()
-## Leaves the first-run card and plays the built-in Unmodded FoC.
-func skip() -> void:
+func skip() -> void: # leaves the first-run card for the built-in Unmodded FoC
 	_skipped = true
 	first_run = false
 	if user_profiles().is_empty():
