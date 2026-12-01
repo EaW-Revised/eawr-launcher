@@ -157,9 +157,7 @@ func _process(delta: float) -> void:
 		get_tree().quit(0)
 
 
-## Publishes this window's game state to the model: the profile of a pending request or of the running game in
-## launcher/game-running.json (also after this manager restarted while its game kept running, issue 20), the stale-state
-## warning and launch results. Called once a second after the launcher poll.
+## Once a second: the pending or running profile (also after a manager restart, issue 20), stale warning, launch errors.
 func _refresh_game_state() -> void:
 	var locked: String = _launcher.locked_profile()
 	var can_clear: bool = false
@@ -169,10 +167,7 @@ func _refresh_game_state() -> void:
 		can_clear = unverified and _launcher.owns_state(_instances.state_path(1))
 		if unverified:
 			warning = "The launcher cannot tell whether instance 1 is still running. If its game is closed, use Clear stale state before Play."
-	if _model.game_profile != locked or _model.can_clear_game_state != can_clear or _model.state_warning != warning:
-		_model.game_profile = locked
-		_model.can_clear_game_state = can_clear
-		_model.state_warning = warning
+	if _model.set_game_state(locked, can_clear, warning):
 		_model.changed.emit()
 	if not _launcher.error_message.is_empty():
 		_model.show_error(_launcher.error_message)
@@ -388,9 +383,7 @@ func _clear_stale_state() -> void:
 		_model.show_error(_launcher.error_message)
 		_launcher.error_message = ""
 	else:
-		_model.game_profile = ""
-		_model.can_clear_game_state = false
-		_model.state_warning = ""
+		_model.set_game_state("", false, "")
 		if _instances != null:
 			_model.unreadable_instances.erase(1)
 			_instances.scan(_model.service_locks, _model.unreadable_instances)
