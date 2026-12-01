@@ -2,6 +2,9 @@ class_name WorkshopWatchModel
 extends RefCounted
 ## Metadata polling and atomic background discovery; the service owns all Steam parsing and states.
 
+## A queued or running background refresh ended without publishing (failure, disconnect, unreadable Steam list).
+signal refresh_dropped()
+
 const INTERVAL: float = 3.0
 
 var _manager: WeakRef
@@ -77,6 +80,7 @@ func rediscovering() -> bool:
 
 
 func _start(next_revision: String) -> void:
+	_queued = false
 	_refreshing = true
 	_target_revision = next_revision
 	_profile = manager.selected.duplicate(true)
@@ -99,18 +103,16 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		return
 	_request = -1
 	if method == "mods.changes":
-		var queued: bool = _queued
-		_queued = false
 		var next_revision: String = str(result.get("revision", "")) if result.get("complete", false) == true else ""
 		if next_revision.is_empty():
-			if queued and not manager.busy:
+			if _queued and not manager.busy:
 				_start(revision)
 			return # Keep last revision and rows on an unavailable library.
-		if result.get("changed", false) != true and not queued:
+		if result.get("changed", false) != true and not _queued:
 			revision = next_revision
 			return
 		if manager.busy:
-			return # The old revision makes the next idle poll retry this change.
+			return # The old revision makes the next idle poll retry this change; a queued rediscover waits for it too.
 		_start(next_revision)
 	elif method == "mods.discover":
 		for warning: Dictionary in ManagerState.rows(result.get("warnings")):
@@ -166,10 +168,13 @@ func _manager_changed() -> void:
 
 func _abandon() -> void:
 	_request = -1
+	var dropped: bool = _queued or _refreshing
 	_queued = false
 	if _refreshing:
 		_refreshing = false
 		manager.busy = false
+	if dropped:
+		refresh_dropped.emit()
 		manager.changed.emit()
 
 
