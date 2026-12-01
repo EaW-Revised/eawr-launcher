@@ -324,7 +324,7 @@ func _add_to_profile() -> void:
 	var layers: Array[Dictionary] = ManagerModel.rows(order.draft.get("layers"))
 	for layer: Dictionary in layers:
 		if str(layer.get("key", "")).to_lower() == key.to_lower():
-			if not order._tree.locked:
+			if not order.is_locked():
 				layer["enabled"] = true
 				layer["root"] = str(_added["path"])
 				order.draft["layers"] = layers

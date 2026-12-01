@@ -4,7 +4,7 @@ extends Node
 ## settings (ManualFolders) and rediscover, so the service lists it with source Manual; then it is added to the order
 ## being edited, as Add layer would. "Forget" drops a stored folder from the settings (the mod's files are not touched).
 
-const INVALID_TIP: String = "'%s' has no drive letter (or is otherwise not a full folder path), so the launcher leaves it out of discovery. Choose it and press Forget folder, then add the folder again with Add folder…."
+const INVALID_TIP: String = "'%s' has no drive letter (or is otherwise not a full folder path), so the launcher leaves it out of discovery. Choose it and press Forget folder, then add the folder again with the Add folder… button."
 
 var model: ManagerModel
 var screen: ManagerScreen
@@ -50,6 +50,7 @@ func setup(owner_screen: ManagerScreen, state: ManagerModel) -> void:
 	choice.item_selected.connect(func(_index: int) -> void: sync())
 	(screen.get_node("%UnsavedOrderDialog") as ConfirmationDialog).canceled.connect(_cancelled)
 	model.changed.connect(_model_changed)
+	model.workshop_watch.refresh_dropped.connect(_drop_pending)
 	sync()
 
 
@@ -148,6 +149,8 @@ func _cancelled() -> void:
 		_drop_pending()
 
 
+## Also when a background refresh is dropped: the folder stays stored and the next Refresh lists it, so no message
+## about the old records (issue 134).
 func _drop_pending() -> void:
 	pending = ""
 	_refresh_started = false
