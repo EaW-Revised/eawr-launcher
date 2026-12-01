@@ -42,7 +42,7 @@ func setup(owner_screen: ManagerScreen, state: ManagerModel) -> void:
 	folder_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
 	folder_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	folder_dialog.use_native_dialog = true
-	folder_dialog.title = "Pick a mod folder to add as a layer"
+	folder_dialog.title = "Pick a mod folder to add"
 	folder_dialog.dir_selected.connect(folder_picked)
 	add_child(folder_dialog)
 	add_button.pressed.connect(request)

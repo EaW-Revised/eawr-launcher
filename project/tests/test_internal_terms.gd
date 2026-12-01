@@ -87,6 +87,7 @@ func test_audited_fixed_strings_stay_gone() -> void:
 		"res://scenes/manager.tscn": ["\"Rename layer\"", "\"Add layer\"", "Layer name", "as a layer"],
 		"res://scenes/file_conflicts.tscn": ["Layer supplying", "this layer"],
 		"res://src/main.gd": ["game-running.json"],
+		"res://src/manager/manual_folder_controller.gd": ["add as a layer", "use Add layer"],
 		"res://src/manager/file_conflicts_model.gd": ["service protocol", "code + \": \""],
 		"res://src/manager/load_check_model.gd": ["current chain", "code + \": \""],
 		"res://src/manager/records_model.gd": ["code + \": \""],
