@@ -80,6 +80,7 @@ func test_a_huge_notes_report_shows_a_bounded_text_and_says_how_many_more() -> v
 	check_equal(notes.total_notes, 4000, "all notes are counted")
 	check_equal(notes.shown_notes, LoadNotesModel.MAX_SHOWN_NOTES, "only the first notes are listed")
 	check_contains(text, "A: 0, B: 0, C: 4000; showing first %d of 4000 notes" % LoadNotesModel.MAX_SHOWN_NOTES, "the cut is announced")
+	check_contains(text, "+%d more notes" % (4000 - LoadNotesModel.MAX_SHOWN_NOTES), "the cut list ends with how many more")
 	check_contains(text, "Some notes or fields were truncated.", "the writer's own truncation line stays")
 	check(lines.size() < LoadNotesModel.MAX_SHOWN_NOTES * 2 + 20, "the text holds a few hundred lines, not thousands")
 	# A report that fits is shown whole, with no announcement.
@@ -88,6 +89,7 @@ func test_a_huge_notes_report_shows_a_bounded_text_and_says_how_many_more() -> v
 	text = notes.display_text()
 	check_equal(notes.shown_notes, 10, "a small report is whole")
 	check(not text.contains("showing first"), "no cut line for a small report")
+	check(not text.contains(" more note"), "no +N more line for a small report")
 	client.shutdown()
 
 
@@ -113,18 +115,40 @@ func test_refused_notes_late_in_the_chain_are_always_shown() -> void:
 	check(text.find("EAWR-LOAD-A0") < text.find("EAWR-LOAD-A1") and text.find("EAWR-LOAD-A1") < text.find("EAWR-LOAD-B0")
 		and text.find("EAWR-LOAD-B0") < text.find("EAWR-LOAD-C0"), "severity order, stable inside a class")
 	check_contains(text, "A: 2, B: 1, C: 400; showing first 300 of 403", "footer gives class totals")
-	# More class A notes than the cap: all of them are shown.
+	check_contains(text, "+103 more notes", "the +N more line counts the hidden class C notes")
+	client.shutdown()
+
+
+func test_class_a_notes_are_capped_too_with_a_more_line() -> void:
+	_open()
+	var notes: LoadNotesModel = LoadNotesModel.new(client)
+	var early: Array = []
+	for index: int in 400:
+		early.append(_note("EAWR-LOAD-C%d" % index, "C"))
+	# Thousands of class A notes (a big chain refusing everything) are cut at the same cap as B and C.
 	var refused: Array = []
-	for index: int in 350:
+	for index: int in 3000:
 		refused.append(_note("EAWR-LOAD-R%d" % index, "A"))
 	notes.report = {"groups": [{"layer": {"mod_id": "m"}, "file": "a.xml", "notes": early},
 		{"layer": {"mod_id": "late"}, "file": "z.xml", "notes": refused}]}
+	var text: String = notes.display_text()
+	var lines: PackedStringArray = text.split("\n", false)
+	check_equal(notes.total_notes, 3400, "all notes counted")
+	check_equal(notes.shown_notes, LoadNotesModel.MAX_SHOWN_NOTES, "class A stops at the cap")
+	check_contains(text, "EAWR-LOAD-R0 ", "the first refused note is shown")
+	check_contains(text, "EAWR-LOAD-R%d " % (LoadNotesModel.MAX_SHOWN_NOTES - 1), "refused notes up to the cap are shown")
+	check(not text.contains("EAWR-LOAD-R%d " % LoadNotesModel.MAX_SHOWN_NOTES), "no refused note past the cap")
+	check(not text.contains("EAWR-LOAD-C0 "), "no class C note is shown")
+	check_contains(text, "+%d more notes" % (3400 - LoadNotesModel.MAX_SHOWN_NOTES), "the +N more line")
+	check_contains(text, "A: 3000, B: 0, C: 400; showing first %d of 3400" % LoadNotesModel.MAX_SHOWN_NOTES,
+		"footer keeps the class totals")
+	check(lines.size() < LoadNotesModel.MAX_SHOWN_NOTES * 2 + 20, "the text holds a few hundred lines, not thousands")
+	# One note over the cap: singular wording.
+	refused.resize(LoadNotesModel.MAX_SHOWN_NOTES + 1)
+	notes.report = {"groups": [{"layer": {"mod_id": "late"}, "file": "z.xml", "notes": refused}]}
 	notes.revision += 1
 	text = notes.display_text()
-	check_equal(notes.shown_notes, 350, "every class A note shows past the cap")
-	check_contains(text, "EAWR-LOAD-R349", "the last refused note is shown")
-	check(not text.contains("EAWR-LOAD-C0"), "no class C note is shown")
-	check_contains(text, "A: 350, B: 0, C: 400; showing first 350 of 750", "footer after the A overflow")
+	check_contains(text, "+1 more note\n", "one hidden note says note")
 	client.shutdown()
 
 

@@ -163,6 +163,10 @@ SCENARIOS: dict[str, Scenario] = {
         "the stable channel must not offer a pre-release")),
     "preview_channel_offers_preview": ("preview_only", "full", "preview", lambda r, q: _expect(
         ok(r, "fetch") and installed(r), "the preview channel installs a pre-release")),
+    "cancel_while_verifying_installs_nothing": ("ok", "cancel_stage", "stable", lambda r, q: _expect(
+        not ok(r, "fetch") and "cancelled" in r["fetch"]["error"] and untouched(r) and "activate" not in r
+        and r["version_dirs"] == [],
+        "a cancel during the archive check or extraction must leave no version folder, half-extracted or verified")),
     "stale_unverified_folder_replaced": ("ok", "stale", "stable", lambda r, q: _expect(
         ok(r, "fetch") and installed(r), "an unverified leftover folder of the same version is replaced")),
     "part_survives_unreachable_and_refusal_is_final": ("ok", "unreachable", "stable", lambda r, q: _expect(

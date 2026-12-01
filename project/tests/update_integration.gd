@@ -71,6 +71,9 @@ func _run(server: String, flow: String, channel: String) -> void:
 	client.listing_url = server + "/repos/EaW-Revised/EaW-Revised/releases?per_page=30"
 	client.installed_version = "0.3.1"
 	client.retry_delays = [0.05, 0.05, 0.05]
+	if flow == "cancel_stage":
+		# The worker thread cancels itself after the first bytes it reads, as a Cancel during "Verifying files..." would.
+		client.stage_cancel_after_bytes = 1
 	if private_flow:
 		client.private_listing_override = server + "/repos/" + DUMMY_REPO + "/releases?per_page=30"
 		client.listing_url = server + "/repos/EaW-Revised/EaW-Revised/releases?per_page=30"
@@ -137,6 +140,7 @@ func _run(server: String, flow: String, channel: String) -> void:
 	_result["versions"] = Array(store.installed_versions())
 	_result["current"] = store.resolve()
 	_result["staging"] = Array(DirAccess.get_files_at(store.staging_dir()))
+	_result["version_dirs"] = Array(DirAccess.get_directories_at(store.versions_dir()))
 	_result["state"] = store.read_state()
 
 

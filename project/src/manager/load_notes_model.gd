@@ -6,7 +6,8 @@ signal changed()
 
 ## A profile on a big chain can carry thousands of notes. A wrapped text box lays out every line it holds, so
 ## showing them all froze the window for seconds (the native watchdog then called it not responding). The panel
-## shows the most severe notes (class A always in full, then B, then C) and says how many more exist.
+## shows the most severe notes (class A first, then B, then C) and says how many more exist. The cap holds for class A
+## too: a chain with thousands of refused notes froze the window the same way.
 const MAX_SHOWN_NOTES: int = 300
 
 var client: ModsServiceClient
@@ -104,13 +105,13 @@ func _build_text() -> String:
 				counts[rank] += 1
 			entries.append({"rank": rank, "place": place, "row": row})
 	total_notes = entries.size()
-	# Class A first, then B, then C (stable inside a class). Every class A note is shown even past the cap.
+	# Class A first, then B, then C (stable inside a class), at most MAX_SHOWN_NOTES of them.
 	var ordered: Array[Dictionary] = []
 	for rank: int in 4:
 		for entry: Dictionary in entries:
 			if entry["rank"] == rank:
 				ordered.append(entry)
-	var limit: int = maxi(MAX_SHOWN_NOTES, counts[0])
+	var limit: int = MAX_SHOWN_NOTES
 	var last_place: String = ""
 	for entry: Dictionary in ordered:
 		if shown_notes >= limit:
@@ -126,6 +127,8 @@ func _build_text() -> String:
 			row.get("object", ""), row.get("tag", ""), row.get("line", ""), row.get("authored_value", ""),
 			row.get("effective_value", ""), row.get("retail", ""), row.get("phase", "")])
 	if total_notes > shown_notes:
+		var hidden: int = total_notes - shown_notes
+		lines.append("+%d more %s" % [hidden, "note" if hidden == 1 else "notes"])
 		lines.append("")
 		lines.append("A: %d, B: %d, C: %d; showing first %d of %d notes (most severe first)." % [
 			counts[0], counts[1], counts[2], shown_notes, total_notes])

@@ -46,6 +46,7 @@ func _ready() -> void:
 	add_child(client)
 	client.status_changed.connect(_set_status)
 	client.download.progressed.connect(_on_progress)
+	client.staging_progressed.connect(_on_progress)
 	var row: HBoxContainer = HBoxContainer.new()
 	add_child(row)
 	_switch.text = "Check for updates"
@@ -157,7 +158,7 @@ func _on_switch(pressed: bool) -> void:
 		_show_startup_notice()
 		_run_check(true)
 	else:
-		client.download.cancel()
+		client.cancel_fetch()
 		client.candidate = {}
 		client.manifest = {}
 		phase = "idle"
@@ -375,7 +376,7 @@ func check_and_wait() -> void:
 func cancel_download() -> void:
 	if phase == "downloading":
 		_cancelled_by_player = true
-		client.download.cancel()
+		client.cancel_fetch()
 
 
 func retry() -> void:
