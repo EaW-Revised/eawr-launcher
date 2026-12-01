@@ -5,8 +5,6 @@ extends Node
 ## Nothing here runs while the "updates" setting is off.
 
 signal status_changed(text: String)
-## The archive check and extraction after a download, 0..1 (they run on a worker thread).
-signal staging_progressed(fraction: float)
 
 const LISTING_URL: String = "https://api.github.com/repos/EaW-Revised/EaW-Revised/releases?per_page=30"
 const STARTUP_TIMEOUT_MSEC: int = 5000
@@ -14,6 +12,8 @@ const STARTUP_TIMEOUT_MSEC: int = 5000
 var settings: UpdateSettings
 var store: UpdateStore
 var download: UpdateDownload
+## Checks and extracts a downloaded archive on a worker thread (progress, Cancel).
+var stager: UpdateStageRunner = UpdateStageRunner.new()
 var installed_version: String = "0.0.0"
 var listing_url: String = LISTING_URL
 var retry_delays: Array[float] = [2.0, 8.0, 30.0]
@@ -26,9 +26,6 @@ var running_folder: String = ""
 ## Tests point the private listing at the local fake server; otherwise it is built from the saved repository.
 var private_listing_override: String = ""
 
-## Test seam: the staging job cancels itself after this many bytes (-1 = never), to cancel "half way" deterministically.
-var stage_cancel_after_bytes: int = -1
-
 ## Check now with automatic checks off lets this session check, download and install on request.
 var manual_while_off: bool = false
 
@@ -37,28 +34,18 @@ var _manifest_sha256: String = ""
 var _confirmed: String = ""
 var _checking: bool = false
 var _quiet_check: bool = false
-## The worker thread that checks and extracts a downloaded archive, and the job it reports through (null when idle).
-var _stage_thread: Thread = null
-var _stage_job: ZipImportJob = null
 
 
 func _init(update_settings: UpdateSettings, update_store: UpdateStore, update_download: UpdateDownload) -> void:
 	settings = update_settings
 	store = update_store
 	download = update_download
+	stager.progressed.connect(func(fraction: float) -> void: _say("Verifying files... %d%%" % int(fraction * 100.0)))
 
 
 func _ready() -> void:
 	if download.get_parent() == null:
 		add_child(download)
-
-
-func _exit_tree() -> void:
-	if _stage_thread != null:
-		_stage_job.cancel()
-		_stage_thread.wait_to_finish()
-		_stage_thread = null
-		_stage_job = null
 
 
 func _allowed() -> bool:
@@ -194,9 +181,8 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 	if not got["ok"]:
 		return got
 	var archive_path: String = str(got.get("path", part))
-	var folder: String = store.version_dir(version)
-	UpdateStore.remove_tree(folder + ".new")
-	var staged: Dictionary = await _stage(archive_path, folder + ".new")
+	var target: String = store.version_dir(version) + ".new"
+	var staged: Dictionary = await stager.stage(archive_path, manifest, target, _allowed)
 	if UpdateData.flag(staged.get("archive_bad")) and UpdateData.flag(got.get("resumed")) and _allowed():
 		# A resumed file that fails its hash may have joined wrong pieces: start once from zero.
 		DirAccess.remove_absolute(part)
@@ -204,9 +190,9 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 		if not got["ok"]:
 			return got
 		archive_path = str(got.get("path", part))
-		staged = await _stage(archive_path, folder + ".new")
+		staged = await stager.stage(archive_path, manifest, target, _allowed)
 	if not _allowed():
-		UpdateStore.remove_tree(folder + ".new")
+		UpdateStore.remove_tree(target)
 		return _fail("Updates are off.")
 	if UpdateData.flag(staged.get("cancelled")):
 		return _fail("The update was cancelled. Nothing was changed.")
@@ -215,80 +201,14 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 			DirAccess.remove_absolute(part)
 			DirAccess.remove_absolute(part + ".json")
 		return _fail(str(staged["error"]))
-	# A crash between the rename and the marker leaves a folder without ".verified": it is never selectable, replace it.
-	UpdateStore.remove_tree(folder)
-	var renamed: Error = DirAccess.rename_absolute(folder + ".new", folder)
-	if renamed != OK:
-		UpdateStore.remove_tree(folder + ".new")
-		return _fail("The new version could not be put in place (rename Error %d: %s)." % [renamed, error_string(renamed)])
-	if not store.mark_verified(version, _manifest_sha256):
-		return _fail("The new version could not be marked verified; the selected version is unchanged.")
+	var placed: String = UpdateStageRunner.put_in_place(store, version, _manifest_sha256)
+	if not placed.is_empty():
+		return _fail(placed)
 	DirAccess.remove_absolute(part)
 	DirAccess.remove_absolute(part + ".next")
 	DirAccess.remove_absolute(part + ".json")
 	_say("Version %s is ready to install." % version)
 	return {"ok": true, "error": "", "version": version}
-
-
-## Stops a download, or the archive check and extraction after it, at the next step. Nothing is switched and no
-## half-extracted folder is left behind.
-func cancel_fetch() -> void:
-	download.cancel()
-	if _stage_job != null:
-		_stage_job.cancel()
-
-
-## True while a downloaded archive is being checked and extracted on the worker thread.
-func is_staging() -> bool:
-	return _stage_thread != null
-
-
-## Checks and extracts `archive_path` into `target` on a worker thread. The main thread only waits a frame at a time,
-## reports progress and passes on a cancel (Cancel, or updates turned off). Returns UpdateStage.run()'s result.
-func _stage(archive_path: String, target: String) -> Dictionary:
-	if _stage_thread != null:
-		return _fail("An update is already being verified.")
-	var job: ZipImportJob = start_staging(archive_path, target)
-	if job == null:
-		return _fail("The update could not be verified (no worker thread).")
-	var shown: int = -1
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
-	while _stage_job == job and not job.is_finished():
-		await tree.process_frame
-		if not _allowed():
-			job.cancel()
-		var state: Dictionary = job.progress()
-		var fraction: float = clampf(float(UpdateData.integer(state["done"])) / float(maxi(UpdateData.integer(state["total"]), 1)), 0.0, 1.0)
-		var percent: int = int(fraction * 100.0)
-		if percent != shown and not job.is_cancelled():
-			shown = percent
-			_say("Verifying files... %d%%" % percent)
-			staging_progressed.emit(fraction)
-	return finish_staging(job)
-
-
-## Starts the worker thread (null when none could be started). Tests drive start_staging / finish_staging directly.
-func start_staging(archive_path: String, target: String) -> ZipImportJob:
-	var job: ZipImportJob = ZipImportJob.new()
-	job.cancel_after_bytes = stage_cancel_after_bytes
-	var thread: Thread = Thread.new()
-	# The thread gets its own copy: the panel may replace or clear `manifest` while it runs.
-	if thread.start(UpdateStage.run.bind(archive_path, manifest.duplicate(true), target, job)) != OK:
-		return null
-	_stage_thread = thread
-	_stage_job = job
-	return job
-
-
-## Joins the worker thread once `job` is finished (or after _exit_tree joined it) and returns its result.
-func finish_staging(job: ZipImportJob) -> Dictionary:
-	if _stage_job == job:
-		_stage_thread.wait_to_finish()
-		_stage_thread = null
-		_stage_job = null
-	if not job.is_finished():
-		return {"ok": false, "error": UpdateStage.CANCELLED, "cancelled": true}
-	return job.result()
 
 
 ## Switches to the staged version. The caller must have confirmed that no game or manager is running.

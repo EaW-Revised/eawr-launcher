@@ -73,7 +73,7 @@ func _run(server: String, flow: String, channel: String) -> void:
 	client.retry_delays = [0.05, 0.05, 0.05]
 	if flow == "cancel_stage":
 		# The worker thread cancels itself after the first bytes it reads, as a Cancel during "Verifying files..." would.
-		client.stage_cancel_after_bytes = 1
+		client.stager.cancel_after_bytes = 1
 	if private_flow:
 		client.private_listing_override = server + "/repos/" + DUMMY_REPO + "/releases?per_page=30"
 		client.listing_url = server + "/repos/EaW-Revised/EaW-Revised/releases?per_page=30"

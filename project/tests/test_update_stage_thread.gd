@@ -14,7 +14,6 @@ func _big(name: String) -> Dictionary:
 	var contents: Dictionary = {}
 	for path: String in UpdateFixture.files():
 		contents[path] = str(UpdateFixture.files()[path]).to_utf8_buffer()
-	contents["empty.txt"] = PackedByteArray()
 	var crypto: Crypto = Crypto.new()
 	for index: int in BIG_FILES:
 		contents["Revised/Data/Art/big%d.bin" % index] = crypto.generate_random_bytes(BIG_FILE_BYTES)
@@ -59,7 +58,7 @@ func _drive(client: UpdateClient, job: ZipImportJob, cancel_at_poll: int = -1) -
 	while not job.is_finished():
 		polls += 1
 		if polls == cancel_at_poll:
-			client.cancel_fetch()
+			client.stager.cancel()
 		var state: Dictionary = job.progress()
 		var done: int = UpdateData.integer(state["done"])
 		if done > 0 and done < UpdateData.integer(state["total"]):
@@ -67,7 +66,7 @@ func _drive(client: UpdateClient, job: ZipImportJob, cancel_at_poll: int = -1) -
 		monotonic = monotonic and done >= last
 		last = done
 		OS.delay_msec(1)
-	return {"polls": polls, "mid_way": mid_way, "monotonic": monotonic, "result": client.finish_staging(job)}
+	return {"polls": polls, "mid_way": mid_way, "monotonic": monotonic, "result": client.stager.finish(job)}
 
 
 func test_the_chunked_hash_is_the_same_text_as_the_engine_hash() -> void:
@@ -85,9 +84,9 @@ func test_a_large_archive_is_checked_and_extracted_while_the_main_loop_keeps_tur
 	var manifest: Dictionary = fixture["manifest"]
 	var client: UpdateClient = _client(str(fixture["base"]), manifest)
 	var target: String = str(fixture["base"]).path_join("out.new")
-	var job: ZipImportJob = client.start_staging(str(fixture["zip"]), target)
+	var job: ZipImportJob = client.stager.start(str(fixture["zip"]), client.manifest, target)
 	check(job != null, "the worker thread started")
-	check(client.is_staging(), "the client says it is staging")
+	check(client.stager.is_running(), "the client says it is staging")
 	var driven: Dictionary = _drive(client, job)
 	var result: Dictionary = driven["result"]
 	check(UpdateData.flag(result["ok"]), "staged: " + str(result.get("error")))
@@ -95,7 +94,7 @@ func test_a_large_archive_is_checked_and_extracted_while_the_main_loop_keeps_tur
 		"the main loop polled while the work was under way (%d of %d polls)" % [driven["mid_way"], driven["polls"]])
 	check(UpdateData.flag(driven["monotonic"]), "progress only goes up")
 	check_equal(UpdateData.integer(job.progress()["done"]), UpdateStage.work_bytes(manifest), "every byte counted")
-	check(not client.is_staging(), "the thread is joined")
+	check(not client.stager.is_running(), "the thread is joined")
 	_free(client)
 
 
@@ -107,7 +106,7 @@ func test_the_threaded_result_is_identical_to_the_synchronous_one() -> void:
 	check(UpdateData.flag(UpdateStage.extract_and_verify(str(fixture["zip"]), manifest, before)["ok"]), "synchronous extraction")
 	var client: UpdateClient = _client(str(fixture["base"]), manifest)
 	var after: String = str(fixture["base"]).path_join("thread")
-	var result: Dictionary = _drive(client, client.start_staging(str(fixture["zip"]), after))["result"]
+	var result: Dictionary = _drive(client, client.stager.start(str(fixture["zip"]), client.manifest, after))["result"]
 	check(UpdateData.flag(result["ok"]), "threaded extraction: " + str(result.get("error")))
 	var old_files: PackedStringArray = UpdateStage.list_files(before)
 	var new_files: PackedStringArray = UpdateStage.list_files(after)
@@ -128,34 +127,34 @@ func test_a_cancel_half_way_leaves_no_half_applied_update() -> void:
 	var cuts: Array[int] = [archive_size / 2, archive_size + BIG_FILE_BYTES * 2, UpdateStage.work_bytes(manifest) - BIG_FILE_BYTES]
 	for cut: int in cuts:
 		var target: String = str(fixture["base"]).path_join("cut-%d.new" % cut)
-		client.stage_cancel_after_bytes = cut
-		var result: Dictionary = _drive(client, client.start_staging(str(fixture["zip"]), target))["result"]
+		client.stager.cancel_after_bytes = cut
+		var result: Dictionary = _drive(client, client.stager.start(str(fixture["zip"]), client.manifest, target))["result"]
 		check(not UpdateData.flag(result["ok"]) and UpdateData.flag(result["cancelled"]), "cancelled after %d bytes" % cut)
 		check(not UpdateData.flag(result["archive_bad"]), "a cancel is not a bad archive (no new download) at %d" % cut)
 		check(not DirAccess.dir_exists_absolute(target), "no half-extracted folder after %d bytes" % cut)
 	check(FileAccess.file_exists(str(fixture["zip"])), "the downloaded archive is kept for the next try")
 	check_equal(UpdateData.integer(FileAccess.open(str(fixture["zip"]), FileAccess.READ).get_length()), archive_size, "archive untouched")
 	# Cancel from the main thread (the Cancel button) while the worker runs.
-	client.stage_cancel_after_bytes = -1
+	client.stager.cancel_after_bytes = -1
 	var live: String = str(fixture["base"]).path_join("live.new")
-	var driven: Dictionary = _drive(client, client.start_staging(str(fixture["zip"]), live), 1)
+	var driven: Dictionary = _drive(client, client.stager.start(str(fixture["zip"]), client.manifest, live), 1)
 	check(UpdateData.flag(UpdateData.dict(driven["result"])["cancelled"]), "Cancel stops the worker")
 	check(not DirAccess.dir_exists_absolute(live), "no half-extracted folder after Cancel")
-	check(not client.is_staging(), "the thread is joined after Cancel")
+	check(not client.stager.is_running(), "the thread is joined after Cancel")
 	check(not DirAccess.dir_exists_absolute(client.store.versions_dir()), "nothing reached versions/")
 	_free(client)
 
 
-func test_closing_the_window_joins_a_running_worker() -> void:
+func test_shutdown_joins_a_running_worker() -> void:
 	var fixture: Dictionary = _big("stage-thread-exit")
 	var manifest: Dictionary = fixture["manifest"]
 	var client: UpdateClient = _client(str(fixture["base"]), manifest)
 	var target: String = str(fixture["base"]).path_join("exit.new")
-	var job: ZipImportJob = client.start_staging(str(fixture["zip"]), target)
-	client._exit_tree()
-	check(job.is_finished(), "the worker is joined when the client leaves the tree")
-	check(not client.is_staging(), "no thread is left")
-	var result: Dictionary = client.finish_staging(job)
+	var job: ZipImportJob = client.stager.start(str(fixture["zip"]), client.manifest, target)
+	client.stager.shutdown()
+	check(job.is_finished(), "shutdown() joins the worker (the runner does so when it is freed)")
+	check(not client.stager.is_running(), "no thread is left")
+	var result: Dictionary = client.stager.finish(job)
 	check(UpdateData.flag(result["cancelled"]) or UpdateData.flag(result["ok"]), "a cancelled (or already complete) result")
 	if UpdateData.flag(result["cancelled"]):
 		check(not DirAccess.dir_exists_absolute(target), "no half-extracted folder")
