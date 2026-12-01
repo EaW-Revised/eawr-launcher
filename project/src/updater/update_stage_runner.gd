@@ -27,8 +27,10 @@ func cancel() -> void:
 
 ## The client (and with it this runner) is freed, e.g. the launcher closes: never leave a thread behind.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		shutdown()
+	# Inline: a method call on self is not possible during predelete.
+	if what == NOTIFICATION_PREDELETE and _thread != null:
+		_job.cancel()
+		_thread.wait_to_finish()
 
 
 ## Cancels and joins a running worker.
