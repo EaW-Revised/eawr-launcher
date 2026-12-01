@@ -56,7 +56,7 @@ PRIVATE_MODES = {"private_ok", "private_corrupt_archive", "private_flipped_file"
                  "private_wrong_channel", "private_older", "private_empty"}
 MODES = PRIVATE_MODES | {"ok", "truncate_once", "ignore_range", "corrupt_archive", "flipped_file", "extra_file", "zip_slip",
          "archive_404", "listing_403", "listing_429", "listing_huge_retry", "listing_huge_reset",
-         "slow_listing", "redirect_foreign", "redirect_ok", "preview_only", "empty_notes"}
+         "slow_listing", "redirect_foreign", "redirect_ok", "preview_only", "empty_notes", "stall_archive"}
 
 
 def tree() -> dict[str, bytes]:
@@ -280,6 +280,16 @@ class Handler(BaseHTTPRequestHandler):
             chunk = data[start:]
             return self._send(206, chunk, {"Content-Range": f"bytes {start}-{len(data) - 1}/{len(data)}",
                                            "Accept-Ranges": "bytes"})
+        if mode == "stall_archive":
+            # The head of the archive, then nothing (a slow link) until the client gives up or the server stops.
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data[: len(data) // 2])
+            self.wfile.flush()
+            state.closing.wait(20.0)
+            self.close_connection = True
+            return
         if mode in ("truncate_once", "ignore_range") and not state.truncated:
             state.truncated = True
             self.send_response(200)
@@ -310,10 +320,12 @@ class FakeServer(ThreadingHTTPServer):
         self.requests: list[dict] = []
         self.truncated = False
         self.rate_limited = False
+        self.closing = threading.Event()
         self.cdn = CdnServer(self)
         threading.Thread(target=self.cdn.serve_forever, daemon=True).start()
 
     def shutdown(self) -> None:
+        self.closing.set()
         self.cdn.shutdown()
         self.cdn.server_close()
         super().shutdown()
