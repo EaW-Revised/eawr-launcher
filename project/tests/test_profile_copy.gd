@@ -165,4 +165,49 @@ func test_play_refuses_an_enabled_missing_mod_instead_of_playing_without_it() ->
 	check_equal(_launched.size(), 0, "nothing launched")
 	check_contains(model.banner, "GONE", "the banner names the missing mod")
 	check_contains(model.banner, "not installed", "and says why")
+	check_contains(model.banner, "turn it off", "and what to do")
+	model._load_check_finished(true)
+	check_equal(_launched.size(), 0, "a finished load check does not launch it either")
+	check_contains(PlayReason.text(model, false), "GONE", "the disabled Play button names it too")
+	_cleanup(model)
+
+
+func test_play_names_every_enabled_missing_mod() -> void:
+	var service: FakeProfileService = _service()
+	service.add_profile("gone", "Two missing", ["mods:GONE1", "mods:A1", "mods:GONE2"])
+	var model: ManagerModel = _model(service, "gone")
+	check(not model.can_request_play(), "Play is not offered")
+	model.save_launch(60, true)
+	_pump(model)
+	check_equal(_launched.size(), 0, "nothing launched")
+	check_contains(model.banner, "2 mods are not installed", "the banner counts them")
+	check_contains(model.banner, "GONE1", "names the first")
+	check_contains(model.banner, "GONE2", "and the second")
+	check(not model.banner.contains("A1"), "but not the installed one")
+	_cleanup(model)
+
+
+func test_play_allows_a_disabled_missing_mod() -> void:
+	var service: FakeProfileService = _service()
+	service.add_profile("gone", "Missing but off", ["mods:A1", "mods:GONE"])
+	ManagerModel.rows(ManagerModel.object(service.store.get("gone")).get("layers"))[1]["enabled"] = false
+	var model: ManagerModel = _model(service, "gone")
+	check_equal(MissingMods.note(model), "", "a disabled missing mod is not a blocker")
+	check_equal(model.download_note(), "", "nor is it a download note")
+	model.save_launch(60, true)
+	_pump(model)
+	check_equal(_launched.size(), 1, "Play goes ahead")
+	_cleanup(model)
+
+
+func test_play_allows_a_profile_with_every_mod_present() -> void:
+	var service: FakeProfileService = _service()
+	service.add_profile("full", "All here", ["mods:A1", "mods:B1"])
+	var model: ManagerModel = _model(service, "full")
+	check(model.can_request_play(), "Play is offered")
+	check_equal(MissingMods.labels(model).size(), 0, "nothing flagged missing")
+	model.save_launch(60, true)
+	_pump(model)
+	check_equal(_launched.size(), 1, "Play goes ahead")
+	check_equal(_keys(_launched[0]), ["mods:A1", "mods:B1"] as Array[String], "with the whole list")
 	_cleanup(model)

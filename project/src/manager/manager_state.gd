@@ -212,10 +212,8 @@ func download_note() -> String:
 			if str(record.get("key", "")) == key:
 				if str(record.get("state", "")) == "downloading":
 					return "Steam is downloading %s. Wait for Steam to finish before Play." % label_for_key(key)
-				if str(record.get("state", "")) == "missing" and layer.get("collection_missing", false) != true:
-					return "%s is not installed, so this profile would play without it. Install it, or remove it from the order, before Play." % label_for_key(key)
 				break
-	return ""
+	return MissingMods.note(self)
 
 
 func refuse_download() -> bool:
