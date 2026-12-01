@@ -236,6 +236,8 @@ static func _state_text(state: String) -> String:
 
 
 func missing_notice() -> String:
+	if missing.size() > 1:
+		return "%s are no longer installed. The missing layers stay in your order until you remove them." % ", ".join(missing)
 	return "" if missing.is_empty() else "%s is no longer installed. The missing layer stays in your order until you remove it." % ", ".join(missing)
 
 
