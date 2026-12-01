@@ -342,8 +342,6 @@ func _play(profile: Dictionary, game_root: String) -> void:
 
 func _play_after_note() -> void:
 	if _model.refuse_download(): # the profile can change while the note is open
-		_queued_profile = {}
-		_queued_root = ""
 		return
 	if not _model.names.mark_instance_note_seen():
 		_model.show_error("Could not remember the instance notice.")
