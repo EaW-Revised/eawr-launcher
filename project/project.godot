@@ -9,6 +9,8 @@ general/accessibility_support=1
 
 [application]
 
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
 config/name="EAWR Mods"
 config/description="Mod manager and launcher for Empire at War Revised."
 config/version="0.1.38"
