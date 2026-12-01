@@ -24,10 +24,11 @@ static func labels(model: ManagerState, profile: Variant = null) -> PackedString
 			found.append(model.label_for_key(key))
 			keys.append(key)
 	# Two mods that share a name are told apart by where they are (#98: folder name or Workshop item, never the key).
+	var shown: PackedStringArray = found.duplicate()
 	for index: int in found.size():
 		if found.count(found[index]) > 1 and not PlayerWords.where(keys[index]).is_empty():
-			found[index] += " (%s)" % PlayerWords.where(keys[index])
-	return found
+			shown[index] += " (%s)" % PlayerWords.where(keys[index])
+	return shown
 
 
 ## The refusal, or "" when every enabled mod is present.
