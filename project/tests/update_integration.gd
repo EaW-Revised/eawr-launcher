@@ -132,6 +132,9 @@ func _run(server: String, flow: String, channel: String) -> void:
 			var file: FileAccess = FileAccess.open(part + (".next" if flow == "recover_next" else ""), FileAccess.WRITE)
 			file.store_buffer(UpdateData.bytes(response["body"]))
 			file.close()
+		if flow == "cancel_transfer":
+			# The player presses Cancel once the first bytes of the archive are on disk (launcher#132).
+			download.progressed.connect(func(_fraction: float) -> void: download.cancel(), CONNECT_ONE_SHOT)
 		_result["fetch"] = await client.fetch_and_stage()
 		if UpdateData.flag(UpdateData.dict(_result["fetch"]).get("ok")):
 			_result["activate"] = client.activate()

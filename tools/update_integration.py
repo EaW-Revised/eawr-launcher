@@ -167,6 +167,10 @@ SCENARIOS: dict[str, Scenario] = {
         not ok(r, "fetch") and "cancelled" in r["fetch"]["error"] and untouched(r) and "activate" not in r
         and r["version_dirs"] == [],
         "a cancel during the archive check or extraction must leave no version folder, half-extracted or verified")),
+    "cancel_during_transfer_is_not_retried": ("stall_archive", "cancel_transfer", "stable", lambda r, q: _expect(
+        not ok(r, "fetch") and "cancelled" in r["fetch"]["error"] and len(archive_requests(q)) == 1
+        and fake.ARCHIVE + ".part" in r["staging"] and untouched(r),
+        "a player Cancel during the transfer ends the download at once (no retry) and keeps what arrived")),
     "stale_unverified_folder_replaced": ("ok", "stale", "stable", lambda r, q: _expect(
         ok(r, "fetch") and installed(r), "an unverified leftover folder of the same version is replaced")),
     "part_survives_unreachable_and_refusal_is_final": ("ok", "unreachable", "stable", lambda r, q: _expect(

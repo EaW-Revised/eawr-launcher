@@ -29,10 +29,6 @@ var _have_before: int = 0
 var _expected_total: int = 0
 
 
-func _init() -> void:
-	file_work.progressed.connect(func(fraction: float) -> void: progressed.emit(fraction))
-
-
 func cancel() -> void:
 	_cancelled = true
 
@@ -50,22 +46,31 @@ func get_bytes(url: String, request_headers: PackedStringArray, max_bytes: int, 
 
 ## Downloads `url` to `part_path`, resuming a partial file of an unchanged archive. expected_size and
 ## expected_sha256 describe the archive from the manifest; a part from another archive is discarded.
-## A cancel while a kept file is hashed returns {"cancelled": true} and leaves every file as it was.
+## A cancel (while a kept file is hashed or while the archive arrives) returns {"cancelled": true}; the bytes on disk are
+## kept for the next try, which the client does not start by itself.
 func download_archive(url: String, part_path: String, expected_size: int, expected_sha256: String,
 		token: String = "", accept: String = "") -> Dictionary:
 	var sidecar: String = part_path + ".json"
 	_cancelled = false
 	# Recover a complete download before sidecar cleanup or opening another response file.
 	for path: String in [part_path, part_path + ".next"]:
-		var found: Check = await _verified(path, expected_size, expected_sha256, "", true)
+		var found: Check = await _verified(path, expected_size, expected_sha256)
 		if found == Check.STOPPED:
 			return _stopped(_fail(0, ""))
 		if found == Check.YES:
 			return _accepted(path)
 	var known: Dictionary = UpdateJsonFile.read(sidecar)
+	var next: String = part_path + ".next"
 	if known.get("sha256") != expected_sha256 or UpdateData.integer(known.get("size", -1)) != expected_size:
 		DirAccess.remove_absolute(part_path)
+		DirAccess.remove_absolute(next)
 	UpdateJsonFile.write(sidecar, {"sha256": expected_sha256, "size": expected_size})
+	if _size_of(part_path) == 0 and _size_of(next) > 0 and _size_of(next) < expected_size:
+		# A fresh download whose rename was refused and whose copy a Cancel stopped kept its bytes only as .next
+		# (launcher#132): they are the start of this archive, so resume from them instead of deleting them.
+		var adopted: Dictionary = await _place(next, part_path)
+		if UpdateData.flag(adopted["cancelled"]):
+			return _stopped(_fail(0, ""))
 	var have: int = _size_of(part_path)
 	if have > expected_size:
 		DirAccess.remove_absolute(part_path)
@@ -78,11 +83,18 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 		headers.append("Accept: " + accept)
 	if have > 0:
 		headers.append("Range: bytes=%d-" % have)
-	var next: String = part_path + ".next"
 	DirAccess.remove_absolute(next)
 	_have_before = have
 	_expected_total = expected_size
-	var answer: Dictionary = await _fetch(url, headers, next, expected_size + 1, token)
+	var answer: Dictionary = await _arrived(await _fetch(url, headers, next, expected_size + 1, token), part_path, have,
+		expected_size, expected_sha256)
+	# A player Cancel during the transfer ends here, not in the client's retry loop (launcher#132); what arrived is kept.
+	return _stopped(answer) if _cancelled and not UpdateData.flag(answer["ok"]) else answer
+
+
+## Keeps what the transfer brought (see _merge) or, when nothing usable arrived, leaves the partial file as it was.
+func _arrived(answer: Dictionary, part_path: String, have: int, expected_size: int, expected_sha256: String) -> Dictionary:
+	var next: String = part_path + ".next"
 	var status: int = UpdateData.integer(answer["status"])
 	if status != 0 and status != 200 and status != 206:
 		DirAccess.remove_absolute(next)
@@ -172,13 +184,13 @@ func _place(source: String, target: String) -> Dictionary:
 
 
 ## Whether `path` holds the manifest's archive. The hash runs off the main thread (launcher#128); `known` is a hash
-## this attempt already took of the same file, so no file is hashed twice. `report` shows the hash as progress.
-func _verified(path: String, size: int, sha256: String, known: String = "", report: bool = false) -> Check:
+## this attempt already took of the same file, so no file is hashed twice. The hash is not shown as download progress.
+func _verified(path: String, size: int, sha256: String, known: String = "") -> Check:
 	if not FileAccess.file_exists(path) or _size_of(path) != size:
 		return Check.NO
 	var digest: String = known
 	if digest.is_empty():
-		var hashed: Dictionary = await file_work.hash_file(path, _is_cancelled, report)
+		var hashed: Dictionary = await file_work.hash_file(path, _is_cancelled)
 		if UpdateData.flag(hashed.get("cancelled")):
 			return Check.STOPPED
 		digest = str(hashed.get("sha256", ""))

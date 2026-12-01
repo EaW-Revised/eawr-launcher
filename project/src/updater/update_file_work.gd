@@ -2,11 +2,9 @@ class_name UpdateFileWork
 extends RefCounted
 ## The whole-file work of an archive download (launcher#128): the hash of a kept or arrived archive, the copy that
 ## replaces a rename Windows refused, and the append of a resumed piece. The real archive is about 125 MB, seconds on a
-## slow disk, so all of it runs on a worker thread; the main thread only waits a frame at a time, reports progress and
-## passes on a cancel (as UpdateStageRunner does for the staging, launcher#58).
-
-## 0..1 while a hash that reports runs.
-signal progressed(fraction: float)
+## slow disk, so all of it runs on a worker thread; the main thread only waits a frame at a time and passes on a cancel
+## (as UpdateStageRunner does for the staging, launcher#58). It reports no progress: a hash is not the download, so the
+## download bar must not run 0-100 % for it (launcher#132).
 
 ## Test seam: the job cancels itself after this many bytes (-1 = never), to cancel "half way" deterministically.
 var cancel_after_bytes: int = -1
@@ -29,8 +27,8 @@ func _notification(what: int) -> void:
 
 
 ## {"sha256": the file's SHA-256 ("" when unreadable), "cancelled"}. `stop` is asked every frame.
-func hash_file(path: String, stop: Callable, report: bool = false) -> Dictionary:
-	return await run(UpdateFileWork.hash_job.bind(path), stop, report)
+func hash_file(path: String, stop: Callable) -> Dictionary:
+	return await run(UpdateFileWork.hash_job.bind(path), stop)
 
 
 ## See copy_job.
@@ -44,26 +42,28 @@ func append_file(part_path: String, next: String) -> Dictionary:
 
 
 ## Runs `work` (a thread body that takes the job first, its other arguments bound) on a worker thread and awaits its result frame by frame.
-func run(work: Callable, stop: Callable, report: bool = false) -> Dictionary:
-	if _thread != null:
-		return {"cancelled": false, "error": "another file check is running"}
+## While another job still runs it waits for that one first (launcher#132): a "busy" answer would read as "no match"
+## to the callers, and that can delete a good file. A cancel while it waits is reported as a cancel.
+func run(work: Callable, stop: Callable) -> Dictionary:
+	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	while _thread != null:
+		if stop.is_valid() and UpdateData.flag(stop.call()):
+			return {"cancelled": true, "error": UpdateStage.CANCELLED}
+		if _job.is_finished():
+			# Its own caller reads the result from the job; joining here only frees the worker.
+			finish(_job)
+		else:
+			await tree.process_frame
 	var job: ZipImportJob = start(work)
 	if job == null:
 		# No thread could be started: do the work here, as before launcher#128.
 		job = ZipImportJob.new()
 		work.call(job)
 		return job.result()
-	var shown: int = -1
-	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	while _job == job and not job.is_finished():
 		await tree.process_frame
 		if stop.is_valid() and UpdateData.flag(stop.call()):
 			job.cancel()
-		var state: Dictionary = job.progress()
-		var fraction: float = clampf(float(UpdateData.integer(state["done"])) / float(maxi(UpdateData.integer(state["total"]), 1)), 0.0, 1.0)
-		if report and int(fraction * 100.0) != shown and not job.is_cancelled():
-			shown = int(fraction * 100.0)
-			progressed.emit(fraction)
 	return finish(job)
 
 
