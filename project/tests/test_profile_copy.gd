@@ -211,3 +211,13 @@ func test_play_allows_a_profile_with_every_mod_present() -> void:
 	check_equal(_launched.size(), 1, "Play goes ahead")
 	check_equal(_keys(_launched[0]), ["mods:A1", "mods:B1"] as Array[String], "with the whole list")
 	_cleanup(model)
+
+
+func test_order_note_counts_one_or_several_missing_layers() -> void:
+	var rows: OrderListRows = OrderListRows.new()
+	check_equal(rows.missing_notice(), "", "nothing missing, no note")
+	rows.missing.append("Alpha")
+	check_contains(rows.missing_notice(), "Alpha is no longer installed", "one layer")
+	rows.missing.append("Bravo")
+	check_contains(rows.missing_notice(), "Alpha, Bravo are no longer installed", "several layers")
+	check_contains(rows.missing_notice(), "until you remove them", "plural to the end")
