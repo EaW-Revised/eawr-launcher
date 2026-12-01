@@ -76,7 +76,7 @@ func test_a_large_kept_archive_does_not_stall_the_main_loop() -> void:
 	check(UpdateData.flag(answer["ok"]), "the kept archive is accepted: " + str(answer["error"]))
 	check_equal(str(answer.get("path", "")), part, "the kept part itself")
 	check(frames[0] >= 3, "frames went on while the archive was hashed (%d)" % frames[0])
-	check(not shown.is_empty(), "the hash showed as progress")
+	check(shown.is_empty(), "the start-up hash is not shown as download progress (launcher#132)")
 	check(not download.file_work.is_running(), "the thread is joined")
 	download.free()
 
