@@ -306,3 +306,21 @@ func test_running_profile_blocks_edits_and_launch() -> void:
 	check_contains(model.banner, "already starting or running", "second launch explains game lock")
 	screen.free()
 	_finish(model)
+
+
+## Issue 20: while a game runs another profile, the selected profile keeps every edit control (the lock is per profile).
+func test_a_running_other_profile_leaves_this_one_editable() -> void:
+	var model: ManagerModel = _open([], true)
+	model.game_profile = "another-profile"
+	model.service_locks = {"another-profile": [1.0]}
+	var screen: ManagerScreen = _screen(model)
+	check(not model.selected_locked(), "the selected profile is not locked")
+	check(not screen.menus.is_disabled(TopMenus.RENAME), "rename enabled")
+	check(not screen.menus.is_disabled(TopMenus.DELETE), "delete enabled")
+	check(not (screen.get_node("%SaveLaunch") as Button).disabled, "launch settings enabled")
+	check(not (screen.get_node("%Layers") as LoadOrderTree).locked, "load order editable")
+	model.game_profile = str(model.selected.get("id", ""))
+	screen.render()
+	check((screen.get_node("%Layers") as LoadOrderTree).locked, "the same screen locks once this profile runs")
+	screen.free()
+	_finish(model)

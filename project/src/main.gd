@@ -136,22 +136,7 @@ func _process(delta: float) -> void:
 			_lock_poll_count = 0
 			_model.refresh_locks()
 		_update_idle()
-		var locked: String = _launcher.pending_profile
-		var can_clear: bool = false
-		var warning: String = ""
-		if _instances != null and FileAccess.file_exists(_instances.state_path(1)) and _launcher.pending_profile.is_empty():
-			var unverified: bool = _instances.primary_uncertain() or (not _instances.has_row(1) and _instances.locks_verified())
-			can_clear = unverified and _launcher.owns_state(_instances.state_path(1))
-			if unverified:
-				warning = "The launcher cannot tell whether instance 1 is still running. If its game is closed, use Clear stale state before Play."
-		if _model.game_profile != locked or _model.can_clear_game_state != can_clear or _model.state_warning != warning:
-			_model.game_profile = locked
-			_model.can_clear_game_state = can_clear
-			_model.state_warning = warning
-			_model.changed.emit()
-		if not _launcher.error_message.is_empty():
-			_model.show_error(_launcher.error_message)
-			_launcher.error_message = ""
+		_refresh_game_state()
 	if not _replaying and _model != null:
 		# No Workshop polling while a game runs and nobody looks at this window; it resumes on focus.
 		_model.workshop_watch.tick(delta, _idle.workshop_watching(get_window().visible, get_window().has_focus()))
@@ -170,6 +155,28 @@ func _process(delta: float) -> void:
 	if _quit_after_frames >= 0 and _frames >= _quit_after_frames:
 		_client.shutdown()
 		get_tree().quit(0)
+
+
+## Publishes this window's game state to the model: the profile of a pending request or of the running game in
+## launcher/game-running.json (also after this manager restarted while its game kept running, issue 20), the stale-state
+## warning and launch results. Called once a second after the launcher poll.
+func _refresh_game_state() -> void:
+	var locked: String = _launcher.locked_profile()
+	var can_clear: bool = false
+	var warning: String = ""
+	if _instances != null and FileAccess.file_exists(_instances.state_path(1)) and _launcher.pending_profile.is_empty():
+		var unverified: bool = _instances.primary_uncertain() or (not _instances.has_row(1) and _instances.locks_verified())
+		can_clear = unverified and _launcher.owns_state(_instances.state_path(1))
+		if unverified:
+			warning = "The launcher cannot tell whether instance 1 is still running. If its game is closed, use Clear stale state before Play."
+	if _model.game_profile != locked or _model.can_clear_game_state != can_clear or _model.state_warning != warning:
+		_model.game_profile = locked
+		_model.can_clear_game_state = can_clear
+		_model.state_warning = warning
+		_model.changed.emit()
+	if not _launcher.error_message.is_empty():
+		_model.show_error(_launcher.error_message)
+		_launcher.error_message = ""
 
 
 func _input(_event: InputEvent) -> void:

@@ -246,3 +246,98 @@ func test_service_lock_numbers_are_floats_and_still_verify_the_row() -> void:
 	DirAccess.remove_absolute(root.path_join("launcher"))
 	DirAccess.remove_absolute(root)
 
+
+
+## Issue 20 (stay open during gameplay): main's once-a-second refresh follows one Play through pending, running, a normal
+## exit, a crash, a manager restart while the game keeps running, and a stale state left by a killed EAWR.exe.
+func test_stay_open_cycle_pending_running_exit_crash_restart_stale() -> void:
+	var root: String = "user://issue20-stay-open-test"
+	var state_path: String = root.path_join("launcher/game-running.json")
+	var result_path: String = root.path_join("launcher/launch-result.json")
+	var options: Dictionary = {"--eawr-launch-loop": root.path_join("launcher/next-action.json"),
+		"--eawr-launch-loop-stay-open": state_path}
+	DirAccess.make_dir_recursive_absolute(root.path_join("launcher"))
+	var main: Control = (load("res://src/main.gd") as GDScript).new()
+	var instances: InstanceState = InstanceState.new(root)
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	model.instances = instances
+	model.selected = {"id": "alpha"}
+	var launcher: GameLauncher = GameLauncher.new(options)
+	main.set("_instances", instances)
+	main.set("_launcher", launcher)
+	main.set("_model", model)
+	var tick: Callable = func() -> void:
+		(main.get("_launcher") as GameLauncher).poll()
+		main.call("_scan_instances")
+		main.call("_refresh_game_state")
+	# Play: the request is pending until EAWR.exe publishes the running state.
+	check(launcher.play({"id": "alpha"}, ""), "stay-open Play is accepted")
+	check(not launcher.should_quit, "the manager stays open")
+	tick.call()
+	check_equal(model.game_profile, "alpha", "pending request shows the profile as starting")
+	check(model.selected_locked(), "the launched profile is locked while pending")
+	model.selected = {"id": "beta"}
+	check(not model.selected_locked(), "another profile stays editable")
+	model.selected = {"id": "alpha"}
+	# Running: EAWR.exe publishes the state, the service verifies instance 1.
+	model.service_locks = {"alpha": [1.0]}
+	_write(state_path, {"profile": "alpha", "pid": OS.get_process_id()})
+	tick.call()
+	check_equal(model.game_profile, "alpha", "running game keeps the profile")
+	check(model.selected_locked(), "the running profile stays locked")
+	check_equal(model.state_warning, "", "a verified game has no stale warning")
+	# Normal exit: the state goes, the result completes the request.
+	model.service_locks = {}
+	DirAccess.remove_absolute(state_path)
+	_write(result_path, {"profile": "alpha", "status": "finished", "exit_code": 0.0})
+	tick.call()
+	check_equal(model.game_profile, "", "exit clears the running state")
+	check(not model.selected_locked(), "the profile is editable again after exit")
+	check_equal(model.banner, "", "a normal exit shows no error")
+	# Crash: EAWR.exe reports the failed exit; the lock clears and the exit code is shown.
+	check(launcher.play({"id": "alpha"}, ""), "Play again after exit")
+	_write(state_path, {"profile": "alpha", "pid": OS.get_process_id()})
+	tick.call()
+	check_equal(model.game_profile, "alpha", "second run shows running")
+	DirAccess.remove_absolute(state_path)
+	_write(result_path, {"profile": "alpha", "status": "failed", "exit_code": 7.0})
+	tick.call()
+	check_equal(model.game_profile, "", "a crash clears the running state")
+	check_contains(model.banner, "exit code 7)", "the crash exit code is shown")
+	check(not model.selected_locked(), "the profile is editable again after a crash")
+	# Manager restart (watchdog) while the game keeps running: no pending request, only the state file.
+	launcher = GameLauncher.new(options)
+	main.set("_launcher", launcher)
+	model.service_locks = {"alpha": [1.0]}
+	_write(state_path, {"profile": "alpha", "pid": OS.get_process_id()})
+	tick.call()
+	check_equal(model.game_profile, "alpha", "a restarted manager still shows the running game")
+	check(model.selected_locked(), "and keeps its profile locked")
+	model.service_locks = {}
+	DirAccess.remove_absolute(state_path)
+	tick.call()
+	check_equal(model.game_profile, "", "and releases it when the game exits")
+	# Stale: EAWR.exe was killed, the file stays and the service does not verify it.
+	instances.locks_requested()
+	instances.locks_received()
+	_write(state_path, {"profile": "alpha", "pid": 1})
+	tick.call()
+	check_contains(model.state_warning, "cannot tell", "an unverified state warns")
+	check(model.can_clear_game_state, "this manager may clear its own stale state")
+	check(model.selected_locked(), "the stale profile stays locked until cleared")
+	main.call("_clear_stale_state")
+	check(not FileAccess.file_exists(state_path), "clearing removes the stale state")
+	tick.call()
+	check_equal(model.game_profile, "", "nothing runs after the clear")
+	check_equal(model.state_warning, "", "the warning is gone")
+	check(not model.selected_locked(), "the profile is editable again")
+	DirAccess.remove_absolute(result_path)
+	DirAccess.remove_absolute(root.path_join("launcher"))
+	DirAccess.remove_absolute(root)
+	main.free()
+
+
+func _write(path: String, data: Dictionary) -> void:
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(data))
+	file.close()
