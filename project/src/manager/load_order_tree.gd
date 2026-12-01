@@ -56,12 +56,10 @@ func _click_selects_name(event: InputEvent) -> void:
 func select_name(row: TreeItem, extend: bool) -> void:
 	if extend and row.is_selected(COL_NAME):
 		row.deselect(COL_NAME)
-	elif row.is_selected(COL_NAME):
 		return
-	else:
-		if not extend:
-			deselect_all()
-		row.select(COL_NAME)
+	if not extend:
+		deselect_all()
+	row.select(COL_NAME)
 
 
 func _gui_input(event: InputEvent) -> void:
