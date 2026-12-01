@@ -128,9 +128,9 @@ func test_add_folder_lists_it_as_manual_and_adds_the_layer() -> void:
 	var found: bool = false
 	var row: TreeItem = (screen.get_node("%Layers") as Tree).get_root().get_first_child()
 	while row != null:
-		if row.get_text(2) == "Voice":
+		if row.get_text(LoadOrderTree.COL_NAME) == "Voice":
 			found = true
-			check_equal(row.get_text(3), "Manual", "source column says Manual")
+			check_equal(row.get_text(LoadOrderTree.COL_SOURCE), "Manual", "source column says Manual")
 		row = row.get_next()
 	check(found, "the Voice row is in the list")
 	var choice: OptionButton = screen.get_node("%ManualFolderChoice") as OptionButton

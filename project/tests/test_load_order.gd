@@ -37,16 +37,16 @@ func test_order_rows_refresh_for_actual_changes() -> void:
 	model.file_conflicts.layers = [{"key": key, "wins": 3}]
 	model.file_conflicts.changed.emit()
 	var row: TreeItem = tree.get_root().get_first_child()
-	check_contains(row.get_tooltip_text(2), "+3", "conflict flags refresh")
+	check_contains(row.get_tooltip_text(LoadOrderTree.COL_NAME), "+3", "conflict flags refresh")
 	model.rename_layer(key, "Renamed test layer")
 	row = tree.get_root().get_first_child()
-	check_equal(row.get_text(2).trim_suffix(" ⚠"), "Renamed test layer", "rename refreshes row")
+	check_equal(row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠"), "Renamed test layer", "rename refreshes row")
 	row.set_checked(1, false)
 	row.set_text(2, "stale row")
 	editor._toggle_row(row)
 	check_equal(ManagerState.rows(editor.draft.get("layers"))[0].get("enabled"), false, "toggle updates draft")
 	row = tree.get_root().get_first_child()
-	check_equal(row.get_text(2).trim_suffix(" ⚠"), "Renamed test layer", "toggle rebuilds row")
+	check_equal(row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠"), "Renamed test layer", "toggle rebuilds row")
 	check(not row.is_checked(1), "enable toggle refreshes row")
 	editor.add_layer(model.records[1])
 	check_equal(ManagerState.rows(editor.draft.get("layers")).size(), 2, "add refreshes layers")
@@ -91,13 +91,13 @@ func test_move_keys_controller_and_display_only_separators() -> void:
 	editor.remove_separator()
 	check(ManagerModel.rows(editor.draft["separators"]).is_empty(), "selected separator removable")
 	tree.deselect_all()
-	tree.get_root().get_child(0).select(0)
+	tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
 	editor.remove_selected()
 	check_equal(ManagerModel.rows(editor.draft["layers"]).size(), 1, "remove only selected layer")
 	var play: Button = screen.get_node("%Play") as Button
 	check(play.disabled, "unsaved order cannot launch old selected profile")
 	var base: TreeItem = tree.get_root().get_child(1)
-	base.select(0)
+	base.select(LoadOrderTree.COL_NAME)
 	editor.remove_selected()
 	check_equal(ManagerModel.rows(editor.draft["layers"]).size(), 1, "fixed base cannot be removed")
 	screen.free()
@@ -178,7 +178,7 @@ func test_workshop_links_are_explicit_shell_actions_and_refresh_is_manual() -> v
 	_pump(model)
 	check_equal(model.client.pending_count(), 0, "returning from Steam sends no requests")
 	tree.deselect_all()
-	tree.get_root().get_child(0).select(0)
+	tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
 	check(editor.workshop_url().is_empty(), "local layer has no Workshop action")
 	# Revert draft before refreshing; the real recorded two-page discovery is replayed.
 	var revert: Button = screen.get_node("%RevertOrder") as Button
@@ -285,10 +285,10 @@ func test_builtin_row_switch_and_old_service() -> void:
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
 	var row: TreeItem = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
-	check_equal(row.get_text(2).trim_suffix(" ⚠"), "Revised", "built-in row precedes fixed bases")
-	check_contains(row.get_tooltip_text(2), "Revised data folder is missing", "missing note shown")
+	check_equal(row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠"), "Revised", "built-in row precedes fixed bases")
+	check_contains(row.get_tooltip_text(LoadOrderTree.COL_NAME), "Revised data folder is missing", "missing note shown")
 	check(row.is_checked(1) and row.is_editable(1), "built-in enabled switch")
-	row.select(0)
+	row.select(LoadOrderTree.COL_NAME)
 	editor._selection_changed()
 	check((screen.get_node("%RemoveLayer") as Button).disabled, "built-in cannot be removed")
 	check((screen.get_node("%RenameLayer") as Button).disabled, "built-in cannot be renamed")
@@ -343,6 +343,6 @@ func test_old_service_hides_builtin_row() -> void:
 	var screen: ManagerScreen = _screen(model)
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
 	for index: int in tree.get_root().get_child_count():
-		check(tree.get_root().get_child(index).get_text(2) != "Revised", "old service hides row")
+		check(tree.get_root().get_child(index).get_text(LoadOrderTree.COL_NAME) != "Revised", "old service hides row")
 	screen.free()
 	_finish(model)

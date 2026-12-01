@@ -36,7 +36,7 @@ func _capture() -> void:
 	(main.get_node("%StatusLabel") as MiddleLabel).full_text = "Offline synthetic preview"
 	(main.get_node("%DetailsLabel") as Label).hide()
 	manager.render()
-	(manager.get_node("%Layers") as Tree).get_root().get_child(1).select(0)
+	(manager.get_node("%Layers") as Tree).get_root().get_child(1).select(LoadOrderTree.COL_NAME)
 	(manager.get_node("%LoadOrder") as LoadOrderEditor)._selection_changed()
 	for frame: int in 8:
 		await process_frame

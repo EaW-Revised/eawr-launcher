@@ -48,8 +48,9 @@ func render(editor: LoadOrderEditor) -> void:
 			var collapsed: bool = editor.extras.collapsed.get(id, false) == true
 			heading.set_text(0, ("> " if collapsed else "v ") + str(separator.get("label", "")))
 			heading.set_tooltip_text(0, "Enter or double-click to collapse / expand this group.")
-			heading.set_text(3, "")
+			heading.set_text(LoadOrderTree.COL_SOURCE, "")
 			heading.set_metadata(0, {"separator": id})
+			heading.set_selectable(0, true)
 			heading.set_expand_right(0, true)
 			if id == editor._selected_separator:
 				heading.select(0)
@@ -66,17 +67,17 @@ func render(editor: LoadOrderEditor) -> void:
 		var enabled: bool = layers[index].get("enabled", true) == true and not unmanaged
 		row.set_editable(1, editable)
 		row.set_checked(1, enabled)
-		row.set_text(2, editor.model.names.display(key, str(info.get("name", ""))))
+		row.set_text(LoadOrderTree.COL_NAME, editor.model.names.display(key, str(info.get("name", ""))))
 		_icon(editor, row, key, info)
-		var hint: String = unnamed_hint(key, row.get_text(2))
+		var hint: String = unnamed_hint(key, row.get_text(LoadOrderTree.COL_NAME))
 		if not hint.is_empty():
-			row.set_text(2, row.get_text(2) + UNNAMED_MARK)
-			row.set_tooltip_text(2, hint)
+			row.set_text(LoadOrderTree.COL_NAME, row.get_text(LoadOrderTree.COL_NAME) + UNNAMED_MARK)
+			row.set_tooltip_text(LoadOrderTree.COL_NAME, hint)
 		var state: String = str(info.get("state", "missing" if editor.model.discovery_complete else "unknown"))
 		var status: String = "unmanaged, not loaded" if unmanaged else _state_text(state)
-		row.set_text(3, _source(key, info))
+		row.set_text(LoadOrderTree.COL_SOURCE, _source(key, info))
 		if state == "missing" and not unmanaged and layers[index].get("collection_missing", false) != true:
-			missing.append(row.get_text(2))
+			missing.append(row.get_text(LoadOrderTree.COL_NAME))
 			status += ": no longer installed; stays in your order until removed"
 		if layers[index].get("collection_missing", false) == true:
 			status = "Collection member: not installed / unknown"
@@ -86,15 +87,15 @@ func render(editor: LoadOrderEditor) -> void:
 			_file_flags(row, editor.model.file_conflicts, key)
 		if not hint.is_empty():
 			status += " • " + hint
-		row.set_metadata(3, status)
+		row.set_metadata(LoadOrderTree.COL_SOURCE, status)
 		var gone: bool = layers[index].get("collection_missing", false) == true
 		if not unmanaged and needs_action(state, gone, editor.model.discovery_complete):
-			if not row.get_text(2).ends_with(" ⚠"):
-				row.set_text(2, row.get_text(2) + " ⚠")
-			row.set_custom_color(2, Color("e8b85a"))
+			if not row.get_text(LoadOrderTree.COL_NAME).ends_with(" ⚠"):
+				row.set_text(LoadOrderTree.COL_NAME, row.get_text(LoadOrderTree.COL_NAME) + " ⚠")
+			row.set_custom_color(LoadOrderTree.COL_NAME, Color("e8b85a"))
 		row.set_metadata(0, index)
 		if editor._selected_keys.has(key) or (editor._selected_keys.is_empty() and index == editor._selected):
-			row.select(0)
+			row.select(LoadOrderTree.COL_NAME)
 	for info: Dictionary in editor.model.layer_rows:
 		if info.get("key") == "builtin:revised" and info.get("kind") == "builtin" and editor.model.client.has_capability("settings.set_builtin_layer") and ModsServiceClient._protocol_of(editor.model.client.hello_result).y >= 8:
 			var builtin: TreeItem = editor._row(root, str(info.get("name", "Revised")), "built-in", "")
@@ -104,20 +105,20 @@ func render(editor: LoadOrderEditor) -> void:
 			builtin.set_checked(1, builtin_enabled)
 			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
 			builtin.set_tooltip_text(1, "Applies on the next game start")
-			builtin.set_tooltip_text(2, "Version: " + AboutText.version_cell(info.get("version")))
+			builtin.set_tooltip_text(LoadOrderTree.COL_NAME, "Version: " + AboutText.version_cell(info.get("version")))
 			# Same icon-file rules as a mod (owner 12-01): an .ico, then named pictures, in Revised/ and Revised/Data.
 			# The grey "R" placeholder stays only when nothing is found (or the folder is missing: root null).
 			editor.extras.icons.request(REVISED, revised_root(info))
 			_fixed_icon(editor, builtin, REVISED, "Revised")
 			if info.get("state") == "missing":
-				builtin.set_text(2, builtin.get_text(2) + " ⚠")
-				builtin.set_custom_color(2, Color("e8b85a"))
-				builtin.set_tooltip_text(2, builtin.get_tooltip_text(2) + "\n" + str(info.get("note", "")))
+				builtin.set_text(LoadOrderTree.COL_NAME, builtin.get_text(LoadOrderTree.COL_NAME) + " ⚠")
+				builtin.set_custom_color(LoadOrderTree.COL_NAME, Color("e8b85a"))
+				builtin.set_tooltip_text(LoadOrderTree.COL_NAME, builtin.get_tooltip_text(LoadOrderTree.COL_NAME) + "\n" + str(info.get("note", "")))
 			break
 	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "", BASE_GAME)
 	var base: TreeItem = editor._row(root, "Empire at War", "", BASE_GAME)
-	expansion.set_tooltip_text(2, ALWAYS_LAST)
-	base.set_tooltip_text(2, ALWAYS_LAST)
+	expansion.set_tooltip_text(LoadOrderTree.COL_NAME, ALWAYS_LAST)
+	base.set_tooltip_text(LoadOrderTree.COL_NAME, ALWAYS_LAST)
 	var game_root: String = editor.model.game_root()
 	# Steam's sweaw.exe / swfoc.exe are small launcher stubs with no icon resource (real run 11-30); the game exe
 	# next to them, StarWarsG.exe, carries it. The first file that gives an icon wins.
@@ -128,7 +129,7 @@ func render(editor: LoadOrderEditor) -> void:
 			var folder: String = game_root.path_join(str(pair[2]))
 			var launcher: String = "swfoc.exe" if key == FOC else "sweaw.exe"
 			editor.extras.icons.request_files(key, PackedStringArray([folder.path_join(launcher), folder.path_join("StarWarsG.exe")]))
-		_fixed_icon(editor, game_row, key, game_row.get_text(2))
+		_fixed_icon(editor, game_row, key, game_row.get_text(LoadOrderTree.COL_NAME))
 	if not editor.dirty:
 		_file_flags(expansion, editor.model.file_conflicts, "expansion")
 		_file_flags(base, editor.model.file_conflicts, "base")
@@ -166,13 +167,13 @@ func render(editor: LoadOrderEditor) -> void:
 	apply_add_icons(editor)
 
 
-## Icon before the name: the mod's own picture when it has one, else the initials tile.
+## Icon before the name, in a column of its own that never takes the selection highlight: the mod's own picture when it has one, else the initials tile.
 ## Asking is free after the first time; nothing here reads a file.
 func _icon(editor: LoadOrderEditor, row: TreeItem, key: String, info: Dictionary) -> void:
 	editor.extras.icons.request(key, str(info.get("root", "")), icon_name(info))
-	row.set_icon_max_width(2, ModIconStore.SMALL)
-	row.set_icon(2, editor.extras.icons.small_texture(key, row.get_text(2)))
-	row.set_metadata(2, key)
+	row.set_icon_max_width(LoadOrderTree.COL_ICON, ModIconStore.SMALL)
+	row.set_icon(LoadOrderTree.COL_ICON, editor.extras.icons.small_texture(key, row.get_text(LoadOrderTree.COL_NAME)))
+	row.set_metadata(LoadOrderTree.COL_ICON, key)
 
 
 ## The built-in Revised row's folder from its service row; "" when the service sends none (missing folder).
@@ -183,17 +184,17 @@ static func revised_root(info: Dictionary) -> String:
 
 ## Base rows and the built-in Revised row: a fixed key (the game's exe icon once read, else its tile).
 func _fixed_icon(editor: LoadOrderEditor, row: TreeItem, key: String, label: String) -> void:
-	row.set_icon_max_width(2, ModIconStore.SMALL)
-	row.set_icon(2, editor.extras.icons.small_texture(key, label))
-	row.set_metadata(2, key)
+	row.set_icon_max_width(LoadOrderTree.COL_ICON, ModIconStore.SMALL)
+	row.set_icon(LoadOrderTree.COL_ICON, editor.extras.icons.small_texture(key, label))
+	row.set_metadata(LoadOrderTree.COL_ICON, key)
 
 
 func apply_icons(editor: LoadOrderEditor) -> void:
 	var row: TreeItem = editor._tree.get_root().get_first_child() if editor._tree.get_root() != null else null
 	while row != null:
-		var key: Variant = row.get_metadata(2)
+		var key: Variant = row.get_metadata(LoadOrderTree.COL_ICON)
 		if key is String:
-			row.set_icon(2, editor.extras.icons.small_texture(str(key), row.get_text(2)))
+			row.set_icon(LoadOrderTree.COL_ICON, editor.extras.icons.small_texture(str(key), row.get_text(LoadOrderTree.COL_NAME)))
 		row = row.get_next()
 	apply_add_icons(editor)
 
@@ -202,11 +203,26 @@ func apply_icons(editor: LoadOrderEditor) -> void:
 ## memory: opening the picker reads nothing from disk.
 func apply_add_icons(editor: LoadOrderEditor) -> void:
 	editor._add.add_theme_constant_override("icon_max_width", ModIconStore.SMALL)
-	editor._add.get_popup().add_theme_constant_override("icon_max_width", ModIconStore.SMALL)
+	var popup: PopupMenu = editor._add.get_popup()
+	popup.add_theme_constant_override("icon_max_width", ModIconStore.SMALL)
+	narrow_hover(popup)
 	var count: int = mini(editor._add.item_count, editor._available.size())
 	for index: int in count:
 		var key: String = str(editor._available[index].get("key", ""))
 		editor._add.set_item_icon(index, editor.extras.icons.small_texture(key, editor._add.get_item_text(index)))
+
+
+## The popup's hover / keyboard-focus bar starts at the name, not at the icon: the shared theme's bar, pulled in
+## from the left by the icon's width plus the gap before the text. (The bar is theme-drawn for the whole item; a
+## negative expand margin is the smallest way to shorten it without owning the popup's drawing.)
+static func narrow_hover(popup: PopupMenu) -> void:
+	popup.remove_theme_stylebox_override("hover")
+	var bar: StyleBoxFlat = popup.get_theme_stylebox("hover") as StyleBoxFlat
+	if bar == null:
+		return
+	bar = bar.duplicate() as StyleBoxFlat
+	bar.expand_margin_left = -float(ModIconStore.SMALL + popup.get_theme_constant("h_separation"))
+	popup.add_theme_stylebox_override("hover", bar)
 
 
 ## The hint for a row still showing the "Workshop item <id>" fallback, else "".
@@ -226,9 +242,9 @@ static func _file_flags(row: TreeItem, files: FileConflictsModel, key: String) -
 	if totals.is_empty():
 		return
 	if int(str(totals.get("wins", 0))) > 0 or int(str(totals.get("loses", 0))) > 0:
-		row.set_text(2, row.get_text(2) + " ⚠")
-		row.set_custom_color(2, Color("e8b85a"))
-	row.set_tooltip_text(3, FileConflictsModel.flags(totals) + "\n" + FileConflictsModel.counts_text(totals))
+		row.set_text(LoadOrderTree.COL_NAME, row.get_text(LoadOrderTree.COL_NAME) + " ⚠")
+		row.set_custom_color(LoadOrderTree.COL_NAME, Color("e8b85a"))
+	row.set_tooltip_text(LoadOrderTree.COL_SOURCE, FileConflictsModel.flags(totals) + "\n" + FileConflictsModel.counts_text(totals))
 
 
 ## True only for what a player must act on: a missing, broken or invalid mod. Never while discovery runs.

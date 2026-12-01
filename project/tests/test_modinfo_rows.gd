@@ -13,9 +13,9 @@ func test_version_column_and_details_show_modinfo() -> void:
 	editor.add_layer(model.records[0])
 	editor.render()
 	var row: TreeItem = editor._tree.get_root().get_first_child()
-	check_equal(editor._tree.get_column_title(2), "Mod", "mod column")
-	check_equal(editor._tree.get_column_title(3), "Source", "source column")
-	check(not row.get_text(2).is_empty(), "mod name remains visible")
+	check_equal(editor._tree.get_column_title(LoadOrderTree.COL_NAME), "Mod", "mod column")
+	check_equal(editor._tree.get_column_title(LoadOrderTree.COL_SOURCE), "Source", "source column")
+	check(not row.get_text(LoadOrderTree.COL_NAME).is_empty(), "mod name remains visible")
 	editor._selected = ManagerState.rows(editor.draft.get("layers")).size() - 1
 	editor.extras.show_details()
 	var text: String = editor.extras.details.text
