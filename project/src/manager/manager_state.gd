@@ -119,6 +119,16 @@ func refuse_builtin() -> bool:
 	show_error(BUILTIN_FIXED)
 	return true
 
+## This window's game state (issue 20): the starting or running profile, whether this manager may clear a stale
+## state, and the stale-state warning. True when anything changed.
+func set_game_state(profile: String, can_clear: bool, warning: String) -> bool:
+	if game_profile == profile and can_clear_game_state == can_clear and state_warning == warning:
+		return false
+	game_profile = profile
+	can_clear_game_state = can_clear
+	state_warning = warning
+	return true
+
 func selected_locked() -> bool:
 	var id: String = str(selected.get("id", ""))
 	var running: Array = service_locks.get(id, []) if service_locks.get(id) is Array else []
