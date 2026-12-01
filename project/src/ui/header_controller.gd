@@ -10,6 +10,8 @@ var _button: Button = null
 var _problem: Control = null
 var _status: Label = null
 var _hello: Dictionary = {}
+## Opens a URL in the system browser; tests replace it.
+var shell_open: Callable = OS.shell_open
 var _state_text: String = ""
 
 
@@ -34,8 +36,28 @@ func setup(updates: UpdatesPanel, root: Control) -> void:
 	column.add_child(strip)
 	column.move_child(strip, 2)
 	_button.pressed.connect(open_about)
+	_add_link_buttons(_button)
 	updates.state_changed.connect(refresh)
 	refresh()
+
+
+## Issue 143: Report a bug and Share an idea sit in the header row right before About (same targets as issue 119).
+## They keep their whole labels; the row's minimum width follows them, never a clip.
+func _add_link_buttons(about: Button) -> void:
+	var row: Node = about.get_parent()
+	var spot: int = about.get_index()
+	for spec: Array in [["ReportBug", "Report a bug", EawrLinks.BUG_REPORT_URL], ["ShareIdea", "Share an idea", EawrLinks.IDEAS_URL]]:
+		var button: Button = Button.new()
+		button.name = str(spec[0])
+		button.text = str(spec[1])
+		button.tooltip_text = EawrLinks.TOOLTIP
+		button.size_flags_vertical = about.size_flags_vertical
+		button.focus_mode = about.focus_mode
+		var url: String = str(spec[2])
+		button.pressed.connect(func() -> void: shell_open.call(url))
+		row.add_child(button)
+		row.move_child(button, spot)
+		spot += 1
 
 
 func show_hello(hello: Dictionary) -> void:
