@@ -11,11 +11,17 @@ const COL_ICON: int = 2
 const COL_NAME: int = 3
 const COL_SOURCE: int = 4
 const CLICK_COLUMNS: Array[int] = [0, COL_ICON, COL_SOURCE]
+const TITLES: Array[String] = ["#", "", "", "Mod", "Source"]
+## The saved column widths are keyed by name, so the two untitled columns need distinct ones.
+const SAVED_NAMES: PackedStringArray = ["#", "On", "Icon", "Mod", "Source"]
 
 var locked: bool = false
 
 
 func _ready() -> void:
+	columns = TITLES.size()
+	for column: int in columns:
+		set_column_title(column, TITLES[column])
 	gui_input.connect(_click_selects_name)
 
 

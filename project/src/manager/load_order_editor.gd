@@ -36,12 +36,8 @@ func bind(state: ManagerModel) -> void:
 	model.client.response_received.connect(saved_response)
 	model.client.request_failed.connect(_builtin_failed)
 	extras = OrderListTools.new(self)
-	_tree.columns = 5
-	var titles: Array[String] = ["#", "", "", "Mod", "Source"]
 	var widths: PackedInt32Array = PackedInt32Array([40, 32, 32, 180, 110])
-	for column: int in 5:
-		_tree.set_column_title(column, titles[column])
-	columns_memory = ColumnMemory.attach(_tree, model.names, "layers", PackedStringArray(["#", "On", "Icon", "Mod", "Source"]), LoadOrderTree.COL_NAME, widths)
+	columns_memory = ColumnMemory.attach(_tree, model.names, "layers", LoadOrderTree.SAVED_NAMES, LoadOrderTree.COL_NAME, widths)
 	_tree.item_edited.connect(_toggle_enabled)
 	_tree.item_selected.connect(_selection_changed)
 	_tree.multi_selected.connect(func(_item: TreeItem, _column: int, _selected_now: bool) -> void: _selection_changed())
