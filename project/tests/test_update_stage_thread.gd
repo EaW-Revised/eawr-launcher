@@ -82,7 +82,8 @@ func test_the_chunked_hash_is_the_same_text_as_the_engine_hash() -> void:
 
 func test_a_large_archive_is_checked_and_extracted_while_the_main_loop_keeps_turning() -> void:
 	var fixture: Dictionary = _big("stage-thread-loop")
-	var client: UpdateClient = _client(str(fixture["base"]), fixture["manifest"])
+	var manifest: Dictionary = fixture["manifest"]
+	var client: UpdateClient = _client(str(fixture["base"]), manifest)
 	var target: String = str(fixture["base"]).path_join("out.new")
 	var job: ZipImportJob = client.start_staging(str(fixture["zip"]), target)
 	check(job != null, "the worker thread started")
@@ -93,7 +94,7 @@ func test_a_large_archive_is_checked_and_extracted_while_the_main_loop_keeps_tur
 	check(UpdateData.integer(driven["mid_way"]) >= 3,
 		"the main loop polled while the work was under way (%d of %d polls)" % [driven["mid_way"], driven["polls"]])
 	check(UpdateData.flag(driven["monotonic"]), "progress only goes up")
-	check_equal(UpdateData.integer(job.progress()["done"]), UpdateStage.work_bytes(fixture["manifest"]), "every byte counted")
+	check_equal(UpdateData.integer(job.progress()["done"]), UpdateStage.work_bytes(manifest), "every byte counted")
 	check(not client.is_staging(), "the thread is joined")
 	_free(client)
 
@@ -147,7 +148,8 @@ func test_a_cancel_half_way_leaves_no_half_applied_update() -> void:
 
 func test_closing_the_window_joins_a_running_worker() -> void:
 	var fixture: Dictionary = _big("stage-thread-exit")
-	var client: UpdateClient = _client(str(fixture["base"]), fixture["manifest"])
+	var manifest: Dictionary = fixture["manifest"]
+	var client: UpdateClient = _client(str(fixture["base"]), manifest)
 	var target: String = str(fixture["base"]).path_join("exit.new")
 	var job: ZipImportJob = client.start_staging(str(fixture["zip"]), target)
 	client._exit_tree()
