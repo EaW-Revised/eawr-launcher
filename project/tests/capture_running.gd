@@ -36,7 +36,7 @@ func _capture() -> void:
 	root.add_child(_main)
 	root.size = Vector2i(1200, 800)
 	_manager = _main.get_node("%Manager") as ManagerScreen
-	var launcher: GameLauncher = _main.get("_launcher") as GameLauncher
+	var launcher: GameLauncher = _main.get("_launcher")
 	var state_path: String = str(launcher.options.get("--eawr-launch-loop-stay-open", ""))
 	if state_path.is_empty() or _manager.model.instances == null:
 		print("CAPTURE-NEEDS the stay-open launch arguments")

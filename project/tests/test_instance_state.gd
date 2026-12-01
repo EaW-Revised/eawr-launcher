@@ -266,8 +266,9 @@ func test_stay_open_cycle_pending_running_exit_crash_restart_stale() -> void:
 	main.set("_instances", instances)
 	main.set("_launcher", launcher)
 	main.set("_model", model)
+	var current: Array[GameLauncher] = [launcher]
 	var tick: Callable = func() -> void:
-		(main.get("_launcher") as GameLauncher).poll()
+		current[0].poll()
 		main.call("_scan_instances")
 		main.call("_refresh_game_state")
 	# Play: the request is pending until EAWR.exe publishes the running state.
@@ -307,6 +308,7 @@ func test_stay_open_cycle_pending_running_exit_crash_restart_stale() -> void:
 	check(not model.selected_locked(), "the profile is editable again after a crash")
 	# Manager restart (watchdog) while the game keeps running: no pending request, only the state file.
 	launcher = GameLauncher.new(options)
+	current[0] = launcher
 	main.set("_launcher", launcher)
 	model.service_locks = {"alpha": [1.0]}
 	_write(state_path, {"profile": "alpha", "pid": OS.get_process_id()})
