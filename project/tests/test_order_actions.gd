@@ -203,6 +203,32 @@ func test_open_mod_folder_handles_missing_and_installed_rows() -> void:
 	_finish(model)
 
 
+func test_open_mod_folder_is_disabled_with_a_reason_for_a_missing_mod() -> void:
+	# #68: no folder, no entry; the tooltip says why. An installed mod's entry is on and opens its folder.
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var opened: Array[String] = []
+	editor.shell_open = func(path: String) -> int:
+		opened.append(path)
+		return OK
+	editor.add_layer({"key": "workshop:123", "root": ""})
+	editor.extras.popup(Vector2.ZERO)
+	check(editor.extras.menu.is_item_disabled(1), "missing mod: Open mod folder is disabled")
+	check_equal(editor.extras.menu.get_item_tooltip(1), "This mod is not installed: there is no folder to open", "with the reason")
+	check(not editor.extras.menu.is_item_disabled(2), "its Workshop page stays available")
+	editor.extras.menu.hide()
+	editor.add_layer({"key": "mods:Local", "root": "<fixture>/local"})
+	editor.extras.popup(Vector2.ZERO)
+	check(not editor.extras.menu.is_item_disabled(1), "installed mod: Open mod folder is enabled")
+	check_equal(editor.extras.menu.get_item_tooltip(1), "", "and carries no reason")
+	editor.extras.menu.hide()
+	editor.extras.menu.id_pressed.emit(1)
+	check_equal(opened, ["<fixture>/local"], "the entry opens the installed mod's folder")
+	screen.free()
+	_finish(model)
+
+
 func test_workshop_rejects_bad_ids_without_opening_shell() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)

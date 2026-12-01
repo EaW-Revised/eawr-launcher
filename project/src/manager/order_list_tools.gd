@@ -2,6 +2,8 @@ class_name OrderListTools
 extends RefCounted
 ## Presentation-only list tools; no dependency decisions or writes to installed mods.
 
+const NO_FOLDER: String = "This mod is not installed: there is no folder to open"
+
 var editor: LoadOrderEditor
 var details: TextEdit
 var icons: ModIconStore = ModIconStore.new()
@@ -154,6 +156,10 @@ func popup(position: Vector2) -> void:
 	for index: int in 4:
 		menu.set_item_disabled(index, editor._tree.locked or editor._selected < 0)
 	menu.set_item_disabled(2, editor.workshop_url().is_empty())
+	# #68: a missing mod has no folder; the entry is off and says why (its Workshop page stays the way to get it).
+	var no_folder: bool = editor._selected >= 0 and selected_root().is_empty()
+	menu.set_item_disabled(1, menu.is_item_disabled(1) or no_folder)
+	menu.set_item_tooltip(1, NO_FOLDER if no_folder else "")
 	var row: TreeItem = editor._tree.current_row()
 	menu.set_item_disabled(4, editor._tree.locked or row == null or not row.get_metadata(0) is Dictionary)
 	menu.position = Vector2i(editor._tree.global_position + position)
@@ -166,11 +172,10 @@ func _context_action(id: int) -> void:
 	match id:
 		0: editor.begin_rename()
 		1:
-			var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
-			if editor._selected >= 0 and editor._selected < layers.size():
-				var root: String = str(layers[editor._selected].get("root", ""))
+			if not selected_key().is_empty():
+				var root: String = selected_root()
 				if root.is_empty():
-					editor.model.show_error("This mod is not installed: there is no folder to open.")
+					editor.model.show_error(NO_FOLDER + ".")
 				else:
 					var error: int = editor.shell_open.call(root)
 					if error != OK:
@@ -191,6 +196,12 @@ func _context_action(id: int) -> void:
 func selected_key() -> String:
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
 	return str(layers[editor._selected].get("key", "")) if editor._selected >= 0 and editor._selected < layers.size() else ""
+
+
+## Folder of the selected layer; "" for a missing mod (or no selection).
+func selected_root() -> String:
+	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
+	return str(layers[editor._selected].get("root", "")) if editor._selected >= 0 and editor._selected < layers.size() else ""
 
 
 func render() -> void:

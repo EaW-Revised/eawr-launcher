@@ -343,7 +343,7 @@ func _play(profile: Dictionary, game_root: String) -> void:
 
 
 func _play_after_note() -> void:
-	if _model.refuse_download(): # the profile can change while the note is open
+	if _model.refuse_download(_queued_profile): # the queued profile's mods can change while the note is open
 		return
 	if not _model.names.mark_instance_note_seen():
 		_model.show_error("Could not remember the instance notice.")
