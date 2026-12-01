@@ -43,7 +43,7 @@ func append_file(part_path: String, next: String) -> Dictionary:
 	return await run(UpdateFileWork.append_job.bind(part_path, next), Callable())
 
 
-## Runs `work` (a thread body that takes the job last) on a worker thread and awaits its result frame by frame.
+## Runs `work` (a thread body that takes the job first, its other arguments bound) on a worker thread and awaits its result frame by frame.
 func run(work: Callable, stop: Callable, report: bool = false) -> Dictionary:
 	if _thread != null:
 		return {"cancelled": false, "error": "another file check is running"}
@@ -74,7 +74,7 @@ func start(work: Callable) -> ZipImportJob:
 	var job: ZipImportJob = ZipImportJob.new()
 	job.cancel_after_bytes = cancel_after_bytes
 	var thread: Thread = Thread.new()
-	# work.call(job) appends the job after work's own bound arguments (a second bind() would put it first).
+	# The job comes first: call() arguments go before the ones bound into `work`.
 	if thread.start(func() -> void: work.call(job)) != OK:
 		return null
 	_thread = thread
@@ -94,7 +94,7 @@ func finish(job: ZipImportJob) -> Dictionary:
 
 
 ## Thread body: {"sha256", "cancelled"}.
-static func hash_job(path: String, job: ZipImportJob) -> void:
+static func hash_job(job: ZipImportJob, path: String) -> void:
 	job.set_total(_length(path))
 	var digest: String = UpdateStage.file_sha256(path, job)
 	job.finish({"sha256": digest, "cancelled": digest.is_empty() and job.is_cancelled()})
@@ -103,7 +103,7 @@ static func hash_job(path: String, job: ZipImportJob) -> void:
 ## Thread body: copies `source` to `target` (which must not exist) and hashes each file once: the source while it is
 ## copied, the target after. {"verified": the copy has the source's bytes, "copied": Error, "source_sha256" (only
 ## when the whole source was read), "cancelled"}. An unverified or cancelled copy is removed; `source` is never touched.
-static func copy_job(source: String, target: String, job: ZipImportJob) -> void:
+static func copy_job(job: ZipImportJob, source: String, target: String) -> void:
 	var result: Dictionary = {"verified": false, "copied": OK, "source_sha256": "", "cancelled": false}
 	var input: FileAccess = FileAccess.open(source, FileAccess.READ)
 	if input == null:
@@ -153,7 +153,7 @@ static func copy_job(source: String, target: String, job: ZipImportJob) -> void:
 
 ## Thread body: appends `next` to `part_path`. {"ok": every byte written}. Ignores a cancel on purpose: a half append
 ## would still be a prefix, but a whole one keeps the next resume simple.
-static func append_job(part_path: String, next: String, job: ZipImportJob) -> void:
+static func append_job(job: ZipImportJob, part_path: String, next: String) -> void:
 	var source: FileAccess = FileAccess.open(next, FileAccess.READ)
 	var target: FileAccess = FileAccess.open(part_path, FileAccess.READ_WRITE)
 	if source == null or target == null:
