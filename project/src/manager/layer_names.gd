@@ -87,6 +87,17 @@ func set_thread_warning_enabled(value: bool) -> bool:
 	return _write_document(document)
 
 
+## One top-level launcher setting (null when unset); other scripts own their keys' meaning (ManualFolders).
+func setting(key: String) -> Variant:
+	return _document().get(key)
+
+
+func set_setting(key: String, value: Variant) -> bool:
+	var document: Dictionary = _document()
+	document[key] = value
+	return _write_document(document)
+
+
 ## Window layout memory (column widths, split offsets, pop-out window rectangle), one JSON value per key.
 func ui_value(key: String) -> Variant:
 	var table: Variant = _document().get("ui")

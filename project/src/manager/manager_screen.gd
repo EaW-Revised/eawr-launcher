@@ -55,6 +55,7 @@ func bind(state: ManagerModel) -> void:
 	menus.bind(profile_menu, workshop_menu)
 	menus.chosen.connect(_menu_chosen)
 	ZipImportController.attach(self, model)
+	ManualFolderController.attach(self, model)
 	PlayStyle.apply(_button("Play"))
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
 	first_run_card.bind(self, model)
@@ -306,7 +307,7 @@ func _focus_order() -> void:
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
-		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator"]
+		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "AddFolder", "ManualFolderChoice", "ForgetFolder"]
 	for control_name: String in names:
 		if control_name == "Create":
 			controls.append_array(first_run_card.focus_controls())
@@ -345,6 +346,11 @@ func _focus_order() -> void:
 
 func _button(node_name: String) -> Button:
 	return get_node("%" + node_name) as Button
+
+
+## Runs `action` now, or after the Save / Discard question when the order has unsaved edits.
+func guard(action: Callable) -> void:
+	_guard(action)
 
 
 func _guard(action: Callable) -> void:

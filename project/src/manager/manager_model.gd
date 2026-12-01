@@ -33,7 +33,7 @@ func refresh() -> void:
 	discovery_complete = false
 	records.clear()
 	discovery_warnings.clear()
-	_send("mods.discover")
+	_send("mods.discover", ManualFolders.discover_params(names))
 	changed.emit()
 func skip() -> void: # leaves the first-run card for the built-in Unmodded FoC
 	_skipped = true
@@ -239,12 +239,12 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			game_checked = true
 			records.clear()
 			discovery_warnings.clear()
-			_send("mods.discover")
+			_send("mods.discover", ManualFolders.discover_params(names))
 		"mods.discover":
 			records.append_array(rows(result.get("records")))
 			discovery_warnings.append_array(rows(result.get("warnings")))
 			if result.get("next_cursor") != null:
-				_send(method, {"cursor": str(result["next_cursor"])})
+				_send(method, ManualFolders.discover_params(names, {"cursor": str(result["next_cursor"])}))
 			else:
 				discovery_complete = true
 				profiles.clear()
