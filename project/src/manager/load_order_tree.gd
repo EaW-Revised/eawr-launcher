@@ -36,20 +36,32 @@ static func click_column(column: int) -> int:
 	return COL_NAME if CLICK_COLUMNS.has(column) else column
 
 
+## A press on a row's #, icon or source cell selects the name cell. The event itself is left alone (other
+## listeners and the Tree's own handling, e.g. the right-click menu position, see it unchanged).
 func _click_selects_name(event: InputEvent) -> void:
 	if not event is InputEventMouseButton:
 		return
 	var click: InputEventMouseButton = event
+	if not click.pressed or (click.button_index != MOUSE_BUTTON_LEFT and click.button_index != MOUSE_BUTTON_RIGHT):
+		return
 	var row: TreeItem = get_item_at_position(click.position)
 	if row == null or row.get_metadata(0) is Dictionary:
 		return
 	var column: int = get_column_at_position(click.position)
-	if click_column(column) == column:
+	if click_column(column) != column:
+		select_name(row, click.ctrl_pressed or click.meta_pressed)
+
+
+## Selects the row through its name cell; with `extend`, toggles it in the current selection instead.
+func select_name(row: TreeItem, extend: bool) -> void:
+	if extend and row.is_selected(COL_NAME):
+		row.deselect(COL_NAME)
+	elif row.is_selected(COL_NAME):
 		return
-	var start: float = -get_scroll().x
-	for before: int in COL_NAME:
-		start += get_column_width(before)
-	click.position.x = start + 1.0
+	else:
+		if not extend:
+			deselect_all()
+		row.select(COL_NAME)
 
 
 func _gui_input(event: InputEvent) -> void:

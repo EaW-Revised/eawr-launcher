@@ -213,15 +213,19 @@ func apply_add_icons(editor: LoadOrderEditor) -> void:
 
 
 ## The popup's hover / keyboard-focus bar starts at the name, not at the icon: the shared theme's bar, pulled in
-## from the left by the icon's width plus the gap before the text. (The bar is theme-drawn for the whole item; a
+## from the left by the item padding, the icon's width and the gap before the text. (The bar is theme-drawn for the whole item; a
 ## negative expand margin is the smallest way to shorten it without owning the popup's drawing.)
+static func hover_inset(popup: PopupMenu) -> int:
+	return popup.get_theme_constant("item_start_padding") + ModIconStore.SMALL + popup.get_theme_constant("h_separation")
+
+
 static func narrow_hover(popup: PopupMenu) -> void:
 	popup.remove_theme_stylebox_override("hover")
 	var bar: StyleBoxFlat = popup.get_theme_stylebox("hover") as StyleBoxFlat
 	if bar == null:
 		return
 	bar = bar.duplicate() as StyleBoxFlat
-	bar.expand_margin_left = -float(ModIconStore.SMALL + popup.get_theme_constant("h_separation"))
+	bar.expand_margin_left = -float(hover_inset(popup))
 	popup.add_theme_stylebox_override("hover", bar)
 
 

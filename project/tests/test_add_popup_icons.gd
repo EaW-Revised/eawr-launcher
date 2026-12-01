@@ -119,6 +119,18 @@ func test_icon_has_its_own_column_that_never_takes_the_highlight() -> void:
 	for column: int in [0, LoadOrderTree.COL_ICON, LoadOrderTree.COL_SOURCE]:
 		check_equal(LoadOrderTree.click_column(column), LoadOrderTree.COL_NAME, "a click on column %d selects the name" % column)
 	check_equal(LoadOrderTree.click_column(1), 1, "the checkbox keeps its own click")
+	var other: TreeItem = tree.get_root().get_child(1)
+	tree.select_name(row, false)
+	tree.select_name(other, true)
+	check(row.is_selected(LoadOrderTree.COL_NAME) and other.is_selected(LoadOrderTree.COL_NAME), "ctrl adds a row")
+	tree.select_name(other, false)
+	check(other.is_selected(LoadOrderTree.COL_NAME) and not row.is_selected(LoadOrderTree.COL_NAME), "a plain click selects only that row")
+	var press: InputEventMouseButton = InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_RIGHT
+	press.pressed = true
+	press.position = Vector2(5, 5)
+	tree._click_selects_name(press)
+	check_equal(press.position, Vector2(5, 5), "a right-click event is never moved (the context menu opens where it was clicked)")
 	screen.free()
 	_finish(model)
 
@@ -128,6 +140,9 @@ func test_add_picker_hover_bar_starts_at_the_name() -> void:
 	OrderListRows.narrow_hover(popup)
 	OrderListRows.narrow_hover(popup)
 	var bar: StyleBoxFlat = popup.get_theme_stylebox("hover") as StyleBoxFlat
-	var gap: float = float(ModIconStore.SMALL + popup.get_theme_constant("h_separation"))
-	check_equal(bar.expand_margin_left, -gap, "the bar is pulled in by the icon and its gap, once however often it is applied")
+	popup.add_theme_constant_override("item_start_padding", 6)
+	OrderListRows.narrow_hover(popup)
+	bar = popup.get_theme_stylebox("hover") as StyleBoxFlat
+	var gap: float = float(6 + ModIconStore.SMALL + popup.get_theme_constant("h_separation"))
+	check_equal(bar.expand_margin_left, -gap, "the bar is pulled in by the padding, icon and gap, once however often it is applied")
 	popup.free()
