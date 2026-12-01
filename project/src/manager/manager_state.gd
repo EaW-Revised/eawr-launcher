@@ -86,15 +86,28 @@ func profile_to_select(preferred: String, skipped: bool) -> String:
 			pick = preferred
 	return pick
 
-## The banner line for a failed request: the service message once, then each diagnostic that adds something.
+## The banner line for a failed request: what failed in plain words and the service message once, then each
+## diagnostic that adds something, named by mod. No method, code, id or key (#98): failure_copy keeps those.
 func failure_text(method: String, code: String, message: String, data: Dictionary) -> String:
-	var error: String = "%s - %s: %s" % [method, code, message]
+	var said: String = PlayerWords.scrub(message, self)
+	var error: String = "%s: %s" % [PlayerWords.action(method), said]
 	if code == ServiceProtocol.SVC_PROFILE_LOCKED:
-		error = "%s - %s" % [method, locked_error(message, data)]
+		error = "%s: %s" % [PlayerWords.action(method), locked_error(said, data)]
 	for diagnostic: Dictionary in rows(data.get("diagnostics")):
 		if str(diagnostic.get("message", "")) != message:
-			error += "\n%s %s: %s" % [diagnostic.get("code", ""), label_for_key(str(diagnostic.get("key", ""))), diagnostic.get("message", "")]
+			var key: String = str(diagnostic.get("key", ""))
+			error += "\n" + ("" if key.is_empty() else label_for_key(key) + ": ") + PlayerWords.scrub(str(diagnostic.get("message", "")), self)
 	return error
+
+## What Copy takes for a failed request: the banner text, then the method, code, raw message and every diagnostic
+## with its code and key (the diagnostics export; raw ids are allowed here).
+func failure_copy(method: String, code: String, message: String, data: Dictionary) -> String:
+	var raw: String = "%s - %s: %s" % [method, code, message] if not code.is_empty() else "%s: %s" % [method, message]
+	if code == ServiceProtocol.SVC_PROFILE_LOCKED:
+		raw = "%s - %s: %s" % [method, code, locked_error(message, data, true)]
+	for diagnostic: Dictionary in rows(data.get("diagnostics")):
+		raw += "\n%s %s: %s" % [diagnostic.get("code", ""), diagnostic.get("key", ""), diagnostic.get("message", "")]
+	return failure_text(method, code, message, data) + "\n\n" + raw
 
 func selected_is_builtin() -> bool:
 	return str(selected.get("id", "")) == BUILTIN_ID
@@ -119,13 +132,15 @@ func lock_note(id: String) -> String:
 	var numbers: PackedStringArray = PackedStringArray(instances.map(func(n: Variant) -> String: return str(int(str(n)))))
 	return "in use by instance%s %s" % ["" if numbers.size() == 1 else "s", ", ".join(numbers)]
 
-## The service's SVC-0016 message plus the unreadable instances from `error.data`.
-static func locked_error(message: String, data: Dictionary) -> String:
+## The service's SVC-0016 message plus the unreadable instances from `error.data`. Only the copy names the state file.
+static func locked_error(message: String, data: Dictionary, for_copy: bool = false) -> String:
 	var text: String = message
 	var unreadable: Array = data.get("unreadable", []) if data.get("unreadable") is Array else []
 	if not unreadable.is_empty():
 		var numbers: PackedStringArray = PackedStringArray(unreadable.map(func(n: Variant) -> String: return str(int(str(n)))))
-		text += "\nThe game state of instance%s %s could not be read. Fix or remove its launcher/game-running.json, then try again." % ["" if numbers.size() == 1 else "s", ", ".join(numbers)]
+		var which: String = "instance%s %s" % ["" if numbers.size() == 1 else "s", ", ".join(numbers)]
+		text += ("\nThe game state of %s could not be read. Fix or remove its launcher/game-running.json, then try again." % which
+			if for_copy else "\nThe launcher cannot tell whether %s is still running. Close that game and try again; Copy has the details." % which)
 	return text
 
 var first_run: bool = false
@@ -169,20 +184,21 @@ func layer_name(key: String) -> String:
 	return names.display(key, service_name)
 
 
+## The mod's name as the player sees it (#98: never the raw key; a nameless local mod shows its folder name).
 func label_for_key(key: String) -> String:
 	var shown: String = layer_name(key)
-	return key if shown == key or key.is_empty() else "%s (%s)" % [shown, key]
+	return PlayerWords.key_fallback(key) if shown == key else shown
 
 
 func rename_layer(key: String, name: String) -> void:
 	if not names.rename(key, name):
-		banner = "The layer name could not be saved in the launcher settings."
+		banner = "The mod name could not be saved in the launcher settings."
 	changed.emit()
 
 
 func reset_layer_name(key: String) -> void:
 	if not names.reset(key):
-		banner = "The layer name could not be reset in the launcher settings."
+		banner = "The mod name could not be reset in the launcher settings."
 	changed.emit()
 
 

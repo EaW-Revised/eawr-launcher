@@ -24,12 +24,12 @@ layout_mode = 2
 size_flags_horizontal = 3
 clip_text = true
 fit_to_longest_item = false
-tooltip_text = "Layer supplying the winning or losing candidate"
+tooltip_text = "Mod whose file wins or loses"
 
 [node name="ConflictRole" type="OptionButton" parent="Filters"]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "Match this layer as winner, loser, or either"
+tooltip_text = "Match this mod as winner, loser, or either"
 
 [node name="ConflictType" type="LineEdit" parent="Filters"]
 unique_name_in_owner = true

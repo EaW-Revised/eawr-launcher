@@ -68,7 +68,7 @@ func folder_picked(path: String) -> void:
 	if message.is_empty():
 		var listed: Dictionary = ManualFolders.record_for(model.records, path)
 		if not listed.is_empty() and str(listed.get("kind", "")) != "manual":
-			message = "'%s' is already listed as %s (%s): use Add layer." % [ManualFolders.normalize(path),
+			message = "'%s' is already listed as %s (%s): use Add mod." % [ManualFolders.normalize(path),
 				model.names.display(str(listed.get("key", "")), str(listed.get("name", ""))), DetailsBlock.source(str(listed.get("key", "")), listed)]
 	if not message.is_empty():
 		model.show_problem("✕ Add folder: " + message)

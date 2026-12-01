@@ -47,7 +47,7 @@ func test_notes_states_and_profile_race() -> void:
 	check_contains(text.text, "authored: 99", "authored value shown")
 	notes.select_profile("second")
 	_answer(_latest_id(), {"report": report, "current_chain_fingerprint": "different"})
-	check_contains(banner.text, "different chain", "changed chain shown")
+	check_contains(banner.text, "different load order", "changed load order shown")
 	notes.select_profile("second")
 	transport.replies.append(JSON.stringify({"id": _latest_id(), "error": {"code": "EAWR-MODS-SVC-0014", "message": "bad notes"}}))
 	client.poll()

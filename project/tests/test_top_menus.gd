@@ -2,7 +2,7 @@ extends ManagerTestCase
 ## The top bar: Profile and Workshop menus, the green Play button with its four looks and the reason it is
 ## greyed out, and the narrower profile dropdown.
 
-const LONGEST: String = "Remake 4.0 + FFT - Patched - ok - in use by instance 1"
+const LONGEST: String = "Remake 4.0 + FFT - Patched - ready - in use by instance 1"
 
 
 func test_popup_press_style_is_restored_on_release_and_close() -> void:

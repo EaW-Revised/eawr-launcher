@@ -22,7 +22,8 @@ func test_missing_game_diagnostics_and_disabled_creation() -> void:
 	var screen: ManagerScreen = _screen(model)
 	var game: Label = screen.get_node("%Game") as Label
 	check_contains(game.text, "not found", "missing installation")
-	check_contains(game.text, "EAWR-MODS-SVC-0012", "recorded diagnostic shown")
+	check(not game.text.contains("EAWR-MODS"), "the game line shows the message, not its code (#98)")
+	check_contains(str(game.get_meta("copy_text", "")), "EAWR-MODS-SVC-0012", "Copy keeps the recorded diagnostic code")
 	var create: Button = screen.get_node("%Create") as Button
 	check(create.disabled, "missing game disables creation")
 	check((screen.get_node("%NewProfile") as Button).disabled, "and the New profile button")
@@ -39,7 +40,7 @@ func test_profile_rows_keep_saved_provenance_and_fixed_bases() -> void:
 	var layers: Tree = screen.get_node("%Layers") as Tree
 	var root: TreeItem = layers.get_root()
 	check_equal(root.get_child_count(), 3, "one saved layer and two fixed bases")
-	check_contains(root.get_child(0).get_tooltip_text(2), "mods:Leaf", "layer identity remains accessible")
+	check(not root.get_child(0).get_tooltip_text(2).contains("mods:Leaf"), "the tooltip names the mod, not its key (#98)")
 	check_equal(root.get_child(1).get_text(2), "Forces of Corruption", "fixed FoC")
 	check_equal(root.get_child(2).get_text(2), "Empire at War", "fixed EaW")
 	var fps: SpinBox = screen.get_node("%FPS") as SpinBox
@@ -122,7 +123,8 @@ func test_batch_failure_recovers_already_saved_profiles_and_diagnostics() -> voi
 	_pump(model)
 	check_equal(model.user_profiles().size(), 1, "earlier service save remains listed")
 	check(not model.first_run, "saved profile prevents duplicate first-run creation")
-	check_contains(model.banner, "EAWR-MODS-0003", "diagnostics survive list/load/revalidation")
+	check_contains(model.banner, PlayerWords.NOT_LAUNCHABLE, "diagnostics survive list/load/revalidation")
+	check(not model.banner.contains("EAWR-MODS"), "the banner shows no service code (#98)")
 	_finish(model)
 
 
@@ -196,7 +198,9 @@ func test_non_launchable_saved_chain_blocks_save_and_play() -> void:
 		_assert_blocked(model, response_id)
 		model.save_launch(0, true)
 		check(played.is_empty(), "non-launchable profile never emits Play")
-		check_contains(model.banner, "EAWR-MODS-", "Play keeps resolver diagnostics")
+		check_contains(model.banner, PlayerWords.NOT_LAUNCHABLE, "Play keeps resolver diagnostics")
+		check_contains(model.problem_copy, "EAWR-MODS-", "Copy keeps the resolver codes")
+		check(not model.banner.contains("EAWR-MODS") and not model.banner.contains("chain.resolve"), "no code or method in the banner (#98)")
 		_finish(model)
 
 
@@ -212,7 +216,9 @@ func test_service_failure_is_banner_and_releases_controls() -> void:
 	var model: ManagerModel = _open(plan, true)
 	model.delete_profile()
 	_pump(model)
-	check_contains(model.banner, "EAWR-MODS-SVC-0005", "recorded whole-request error")
+	check_contains(model.banner, "Could not delete the profile", "recorded whole-request error in plain words")
+	check_contains(model.problem_copy, "profile.delete - EAWR-MODS-SVC-0005", "Copy keeps the method and code")
+	check(not model.banner.contains("EAWR-MODS"), "the banner shows no service code (#98)")
 	check(not model.busy, "error releases controls")
 	_finish(model)
 

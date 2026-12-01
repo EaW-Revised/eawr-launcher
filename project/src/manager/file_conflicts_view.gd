@@ -46,7 +46,7 @@ func bind(state: ManagerModel) -> void:
 	_role.visible = not contributions
 	_only.visible = not contributions
 	_identical.visible = not contributions
-	_layer.tooltip_text = "Layer whose files are listed" if contributions else _layer.tooltip_text
+	_layer.tooltip_text = "Mod whose files are listed" if contributions else _layer.tooltip_text
 	for column: int in titles.size():
 		_table.set_column_title(column, titles[column])
 		_table.set_column_expand(column, column != 1 if contributions else column != 3)
@@ -125,7 +125,7 @@ func _sync_controls() -> void:
 	var selected: String = str(files.filters.get("layer", ""))
 	_layer.clear()
 	if not contributions:
-		_layer.add_item("Any layer")
+		_layer.add_item("Any mod")
 		_layer.set_item_metadata(0, "")
 	var keys: PackedStringArray = PackedStringArray()
 	for info: Dictionary in files.layers:

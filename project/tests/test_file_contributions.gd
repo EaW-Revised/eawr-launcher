@@ -144,7 +144,7 @@ func test_old_service_disables_files_with_update_note_and_no_request() -> void:
 	(screen.get_node("%Details") as TabContainer).current_tab = 4
 	check_equal(transport.sent.size(), 1, "old service receives hello only")
 	check_contains(listing.note, "Update the game", "old service explanation")
-	check_contains(listing.note, "layer files", "Files note names this view")
+	check_contains(listing.note, "mod files", "Files note names this view")
 	var view: FileConflictsView = screen.get_node("%Files") as FileConflictsView
 	check((view.get_node("%ApplyConflicts") as Button).disabled, "unsupported filters disabled")
 	screen.free()

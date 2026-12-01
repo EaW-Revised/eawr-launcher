@@ -371,7 +371,7 @@ func _failed(id: int, method: String, code: String, message: String, _data: Dict
 		else:
 			pending = false
 			progress = -1.0
-			note = "Index cancelled." if code == "EAWR-MODS-SVC-0009" else code + ": " + message
+			note = "Index cancelled." if code == "EAWR-MODS-SVC-0009" else message
 		_drain()
 		changed.emit()
 	elif method == "records.get" and id == _detail_request:
@@ -385,7 +385,7 @@ func _failed(id: int, method: String, code: String, message: String, _data: Dict
 				note = "Only part of the tags loaded." + RecordsSlices.note(detail, _slice_count) + " "
 			else:
 				note = ""
-			note += code + ": " + message
+			note += message
 		_drain()
 		changed.emit()
 

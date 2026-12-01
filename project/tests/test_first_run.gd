@@ -188,7 +188,7 @@ func test_card_is_the_numbered_welcome_card_and_the_active_step_follows_the_pick
 	for step: String in ["Step1", "Step2", "Step3"]:
 		check(screen.find_child(step, true, false) != null, step + " is a block of the card")
 	check_equal(card.layout.active, 0, "step 1 is active before anything is picked")
-	check_equal((screen.get_node("%ProfilePicker") as OptionButton).get_item_text(0), "Unmodded FoC - ok", "empty store: the picker still lists Unmodded FoC")
+	check_equal((screen.get_node("%ProfilePicker") as OptionButton).get_item_text(0), "Unmodded FoC - ready", "empty store: the picker still lists Unmodded FoC")
 	for node_name: String in ["ProfileMenu", "WorkshopMenu", "AddZip", "Refresh"]:
 		check((screen.get_node("%" + node_name) as BaseButton).disabled, node_name + " is disabled on the welcome card")
 	check(screen.get_node_or_null("%Skip") == null, "no skip link: Unmodded FoC is reached through the Profile picker (v7 draws no link)")

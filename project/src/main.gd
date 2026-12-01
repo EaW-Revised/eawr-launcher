@@ -89,8 +89,8 @@ func _ready() -> void:
 	_mod_notice = ModNotice.install(self, _model.names, _play)
 	_model.play_requested.connect(_play)
 	_stale_dialog = ConfirmationDialog.new()
-	_stale_dialog.title = "Clear instance 1 state"
-	_stale_dialog.dialog_text = "Only continue if the instance 1 game is closed. Remove its launcher/game-running.json?"
+	_stale_dialog.title = "Instance 1 still marked as running"
+	_stale_dialog.dialog_text = "Only continue if the instance 1 game is closed. The launcher then stops treating it as running."
 	add_child(_stale_dialog)
 	_stale_dialog.confirmed.connect(_clear_stale_state)
 	_model.clear_stale_requested.connect(func() -> void: _stale_dialog.popup_centered())
@@ -143,7 +143,7 @@ func _process(delta: float) -> void:
 			var unverified: bool = _instances.primary_uncertain() or (not _instances.has_row(1) and _instances.locks_verified())
 			can_clear = unverified and _launcher.owns_state(_instances.state_path(1))
 			if unverified:
-				warning = "Instance 1 state is not verified (launcher/game-running.json). If its game is closed, clear its stale state in its manager before Play."
+				warning = "The launcher cannot tell whether instance 1 is still running. If its game is closed, use Clear stale state before Play."
 		if _model.game_profile != locked or _model.can_clear_game_state != can_clear or _model.state_warning != warning:
 			_model.game_profile = locked
 			_model.can_clear_game_state = can_clear
@@ -313,7 +313,7 @@ func _play(profile: Dictionary, game_root: String) -> void:
 	if _instances != null:
 		_instances.scan(_model.service_locks, _model.unreadable_instances)
 		if _instances.primary_uncertain():
-			_model.show_error("Instance 1 state is not verified. If its game is closed, clear the stale state before Play.")
+			_model.show_error("The launcher cannot tell whether instance 1 is still running. If its game is closed, use Clear stale state before Play.")
 			return
 		if not _presence_ok and not _presence.other_live():
 			_model.show_error("Could not publish this manager window's presence. Try again before playing.")
@@ -375,7 +375,7 @@ func _clear_stale_state() -> void:
 	if _instances != null:
 		_instances.scan(_model.service_locks, _model.unreadable_instances)
 		if not _launcher.owns_state(_instances.state_path(1)) or not _launcher.pending_profile.is_empty() or (_instances.has_row(1) and not _instances.primary_uncertain()):
-			_model.show_error("Instance 1 is running or belongs to another manager; its state was not cleared.")
+			_model.show_error("Instance 1 is still running, or another launcher window started it. Nothing was cleared.")
 			return
 	if not _launcher.clear_stale_state():
 		_model.show_error(_launcher.error_message)

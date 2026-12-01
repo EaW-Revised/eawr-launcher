@@ -68,11 +68,11 @@ func sync(profile: Dictionary, blocked: bool, dirty: bool) -> void:
 		_reset()
 	_blocked = now_blocked
 	if not available():
-		note = "Update the game to see %s (requires service protocol 1.4)." % _subject()
+		note = "Update the game to see %s." % _subject()
 	elif id.is_empty():
 		note = "Select a profile to inspect %s." % _subject()
 	elif load_check.active:
-		note = "Layer files will refresh when the load check finishes." if contributions else "File conflicts will refresh when the load check finishes."
+		note = "Mod files will refresh when the load check finishes." if contributions else "File conflicts will refresh when the load check finishes."
 	elif dirty:
 		note = "Save or revert the load order to inspect its %s." % _subject()
 	elif blocked:
@@ -215,7 +215,7 @@ func _failed(id: int, method: String, code: String, message: String, _data: Dict
 		_query("") # A rejected first page has no cursor, so a second rejection cannot loop.
 		return
 	_queried = true
-	note = code + ": " + message + (". Refresh to start again." if code == "EAWR-MODS-SVC-0005" else "")
+	note = message + (". Refresh to start again." if code == "EAWR-MODS-SVC-0005" else "")
 	changed.emit()
 
 
@@ -233,7 +233,7 @@ static func _valid_filters(value: Dictionary) -> Dictionary:
 
 
 func _subject() -> String:
-	return "layer files" if contributions else "file conflicts"
+	return "mod files" if contributions else "file conflicts"
 
 
 func _normalize(value: Dictionary) -> Dictionary:

@@ -58,9 +58,9 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		var current: String = str(result.get("current_chain_fingerprint", ""))
 		var written: String = str(report.get("chain_fingerprint", ""))
 		if current.is_empty() or written.is_empty():
-			verification = "Unverified notes: chain identity is unavailable."
+			verification = "Unverified notes: the load order they were written for is unknown."
 		elif current != written:
-			verification = "Notes are from a different chain and may be out of date."
+			verification = "Notes were written for a different load order and may be out of date."
 	_touch()
 	changed.emit()
 

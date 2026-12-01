@@ -338,7 +338,7 @@ func _toggle_row(row: TreeItem) -> void:
 			_builtin_pending = row.is_checked(1)
 			_builtin_request = model.client.request("settings.set_builtin_layer", {"key": "builtin:revised", "enabled": _builtin_pending})
 			if _builtin_request < 0:
-				model.show_error("Could not change the built-in layer setting.")
+				model.show_error("Could not change the built-in mod setting.")
 			else:
 				render()
 		return
@@ -396,4 +396,4 @@ func saved_response(_id: int, method: String, result: Dictionary) -> void:
 func _builtin_failed(id: int, method: String, code: String, message: String, _data: Dictionary) -> void:
 	if id == _builtin_request and method == "settings.set_builtin_layer":
 		_builtin_request = -1
-		model.show_error("%s - %s: %s" % [method, code, message])
+		model.show_problem("%s: %s" % [PlayerWords.action(method), message], "%s - %s: %s" % [method, code, message])
