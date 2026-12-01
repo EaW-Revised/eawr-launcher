@@ -86,7 +86,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		_warnings.clear()
 		_cursors.clear()
 		manager.busy = true
-		_send("mods.discover", {"walk_trees": false})
+		_send("mods.discover", ManualFolders.discover_params(manager.names, {"walk_trees": false}))
 		manager.changed.emit()
 	elif method == "mods.discover":
 		for warning: Dictionary in ManagerState.rows(result.get("warnings")):
@@ -105,7 +105,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				_abandon()
 				return
 			_cursors[cursor] = true
-			_send(method, {"walk_trees": false, "cursor": cursor})
+			_send(method, ManualFolders.discover_params(manager.names, {"walk_trees": false, "cursor": cursor}))
 		elif _profile.is_empty():
 			_publish({})
 		else:
