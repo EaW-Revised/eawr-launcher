@@ -187,6 +187,41 @@ func test_play_names_every_enabled_missing_mod() -> void:
 	_cleanup(model)
 
 
+func test_missing_mods_are_counted_per_layer_key_not_per_name() -> void:
+	# #121 review: two different missing mods with the same display name are both counted and named; the same
+	# key listed twice is one mod.
+	var service: FakeProfileService = _service()
+	service.add_profile("gone", "Same names", ["mods:GONE1", "mods:GONE2", "mods:GONE1"])
+	var model: ManagerModel = _model(service, "gone")
+	model.rename_layer("mods:GONE1", "Same Mod")
+	model.rename_layer("mods:GONE2", "Same Mod")
+	var found: PackedStringArray = MissingMods.labels(model)
+	check_equal(found.size(), 2, "two keys, two entries: " + ", ".join(found))
+	check_contains(found[0], "mods:GONE1", "the first names its own layer")
+	check_contains(found[1], "mods:GONE2", "the second names its own layer")
+	check_contains(MissingMods.note(model), "2 mods are not installed", "the refusal counts both")
+	_cleanup(model)
+
+
+func test_the_instance_note_rechecks_the_queued_profile_not_the_selected_one() -> void:
+	# #121 review: after the first-extra-instance note, Play re-checks the profile it queued, even when another
+	# profile is selected by then.
+	var service: FakeProfileService = _service()
+	service.add_profile("gone", "With missing fix", ["mods:A1", "mods:GONE"])
+	var model: ManagerModel = _model(service, "gone")
+	var queued: Dictionary = ManagerModel.object(service.store.get("alpha")).duplicate(true)
+	check(model.refuse_download(), "the selected profile is refused")
+	check_equal(model.download_note(queued), "", "the queued profile has every mod")
+	check(not model.refuse_download(queued), "so the queued Play is not refused for the selected one")
+	check_contains(model.download_note(model.selected.duplicate(true)), "GONE", "a queued missing profile is still refused")
+	var main: String = FileAccess.get_file_as_string("res://src/main.gd")
+	var start: int = main.find("func _play_after_note")
+	var body: String = main.substr(start, main.find("
+func ", start + 10) - start)
+	check(body.contains("refuse_download(_queued_profile)"), "main.gd re-checks the queued profile")
+	_cleanup(model)
+
+
 func test_play_allows_a_disabled_missing_mod() -> void:
 	var service: FakeProfileService = _service()
 	service.add_profile("gone", "Missing but off", ["mods:A1", "mods:GONE"])

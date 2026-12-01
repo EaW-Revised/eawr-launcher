@@ -203,8 +203,10 @@ func game_root() -> String:
 	return root if root is String else ""
 
 
-func download_note() -> String:
-	for layer: Dictionary in rows(selected.get("layers")):
+## The Play refusal for `profile` (the selected profile when null), or "" when it may play.
+func download_note(profile: Variant = null) -> String:
+	var checked: Dictionary = selected if profile == null else object(profile)
+	for layer: Dictionary in rows(checked.get("layers")):
 		if layer.get("enabled", true) != true or layer.get("unmanaged", false) == true:
 			continue
 		var key: String = str(layer.get("key", ""))
@@ -213,11 +215,11 @@ func download_note() -> String:
 				if str(record.get("state", "")) == "downloading":
 					return "Steam is downloading %s. Wait for Steam to finish before Play." % label_for_key(key)
 				break
-	return MissingMods.note(self)
+	return MissingMods.note(self, checked)
 
 
-func refuse_download() -> bool:
-	var message: String = download_note()
+func refuse_download(profile: Variant = null) -> bool:
+	var message: String = download_note(profile)
 	if message.is_empty():
 		return false
 	banner = message

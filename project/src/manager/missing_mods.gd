@@ -4,25 +4,29 @@ extends RefCounted
 ## instead of starting the game without them. Disabled, unmanaged and not-installed collection members do not block.
 
 
-static func labels(model: ManagerState) -> PackedStringArray:
+## One label per missing layer key (#121 review): two different mods that share a display name are both named.
+static func labels(model: ManagerState, profile: Variant = null) -> PackedStringArray:
 	var states: Dictionary = {}
 	for record: Dictionary in model.layer_rows + model.records:
 		var key: String = str(record.get("key", ""))
 		if record.has("state"):
 			states[key] = str(record.get("state"))
 	var found: PackedStringArray = PackedStringArray()
-	for layer: Dictionary in ManagerState.rows(model.selected.get("layers")):
+	var seen: Dictionary = {}
+	var checked: Dictionary = model.selected if profile == null else ManagerState.object(profile)
+	for layer: Dictionary in ManagerState.rows(checked.get("layers")):
 		if layer.get("enabled", true) != true or layer.get("unmanaged", false) == true or layer.get("collection_missing", false) == true:
 			continue
 		var key: String = str(layer.get("key", ""))
-		if states.get(key, "") == "missing" and not found.has(model.label_for_key(key)):
+		if states.get(key, "") == "missing" and not seen.has(key):
+			seen[key] = true
 			found.append(model.label_for_key(key))
 	return found
 
 
 ## The refusal, or "" when every enabled mod is present.
-static func note(model: ManagerState) -> String:
-	var found: PackedStringArray = labels(model)
+static func note(model: ManagerState, profile: Variant = null) -> String:
+	var found: PackedStringArray = labels(model, profile)
 	if found.is_empty():
 		return ""
 	if found.size() == 1:
