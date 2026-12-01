@@ -24,8 +24,10 @@ func _header(width: int) -> Control:
 	row.add_child(titles)
 	var problem: VBoxContainer = VBoxContainer.new()
 	column.add_child(problem)
+	var about: Button = Button.new()
+	about.text = "About"
 	var parts: Dictionary = {"TitleLabel": [titles, Label.new()], "SubtitleLabel": [titles, Label.new()],
-		"AboutButton": [row, Button.new()], "Problem": [null, problem], "StatusLabel": [problem, Label.new()]}
+		"AboutButton": [row, about], "Problem": [null, problem], "StatusLabel": [problem, Label.new()]}
 	for name: String in parts:
 		var holder: Node = parts[name][0]
 		var node: Node = parts[name][1]
@@ -34,7 +36,6 @@ func _header(width: int) -> Control:
 			holder.add_child(node)
 		node.owner = root
 		node.unique_name_in_owner = true
-	(parts["AboutButton"][1] as Button).text = "About"
 	return root
 
 
