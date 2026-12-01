@@ -367,10 +367,7 @@ func _play_extra(profile: Dictionary, game_root: String) -> void:
 
 
 func _clean_instances() -> void:
-	if _instances == null:
-		_model.show_error("Cleaned 0 stopped instance folder(s).")
-		return
-	var count: int = InstanceCleanup.clean(_instances.root)
+	var count: int = InstanceCleanup.clean(_instances.root) if _instances != null else 0
 	_model.show_error("Cleaned %d stopped instance folder(s)." % count)
 
 

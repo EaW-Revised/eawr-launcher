@@ -131,8 +131,31 @@ func test_every_launch_path_goes_through_the_notice() -> void:
 	var body: String = source.substr(start, end - start)
 	var hold: int = body.find("_mod_notice.hold(profile, game_root): return")
 	check(hold > 0, "_play asks the notice")
+	check(body.find("_model.refuse_download()") < hold, "after the missing-mod / download refusal (#73)")
 	check(hold < body.find("_play_extra("), "before Play another instance")
 	check(hold < body.find("_launcher.play("), "before PLAY")
 	check_contains(source, "ModNotice.install(self, _model.names, _play)", "I understand goes back through _play")
 	check_contains(source, "_model.play_requested.connect(_play)", "PLAY / collection profiles reach _play")
 	check_equal(source.count("_launcher.play(") + source.count("_launcher.play_instance("), 2, "no other launch call in main")
+
+
+## #73 + #118 order: a profile with an enabled missing mod is refused first; the notice never shows and nothing is
+## stored, so the player sees the disclaimer only once Play can really start.
+func test_a_missing_mod_is_refused_before_the_notice() -> void:
+	var path: String = _settings_path()
+	var notice: ModNotice = _notice(path)
+	var names: LayerNames = LayerNames.new(path)
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(), names)
+	var gone: Dictionary = {"id": "gone", "layers": [{"key": "mods:GONE", "root": "synthetic-gone"}]}
+	model.selected = gone
+	model.records = [{"key": "mods:GONE", "state": "missing"}]
+	var main: Control = (load("res://src/main.gd") as GDScript).new()
+	main.set("_model", model)
+	main.set("_mod_notice", notice)
+	main.call("_play", gone, ROOT)
+	check_contains(model.banner, "is not installed", "the missing-mod refusal comes first")
+	check(not notice.visible, "the notice is not shown for a refused launch")
+	check(not names.mod_notice_seen(), "and nothing is stored")
+	check_equal(_launches.size(), 0, "nothing launches")
+	main.free()
+	_done(path)
