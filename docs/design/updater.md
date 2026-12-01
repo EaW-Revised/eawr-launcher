@@ -92,6 +92,9 @@ needed to find a stable). Published releases are visible without a token; drafts
   `206` whose `Content-Range` starts at `<have>` and whose total equals the manifest size; a `200` (server ignored the range),
   a mismatch, or a part larger than expected deletes the part and restarts from zero. The whole archive is hashed at the end;
   a wrong hash deletes it and reports corruption (no retry loop; the player presses Download again).
+- Every whole-file step of the download (the hash of a kept `.part`/`.next`, the copy that replaces a rename Windows
+  refused, the append of a resumed piece) runs on a worker thread (launcher#128); each file is hashed once, and a cancel
+  during such a step changes no file.
 - Cancel keeps the part. Closing the launcher keeps it. A part older than 14 days or for another version is deleted.
 - Transient failures (timeout, reset, 5xx): up to 3 automatic retries with backoff 2/8/30 s, each resuming.
 

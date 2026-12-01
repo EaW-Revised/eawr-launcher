@@ -312,7 +312,7 @@ func _download_with_retries(url: String, part: String, size: int, sha256: String
 			"application/octet-stream" if private else "")
 		if last["ok"]:
 			return last
-		if UpdateData.flag(last.get("refused")):
+		if UpdateData.flag(last.get("refused")) or UpdateData.flag(last.get("cancelled")):
 			break
 		var status: int = UpdateData.integer(last["status"])
 		if status >= 400 and status < 500 and status != 408 and status != 429 and status != 416:

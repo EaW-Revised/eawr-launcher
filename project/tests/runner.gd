@@ -24,7 +24,7 @@ func _ready() -> void:
 			filter = argument.trim_prefix("--filter=")
 	var results: Array[Dictionary] = []
 	for file_name: String in _test_files():
-		results.append_array(_run_file(file_name, filter))
+		results.append_array(await _run_file(file_name, filter))
 	var failed: int = 0
 	for result: Dictionary in results:
 		if not result["passed"]:
@@ -66,7 +66,8 @@ static func _run_file(file_name: String, filter: String) -> Array[Dictionary]:
 			print("FAIL %s: the script does not extend TestCase" % test_name)
 			results.append({"name": test_name, "passed": false})
 			continue
-		test_case.call(method_name)
+		# A test may be a coroutine (it awaits frames); a plain test returns at once.
+		await test_case.call(method_name)
 		var passed: bool = test_case.failures.is_empty()
 		if passed:
 			print("PASS %s" % test_name)

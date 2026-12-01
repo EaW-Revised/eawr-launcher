@@ -8,6 +8,9 @@ extends Node
 ## Emitted while the archive arrives: the share of the expected size that is on disk (0.0 to 1.0).
 signal progressed(fraction: float)
 
+## How a whole-file check ended: no match, a match, or stopped by a cancel (nothing may be removed then).
+enum Check { NO, YES, STOPPED }
+
 const REDIRECT_CODES: Array[int] = [301, 302, 303, 307, 308]
 const CHUNK: int = 1048576
 
@@ -18,14 +21,24 @@ var proxy: String = ""
 var timeout_seconds: float = 30.0
 ## Optional deadline shared by the listing and manifest requests of a startup check.
 var deadline_msec: int = 0
+## Hashes, the copy fallback and the resume append run on its worker thread (launcher#128).
+var file_work: UpdateFileWork = UpdateFileWork.new()
 
 var _cancelled: bool = false
 var _have_before: int = 0
 var _expected_total: int = 0
 
 
+func _init() -> void:
+	file_work.progressed.connect(func(fraction: float) -> void: progressed.emit(fraction))
+
+
 func cancel() -> void:
 	_cancelled = true
+
+
+func _is_cancelled() -> bool:
+	return _cancelled
 
 
 ## `token` (private channel only) is sent as a bearer header to the first address if it is the token host, and to no
@@ -37,13 +50,17 @@ func get_bytes(url: String, request_headers: PackedStringArray, max_bytes: int, 
 
 ## Downloads `url` to `part_path`, resuming a partial file of an unchanged archive. expected_size and
 ## expected_sha256 describe the archive from the manifest; a part from another archive is discarded.
+## A cancel while a kept file is hashed returns {"cancelled": true} and leaves every file as it was.
 func download_archive(url: String, part_path: String, expected_size: int, expected_sha256: String,
 		token: String = "", accept: String = "") -> Dictionary:
 	var sidecar: String = part_path + ".json"
 	_cancelled = false
 	# Recover a complete download before sidecar cleanup or opening another response file.
 	for path: String in [part_path, part_path + ".next"]:
-		if _matches(path, expected_size, expected_sha256):
+		var found: Check = await _verified(path, expected_size, expected_sha256, "", true)
+		if found == Check.STOPPED:
+			return _stopped(_fail(0, ""))
+		if found == Check.YES:
 			return _accepted(path)
 	var known: Dictionary = UpdateJsonFile.read(sidecar)
 	if known.get("sha256") != expected_sha256 or UpdateData.integer(known.get("size", -1)) != expected_size:
@@ -77,7 +94,7 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 		# Nothing arrived (refused, unreachable, an empty answer): the partial file stays as it was.
 		DirAccess.remove_absolute(next)
 		return answer
-	return _merge(answer, part_path, next, have, expected_size, expected_sha256)
+	return await _merge(answer, part_path, next, have, expected_size, expected_sha256)
 
 
 ## Keeps whatever arrived (even from a transfer that broke half way) so the next attempt resumes from it.
@@ -92,14 +109,22 @@ func _merge(answer: Dictionary, part_path: String, next: String, have: int, expe
 	if status == 206 and have > 0:
 		var range_text: String = str(UpdateData.dict(answer["headers"]).get("content-range", ""))
 		var fits: bool = range_text.is_empty() or (range_text.begins_with("bytes %d-" % have) and range_text.ends_with("/%d" % expected_size))
-		kept = fits and have + _size_of(next) <= expected_size and _append(part_path, next)
+		if fits and have + _size_of(next) <= expected_size:
+			var appended: Dictionary = await file_work.append_file(part_path, next)
+			kept = UpdateData.flag(appended.get("ok"))
 	elif status == 200:
 		if _size_of(next) <= expected_size:
-			var placed: Dictionary = _place(next, part_path)
+			var placed: Dictionary = await _place(next, part_path)
 			kept = UpdateData.flag(placed["ok"])
 			if not kept:
-				# Even if the destination is locked or the disk is full, verified bytes remain usable.
-				if _matches(next, expected_size, expected_sha256):
+				if UpdateData.flag(placed["cancelled"]):
+					return _stopped(answer)
+				# Even if the destination is locked or the disk is full, verified bytes remain usable. The copy
+				# already hashed the response if it read all of it.
+				var usable: Check = await _verified(next, expected_size, expected_sha256, str(placed["source_sha256"]))
+				if usable == Check.STOPPED:
+					return _stopped(answer)
+				if usable == Check.YES:
 					return _accepted(next)
 				answer["ok"] = false
 				answer["error"] = placed["error"]
@@ -107,7 +132,10 @@ func _merge(answer: Dictionary, part_path: String, next: String, have: int, expe
 	if not kept:
 		# A contradictory resume header must not discard a complete, manifest-verified response.
 		for path: String in [part_path, next]:
-			if _matches(path, expected_size, expected_sha256):
+			var found: Check = await _verified(path, expected_size, expected_sha256)
+			if found == Check.STOPPED:
+				return _stopped(answer)
+			if found == Check.YES:
 				return _accepted(path)
 		DirAccess.remove_absolute(next)
 		DirAccess.remove_absolute(part_path)
@@ -121,54 +149,52 @@ func _merge(answer: Dictionary, part_path: String, next: String, have: int, expe
 	return answer
 
 
-## A Windows reader can prevent rename/removal. Keep the source until a copied replacement is verified.
+## A Windows reader can prevent rename/removal. Keep the source until a copied replacement is verified. The copy and
+## its check run off the main thread and hash each file once; "source_sha256" passes the source's hash on.
 func _place(source: String, target: String) -> Dictionary:
 	var renamed: Error = DirAccess.rename_absolute(source, target)
 	if renamed == OK:
-		return {"ok": true, "error": ""}
+		return {"ok": true, "error": "", "cancelled": false, "source_sha256": ""}
 	var removed: Error = OK
 	if FileAccess.file_exists(target):
 		removed = DirAccess.remove_absolute(target)
-	var copied: Error = DirAccess.copy_absolute(source, target) if removed == OK else removed
-	var verified: bool = copied == OK and _size_of(source) == _size_of(target) \
-		and FileAccess.get_sha256(source) == FileAccess.get_sha256(target) and not FileAccess.get_sha256(source).is_empty()
+	var copy: Dictionary = {"copied": removed}
+	if removed == OK:
+		copy = await file_work.copy_file(source, target, _is_cancelled)
+	var verified: bool = UpdateData.flag(copy.get("verified"))
 	var message: String = "archive rename failed: Error %d (%s); remove Error %d; copy Error %d; verified %s" % [
-		renamed, error_string(renamed), removed, copied, verified]
+		renamed, error_string(renamed), removed, UpdateData.integer(copy.get("copied", OK)), verified]
 	print("eawr-updater: " + message)
 	if verified:
 		DirAccess.remove_absolute(source)
-	return {"ok": verified, "error": message}
+	return {"ok": verified, "error": message, "cancelled": UpdateData.flag(copy.get("cancelled")),
+		"source_sha256": str(copy.get("source_sha256", ""))}
 
 
-static func _matches(path: String, size: int, sha256: String) -> bool:
-	return FileAccess.file_exists(path) and _size_of(path) == size and FileAccess.get_sha256(path) == sha256
+## Whether `path` holds the manifest's archive. The hash runs off the main thread (launcher#128); `known` is a hash
+## this attempt already took of the same file, so no file is hashed twice. `report` shows the hash as progress.
+func _verified(path: String, size: int, sha256: String, known: String = "", report: bool = false) -> Check:
+	if not FileAccess.file_exists(path) or _size_of(path) != size:
+		return Check.NO
+	var digest: String = known
+	if digest.is_empty():
+		var hashed: Dictionary = await file_work.hash_file(path, _is_cancelled, report)
+		if UpdateData.flag(hashed.get("cancelled")):
+			return Check.STOPPED
+		digest = str(hashed.get("sha256", ""))
+	return Check.YES if not digest.is_empty() and digest == sha256 else Check.NO
+
+
+## A cancel stopped a file check: report it (the client does not retry it) and leave every file as it was.
+static func _stopped(answer: Dictionary) -> Dictionary:
+	answer["ok"] = false
+	answer["error"] = "the download was cancelled"
+	answer["cancelled"] = true
+	return answer
 
 
 static func _accepted(path: String) -> Dictionary:
 	return {"ok": true, "status": 200, "headers": {}, "body": PackedByteArray(), "error": "", "path": path}
-
-
-static func _append(part_path: String, next: String) -> bool:
-	var source: FileAccess = FileAccess.open(next, FileAccess.READ)
-	var target: FileAccess = FileAccess.open(part_path, FileAccess.READ_WRITE)
-	if source == null or target == null:
-		if source != null:
-			source.close()
-		if target != null:
-			target.close()
-		return false
-	target.seek_end()
-	while source.get_position() < source.get_length():
-		target.store_buffer(source.get_buffer(CHUNK))
-		if target.get_error() != OK:
-			source.close()
-			target.close()
-			return false
-	target.flush()
-	var written: bool = target.get_error() == OK
-	source.close()
-	target.close()
-	return written
 
 
 static func _size_of(path: String) -> int:
