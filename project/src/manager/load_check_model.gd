@@ -205,7 +205,7 @@ func _query(for_play: bool) -> void:
 	total = 0
 	_cursors.clear()
 	if for_play:
-		note = "checking current chain"
+		note = "checking the current load order"
 	_send("loadcheck.result", {"profile": profile_id})
 	changed.emit()
 
@@ -343,7 +343,7 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 	report = {}
 	stage = ""
 	note = "cancelled" if code == "EAWR-MODS-SVC-0009" else (
-		"a load check is already running" if code == "EAWR-MODS-SVC-0010" else code + ": " + message)
+		"a load check is already running" if code == "EAWR-MODS-SVC-0010" else message)
 	groups = ManagerState.rows(data.get("diagnostics"))
 	if offer_override and not _download_blocked():
 		play_question = "The load check could not run (%s). Play anyway?" % message

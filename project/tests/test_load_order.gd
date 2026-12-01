@@ -233,7 +233,8 @@ func test_check_transport_error_cannot_be_accepted() -> void:
 	_pump(model)
 	check(not model.busy and not model.can_play(), "failed request releases controls and blocks Play")
 	check(not model.order_check.can_accept(), "transport errors cannot be accepted as warnings")
-	check_contains(model.banner, "EAWR-MODS-SVC-0005", "error retained")
+	check_contains(model.problem_copy, "EAWR-MODS-SVC-0005", "error code retained in the Copy text")
+	check_contains(model.banner, "Invalid order", "the service message is shown")
 	_finish(model)
 
 

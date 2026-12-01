@@ -127,7 +127,8 @@ func display(key: String, service_name: String = "") -> String:
 		if not title.is_empty():
 			return title
 		return "Workshop item " + id
-	return modinfo if not modinfo.is_empty() else key
+	# #98: a nameless local mod shows its folder name (`mods:Leaf` -> `Leaf`), never the raw key.
+	return modinfo if not modinfo.is_empty() else PlayerWords.key_fallback(key)
 
 
 func rename_of(key: String) -> String:

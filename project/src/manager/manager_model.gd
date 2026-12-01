@@ -119,7 +119,7 @@ func save_launch(fps: int, play: bool = false, use_my_setting: bool = false, no_
 		return
 	if play and not can_request_play():
 		if banner.is_empty():
-			show_error("This profile cannot play until the game and all its layers are available.")
+			show_error("This profile cannot play until the game and all its mods are available.")
 		return
 	var copy: Dictionary = selected.duplicate(true).merged({"launch": LaunchFlags.build(null if use_my_setting else fps, no_fog)}, true)
 	_play_after_save = false
@@ -138,7 +138,7 @@ func play_unchecked(profile: Dictionary) -> void:
 	_play_after_save = true
 	_save(profile)
 func _reported(code: String, message: String) -> void:
-	show_error("%s: %s" % [code, message])
+	show_problem(PlayerWords.scrub(message, self), "%s: %s" % [code, message])
 func _save(profile: Dictionary) -> void:
 	if str(profile.get("id", "")) == BUILTIN_ID and not rows(profile.get("layers")).is_empty():
 		show_error("Unmodded FoC has no mods. Use Profile, New copy… to make a profile you can add mods to.")
@@ -289,10 +289,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		"chain.resolve":
 			selected_launchable = result.get("launchable", false) == true
 			if not selected_launchable:
-				var diagnostics: PackedStringArray = PackedStringArray()
-				for row: Dictionary in rows(result.get("diagnostics")):
-					diagnostics.append("%s %s: %s" % [row.get("code", ""), label_for_key(str(row.get("key", ""))), row.get("message", "")])
-				_failed(-1, method, "Chain not launchable", "\n".join(diagnostics))
+				_failed(-1, method, "", PlayerWords.NOT_LAUNCHABLE, {"diagnostics": rows(result.get("diagnostics"))})
 			elif not _creation_queue.is_empty():
 				var profile: Dictionary = _new_profile(str(_creation_queue[0].get("name", "")))
 				profile["layers"] = rows(result.get("layers"))
@@ -324,7 +321,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				_send("profile.list")
 		"profile.delete":
 			if profile_lists.state.remove(str(params.get("id", ""))) != OK:
-				_pending_error = "Profile deleted; manager list sidecar could not be removed."
+				_pending_error = "Profile deleted, but the launcher could not remove its saved list settings."
 			selected = {}
 			selected_launchable = false
 			layer_rows.clear()
@@ -377,10 +374,12 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 		_send("profile.list")
 		return
 	busy = false
+	var copy: String = failure_copy(method, code, message, data)
 	if not _pending_error.is_empty():
 		error = _pending_error + " | " + error
+		copy = _pending_error + " | " + copy
 		_pending_error = ""
-	show_error(error)
+	show_problem(error, copy)
 func _load_check_changed() -> void:
 	changed.emit()
 func _load_check_finished(launch: bool) -> void:

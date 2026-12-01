@@ -41,7 +41,7 @@ func test_each_button_opens_its_url_through_the_stubbed_opener() -> void:
 		check_equal(_opened[1], "https://github.com/EaW-Revised/EaW-Revised/discussions/categories/ideas", "Share an idea")
 		var row: Node = bug.get_parent()
 		check(row == idea.get_parent() and row is HBoxContainer, "one row of two")
-		var grid: Node = about.value_label("Protocol").get_parent()
+		var grid: Node = about.value_label("Service").get_parent()
 		check_equal(row.get_index(), grid.get_index() + 1, "the row sits right under the version lines")
 	_host.free()
 

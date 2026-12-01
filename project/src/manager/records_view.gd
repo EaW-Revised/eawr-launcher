@@ -187,7 +187,7 @@ func _selected() -> void:
 func _render_tags() -> void:
 	_tags.clear()
 	var detail: Dictionary = records.detail
-	_variant.text = "Show variant chain: " + " > ".join(_chain(detail))
+	_variant.text = "Show variant types: " + " > ".join(_chain(detail))
 	_variant.visible = not detail.is_empty()
 	var table: RecordTable = RecordTable.build(detail, records.layer_order, _variant.button_pressed)
 	_tags.columns = table.width()
@@ -196,8 +196,8 @@ func _render_tags() -> void:
 	if _memory_tags == null:
 		_memory_tags = RecordsColumns.attach(_tags, manager.names, "tags")
 	var problem: Dictionary = RecordsModel.diagnostic_of(records.detail)
-	_source.text = ("Problem: %s - %s" % [str(problem.get("code", "")), str(problem.get("message", ""))]
-		if not problem.is_empty() else "Source XML: planned (source.get is not available yet)")
+	_source.text = ("Problem: " + str(problem.get("message", ""))
+		if not problem.is_empty() else "Source XML: not available yet")
 	var root: TreeItem = _tags.create_item()
 	for row: Dictionary in table.rows:
 		_add_row(root, row, table, true)

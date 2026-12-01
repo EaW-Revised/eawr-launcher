@@ -13,6 +13,7 @@ static func labels(model: ManagerState, profile: Variant = null) -> PackedString
 			states[key] = str(record.get("state"))
 	var found: PackedStringArray = PackedStringArray()
 	var seen: Dictionary = {}
+	var keys: PackedStringArray = PackedStringArray()
 	var checked: Dictionary = model.selected if profile == null else ManagerState.object(profile)
 	for layer: Dictionary in ManagerState.rows(checked.get("layers")):
 		if layer.get("enabled", true) != true or layer.get("unmanaged", false) == true or layer.get("collection_missing", false) == true:
@@ -21,7 +22,13 @@ static func labels(model: ManagerState, profile: Variant = null) -> PackedString
 		if states.get(key, "") == "missing" and not seen.has(key):
 			seen[key] = true
 			found.append(model.label_for_key(key))
-	return found
+			keys.append(key)
+	# Two mods that share a name are told apart by where they are (#98: folder name or Workshop item, never the key).
+	var shown: PackedStringArray = found.duplicate()
+	for index: int in found.size():
+		if found.count(found[index]) > 1 and not PlayerWords.where(keys[index]).is_empty():
+			shown[index] += " (%s)" % PlayerWords.where(keys[index])
+	return shown
 
 
 ## The refusal, or "" when every enabled mod is present.

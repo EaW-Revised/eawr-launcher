@@ -198,7 +198,7 @@ func test_off_failed_cached_read_on_select_stays_silent() -> void:
 	# Pressing the check button is the user's own request: its failure is still shown.
 	model.load_check.run()
 	_fail_latest("0011")
-	check_contains(model.load_check.note, "0011", "user-started run still reports its failure")
+	check_contains(model.load_check.note, "synthetic failure", "user-started run still reports its failure")
 	client.shutdown()
 	_clean()
 
@@ -207,6 +207,6 @@ func test_on_failed_cached_read_still_reports() -> void:
 	var model: ManagerModel = _model("chain", true)
 	model.load_check.select_profile("other")
 	_fail_latest("0011")
-	check_contains(model.load_check.note, "0011", "on: failure shown as before")
+	check_contains(model.load_check.note, "synthetic failure", "on: failure shown as before")
 	client.shutdown()
 	_clean()

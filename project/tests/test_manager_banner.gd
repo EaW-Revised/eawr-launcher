@@ -6,9 +6,9 @@ func test_running_game_line_uses_the_profile_name() -> void:
 	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
 	model.profiles = [{"id": "profile-90b8c2ea9aa2a3c74a4df0d28d64f4e0", "name": "My first profile", "status": "ok"}]
 	check_equal(ManagerBanner.profile_label(model, "profile-90b8c2ea9aa2a3c74a4df0d28d64f4e0"), "My first profile", "name shown")
-	check_equal(ManagerBanner.profile_label(model, "profile-unknown"), "profile-unknown", "unknown id falls back to the id")
+	check_equal(ManagerBanner.profile_label(model, "profile-unknown"), "a deleted profile", "an unknown id never shows (#98)")
 	model.profiles = [{"id": "profile-1", "name": "", "status": "ok"}]
-	check_equal(ManagerBanner.profile_label(model, "profile-1"), "profile-1", "empty name falls back to the id")
+	check_equal(ManagerBanner.profile_label(model, "profile-1"), "an unnamed profile", "an empty name never shows the id (#98)")
 	var banner: Label = Label.new()
 	var copy: Button = Button.new()
 	var stale: Button = Button.new()

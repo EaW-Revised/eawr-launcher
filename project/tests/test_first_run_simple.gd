@@ -177,7 +177,7 @@ func test_unmodded_foc_is_built_in_and_the_card_ignores_it() -> void:
 	check(model.user_profiles().is_empty(), "it is not one of the profiles the player made")
 	check(model.first_run, "so the card shows")
 	var screen: ManagerScreen = _screen(model)
-	check_equal((screen.get_node("%ProfilePicker") as OptionButton).get_item_text(0), "Unmodded FoC - ok", "the picker lists it on the card")
+	check_equal((screen.get_node("%ProfilePicker") as OptionButton).get_item_text(0), "Unmodded FoC - ready", "the picker lists it on the card")
 	screen.free()
 	_finish(model)
 

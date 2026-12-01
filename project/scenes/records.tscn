@@ -49,8 +49,8 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(175, 0)
 layout_mode = 2
 script = ExtResource("midopt")
-tooltip_text = "Only tags this layer authored with a value that differs from vanilla"
-accessibility_name = "Changed by layer"
+tooltip_text = "Only tags this mod sets to a value that differs from the unmodded game"
+accessibility_name = "Changed by mod"
 
 [node name="SameTagFilter" type="CheckBox" parent="RecordFilters"]
 unique_name_in_owner = true
@@ -166,7 +166,7 @@ column_titles_visible = true
 [node name="Source" type="Label" parent="RecordsSplit/TagsPane"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Source XML: planned (source.get is not available yet)"
+text = "Source XML: not available yet"
 autowrap_mode = 3
 
 [node name="ProblemsDialog" type="AcceptDialog" parent="."]

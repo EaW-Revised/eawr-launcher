@@ -2,6 +2,8 @@ class_name ManagerScreen
 extends VBoxContainer
 ## Layout is in manager.tscn; this script binds finished rows and profile editing actions.
 var model: ManagerModel
+## Profile statuses the service sends (`ok`, `missing`, `unknown`, ...) as picker rows say them; others lose "_" only.
+const PROFILE_STATUS: Dictionary = {"ok": "ready", "missing": "mod missing", "unknown": "not checked yet", "invalid": "cannot load"}
 var _files_started: bool = false
 var _dialog_action: String = ""
 var first_run_card: FirstRunCard = FirstRunCard.new()
@@ -127,11 +129,14 @@ func render() -> void:
 		if state == ModsServiceClient.State.CONNECTING:
 			status = "connecting to service..."
 		elif state != ModsServiceClient.State.READY:
-			status = "unknown (service not connected)"
+			status = "unknown until the mods service connects"
 		_game.text = "Forces of Corruption: " + status
-	var diagnostics: Array[Dictionary] = ManagerModel.rows(model.game.get("diagnostics"))
-	for diagnostic: Dictionary in diagnostics:
-		_game.text += " - %s: %s" % [str(diagnostic.get("code", "")), str(diagnostic.get("message", ""))]
+	# The line shows the service's messages; Copy also takes their codes (#98).
+	var copy: String = _game.text
+	for diagnostic: Dictionary in ManagerModel.rows(model.game.get("diagnostics")):
+		_game.text += " - " + str(diagnostic.get("message", ""))
+		copy += " - %s: %s" % [str(diagnostic.get("code", "")), str(diagnostic.get("message", ""))]
+	_game.set_meta("copy_text", copy)
 	var counts: Dictionary = {"workshop": 0, "mods-folder": 0, "manual": 0}
 	for record: Dictionary in model.records:
 		var kind: String = str(record.get("kind", "manual"))
@@ -202,11 +207,15 @@ static func installed_text(counts: Dictionary, busy: bool) -> String:
 	return "All installed: %d mod%s (Workshop %d | Mods folder %d | Manual %d)%s" % [
 		total, "" if total == 1 else "s", workshop, folder, manual, " - Working..." if busy else ""]
 
+## The service's profile status in player words (#98): `ok` -> "ready", `missing` -> "mod missing", ...
+static func status_words(status: String) -> String:
+	return str(PROFILE_STATUS.get(status, status.replace("_", " ")))
+
 ## While the welcome card is up the picker (greyed, as in the mock-up) already lists Unmodded FoC, the built-in profile.
 func _fill_picker_for_card() -> void:
 	_picker.clear()
 	for profile: Dictionary in model.profiles:
-		_picker.add_item("%s - %s" % [str(profile.get("name", "")), str(profile.get("status", "ok"))])
+		_picker.add_item("%s - %s" % [str(profile.get("name", "")), status_words(str(profile.get("status", "ok")))])
 	if _picker.item_count > 0:
 		_picker.select(0)
 
@@ -216,7 +225,7 @@ func _render_profiles() -> void:
 	_picker.clear()
 	var selected_id: String = str(model.selected.get("id", ""))
 	for profile: Dictionary in model.profiles:
-		var status: String = str(profile.get("status", "unknown"))
+		var status: String = status_words(str(profile.get("status", "unknown")))
 		if model.unchecked_profiles.get(str(profile.get("id", "")), false) == true:
 			status += " - order not checked"
 		var lock: String = model.lock_note(str(profile.get("id", "")))

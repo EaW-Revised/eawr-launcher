@@ -42,7 +42,8 @@ func bind(updates: UpdatesPanel) -> void:
 	_grid.add_theme_constant_override("h_separation", 24)
 	column.add_child(_grid)
 	column.add_child(_link_row())
-	for row: String in ["Game", "Launcher", "Game build", "Service", "Protocol"]:
+	# No Protocol row (#98): the protocol version is a service detail; Copy details still carries it.
+	for row: String in ["Game", "Launcher", "Game build", "Service"]:
 		var caption: Label = Label.new()
 		caption.text = row
 		caption.modulate = Color(1, 1, 1, 0.7)
@@ -83,8 +84,6 @@ func show_info(hello: Dictionary, state_text: String, release_date: String) -> v
 	_put("Launcher", ServiceProtocol.client_version())
 	_put("Game build", AboutText.field(hello, "engine_build"))
 	_put("Service", "%s - %s" % [AboutText.field(hello, "service_version"), state_text])
-	var protocol: Dictionary = UpdateData.dict(hello.get("protocol", {}))
-	_put("Protocol", "%s.%s" % [AboutText.field(protocol, "major"), AboutText.field(protocol, "minor")])
 	details_text = AboutText.details(hello)
 
 

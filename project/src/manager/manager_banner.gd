@@ -25,12 +25,10 @@ static func render(model: ManagerModel, banner: Label, unchecked: ConfirmationDi
 	stale_button.visible = model.can_clear_game_state
 
 
-## The profile's name (the raw id only when no profile carries it): the id is a file name, not something to read.
+## The profile's name. The id is a file name, never shown (#98): a profile deleted while its game runs reads
+## "a deleted profile".
 static func profile_label(model: ManagerModel, id: String) -> String:
-	for profile: Dictionary in model.profiles:
-		if str(profile.get("id", "")) == id and not str(profile.get("name", "")).is_empty():
-			return str(profile["name"])
-	return id
+	return PlayerWords.profile_name(model.profiles, id)
 
 
 ## Whether the banner shows the model's problem (a red bar).
@@ -44,7 +42,7 @@ static func copy(model: ManagerModel, banner: Label, game: Label) -> void:
 	var shown: String = banner.text
 	if is_problem(model, shown):
 		shown = model.problem_copy + shown.substr(model.problem.length())
-	for text: String in [shown, game.text]:
+	for text: String in [shown, str(game.get_meta("copy_text", game.text))]:
 		if not text.is_empty():
 			parts.append(text)
 	DisplayServer.clipboard_set("\n".join(parts))

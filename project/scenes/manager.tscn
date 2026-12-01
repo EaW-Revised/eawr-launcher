@@ -545,17 +545,17 @@ unique_name_in_owner = true
 
 [node name="LayerNameDialog" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
-title = "Rename layer"
+title = "Rename mod"
 size = Vector2i(420, 160)
 
 [node name="Form" type="VBoxContainer" parent="LayerNameDialog"]
 
 [node name="NameLabel" type="Label" parent="LayerNameDialog/Form"]
-text = "Layer name (this launcher only; leave empty to reset)"
+text = "Mod name (this launcher only; leave empty to reset)"
 
 [node name="LayerNameInput" type="LineEdit" parent="LayerNameDialog/Form"]
 unique_name_in_owner = true
-placeholder_text = "Layer name"
+placeholder_text = "Mod name"
 
 [node name="DeleteDialog" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
@@ -603,7 +603,7 @@ fit_to_longest_item = false
 [node name="AddLayer" type="Button" parent="AddPopup/Form/LayerActions"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Add layer"
+text = "Add mod"
 
 [node name="SeparatorActions" type="HBoxContainer" parent="AddPopup/Form"]
 unique_name_in_owner = true
@@ -641,13 +641,13 @@ fit_to_longest_item = false
 [node name="AddFolder" type="Button" parent="AddPopup/Form/FolderActions"]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "Add a local mod folder (outside the game's Mods folder and the Workshop) as a layer. It shows with source Manual."
+tooltip_text = "Add a local mod folder (outside the game's Mods folder and the Workshop). It shows with source Manual."
 text = "Add folder…"
 
 [node name="ForgetFolder" type="Button" parent="AddPopup/Form/FolderActions"]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "Stop listing this folder. Its files are not touched; profiles that use it keep their layer."
+tooltip_text = "Stop listing this folder. Its files are not touched; profiles that use it keep the mod."
 text = "Forget folder"
 
 [node name="CollectionDialog" type="ConfirmationDialog" parent="."]

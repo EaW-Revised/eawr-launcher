@@ -122,7 +122,7 @@ func refresh_picture() -> void:
 	picture.texture = icons.large_texture(key, shown)
 	picture_name.text = shown
 	var origin: String = icons.source_of(key)
-	var source: String = "Workshop item " + key.trim_prefix("workshop:") if key.begins_with("workshop:") else "Local mod"
+	var source: String = source_words(key)
 	var dimensions: Vector2i = icons.dimensions_of(key)
 	var image: String = "no picture found: initials tile"
 	if not origin.is_empty():
@@ -193,6 +193,15 @@ func _context_action(id: int) -> void:
 				editor.render()
 
 
+## Where a mod comes from, for the Details header (#98: no Workshop number as the title; the Details text lists it).
+static func source_words(key: String) -> String:
+	if key.begins_with("workshop:"):
+		return "Workshop mod"
+	if key.begins_with("builtin:"):
+		return "Built in"
+	return "From your Mods folder" if key.begins_with("mods:") else "Local mod"
+
+
 func selected_key() -> String:
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
 	return str(layers[editor._selected].get("key", "")) if editor._selected >= 0 and editor._selected < layers.size() else ""
@@ -211,7 +220,7 @@ func render() -> void:
 	for warning: Dictionary in editor.model.order_check.diagnostics + editor.model.order_check.warnings:
 		var key: String = str(warning.get("key", ""))
 		var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
-		flags.append(str(warning.get("code", "")) + " " + str(warning.get("message", "")))
+		flags.append(str(warning.get("message", "")))
 		flags_by_key[key] = flags
 	while row != null:
 		if row.get_metadata(0) is int:
@@ -225,7 +234,7 @@ func render() -> void:
 					row.set_text(2, row.get_text(2) + " ⚠")
 					row.set_custom_color(2, Color("e8b85a"))
 			var counts: String = row.get_tooltip_text(3)
-			row.set_tooltip_text(2, row.get_text(2) + "\n" + key + "\n" + status
+			row.set_tooltip_text(2, row.get_text(2) + "\n" + status
 				+ ("\n" + counts if not counts.is_empty() else ""))
 			row.set_tooltip_text(3, "Profile load check: " + editor.model.load_check.status())
 		row = row.get_next()
