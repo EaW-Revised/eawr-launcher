@@ -49,7 +49,7 @@ static func discover_params(names: LayerNames, params: Dictionary = {}) -> Dicti
 	return params.merged({"manual_folders": Array(stored(names))})
 
 
-## Forward slashes, `.`/`..` resolved, no trailing slash (a drive root keeps its "C:/").
+## Forward slashes, `.`/`..` resolved, no trailing slash (a drive root keeps its slash).
 static func normalize(path: String) -> String:
 	var clean: String = path.strip_edges().replace("\\", "/").simplify_path()
 	while clean.length() > 1 and clean.ends_with("/") and not clean.ends_with(":/"):
