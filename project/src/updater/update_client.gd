@@ -12,6 +12,8 @@ const STARTUP_TIMEOUT_MSEC: int = 5000
 var settings: UpdateSettings
 var store: UpdateStore
 var download: UpdateDownload
+## Checks and extracts a downloaded archive on a worker thread (progress, Cancel).
+var stager: UpdateStageRunner = UpdateStageRunner.new()
 var installed_version: String = "0.0.0"
 var listing_url: String = LISTING_URL
 var retry_delays: Array[float] = [2.0, 8.0, 30.0]
@@ -38,6 +40,7 @@ func _init(update_settings: UpdateSettings, update_store: UpdateStore, update_do
 	settings = update_settings
 	store = update_store
 	download = update_download
+	stager.progressed.connect(func(fraction: float) -> void: _say("Verifying files... %d%%" % int(fraction * 100.0)))
 
 
 func _ready() -> void:
@@ -178,33 +181,29 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 	if not got["ok"]:
 		return got
 	var archive_path: String = str(got.get("path", part))
-	var checked: Dictionary = UpdateStage.check_archive(archive_path, manifest)
-	if not checked["ok"] and UpdateData.flag(got.get("resumed")):
+	var target: String = store.version_dir(version) + ".new"
+	var staged: Dictionary = await stager.stage(archive_path, manifest, target, _allowed)
+	if UpdateData.flag(staged.get("archive_bad")) and UpdateData.flag(got.get("resumed")) and _allowed():
 		# A resumed file that fails its hash may have joined wrong pieces: start once from zero.
 		DirAccess.remove_absolute(part)
 		got = await _download_with_retries(url, part, UpdateData.integer(archive["size"]), str(archive["sha256"]))
 		if not got["ok"]:
 			return got
 		archive_path = str(got.get("path", part))
-		checked = UpdateStage.check_archive(archive_path, manifest)
-	if not checked["ok"]:
-		DirAccess.remove_absolute(part)
-		DirAccess.remove_absolute(part + ".json")
-		return _fail(str(checked["error"]))
-	_say("Verifying files...")
-	var folder: String = store.version_dir(version)
-	UpdateStore.remove_tree(folder + ".new")
-	var staged: Dictionary = UpdateStage.extract_and_verify(archive_path, manifest, folder + ".new")
+		staged = await stager.stage(archive_path, manifest, target, _allowed)
+	if not _allowed():
+		UpdateStore.remove_tree(target)
+		return _fail("Updates are off.")
+	if UpdateData.flag(staged.get("cancelled")):
+		return _fail("The update was cancelled. Nothing was changed.")
 	if not staged["ok"]:
+		if UpdateData.flag(staged.get("archive_bad")):
+			DirAccess.remove_absolute(part)
+			DirAccess.remove_absolute(part + ".json")
 		return _fail(str(staged["error"]))
-	# A crash between the rename and the marker leaves a folder without ".verified": it is never selectable, replace it.
-	UpdateStore.remove_tree(folder)
-	var renamed: Error = DirAccess.rename_absolute(folder + ".new", folder)
-	if renamed != OK:
-		UpdateStore.remove_tree(folder + ".new")
-		return _fail("The new version could not be put in place (rename Error %d: %s)." % [renamed, error_string(renamed)])
-	if not store.mark_verified(version, _manifest_sha256):
-		return _fail("The new version could not be marked verified; the selected version is unchanged.")
+	var placed: String = UpdateStageRunner.put_in_place(store, version, _manifest_sha256)
+	if not placed.is_empty():
+		return _fail(placed)
 	DirAccess.remove_absolute(part)
 	DirAccess.remove_absolute(part + ".next")
 	DirAccess.remove_absolute(part + ".json")
