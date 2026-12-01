@@ -32,6 +32,12 @@ func _builtin_model(root: Variant) -> ManagerModel:
 	return _open([], true)
 
 
+## The placeholder's neutral grey, allowing for the 8-bit tile image.
+static func _grey(pixel: Color) -> bool:
+	var want: Color = ModIconTiles.NEUTRAL
+	return absf(pixel.r - want.r) < 0.01 and absf(pixel.g - want.g) < 0.01 and absf(pixel.b - want.b) < 0.01
+
+
 func _revised_row(tree: Tree) -> TreeItem:
 	var row: TreeItem = tree.get_root().get_first_child()
 	while row != null:
@@ -71,7 +77,7 @@ func test_no_picture_keeps_the_r_placeholder() -> void:
 	check_equal(ModIconTiles.text_of(OrderListRows.REVISED, "Revised"), "R", "the tile keeps its R")
 	check_equal(ModIconTiles.color_of(OrderListRows.REVISED), ModIconTiles.NEUTRAL, "and its neutral grey")
 	var tile: Texture2D = store.small_texture(OrderListRows.REVISED, "Revised")
-	check(tile != null and tile.get_image().get_pixel(12, 12).is_equal_approx(ModIconTiles.NEUTRAL), "the list shows the grey placeholder")
+	check(tile != null and _grey(tile.get_image().get_pixel(12, 12)), "the list shows the grey placeholder")
 	store.free()
 	_icons._wipe(root)
 
@@ -87,7 +93,7 @@ func test_revised_row_asks_for_its_folder_and_shows_the_file() -> void:
 	check(row != null, "the built-in Revised row is shown")
 	check_equal(editor.extras.icons._known.get(OrderListRows.REVISED), root + "|", "the Revised folder is looked up like a mod's")
 	var placeholder: Image = row.get_icon(2).get_image() if row != null else null
-	check(placeholder != null and placeholder.get_pixel(12, 12).is_equal_approx(ModIconTiles.NEUTRAL), "the R tile stands in until the file is read")
+	check(placeholder != null and _grey(placeholder.get_pixel(12, 12)), "the R tile stands in until the file is read")
 	editor.extras.icons.apply(editor.extras.icons.load_now({"key": OrderListRows.REVISED, "root": root, "icon": ""}))
 	row = _revised_row(tree)
 	check(row != null and row.get_icon(2).get_image().get_pixel(12, 12).r > 0.9, "the .ico replaces the R tile")
