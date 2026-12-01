@@ -23,6 +23,7 @@ var _manifest_note: String = ""
 var _validating: bool = false
 var _validation_note: String = ""
 var _validation_before: String = ""
+var _queued: bool = false
 
 
 func _init(state: ManagerModel) -> void:
@@ -58,6 +59,35 @@ func tick(delta: float, visible_or_focused: bool) -> void:
 	_send("mods.changes", {} if revision.is_empty() else {"previous": revision})
 
 
+## Rediscovers in the background like a Steam change does, keeping the profile and the order being edited (issue
+## 127: Add folder… or Forget folder after the player cancelled the Save / Discard question). Waits for a poll in
+## flight. False when it cannot start now.
+func rediscover() -> bool:
+	if manager.busy or _refreshing or manager.client.state != ModsServiceClient.State.READY:
+		return false
+	if _request > 0:
+		_queued = true
+	else:
+		_start(revision)
+	return true
+
+
+func rediscovering() -> bool:
+	return _refreshing or _queued
+
+
+func _start(next_revision: String) -> void:
+	_refreshing = true
+	_target_revision = next_revision
+	_profile = manager.selected.duplicate(true)
+	_records.clear()
+	_warnings.clear()
+	_cursors.clear()
+	manager.busy = true
+	_send("mods.discover", ManualFolders.discover_params(manager.names, {"walk_trees": false}))
+	manager.changed.emit()
+
+
 func _send(method: String, params: Dictionary) -> void:
 	_request = manager.client.request(method, params)
 	if _request < 1:
@@ -69,25 +99,19 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		return
 	_request = -1
 	if method == "mods.changes":
-		if result.get("complete", false) != true:
-			return # Keep last revision and rows on an unavailable library.
-		var next_revision: String = str(result.get("revision", ""))
+		var queued: bool = _queued
+		_queued = false
+		var next_revision: String = str(result.get("revision", "")) if result.get("complete", false) == true else ""
 		if next_revision.is_empty():
-			return
-		if result.get("changed", false) != true:
+			if queued and not manager.busy:
+				_start(revision)
+			return # Keep last revision and rows on an unavailable library.
+		if result.get("changed", false) != true and not queued:
 			revision = next_revision
 			return
 		if manager.busy:
 			return # The old revision makes the next idle poll retry this change.
-		_refreshing = true
-		_target_revision = next_revision
-		_profile = manager.selected.duplicate(true)
-		_records.clear()
-		_warnings.clear()
-		_cursors.clear()
-		manager.busy = true
-		_send("mods.discover", ManualFolders.discover_params(manager.names, {"walk_trees": false}))
-		manager.changed.emit()
+		_start(next_revision)
 	elif method == "mods.discover":
 		for warning: Dictionary in ManagerState.rows(result.get("warnings")):
 			if str(warning.get("code", "")) == "EAWR-MODS-0002":
@@ -142,6 +166,7 @@ func _manager_changed() -> void:
 
 func _abandon() -> void:
 	_request = -1
+	_queued = false
 	if _refreshing:
 		_refreshing = false
 		manager.busy = false

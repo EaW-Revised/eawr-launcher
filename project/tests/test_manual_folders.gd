@@ -35,16 +35,25 @@ func _remove(path: String) -> void:
 	DirAccess.remove_absolute(path)
 
 
-## The recorded discovery (both pages in one) plus a Manual record for `folder`, rooted with the service's backslashes.
-func _discovered_with(folder: String) -> void:
+## The recorded discovery (both pages in one) plus a Manual record for `folder`, rooted with the service's backslashes,
+## and any `extra` records (for example the same folder found through the Mods folder).
+func _discovered_with(folder: String, state: String = "installed", warnings: Array = [], extra: Array = []) -> void:
 	var records: Array = []
 	records.append_array(ManagerModel.rows(_result(3).get("records")))
 	records.append_array(ManagerModel.rows(_result(15).get("records")))
+	records.append_array(extra)
 	records.append({"key": "path:0123abcd", "kind": "manual", "name": folder.get_file(), "alias": null,
 		"root": folder.replace("/", "\\"), "has_data": true, "metadata": {"launch_script_hints": []}, "role": "unknown",
-		"state": "installed", "warnings": [],
+		"state": state, "warnings": warnings,
 		"fingerprint": {"acf_manifest": "", "time_updated": 0, "acf_size": 0, "tree": "", "tree_files": 0, "tree_capped": false}})
 	_draft_responses[DISCOVERED] = {"id": DISCOVERED, "result": {"records": records, "next_cursor": null, "warnings": []}}
+
+
+func _layer_keys(editor: LoadOrderEditor) -> Array[String]:
+	var keys: Array[String] = []
+	for layer: Dictionary in ManagerModel.rows(editor.draft.get("layers")):
+		keys.append(str(layer.get("key", "")))
+	return keys
 
 
 func test_folder_checks() -> void:
@@ -113,9 +122,7 @@ func test_add_folder_lists_it_as_manual_and_adds_the_layer() -> void:
 	controller.folder_picked(voice)
 	_pump(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
-	var keys: Array[String] = []
-	for layer: Dictionary in ManagerModel.rows(editor.draft.get("layers")):
-		keys.append(str(layer.get("key", "")))
+	var keys: Array[String] = _layer_keys(editor)
 	check(keys.has("path:0123abcd"), "the new folder is added to the order being edited: %s" % [keys])
 	check(editor.dirty, "the player still saves the order")
 	var found: bool = false
@@ -177,6 +184,147 @@ func test_forget_folder_rediscovers_without_it() -> void:
 	check_equal(Array(ManualFolders.stored(model.names)), [], "forgotten in the settings")
 	check(DirAccess.dir_exists_absolute(voice.path_join("Data")), "the folder's files are untouched")
 	check((screen.get_node("%ManualFolderChoice") as OptionButton).disabled, "list empty again")
+	screen.free()
+	_finish(model)
+	_clean()
+
+
+func test_entries_that_are_not_full_paths_are_kept_out_of_discovery() -> void:
+	_clean()
+	var names: LayerNames = LayerNames.new(SETTINGS)
+	var voice: String = _folder("Voice")
+	var bad: String = "/x" if OS.get_name() == "Windows" else "x"
+	names.set_setting(ManualFolders.KEY, [bad, "relative", voice])
+	check_equal(Array(ManualFolders.stored(names)), [voice], "only the full path is stored for discovery")
+	check_equal(Array(ManualFolders.invalid(names)), [bad, "relative"], "the others are listed as invalid")
+	check_equal(ManualFolders.discover_params(names), {"manual_folders": [voice]}, "a driveless entry is not sent")
+	check(ManualFolders.add(names, _folder("Music")), "adding keeps the invalid entries")
+	check_equal(Array(ManualFolders.invalid(names)), [bad, "relative"], "still there to Forget")
+	check(ManualFolders.forget(names, bad), "an invalid entry can be forgotten")
+	check_equal(Array(ManualFolders.invalid(names)), ["relative"], "gone")
+	check_equal(ManualFolders.stored(names).size(), 2, "the folders are kept")
+	check_contains(ManualFolders.problem(bad), "not a full folder path", "Add folder refuses it too")
+	if OS.get_name() == "Windows":
+		check(ManualFolders.full_path("//server/share") and not ManualFolders.full_path("Q" + ":"), "network share yes, bare drive no")
+	_clean()
+
+
+func test_a_manual_record_the_mods_folder_also_lists_is_dropped() -> void:
+	var root: String = "/Games/Mods/Voice"
+	var mods: Dictionary = {"key": "mods:Voice", "kind": "mods-folder", "root": root.replace("/", "\\")}
+	var manual: Dictionary = {"key": "path:1", "kind": "manual", "root": root + "/"}
+	var other: Dictionary = {"key": "path:2", "kind": "manual", "root": "/Games/Music"}
+	var both: Array[Dictionary] = [manual, mods, other]
+	var alone: Array[Dictionary] = [manual, other]
+	check_equal(ManualFolders.without_doubles(both), [mods, other], "the Mods folder row wins")
+	check_equal(ManualFolders.without_doubles(alone), [manual, other], "manual rows alone stay")
+
+
+func test_stored_folder_later_found_in_the_mods_folder_gives_one_row() -> void:
+	_clean()
+	var voice: String = _folder("Voice")
+	_discovered_with(voice, "installed", [], [{"key": "mods:Voice", "kind": "mods-folder", "name": "Voice",
+		"root": voice.replace("/", "\\"), "state": "installed", "role": "unknown", "warnings": [], "alias": null,
+		"has_data": true, "metadata": {"launch_script_hints": []}, "fingerprint": {"acf_manifest": "", "time_updated": 0,
+		"acf_size": 0, "tree": "", "tree_files": 0, "tree_capped": false}}])
+	var boot: Array[Dictionary] = []
+	_add(boot, "mods.discover", {"manual_folders": [voice]}, DISCOVERED)
+	_list_load(boot)
+	var model: ManagerModel = _open([], true, false, 4, boot, JSON.stringify({"manual_folders": [voice]}))
+	var rows: Array[String] = []
+	for record: Dictionary in model.records:
+		if ManualFolders.same(str(record.get("root", "")), voice):
+			rows.append(str(record.get("key", "")))
+	check_equal(rows, ["mods:Voice"], "one row, from the Mods folder")
+	check_equal(Array(ManualFolders.stored(model.names)), [voice], "the stored folder is kept (Forget still works)")
+	_finish(model)
+	_clean()
+
+
+func test_invalid_stored_entry_is_listed_and_can_be_forgotten() -> void:
+	_clean()
+	var voice: String = _folder("Voice")
+	var bad: String = "/x" if OS.get_name() == "Windows" else "x"
+	var boot: Array[Dictionary] = []
+	_add(boot, "mods.discover", {"manual_folders": [voice]}, 3)
+	_add(boot, "mods.discover", {"cursor": "<cursor>", "manual_folders": [voice]}, 15)
+	_list_load(boot)
+	var after: Array[Dictionary] = []
+	_add(after, "mods.discover", {"manual_folders": [voice]}, 3)
+	_add(after, "mods.discover", {"cursor": "<cursor>", "manual_folders": [voice]}, 15)
+	_list_load(after)
+	var model: ManagerModel = _open(after, true, false, 4, boot, JSON.stringify({"manual_folders": [bad, voice]}))
+	check(model.problem.is_empty(), "discovery did not fail: " + model.problem)
+	var screen: ManagerScreen = _screen(model)
+	var choice: OptionButton = screen.get_node("%ManualFolderChoice") as OptionButton
+	check_equal(choice.item_count, 2, "both entries listed")
+	check_equal(choice.get_item_text(1), "⚠ %s: not a full folder path" % bad, "plain-English invalid line")
+	check_contains(choice.get_item_tooltip(1), "Forget folder", "the tooltip says what to do")
+	choice.select(1)
+	choice.item_selected.emit(1)
+	check(not (screen.get_node("%ForgetFolder") as Button).disabled, "it can be forgotten")
+	(screen.get_node("%ForgetFolder") as Button).pressed.emit()
+	_pump(model)
+	check_equal(Array(ManualFolders.invalid(model.names)), [], "forgotten")
+	check_equal(Array(ManualFolders.stored(model.names)), [voice], "the good folder stays")
+	screen.free()
+	_finish(model)
+	_clean()
+
+
+func test_stored_folder_that_is_gone_stays_listed_as_missing() -> void:
+	_clean()
+	var gone: String = ManualFolders.normalize(ProjectSettings.globalize_path(ROOT.path_join("Gone")))
+	_discovered_with(gone, "missing", [{"code": "EAWR-MODS-0006", "message": "the folder %s does not exist or is not a folder" % gone}])
+	var boot: Array[Dictionary] = []
+	_add(boot, "mods.discover", {"manual_folders": [gone]}, DISCOVERED)
+	_list_load(boot)
+	var model: ManagerModel = _open([], true, false, 4, boot, JSON.stringify({"manual_folders": [gone]}))
+	var screen: ManagerScreen = _screen(model)
+	var record: Dictionary = ManualFolders.record_for(model.records, gone)
+	check_equal(str(record.get("state", "")), "missing", "the service row is kept, state missing")
+	check(model.problem.is_empty(), "no error bar for a gone folder: " + model.problem)
+	check_equal(Array(ManualFolders.stored(model.names)), [gone], "still stored, not dropped silently")
+	var choice: OptionButton = screen.get_node("%ManualFolderChoice") as OptionButton
+	check_equal(choice.get_item_text(0), "Gone", "listed in the Add popup")
+	check(not (screen.get_node("%ForgetFolder") as Button).disabled, "so it can be forgotten")
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	editor.add_layer(record)
+	check(_layer_keys(editor).has("path:0123abcd"), "it can still be put in the order")
+	check_equal(MissingMods.labels(model, editor.draft).size(), 1, "and Play would refuse it as not installed")
+	screen.free()
+	_finish(model)
+	_clean()
+
+
+func test_cancelled_save_discard_still_rediscovers_and_keeps_the_edits() -> void:
+	_clean()
+	var voice: String = _folder("Voice")
+	_discovered_with(voice)
+	var after: Array[Dictionary] = []
+	_add(after, "mods.discover", {"walk_trees": false, "manual_folders": [voice]}, DISCOVERED)
+	_add(after, "profile.load", {"id": "fixture"}, 7)
+	_add(after, "chain.resolve", _resolve_params(), 4)
+	var model: ManagerModel = _open(after, true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var extra: String = ""
+	for record: Dictionary in model.records:
+		if extra.is_empty() and not _layer_keys(editor).has(str(record.get("key", ""))):
+			extra = str(record.get("key", ""))
+			editor.add_layer(record)
+	check(editor.dirty, "an unsaved edit first: %s" % extra)
+	var controller: ManualFolderController = screen.get_node("ManualFolders") as ManualFolderController
+	controller.folder_picked(voice)
+	var question: ConfirmationDialog = screen.get_node("%UnsavedOrderDialog") as ConfirmationDialog
+	check(question.visible, "Save / Discard is asked")
+	question.get_cancel_button().pressed.emit()
+	_pump(model)
+	check(not ManualFolders.record_for(model.records, voice).is_empty(), "rediscovered with the new folder")
+	var keys: Array[String] = _layer_keys(editor)
+	check(keys.has(extra) and keys.has("path:0123abcd"), "the edit is kept and the folder joins the order: %s" % [keys])
+	check(editor.dirty, "still unsaved")
+	check(model.problem.is_empty(), "no problem shown: " + model.problem)
 	screen.free()
 	_finish(model)
 	_clean()

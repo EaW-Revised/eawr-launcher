@@ -4,6 +4,8 @@ extends Node
 ## settings (ManualFolders) and rediscover, so the service lists it with source Manual; then it is added to the order
 ## being edited, as Add layer would. "Forget" drops a stored folder from the settings (the mod's files are not touched).
 
+const INVALID_TIP: String = "'%s' has no drive letter (or is otherwise not a full folder path), so the launcher leaves it out of discovery. Choose it and press Forget folder, then add the folder again with Add folder…."
+
 var model: ManagerModel
 var screen: ManagerScreen
 var order: LoadOrderEditor
@@ -16,6 +18,8 @@ var pick_folder: Callable = Callable()
 ## The folder waiting for the refreshed discovery to list it, and whether that refresh has started.
 var pending: String = ""
 var _refresh_started: bool = false
+## True while the Save / Discard question this controller raised is open (a cancel then rediscovers in the background).
+var _asked: bool = false
 var _listed: PackedStringArray = PackedStringArray([":unset"]) # never a stored list, so the first sync fills
 
 
@@ -44,7 +48,7 @@ func setup(owner_screen: ManagerScreen, state: ManagerModel) -> void:
 	add_button.pressed.connect(request)
 	forget_button.pressed.connect(forget_selected)
 	choice.item_selected.connect(func(_index: int) -> void: sync())
-	(screen.get_node("%UnsavedOrderDialog") as ConfirmationDialog).canceled.connect(_drop_pending)
+	(screen.get_node("%UnsavedOrderDialog") as ConfirmationDialog).canceled.connect(_cancelled)
 	model.changed.connect(_model_changed)
 	sync()
 
@@ -97,7 +101,7 @@ func selected_folder() -> String:
 
 
 func sync() -> void:
-	var folders: PackedStringArray = ManualFolders.stored(model.names)
+	var folders: PackedStringArray = ManualFolders.stored(model.names) + ManualFolders.invalid(model.names)
 	if folders != _listed:
 		_fill(folders)
 	choice.disabled = folders.is_empty() or model.busy
@@ -112,9 +116,11 @@ func _fill(folders: PackedStringArray) -> void:
 	_listed = folders
 	choice.clear()
 	for folder: String in folders:
-		choice.add_item(folder.get_file() if not folder.get_file().is_empty() else folder)
+		var usable: bool = ManualFolders.full_path(folder)
+		var label: String = folder.get_file() if usable and not folder.get_file().is_empty() else folder
+		choice.add_item(label if usable else "⚠ %s: not a full folder path" % label)
 		choice.set_item_metadata(choice.item_count - 1, folder)
-		choice.set_item_tooltip(choice.item_count - 1, folder)
+		choice.set_item_tooltip(choice.item_count - 1, folder if usable else INVALID_TIP % folder)
 		if ManualFolders.same(folder, keep):
 			choice.select(choice.item_count - 1)
 	if folders.is_empty():
@@ -127,7 +133,19 @@ func _fill(folders: PackedStringArray) -> void:
 func _rediscover() -> void:
 	if model.busy:
 		return # discovery is already running or the model is busy; Refresh picks the folder up later.
+	_asked = order.dirty
 	screen.guard(model.refresh)
+
+
+## Save / Discard cancelled after Add or Forget: the stored list already changed, so discovery runs in the background
+## (as for a Steam change), keeping the order being edited; a picked folder still joins that order once it is listed.
+func _cancelled() -> void:
+	if not _asked:
+		return
+	_asked = false
+	_refresh_started = true
+	if not model.workshop_watch.rediscover():
+		_drop_pending()
 
 
 func _drop_pending() -> void:
@@ -137,17 +155,18 @@ func _drop_pending() -> void:
 
 func _model_changed() -> void:
 	sync()
+	_asked = _asked and model.discovery_complete # the guarded refresh ran: its question is answered
 	if pending.is_empty():
 		return
 	if not model.discovery_complete:
 		_refresh_started = true
 		return
-	if not _refresh_started or model.busy:
+	if not _refresh_started or model.busy or model.workshop_watch.rediscovering():
 		return
 	var record: Dictionary = ManualFolders.record_for(model.records, pending)
 	var folder: String = pending
 	_drop_pending()
 	if record.is_empty():
 		model.show_problem("✕ Add folder: the EAWR service did not list '%s'." % folder)
-	elif not model.selected.is_empty() and not order._tree.locked:
+	elif not model.selected.is_empty() and not order.is_locked():
 		order.add_layer(record)

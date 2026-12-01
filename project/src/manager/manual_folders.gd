@@ -7,8 +7,28 @@ extends RefCounted
 const KEY: String = "manual_folders"
 
 
-## The stored folders in the order they were added (forward slashes, no trailing slash). Malformed entries are skipped.
+## The stored folders that discovery gets, in the order they were added (forward slashes, no trailing slash).
+## Entries that are not full folder paths are left out here (see invalid()), so one bad entry cannot fail discovery.
 static func stored(names: LayerNames) -> PackedStringArray:
+	var result: PackedStringArray = PackedStringArray()
+	for path: String in _entries(names):
+		if full_path(path):
+			result.append(path)
+	return result
+
+
+## Stored entries that are not full folder paths (for example "/x" without a drive letter, hand-edited or copied
+## from another system). They are not sent; the Add popup lists them so the player can Forget them.
+static func invalid(names: LayerNames) -> PackedStringArray:
+	var result: PackedStringArray = PackedStringArray()
+	for path: String in _entries(names):
+		if not full_path(path):
+			result.append(path)
+	return result
+
+
+## Every text entry, normalised and without duplicates, valid or not. Entries that are not text are dropped.
+static func _entries(names: LayerNames) -> PackedStringArray:
 	var result: PackedStringArray = PackedStringArray()
 	var value: Variant = names.setting(KEY)
 	if not value is Array:
@@ -16,14 +36,25 @@ static func stored(names: LayerNames) -> PackedStringArray:
 	var entries: Array = value
 	for entry: Variant in entries:
 		var path: String = normalize(str(entry)) if entry is String else ""
-		if path.is_absolute_path() and not contains(result, path):
+		if not path.is_empty() and not contains(result, path):
 			result.append(path)
 	return result
 
 
+## A path the service accepts as a folder: on Windows it starts with a drive (letter, colon, slash) or a network
+## share ("//server/share").
+static func full_path(path: String) -> bool:
+	if OS.get_name() != "Windows":
+		return path.is_absolute_path()
+	if path.begins_with("//"):
+		return path.length() > 2
+	var drive: String = path.left(1).to_upper()
+	return path.length() >= 3 and drive >= "A" and drive <= "Z" and path.substr(1, 2) == ":/"
+
+
 ## Stores `path` (normalised). True when it is stored afterwards, also when it already was.
 static func add(names: LayerNames, path: String) -> bool:
-	var folders: PackedStringArray = stored(names)
+	var folders: PackedStringArray = _entries(names)
 	var clean: String = normalize(path)
 	if contains(folders, clean):
 		return true
@@ -35,7 +66,7 @@ static func add(names: LayerNames, path: String) -> bool:
 ## service drops the folder from its session sources too.
 static func forget(names: LayerNames, path: String) -> bool:
 	var kept: Array = []
-	for folder: String in stored(names):
+	for folder: String in _entries(names):
 		if not same(folder, path):
 			kept.append(folder)
 	return names.set_setting(KEY, kept)
@@ -79,7 +110,7 @@ static func problem(path: String) -> String:
 	var clean: String = normalize(path)
 	if clean.is_empty():
 		return "No folder was picked."
-	if not clean.is_absolute_path():
+	if not full_path(clean):
 		return "'%s' is not a full folder path." % clean
 	if not DirAccess.dir_exists_absolute(clean):
 		return "The folder '%s' does not exist." % clean
@@ -102,3 +133,19 @@ static func record_for(records: Array[Dictionary], path: String) -> Dictionary:
 		if not root.is_empty() and same(root, path):
 			return record
 	return {}
+
+
+## `records` without a Manual record whose folder the Mods folder or the Workshop also lists (issue 127): that source
+## wins, as when the folder is added, since it carries the Workshop id and update state.
+static func without_doubles(records: Array[Dictionary]) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for record: Dictionary in records:
+		var root: String = str(record.get("root", ""))
+		var listed: bool = false
+		for other: Dictionary in records:
+			if str(other.get("kind", "")) != "manual" and not root.is_empty() and same(str(other.get("root", "")), root):
+				listed = true
+				break
+		if str(record.get("kind", "")) != "manual" or not listed:
+			result.append(record)
+	return result
