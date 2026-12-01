@@ -148,6 +148,9 @@ func step(direction: int) -> void:
 		return
 	move_selected(boundary)
 
+func is_locked() -> bool: # the model is busy, the profile is locked, or nothing is loaded
+	return _tree.locked
+
 func add_layer(record: Dictionary) -> void:
 	if _tree.locked:
 		return

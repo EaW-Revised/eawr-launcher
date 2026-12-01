@@ -247,6 +247,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				_send(method, ManualFolders.discover_params(names, {"cursor": str(result["next_cursor"])}))
 			else:
 				discovery_complete = true
+				records = ManualFolders.without_doubles(records)
 				profiles.clear()
 				_send("profile.list")
 		"profile.list":
@@ -385,11 +386,10 @@ func _load_check_changed() -> void:
 func _load_check_finished(launch: bool) -> void:
 	if launch and not selected.is_empty() and not refuse_download():
 		play_requested.emit(selected, game_root())
-
 func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], profile_result: Dictionary) -> void:
 	if banner == download_note():
 		banner = ""
-	records = found
+	records = ManualFolders.without_doubles(found)
 	discovery_warnings = warnings
 	busy = not selected.is_empty()
 	if not selected.is_empty():
