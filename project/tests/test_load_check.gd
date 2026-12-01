@@ -186,7 +186,8 @@ func test_failure_codes_are_local_to_load_check_and_cancel_race_is_neutral() -> 
 		check(model.banner.is_empty(), "load check errors do not enter manager error handler")
 		check(not model.busy, "failure unlocks manager")
 		check_contains(model.load_check.note, "already running" if code == "0010" else (
-			"cancelled" if code == "0009" else "0011"), "friendly failure code")
+			"cancelled" if code == "0009" else "synthetic failure"), "friendly failure text")
+		check(not model.load_check.note.contains("EAWR-MODS"), "no service code in the note (#98)")
 	model.load_check.run()
 	var running: int = _latest_id()
 	model.load_check.cancel()

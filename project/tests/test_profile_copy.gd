@@ -197,8 +197,8 @@ func test_missing_mods_are_counted_per_layer_key_not_per_name() -> void:
 	model.rename_layer("mods:GONE2", "Same Mod")
 	var found: PackedStringArray = MissingMods.labels(model)
 	check_equal(found.size(), 2, "two keys, two entries: " + ", ".join(found))
-	check_contains(found[0], "mods:GONE1", "the first names its own layer")
-	check_contains(found[1], "mods:GONE2", "the second names its own layer")
+	check_equal(found[0], "Same Mod (GONE1)", "the first names its own folder, not its key (#98)")
+	check_equal(found[1], "Same Mod (GONE2)", "the second names its own folder")
 	check_contains(MissingMods.note(model), "2 mods are not installed", "the refusal counts both")
 	_cleanup(model)
 

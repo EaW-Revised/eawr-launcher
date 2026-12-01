@@ -13,7 +13,8 @@ var _draft_protocol: String = "1.2"
 func _assert_blocked(model: ManagerModel, response_id: int) -> void:
 	check(not model.can_play(), "launchable false prevents Play")
 	for diagnostic: Dictionary in ManagerModel.rows(_result(response_id).get("diagnostics")):
-		check_contains(model.banner, str(diagnostic["code"]), "domain code retained")
+		check_contains(model.problem_copy, str(diagnostic["code"]), "domain code retained in the Copy text")
+		check(not model.banner.contains(str(diagnostic["code"])), "no domain code on screen (#98)")
 		check_contains(model.banner, str(diagnostic["message"]), "service explanation retained")
 	var screen: ManagerScreen = _screen(model)
 	var banner: Label = screen.get_node("%Banner") as Label

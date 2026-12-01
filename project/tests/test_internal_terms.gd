@@ -33,6 +33,7 @@ func test_mod_labels_never_show_the_key() -> void:
 	check_equal(model.label_for_key(WORKSHOP_KEY), "Remake 4.0", "a Workshop mod by its name")
 	check_equal(model.label_for_key("mods:Leaf"), "Leaf", "a nameless Mods-folder mod by its folder name")
 	check_equal(model.label_for_key("mods:Other Mod"), "Other Mod", "a mod no row knows by its folder name")
+	check_equal(model.label_for_key("path:5f1c0e"), PlayerWords.UNNAMED_MOD, "a nameless manual folder shows no hash")
 
 
 func test_failed_request_banner_is_plain_and_copy_keeps_the_details() -> void:

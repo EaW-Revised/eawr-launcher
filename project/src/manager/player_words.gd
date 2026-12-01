@@ -17,6 +17,7 @@ const FALLBACK_ACTION: String = "The mods service reported a problem"
 const NOT_LAUNCHABLE: String = "These mods cannot start together."
 const DELETED_PROFILE: String = "a deleted profile"
 const UNNAMED_PROFILE: String = "an unnamed profile"
+const UNNAMED_MOD: String = "Unnamed mod"
 
 
 ## "Could not save the profile" for `profile.save`; a plain sentence for a method this list does not know.
@@ -33,11 +34,21 @@ static func profile_name(profiles: Array[Dictionary], id: String) -> String:
 	return DELETED_PROFILE
 
 
-## A mod with no known name: the folder part of a key (`mods:Leaf` -> `Leaf`); a Workshop key never reaches here
-## because LayerNames already reads it as "Workshop item <id>".
+## A mod with no known name: a Mods-folder key gives its folder name (`mods:Leaf` -> `Leaf`); any other key
+## (a manual folder's `path:<hash>`) reads "Unnamed mod". A Workshop key never reaches here: LayerNames already
+## reads it as "Workshop item <id>". A key without a prefix (`base`) is not a mod key and stays as it is.
 static func key_fallback(key: String) -> String:
-	var colon: int = key.find(":")
-	return key.substr(colon + 1) if colon >= 0 else key
+	if key.begins_with("mods:"):
+		return key.trim_prefix("mods:")
+	return UNNAMED_MOD if key.contains(":") else key
+
+
+## Where a mod is, in player words, to tell two mods with one name apart: its Mods-folder name or "Workshop item
+## <id>"; "" for any other key.
+static func where(key: String) -> String:
+	if key.begins_with("workshop:"):
+		return "Workshop item " + key.trim_prefix("workshop:")
+	return key.trim_prefix("mods:") if key.begins_with("mods:") else ""
 
 
 ## Service text with every profile id and mod key the launcher knows replaced by the name the player sees.

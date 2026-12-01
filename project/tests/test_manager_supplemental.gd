@@ -55,8 +55,11 @@ func test_failed_save_domain_diagnostics_reach_banner() -> void:
 	var screen: ManagerScreen = _screen(model)
 	var banner: Label = screen.get_node("%Banner") as Label
 	check(banner.visible, "failed save shows banner")
-	for text: String in ["EAWR-MODS-SVC-0005", "EAWR-MODS-0105", "invalid frame rate limit", "EAWR-MODS-0108", "invalid launch arguments"]:
+	for text: String in ["invalid profile fields", "invalid frame rate limit", "invalid launch arguments"]:
 		check_contains(banner.text, text, "whole-request and domain diagnostics retained")
+	for text: String in ["EAWR-MODS-SVC-0005", "EAWR-MODS-0105", "EAWR-MODS-0108"]:
+		check_contains(model.problem_copy, text, "codes kept in the Copy text")
+		check(not banner.text.contains(text), "no code on screen (#98)")
 	check(not model.busy, "error releases controls")
 	screen.free()
 	_finish(model)

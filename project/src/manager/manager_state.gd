@@ -140,7 +140,7 @@ static func locked_error(message: String, data: Dictionary, for_copy: bool = fal
 		var numbers: PackedStringArray = PackedStringArray(unreadable.map(func(n: Variant) -> String: return str(int(str(n)))))
 		var which: String = "instance%s %s" % ["" if numbers.size() == 1 else "s", ", ".join(numbers)]
 		text += ("\nThe game state of %s could not be read. Fix or remove its launcher/game-running.json, then try again." % which
-			if for_copy else "\nThe launcher cannot tell whether %s is still running. Close that game and try again; Copy has the details." % which)
+			if for_copy else "\nThe launcher cannot tell whether %s %s still running. Close that game and try again; Copy has the details." % [which, "is" if numbers.size() == 1 else "are"])
 	return text
 
 var first_run: bool = false
