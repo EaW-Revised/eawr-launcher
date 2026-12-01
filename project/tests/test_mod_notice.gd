@@ -48,9 +48,12 @@ func test_a_first_modded_launch_shows_the_notice_and_waits() -> void:
 func test_cancel_escape_and_close_launch_nothing_and_store_nothing() -> void:
 	var path: String = _settings_path()
 	var notice: ModNotice = _notice(path)
+	var cancels: Array[int] = [0]
+	notice.canceled.connect(func() -> void: cancels[0] += 1)
 	notice.hold(MODDED, ROOT)
 	notice.get_cancel_button().pressed.emit()
-	check(not notice.visible, "Cancel closes the notice")
+	check_equal(cancels[0], 1, "Cancel cancels the notice (AcceptDialog hides it)")
+	notice.hide()
 	check_equal(_launches.size(), 0, "Cancel launches nothing")
 	check(not LayerNames.new(path).mod_notice_seen(), "Cancel stores nothing")
 	check(notice.dialog_close_on_escape, "Escape closes the notice (AcceptDialog sends canceled)")
@@ -126,7 +129,7 @@ func test_every_launch_path_goes_through_the_notice() -> void:
 	var start: int = source.find("func _play(")
 	var end: int = source.find("\nfunc ", start + 1)
 	var body: String = source.substr(start, end - start)
-	var hold: int = body.find("_mod_notice.hold(profile, game_root)")
+	var hold: int = body.find("_mod_notice.hold(profile, game_root): return")
 	check(hold > 0, "_play asks the notice")
 	check(hold < body.find("_play_extra("), "before Play another instance")
 	check(hold < body.find("_launcher.play("), "before PLAY")

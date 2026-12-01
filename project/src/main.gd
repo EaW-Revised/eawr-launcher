@@ -318,7 +318,7 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		if not _presence_ok and not _presence.other_live():
 			_model.show_error("Could not publish this manager window's presence. Try again before playing.")
 			return
-	if _mod_notice.hold(profile, game_root): return  # issue 118: asked once per user profile; I understand calls _play again
+	if _mod_notice != null and _mod_notice.hold(profile, game_root): return  # issue 118: once per user profile; I understand calls _play again
 	if _instances != null and (_instances.count() > 0 or _presence.other_live()):
 		if _instances.count() > 0 and not _model.names.instance_note_seen():
 			_queued_profile = profile
