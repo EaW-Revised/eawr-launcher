@@ -81,17 +81,17 @@ func test_base_rows_carry_icons_and_take_the_exe_icon_once_read() -> void:
 	var rows: Dictionary = {}
 	var row: TreeItem = tree.get_root().get_first_child()
 	while row != null:
-		rows[row.get_text(2)] = row
+		rows[row.get_text(LoadOrderTree.COL_NAME)] = row
 		row = row.get_next()
 	for name: String in ["Forces of Corruption", "Empire at War"]:
 		var base: TreeItem = rows.get(name)
-		check(base != null and base.get_icon(2) != null, name + " row has an icon")
+		check(base != null and base.get_icon(LoadOrderTree.COL_ICON) != null, name + " row has an icon")
 	var image: Image = Image.create(24, 24, false, Image.FORMAT_RGBA8)
 	image.fill(Color.GREEN)
 	editor.extras.icons.apply({"key": OrderListRows.FOC, "small": image, "large": null, "source": "swfoc.exe"})
 	var foc: TreeItem = rows.get("Forces of Corruption")
-	check(foc != null and foc.get_icon(2).get_image().get_pixel(12, 12).g > 0.9, "the exe icon replaces the tile")
-	check_equal(foc.get_metadata(2), OrderListRows.FOC, "keyed for later refreshes")
+	check(foc != null and foc.get_icon(LoadOrderTree.COL_ICON).get_image().get_pixel(12, 12).g > 0.9, "the exe icon replaces the tile")
+	check_equal(foc.get_metadata(LoadOrderTree.COL_ICON), OrderListRows.FOC, "keyed for later refreshes")
 	screen.free()
 	_finish(model)
 
@@ -102,3 +102,47 @@ func test_workshop_items_steam_will_not_name_say_why() -> void:
 	check_contains(hint, "Rename display name", "says how")
 	check_equal(OrderListRows.unnamed_hint("workshop:3844242299", "My own name"), "", "a renamed item has no hint")
 	check_equal(OrderListRows.unnamed_hint("mods:Local", "Workshop item 1"), "", "local mods never")
+
+
+## #142 (owner 12-01): the selection highlight covers the name only; the icon stays on the row background.
+func test_icon_has_its_own_column_that_never_takes_the_highlight() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	var row: TreeItem = tree.get_root().get_first_child()
+	check(row.get_icon(LoadOrderTree.COL_ICON) != null, "the icon sits in the icon column")
+	check(row.get_icon(LoadOrderTree.COL_NAME) == null, "the name cell carries no icon, so its highlight cannot cover one")
+	check(not row.is_selectable(LoadOrderTree.COL_ICON), "the icon cell is never selected or highlighted")
+	check(row.is_selectable(LoadOrderTree.COL_NAME), "the name cell is")
+	row.select(LoadOrderTree.COL_NAME)
+	check(tree.current_row() == row, "selecting the name selects the row")
+	for column: int in [0, LoadOrderTree.COL_ICON, LoadOrderTree.COL_SOURCE]:
+		check_equal(LoadOrderTree.click_column(column), LoadOrderTree.COL_NAME, "a click on column %d selects the name" % column)
+	check_equal(LoadOrderTree.click_column(1), 1, "the checkbox keeps its own click")
+	var other: TreeItem = tree.get_root().get_child(1)
+	tree.select_name(row, false)
+	tree.select_name(other, true)
+	check(row.is_selected(LoadOrderTree.COL_NAME) and other.is_selected(LoadOrderTree.COL_NAME), "ctrl adds a row")
+	tree.select_name(other, false)
+	check(other.is_selected(LoadOrderTree.COL_NAME) and not row.is_selected(LoadOrderTree.COL_NAME), "a plain click selects only that row")
+	var press: InputEventMouseButton = InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_RIGHT
+	press.pressed = true
+	press.position = Vector2(5, 5)
+	tree._click_selects_name(press)
+	check_equal(press.position, Vector2(5, 5), "a right-click event is never moved (the context menu opens where it was clicked)")
+	screen.free()
+	_finish(model)
+
+
+func test_add_picker_hover_bar_starts_at_the_name() -> void:
+	var popup: PopupMenu = PopupMenu.new()
+	OrderListRows.narrow_hover(popup)
+	OrderListRows.narrow_hover(popup)
+	var bar: StyleBoxFlat = popup.get_theme_stylebox("hover") as StyleBoxFlat
+	popup.add_theme_constant_override("item_start_padding", 6)
+	OrderListRows.narrow_hover(popup)
+	bar = popup.get_theme_stylebox("hover") as StyleBoxFlat
+	var gap: float = float(6 + ModIconStore.SMALL + popup.get_theme_constant("h_separation"))
+	check_equal(bar.expand_margin_left, -gap, "the bar is pulled in by the padding, icon and gap, once however often it is applied")
+	popup.free()

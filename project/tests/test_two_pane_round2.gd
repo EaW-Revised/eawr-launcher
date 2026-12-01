@@ -75,7 +75,7 @@ func test_removing_first_group_does_not_shift_collapsed_identity() -> void:
 	editor.extras.collapsed = ManagerState.object(editor.draft["collapsed"])
 	editor.render()
 	editor._tree.deselect_all()
-	editor._tree.get_root().get_child(0).select(0)
+	editor._tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
 	editor.remove_separator()
 	var groups: Array[Dictionary] = ManagerState.rows(editor.draft["separators"])
 	check_equal(groups[0]["id"], "second", "removal preserves next group identity")
@@ -150,7 +150,7 @@ func test_context_collapse_is_enabled_only_for_separators_and_unmanaged_is_untic
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
-	editor._tree.get_root().get_child(0).select(0)
+	editor._tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
 	editor._selection_changed()
 	editor.extras.popup(Vector2.ZERO)
 	check(editor.extras.menu.is_item_disabled(4), "layer context cannot collapse a group")
@@ -158,7 +158,7 @@ func test_context_collapse_is_enabled_only_for_separators_and_unmanaged_is_untic
 	(editor.get_node("%SeparatorLabel") as LineEdit).text = "Group"
 	editor.add_separator()
 	editor._tree.deselect_all()
-	editor._tree.get_root().get_child(0).select(0)
+	editor._tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
 	editor._selection_changed()
 	editor.extras.popup(Vector2.ZERO)
 	check(not editor.extras.menu.is_item_disabled(4), "separator context can collapse its group")
@@ -170,7 +170,7 @@ func test_context_collapse_is_enabled_only_for_separators_and_unmanaged_is_untic
 	editor.render()
 	var row: TreeItem = editor._tree.get_root().get_child(1)
 	check(not row.is_checked(1), "even legacy unmanaged enabled=true appears unticked")
-	check_contains(row.get_tooltip_text(2), "unmanaged, not loaded", "unmanaged launch state explicit")
+	check_contains(row.get_tooltip_text(LoadOrderTree.COL_NAME), "unmanaged, not loaded", "unmanaged launch state explicit")
 	screen.free()
 	_finish(model)
 

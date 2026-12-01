@@ -5,7 +5,61 @@ extends Tree
 signal move_requested(source: int, destination: int)
 signal step_requested(direction: int)
 
+## Columns: # | enabled | icon | name | source. Only the name cell takes the selection highlight, so the icon
+## (its own column) stays on the normal row background; clicks on the other cells select the name cell.
+const COL_ICON: int = 2
+const COL_NAME: int = 3
+const COL_SOURCE: int = 4
+const CLICK_COLUMNS: Array[int] = [0, COL_ICON, COL_SOURCE]
+const TITLES: Array[String] = ["#", "", "", "Mod", "Source"]
+## The saved column widths are keyed by name, so the two untitled columns need distinct ones.
+const SAVED_NAMES: PackedStringArray = ["#", "On", "Icon", "Mod", "Source"]
+
 var locked: bool = false
+
+
+func _ready() -> void:
+	columns = TITLES.size()
+	for column: int in columns:
+		set_column_title(column, TITLES[column])
+	gui_input.connect(_click_selects_name)
+
+
+## A row's cells other than the name (and the checkbox) never highlight; a separator heading re-enables its column 0.
+static func keep_highlight_on_name(row: TreeItem) -> void:
+	for column: int in CLICK_COLUMNS:
+		row.set_selectable(column, false)
+
+
+## The column a click on a row's cell acts on: the name cell for the #, icon and source cells, else the clicked one.
+static func click_column(column: int) -> int:
+	return COL_NAME if CLICK_COLUMNS.has(column) else column
+
+
+## A press on a row's #, icon or source cell selects the name cell. The event itself is left alone (other
+## listeners and the Tree's own handling, e.g. the right-click menu position, see it unchanged).
+func _click_selects_name(event: InputEvent) -> void:
+	if not event is InputEventMouseButton:
+		return
+	var click: InputEventMouseButton = event
+	if not click.pressed or (click.button_index != MOUSE_BUTTON_LEFT and click.button_index != MOUSE_BUTTON_RIGHT):
+		return
+	var row: TreeItem = get_item_at_position(click.position)
+	if row == null or row.get_metadata(0) is Dictionary:
+		return
+	var column: int = get_column_at_position(click.position)
+	if click_column(column) != column:
+		select_name(row, click.ctrl_pressed or click.meta_pressed)
+
+
+## Selects the row through its name cell; with `extend`, toggles it in the current selection instead.
+func select_name(row: TreeItem, extend: bool) -> void:
+	if extend and row.is_selected(COL_NAME):
+		row.deselect(COL_NAME)
+		return
+	if not extend:
+		deselect_all()
+	row.select(COL_NAME)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -36,7 +90,7 @@ func _get_drag_data(position: Vector2) -> Variant:
 	if locked or row == null or not row.get_metadata(0) is int:
 		return null
 	var preview: Label = Label.new()
-	preview.text = row.get_text(2)
+	preview.text = row.get_text(COL_NAME)
 	set_drag_preview(preview)
 	drop_mode_flags = Tree.DROP_MODE_INBETWEEN
 	return {"tree": get_instance_id(), "source": row.get_metadata(0)}
@@ -67,6 +121,8 @@ static func drop_index(source: int, target: int, below: bool) -> int:
 
 func current_row() -> TreeItem:
 	var row: TreeItem = get_selected()
-	if row != null and row.is_selected(0):
-		return row
+	if row != null:
+		for column: int in columns:
+			if row.is_selected(column):
+				return row
 	return get_next_selected(null)

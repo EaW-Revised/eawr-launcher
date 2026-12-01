@@ -226,17 +226,17 @@ func render() -> void:
 		if row.get_metadata(0) is int:
 			var index: int = int(str(row.get_metadata(0)))
 			var key: String = str(layers[index].get("key", ""))
-			var status: String = str(row.get_metadata(3))
+			var status: String = str(row.get_metadata(LoadOrderTree.COL_SOURCE))
 			var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
 			if not flags.is_empty():
 				status += " • " + " | ".join(flags)
-				if editor.model.discovery_complete and not row.get_text(2).ends_with(" ⚠"):
-					row.set_text(2, row.get_text(2) + " ⚠")
-					row.set_custom_color(2, Color("e8b85a"))
-			var counts: String = row.get_tooltip_text(3)
-			row.set_tooltip_text(2, row.get_text(2) + "\n" + status
+				if editor.model.discovery_complete and not row.get_text(LoadOrderTree.COL_NAME).ends_with(" ⚠"):
+					row.set_text(LoadOrderTree.COL_NAME, row.get_text(LoadOrderTree.COL_NAME) + " ⚠")
+					row.set_custom_color(LoadOrderTree.COL_NAME, Color("e8b85a"))
+			var counts: String = row.get_tooltip_text(LoadOrderTree.COL_SOURCE)
+			row.set_tooltip_text(LoadOrderTree.COL_NAME, row.get_text(LoadOrderTree.COL_NAME) + "\n" + status
 				+ ("\n" + counts if not counts.is_empty() else ""))
-			row.set_tooltip_text(3, "Profile load check: " + editor.model.load_check.status())
+			row.set_tooltip_text(LoadOrderTree.COL_SOURCE, "Profile load check: " + editor.model.load_check.status())
 		row = row.get_next()
 	apply_collapsed()
 

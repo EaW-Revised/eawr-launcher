@@ -40,9 +40,9 @@ func test_profile_rows_keep_saved_provenance_and_fixed_bases() -> void:
 	var layers: Tree = screen.get_node("%Layers") as Tree
 	var root: TreeItem = layers.get_root()
 	check_equal(root.get_child_count(), 3, "one saved layer and two fixed bases")
-	check(not root.get_child(0).get_tooltip_text(2).contains("mods:Leaf"), "the tooltip names the mod, not its key (#98)")
-	check_equal(root.get_child(1).get_text(2), "Forces of Corruption", "fixed FoC")
-	check_equal(root.get_child(2).get_text(2), "Empire at War", "fixed EaW")
+	check(not root.get_child(0).get_tooltip_text(LoadOrderTree.COL_NAME).contains("mods:Leaf"), "the tooltip names the mod, not its key (#98)")
+	check_equal(root.get_child(1).get_text(LoadOrderTree.COL_NAME), "Forces of Corruption", "fixed FoC")
+	check_equal(root.get_child(2).get_text(LoadOrderTree.COL_NAME), "Empire at War", "fixed EaW")
 	var fps: SpinBox = screen.get_node("%FPS") as SpinBox
 	var use_my_fps: CheckBox = screen.get_node("%UseMyFPS") as CheckBox
 	check(use_my_fps.button_pressed, "null selects Use my setting")

@@ -113,7 +113,7 @@ func _step_unsaved() -> void:
 	if target == null:
 		_note("NO checkable row in the list")
 		return
-	target.select(0)
+	target.select(LoadOrderTree.COL_NAME)
 	await _frames(4)
 	var area: Rect2 = tree.get_item_area_rect(target, 1)
 	await _click(tree.get_global_rect().position + area.position + area.size / 2.0)

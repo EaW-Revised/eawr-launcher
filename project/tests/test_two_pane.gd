@@ -121,8 +121,8 @@ func test_multi_selection_steps_and_collapsed_separator_filter() -> void:
 	editor.add_layer({"key": "mods:Third", "root": "<fixture>/Third"})
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
 	tree.deselect_all()
-	tree.get_root().get_child(0).select(0)
-	tree.get_root().get_child(1).select(0)
+	tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
+	tree.get_root().get_child(1).select(LoadOrderTree.COL_NAME)
 	editor._selection_changed()
 	editor.step(1)
 	check_equal(ManagerState.rows(editor.draft["layers"])[0]["key"], "mods:Third", "selected block steps below adjacent layer")
@@ -132,7 +132,7 @@ func test_multi_selection_steps_and_collapsed_separator_filter() -> void:
 	editor._selected = 0
 	editor.add_separator()
 	tree.deselect_all()
-	tree.get_root().get_child(0).select(0)
+	tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
 	editor.extras._context_action(4)
 	check(not tree.get_root().get_child(1).visible, "collapsed separator hides its group")
 	editor.extras.apply_collapsed()

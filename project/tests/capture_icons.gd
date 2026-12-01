@@ -64,7 +64,7 @@ func _select(tree: Tree, editor: LoadOrderEditor, index: int) -> void:
 	var row: TreeItem = tree.get_root().get_first_child()
 	while row != null:
 		if row.get_metadata(0) is int and int(str(row.get_metadata(0))) == index:
-			row.select(0)
+			row.select(LoadOrderTree.COL_NAME)
 			break
 		row = row.get_next()
 	editor._selection_changed()
