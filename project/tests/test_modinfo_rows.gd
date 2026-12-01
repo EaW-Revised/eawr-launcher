@@ -42,7 +42,7 @@ Languages: en
 	model.records[0]["metadata"] = {}
 	editor.render()
 	row = editor._tree.get_root().get_first_child()
-	check_equal(editor._tree.columns, 4, "compact list includes the enable checkbox")
+	check_equal(editor._tree.columns, 5, "compact list: #, enable checkbox, icon, name, source")
 	editor.extras.show_details()
 	check(not editor.extras.details.text.contains("Summary"), "absent modinfo shows no summary")
 	check(not editor.extras.details.text.contains("Version:"), "absent modinfo shows no version line")
