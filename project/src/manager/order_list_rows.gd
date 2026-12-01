@@ -105,6 +105,9 @@ func render(editor: LoadOrderEditor) -> void:
 			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
 			builtin.set_tooltip_text(1, "Applies on the next game start")
 			builtin.set_tooltip_text(2, "Version: " + AboutText.version_cell(info.get("version")))
+			# Same icon-file rules as a mod (owner 12-01): an .ico, then named pictures, in Revised/ and Revised/Data.
+			# The grey "R" placeholder stays only when nothing is found (or the folder is missing: root null).
+			editor.extras.icons.request(REVISED, revised_root(info))
 			_fixed_icon(editor, builtin, REVISED, "Revised")
 			if info.get("state") == "missing":
 				builtin.set_text(2, builtin.get_text(2) + " ⚠")
@@ -170,6 +173,12 @@ func _icon(editor: LoadOrderEditor, row: TreeItem, key: String, info: Dictionary
 	row.set_icon_max_width(2, ModIconStore.SMALL)
 	row.set_icon(2, editor.extras.icons.small_texture(key, row.get_text(2)))
 	row.set_metadata(2, key)
+
+
+## The built-in Revised row's folder from its service row; "" when the service sends none (missing folder).
+static func revised_root(info: Dictionary) -> String:
+	var root: Variant = info.get("root")
+	return str(root) if root is String else ""
 
 
 ## Base rows and the built-in Revised row: a fixed key (the game's exe icon once read, else its tile).
