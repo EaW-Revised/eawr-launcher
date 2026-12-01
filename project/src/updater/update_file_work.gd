@@ -74,7 +74,8 @@ func start(work: Callable) -> ZipImportJob:
 	var job: ZipImportJob = ZipImportJob.new()
 	job.cancel_after_bytes = cancel_after_bytes
 	var thread: Thread = Thread.new()
-	if thread.start(work.bind(job)) != OK:
+	# work.call(job) appends the job after work's own bound arguments (a second bind() would put it first).
+	if thread.start(func() -> void: work.call(job)) != OK:
 		return null
 	_thread = thread
 	_job = job
