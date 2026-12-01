@@ -42,6 +42,17 @@ func mark_instance_note_seen() -> bool:
 	return _write_document(document)
 
 
+## The one-time "Mods run on a new engine" notice (issue 118) was acknowledged in this user profile.
+func mod_notice_seen() -> bool:
+	return _document().get("mod_notice_seen", false) == true
+
+
+func mark_mod_notice_seen() -> bool:
+	var document: Dictionary = _document()
+	document["mod_notice_seen"] = true
+	return _write_document(document)
+
+
 func last_launched_profile() -> String:
 	var value: Variant = _document().get("last_launched_profile")
 	return value if value is String else ""
