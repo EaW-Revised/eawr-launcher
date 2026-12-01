@@ -31,6 +31,7 @@ var _presence: ManagerPresence = null
 var _presence_ok: bool = false
 var _cleanup_dialog: ConfirmationDialog = null
 var _stale_dialog: ConfirmationDialog = null
+var _mod_notice: ModNotice = null
 var _queued_profile: Dictionary = {}
 var _queued_root: String = ""
 var _idle: IdleGovernor = IdleGovernor.new()
@@ -85,6 +86,7 @@ func _ready() -> void:
 	add_child(_cleanup_dialog)
 	_cleanup_dialog.confirmed.connect(_clean_instances)
 	_header.about_panel().cleanup_requested.connect(func() -> void: _cleanup_dialog.popup_centered())
+	_mod_notice = ModNotice.install(self, _model.names, _play)
 	_model.play_requested.connect(_play)
 	_stale_dialog = ConfirmationDialog.new()
 	_stale_dialog.title = "Clear instance 1 state"
@@ -307,8 +309,7 @@ func _restart_into(version: String) -> void:
 
 
 func _play(profile: Dictionary, game_root: String) -> void:
-	if _model.refuse_download():
-		return
+	if _model.refuse_download(): return
 	if _instances != null:
 		_instances.scan(_model.service_locks, _model.unreadable_instances)
 		if _instances.primary_uncertain():
@@ -317,6 +318,7 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		if not _presence_ok and not _presence.other_live():
 			_model.show_error("Could not publish this manager window's presence. Try again before playing.")
 			return
+	if _mod_notice.hold(profile, game_root): return  # issue 118: asked once per user profile; I understand calls _play again
 	if _instances != null and (_instances.count() > 0 or _presence.other_live()):
 		if _instances.count() > 0 and not _model.names.instance_note_seen():
 			_queued_profile = profile

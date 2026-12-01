@@ -11,6 +11,8 @@ const CLEANUP_NOTE: String = "Deletes the folders of stopped extra game copies (
 signal cleanup_requested
 
 var details_text: String = ""
+## Opens a URL in the system browser; tests replace it.
+var shell_open: Callable = OS.shell_open
 var _values: Dictionary = {}
 var _grid: GridContainer = GridContainer.new()
 var _strip: UpdateStrip = UpdateStrip.new()
@@ -39,6 +41,7 @@ func bind(updates: UpdatesPanel) -> void:
 	_grid.columns = 2
 	_grid.add_theme_constant_override("h_separation", 24)
 	column.add_child(_grid)
+	column.add_child(_link_row())
 	for row: String in ["Game", "Launcher", "Game build", "Service", "Protocol"]:
 		var caption: Label = Label.new()
 		caption.text = row
@@ -109,6 +112,23 @@ func refresh_strip() -> void:
 func _put(row: String, text: String) -> void:
 	var label: Label = _values[row]
 	label.text = text
+
+
+## Issue 119: Report a bug and Share an idea, boxed buttons under the version lines, both opening GitHub.
+func _link_row() -> HBoxContainer:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "LinkRow"
+	row.add_theme_constant_override("separation", 8)
+	for spec: Array in [["ReportBug", "Report a bug", EawrLinks.BUG_REPORT_URL], ["ShareIdea", "Share an idea", EawrLinks.IDEAS_URL]]:
+		var button: Button = Button.new()
+		button.name = str(spec[0])
+		button.text = str(spec[1])
+		button.tooltip_text = EawrLinks.TOOLTIP
+		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		var url: String = str(spec[2])
+		button.pressed.connect(func() -> void: shell_open.call(url))
+		row.add_child(button)
+	return row
 
 
 func _caption(text: String) -> Label:
