@@ -220,3 +220,22 @@ func test_warning_copy_keeps_codes_and_raw_messages() -> void:
 	check_contains(copied, "EAWR-MODS-0043: per mod", "Copy retains mod warning")
 	screen.free()
 	_finish(model)
+
+
+func test_unnamed_workshop_warning_never_shows_code() -> void:
+	var model: ManagerModel = _open([], true)
+	model.discovery_warnings = _unnamed(1)
+	var screen: ManagerScreen = _screen(model)
+	screen.render()
+	var label: Label = screen.get_node("%Warnings") as Label
+	check(not label.text.contains("EAWR-MODS-0001"), "single warning is code-free")
+	model.discovery_warnings = _unnamed(2)
+	screen.render()
+	check_equal(label.text, "2 Workshop items have no name", "repeated warnings are code-free")
+	var banner: Label = Label.new()
+	var game: Label = Label.new()
+	check_contains(ManagerBanner.copy_text(model, banner, game), "EAWR-MODS-0001", "Copy retains the code")
+	banner.free()
+	game.free()
+	screen.free()
+	_finish(model)
