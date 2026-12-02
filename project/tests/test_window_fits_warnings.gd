@@ -91,7 +91,7 @@ func test_four_unnamed_items_show_one_line_and_the_window_fits_on_every_tab() ->
 	var details: Button = screen.get_node("%WarningDetails") as Button
 	check(details.visible, "Details offered for the collapsed line")
 	check_equal(str(details.get_meta("details")).split("\n").size(), 6, "Details lists every warning")
-	check_contains(str(details.get_meta("details")), "9990000004", "full text in Details")
+	check(not str(details.get_meta("details")).contains("9990000004"), "Details hides Workshop IDs")
 	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
 	for page_name: String in ["Load check", "Conflicts", "Files", "Records"]:
 		var page: ScrollContainer = tabs.get_node(page_name) as ScrollContainer
@@ -229,12 +229,18 @@ func test_unnamed_workshop_warning_never_shows_code() -> void:
 	screen.render()
 	var label: Label = screen.get_node("%Warnings") as Label
 	check(not label.text.contains("EAWR-MODS-0001"), "single warning is code-free")
+	check(not label.text.contains("9990000001"), "single warning hides Workshop ID")
+	check_contains(label.text, "no name", "single warning explains the missing name")
 	model.discovery_warnings = _unnamed(2)
 	screen.render()
 	check_equal(label.text, "2 Workshop items have no name", "repeated warnings are code-free")
+	var details: String = str((screen.get_node("%WarningDetails") as Button).get_meta("details"))
+	check(not details.contains("9990000001") and not details.contains("9990000002"), "Details hides Workshop IDs")
 	var banner: Label = Label.new()
 	var game: Label = Label.new()
-	check_contains(ManagerBanner.copy_text(model, banner, game), "EAWR-MODS-0001", "Copy retains the code")
+	var copied: String = ManagerBanner.copy_text(model, banner, game)
+	check_contains(copied, "EAWR-MODS-0001", "Copy retains the code")
+	check_contains(copied, "9990000001", "Copy retains the diagnostic ID")
 	banner.free()
 	game.free()
 	screen.free()

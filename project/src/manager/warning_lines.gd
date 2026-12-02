@@ -16,15 +16,21 @@ static func entries(model: ManagerModel) -> Array[Dictionary]:
 	var all: Array[Dictionary] = []
 	for warning: Dictionary in model.discovery_warnings:
 		var code: String = str(warning.get("code", ""))
-		var message: String = PlayerWords.scrub(str(warning.get("message", "")), model)
+		var message: String = _player_message(code, warning, model)
 		all.append({"code": code, "text": "%s: %s" % [code, str(warning.get("message", ""))], "message": message})
 	for record: Dictionary in model.records:
 		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
 			var code: String = str(warning.get("code", ""))
 			var layer: String = model.layer_name(str(record.get("key", "")))
-			var message: String = PlayerWords.scrub(str(warning.get("message", "")), model)
+			var message: String = _player_message(code, warning, model)
 			all.append({"code": code, "text": "%s - %s: %s" % [str(record.get("key", "")), code, str(warning.get("message", ""))], "message": "%s: %s" % [layer, message]})
 	return all
+
+
+static func _player_message(code: String, warning: Dictionary, model: ManagerModel) -> String:
+	if code == "EAWR-MODS-0001":
+		return "A Workshop mod has a folder but no name in Steam's Workshop list"
+	return PlayerWords.scrub(str(warning.get("message", "")), model)
 
 
 ## The shown lines: one per code (counted when it repeats), first-seen order, capped with a "more" line.
