@@ -205,7 +205,6 @@ func _scan_instances() -> void:
 	if before != [_instances.rows, _instances.pending, _instances.primary_pending]:
 		_model.changed.emit()
 
-func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _model != null:
 		MainWindowGeometry.save(get_window(), _model.names)
 		# Ask the native loop before Godot teardown: a hung GPU call must not delay tree termination.
