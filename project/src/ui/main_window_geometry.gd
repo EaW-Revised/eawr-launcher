@@ -13,7 +13,7 @@ extends RefCounted
 
 const KEY: String = "window:main"
 const DEFAULT_SIZE: Vector2i = Vector2i(1200, 800)
-const MIN_SIZE: Vector2i = Vector2i(640, 480)
+const MIN_SIZE: Vector2i = Vector2i(900, 480)
 ## A restored rectangle has to show at least this much of itself on some screen, else it is placed afresh.
 const MIN_VISIBLE: Vector2i = Vector2i(120, 80)
 

@@ -113,7 +113,11 @@ func test_buttons_keep_whole_labels_and_do_not_overlap_when_narrow() -> void:
 	_host.add_child(root)
 	var client: ModsServiceClient = ModsServiceClient.new()
 	var model: ManagerModel = ManagerModel.new(client)
-	(root.get_node("%Manager") as ManagerScreen).bind(model)
+	var manager: ManagerScreen = root.get_node("%Manager") as ManagerScreen
+	manager.bind(model)
+	model.loaded = true
+	model.first_run = true
+	manager.render()
 	root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	root.size = Vector2(MainWindowGeometry.MIN_SIZE)
 	var header: HeaderController = HeaderController.new()
