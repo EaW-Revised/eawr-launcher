@@ -6,6 +6,8 @@ const NO_FOLDER: String = "This mod is not installed: there is no folder to open
 
 var editor: LoadOrderEditor
 var details: TextEdit
+var technical: Button
+var technical_text: String = ""
 var icons: ModIconStore = ModIconStore.new()
 var _chains: ChainParents
 var picture: TextureRect
@@ -25,6 +27,13 @@ func _init(owner_editor: LoadOrderEditor) -> void:
 	details = editor.get_node("%LayerDetails") as TextEdit
 	MonoFont.apply(details)
 	_build_picture_header()
+	technical = Button.new()
+	technical.text = "Technical ▸"
+	technical.flat = true
+	technical.modulate = Color(1, 1, 1, 0.65)
+	technical.toggle_mode = true
+	technical.toggled.connect(func(_pressed: bool) -> void: show_details())
+	details.get_parent().add_child(technical)
 	editor.add_child(icons)
 	icons.icon_ready.connect(func(_key: String) -> void:
 		editor.rows_view.apply_icons(editor)
@@ -121,17 +130,8 @@ func refresh_picture() -> void:
 	var shown: String = editor.model.layer_name(key)
 	picture.texture = icons.large_texture(key, shown)
 	picture_name.text = shown
-	var origin: String = icons.source_of(key)
-	var source: String = source_words(key)
-	var dimensions: Vector2i = icons.dimensions_of(key)
-	var image: String = "no picture found: initials tile"
-	if not origin.is_empty():
-		image = "image: " + origin
-		if dimensions != Vector2i.ZERO:
-			image += " (%sx%s, shown scaled)" % [dimensions.x, dimensions.y]
-	picture_note.text = source + " · " + image
-	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
-	picture_priority.text = "Mods: %s · Priority %s" % [chain_layers(key), layers.size() - editor._selected]
+	picture_note.text = source_words(key)
+	picture_priority.text = ""
 
 
 ## Layers in the selected mod's chain: the mod itself plus every mod it is a patch of that is in this
@@ -262,15 +262,14 @@ func show_details() -> void:
 	var key: String = selected_key()
 	refresh_picture()
 	if key.is_empty():
+		technical.visible = false
 		details.text = "Select a mod to view its source and parents.\nNo conflict or file results are available yet."
 		return
 	var info: Dictionary = editor._info(key)
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
 	var totals: Dictionary = editor.model.file_conflicts.layer_totals(key) if editor.model.file_conflicts != null else {}
 	# v7 fixed-width block (DetailsBlock): one aligned line per fact, no blank gaps; the summary last.
-	var lines: PackedStringArray = PackedStringArray([DetailsBlock.line("Source", DetailsBlock.source(key, info)),
-		DetailsBlock.line("Folder", DetailsBlock.short_folder(str(info.get("root", "")))),
-		DetailsBlock.line("Priority", str(layers.size() - editor._selected)), DetailsBlock.files(totals),
+	var lines: PackedStringArray = PackedStringArray([DetailsBlock.line("Priority", str(layers.size() - editor._selected)), DetailsBlock.files(totals),
 		DetailsBlock.picture(icons.source_of(key), icons.dimensions_of(key), ModIconFiles.initials(editor.model.layer_name(key))),
 		DetailsBlock.line("ID", key)])
 	var facts: Dictionary = {"Version": ModinfoView.version(info), "Updated": info.get("updated", info.get("time_updated", ""))}
@@ -286,10 +285,20 @@ func show_details() -> void:
 		if not value.is_empty():
 			lines.append(DetailsBlock.line(label, value))
 	lines.append(DetailsBlock.line("Load check", editor.model.load_check.status().trim_prefix("Load check: ")))
-	var summary: String = ModinfoView.summary(info)
-	if not summary.is_empty():
-		lines.append("\nSummary:\n" + summary)
-	details.text = "\n".join(lines)
+	technical_text = "\n".join(lines)
+	var description: String = str(editor.model.workshop_descriptions.get(key, ""))
+	if description.is_empty():
+		description = ModinfoView.local_description(str(info.get("root", "")))
+	var main: PackedStringArray = []
+	if not description.is_empty():
+		main.append("Description\n" + description + "\n")
+	main.append(DetailsBlock.line("Source", DetailsBlock.source(key, info)))
+	main.append(DetailsBlock.line("Folder", DetailsBlock.short_folder(str(info.get("root", "")))))
+	technical.visible = true
+	technical.text = "Technical ▾" if technical.button_pressed else "Technical ▸"
+	if technical.button_pressed:
+		main.append("\n" + technical_text)
+	details.text = "\n".join(main)
 
 
 func is_locked() -> bool:

@@ -44,6 +44,17 @@ func titles() -> Dictionary:
 	return result
 
 
+func descriptions() -> Dictionary:
+	if not enabled:
+		return {}
+	var result: Dictionary = {}
+	for id: Variant in _cache:
+		var entry: Dictionary = ManagerState.object(_cache[id])
+		if entry.get("description") is String:
+			result["workshop:" + str(id)] = entry["description"]
+	return result
+
+
 func set_enabled(value: bool, acknowledge: bool = false) -> bool:
 	var settings: Dictionary = _read(_settings_path)
 	settings["steam_name_lookup"] = value
@@ -112,7 +123,7 @@ func _completed(success: bool, details: Array[Dictionary]) -> void:
 		if title.is_empty():
 			continue
 		received.append(id)
-		_cache[id] = {"title": title, "time_updated": detail.get("time_updated", 0), "fetched_at": int(str(clock.call()))}
+		_cache[id] = {"title": title, "time_updated": detail.get("time_updated", 0), "fetched_at": int(str(clock.call())), "description": ModinfoView.description(str(detail.get("description", "")))}
 	# Removed/private/missing items simply have no title; only a request failure needs a note.
 	failed = not success
 	_pending.clear()
@@ -136,7 +147,12 @@ func _page_completed(id: String, success: bool, html: String) -> void:
 	if success:
 		var title: String = WorkshopPage.title(html)
 		var now: int = int(str(clock.call()))
-		_cache[id] = {"title": title, "time_updated": 0, "fetched_at": now} if not title.is_empty() else {"page_checked_at": now}
+		var entry: Dictionary = ManagerState.object(_cache.get(id)).duplicate()
+		entry["page_checked_at"] = now
+		if not title.is_empty():
+			entry["title"] = title
+			entry["fetched_at"] = now
+		_cache[id] = entry
 		_write(_cache_path, _cache)
 		if not title.is_empty():
 			changed.emit()

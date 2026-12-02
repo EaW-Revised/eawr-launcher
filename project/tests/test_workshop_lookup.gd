@@ -55,7 +55,7 @@ func test_cache_write_read_expiry_refresh_and_plain_title_order() -> void:
 	lookup.lookup(_rows(), names)
 	check_equal(fake.requests.size(), 1, "missing title requested")
 	check_equal(fake.requests[0], PackedStringArray(["123"]), "only item ids reach transport")
-	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 1, "title": "[b]Author STEAMMOD=456[/b]", "time_updated": 1234}]))
+	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 1, "title": "[b]Author STEAMMOD=456[/b]", "time_updated": 1234, "description": "[b]Cached[/b] description"}]))
 	names.cached_titles = lookup.titles()
 	check_equal(names.display("workshop:123"), "[b]Author STEAMMOD=456[/b]", "title remains plain author text")
 	check_equal(names.display("workshop:123", "Modinfo"), "Modinfo", "modinfo beats cached title")
@@ -67,6 +67,7 @@ func test_cache_write_read_expiry_refresh_and_plain_title_order() -> void:
 	restart.lookup(_rows(), names)
 	check_equal(fake.requests.size(), 1, "fresh cache read avoids request")
 	check_equal(int(str(ManagerState.object(restart._cache.get("123")).get("time_updated"))), 1234, "update time persisted")
+	check_equal(restart.descriptions().get("workshop:123"), "Cached description", "description survives restart")
 	restart.clock = func() -> int: return 1000000 + WorkshopLookup.MAX_AGE
 	restart.lookup(_rows(), names)
 	check_equal(fake.requests.size(), 2, "exactly seven days expires")

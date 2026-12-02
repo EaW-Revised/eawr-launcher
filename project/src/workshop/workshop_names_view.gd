@@ -54,6 +54,7 @@ func _updated() -> void:
 	_refresh.disabled = not lookup.enabled
 	_status.text = "Names could not be looked up." if lookup.failed else ""
 	_model.names.cached_titles = lookup.titles()
+	_model.workshop_descriptions = lookup.descriptions()
 	_model.workshop_updates.clear()
 	for record: Dictionary in _model.records:
 		if lookup.update_available(record):

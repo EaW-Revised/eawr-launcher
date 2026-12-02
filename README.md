@@ -122,6 +122,7 @@ the known-chains name is display only.
 
 **Look up mod names on Steam** in the Launch tab is ON by default. A first-run note explains that only
 installed Workshop item numbers are sent to Steam's public service; no paths or player names are sent.
+Descriptions come from the same public lookup as names and are cached locally.
 Titles are cached in `mods/workshop-cache.json` under launcher user data for seven days and can be refreshed
 on demand. Lookup runs in the background, with cached titles available offline. Turning the setting off
 stops all lookup requests and cancels any in-flight request.
