@@ -8,7 +8,6 @@ signal collection_ready(success: bool, children: Array[Dictionary])
 const CACHE_PATH: String = "user://mods/workshop-cache.json"
 const MAX_AGE: int = 7 * 24 * 60 * 60
 var enabled: bool = true
-var noted: bool = false
 var failed: bool = false
 var clock: Callable = func() -> int: return int(Time.get_unix_time_from_system())
 var _settings_path: String
@@ -28,7 +27,6 @@ func _init(transport: WorkshopTransport, settings_path: String = LayerNames.SETT
 	_cache_path = cache_path
 	var settings: Dictionary = _read(_settings_path)
 	enabled = settings.get("steam_name_lookup", true) == true
-	noted = settings.get("steam_name_note_seen", false) == true
 	_cache = _read(_cache_path)
 	_transport.completed.connect(_completed)
 	_transport.collection_completed.connect(_collection_completed)
@@ -44,14 +42,23 @@ func titles() -> Dictionary:
 	return result
 
 
-func set_enabled(value: bool, acknowledge: bool = false) -> bool:
+func descriptions() -> Dictionary:
+	if not enabled:
+		return {}
+	var result: Dictionary = {}
+	for id: Variant in _cache:
+		var entry: Dictionary = ManagerState.object(_cache[id])
+		if entry.get("description") is String:
+			result["workshop:" + str(id)] = entry["description"]
+	return result
+
+
+func set_enabled(value: bool) -> bool:
 	var settings: Dictionary = _read(_settings_path)
 	settings["steam_name_lookup"] = value
-	settings["steam_name_note_seen"] = noted or acknowledge
 	if not _write(_settings_path, settings):
 		return false
 	enabled = value
-	noted = noted or acknowledge
 	if not enabled:
 		_pages.clear()
 		_transport.cancel()
@@ -81,7 +88,7 @@ func lookup(records: Array[Dictionary], _names: LayerNames, refresh: bool = fals
 			continue
 		var entry: Dictionary = ManagerState.object(_cache.get(id))
 		var fetched: int = int(str(entry.get("fetched_at", 0)))
-		if not refresh and not str(entry.get("title", "")).is_empty() and now >= fetched and now - fetched < MAX_AGE:
+		if not refresh and entry.has("description") and not str(entry.get("title", "")).is_empty() and now >= fetched and now - fetched < MAX_AGE:
 			continue
 		ids.append(id)
 		if ids.size() == 100:
@@ -112,7 +119,7 @@ func _completed(success: bool, details: Array[Dictionary]) -> void:
 		if title.is_empty():
 			continue
 		received.append(id)
-		_cache[id] = {"title": title, "time_updated": detail.get("time_updated", 0), "fetched_at": int(str(clock.call()))}
+		_cache[id] = {"title": title, "time_updated": detail.get("time_updated", 0), "fetched_at": int(str(clock.call())), "description": ModinfoView.description(str(detail.get("description", "")))}
 	# Removed/private/missing items simply have no title; only a request failure needs a note.
 	failed = not success
 	_pending.clear()
@@ -136,7 +143,12 @@ func _page_completed(id: String, success: bool, html: String) -> void:
 	if success:
 		var title: String = WorkshopPage.title(html)
 		var now: int = int(str(clock.call()))
-		_cache[id] = {"title": title, "time_updated": 0, "fetched_at": now} if not title.is_empty() else {"page_checked_at": now}
+		var entry: Dictionary = ManagerState.object(_cache.get(id)).duplicate()
+		entry["page_checked_at"] = now
+		if not title.is_empty():
+			entry["title"] = title
+			entry["fetched_at"] = now
+		_cache[id] = entry
 		_write(_cache_path, _cache)
 		if not title.is_empty():
 			changed.emit()

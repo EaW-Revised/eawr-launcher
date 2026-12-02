@@ -72,10 +72,6 @@ func _step_first_run() -> void:
 	await _wait_until(func() -> bool: return _model.discovery_complete and not _model.busy and _model.loaded, "discovery", 45.0)
 	_note("first_run=%s records=%d game=%s banner='%s'" % [str(_model.first_run), _model.records.size(), _model.game_root(), _model.banner])
 	await _save("00-first-start-real")
-	var names_note: AcceptDialog = _manager.get_node("%SteamNamesNote") as AcceptDialog
-	if names_note.visible:
-		names_note.get_ok_button().pressed.emit()
-		await _frames(20)
 	await _save("01-first-run-card-real")
 	await _hover(_manager.get_node("%Play") as Control, 1.3)
 	await _save("02-play-disabled-no-profile-tooltip")

@@ -120,11 +120,10 @@ then a cached Steam title, then `Workshop item <id>`. Rename and Reset name on a
 and names are never sent to the service (ids stay the identity). Profiles created from Suggested keep the service's alias or name as the profile name;
 the known-chains name is display only.
 
-**Look up mod names on Steam** in the Launch tab is ON by default. A first-run note explains that only
-installed Workshop item numbers are sent to Steam's public service; no paths or player names are sent.
-Titles are cached in `mods/workshop-cache.json` under launcher user data for seven days and can be refreshed
-on demand. Lookup runs in the background, with cached titles available offline. Turning the setting off
-stops all lookup requests and cancels any in-flight request.
+**Look up mod names and descriptions on Steam** is on by default and can be turned off in Settings. The public
+lookup sends only installed Workshop item numbers, and caches names and descriptions locally for seven days.
+The cache is available offline and can be refreshed on demand. Turning the setting off stops all lookup requests
+and cancels any in-flight request.
 
 Statuses use text, and keyboard and controller focus follow the visible controls in layout order. Load checks,
 and record browsing are later work. Reordering, display separators and explicit Steam Workshop links are available.

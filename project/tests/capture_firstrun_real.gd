@@ -41,10 +41,6 @@ func _run() -> void:
 	get_tree().root.size = Vector2i(1200, 800)
 	await _wait_until(func() -> bool: return _model.discovery_complete and not _model.busy and _model.loaded, "discovery", 60.0)
 	_note("first_run=%s profiles=%d records=%d game=%s banner='%s'" % [str(_model.first_run), _model.profiles.size(), _model.records.size(), _model.game_root(), _model.banner])
-	var names_note: AcceptDialog = _manager.get_node("%SteamNamesNote") as AcceptDialog
-	if names_note.visible:
-		names_note.get_ok_button().pressed.emit()
-		await _frames(20)
 	await _save("real-01-firstrun-card")
 	(_manager.get_node("%NewProfile") as Button).pressed.emit()
 	await _frames(10)

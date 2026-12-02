@@ -40,7 +40,6 @@ func _capture() -> void:
 	model.profiles = [{"id": "synthetic-capture", "name": names[0], "status": "ok"}]
 	model.banner = "EAWR-MODS-SVC-0011: the registry changed while the request ran, and the records index could not be completed for this chain; refresh and try again"
 	manager.render()
-	(manager.get_node("%SteamNamesNote") as AcceptDialog).hide()
 	var view: RecordsView = manager.get_node("%Records") as RecordsView
 	var tabs: TabContainer = view.get_parent().get_parent() as TabContainer
 	tabs.set_tab_hidden(view.get_index(), false)

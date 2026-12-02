@@ -69,3 +69,19 @@ func test_modinfo_icon_through_link_is_refused() -> void:
 		DirAccess.remove_absolute(root.path_join("Linked"))
 	_wipe(root)
 	_wipe(outside)
+
+
+func test_descriptions_strip_markup_and_cap_bytes() -> void:
+	check_equal(ModinfoView.description("[b]Bold[/b] [url=https://example.com]link[/url]\n\n[list]\n[*]One\n[/list][img]hidden[/img]<br>Last"), "Bold link\n\n• One\n\nLast", "markup stripped with paragraph breaks")
+	var capped: String = ModinfoView.description("word ".repeat(3000))
+	check(capped.to_utf8_buffer().size() <= 8192 and capped.ends_with("…"), "UTF-8 byte limit and ellipsis")
+	check(capped.ends_with("word…"), "cut at a word")
+
+
+func test_local_description_file_priority_and_case() -> void:
+	var root: String = _folder("description-files")
+	_write(root.path_join("Description.txt"), "Second".to_utf8_buffer())
+	_write(root.path_join("README.TXT"), "First [b]text[/b]".to_utf8_buffer())
+	check_equal(ModinfoView.local_description(root), "First text", "case-insensitive ordered readme")
+	_wipe(root)
+	check_equal(ModinfoView.local_description(root), "", "missing root is empty")

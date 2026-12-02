@@ -168,6 +168,7 @@ var profile_id_factory: Callable = Callable()
 var order_check: PlayerOrderCheck = PlayerOrderCheck.new()
 var unchecked_profiles: Dictionary = {}
 var workshop_updates: Dictionary = {}
+var workshop_descriptions: Dictionary = {}
 
 
 static func object(value: Variant) -> Dictionary:
