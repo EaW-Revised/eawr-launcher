@@ -150,9 +150,14 @@ func test_empty_or_clashing_name_says_so_and_creates_nothing() -> void:
 
 
 func test_new_profile_creates_and_selects_a_profile_with_the_typed_name() -> void:
+	var profile: Dictionary = {"id": "typed", "name": "My own name", "layers": []}
+	_draft_responses[5] = {"id": 5, "result": {"profile": profile}}
+	_draft_responses[6] = {"id": 6, "result": {"profiles": [{"id": "typed", "name": "My own name", "status": "ok"}]}}
+	_draft_responses[7] = {"id": 7, "result": {"profile": profile, "rows": [], "status": "ok"}}
 	var plan: Array[Dictionary] = []
-	_add(plan, "profile.save", {"profile": {"id": "typed", "name": "My own name", "layers": []}}, 5)
-	_list_load(plan)
+	_add(plan, "profile.save", {"profile": profile}, 5)
+	_add(plan, "profile.list", {}, 6)
+	_add(plan, "profile.load", {"id": "typed"}, 7)
 	var model: ManagerModel = _open(plan)
 	model.profile_id_factory = func() -> String: return "typed"
 	var screen: ManagerScreen = _screen(model)
@@ -163,7 +168,7 @@ func test_new_profile_creates_and_selects_a_profile_with_the_typed_name() -> voi
 	(screen.get_node("%Create") as Button).pressed.emit()
 	_pump(model)
 	check(model.first_run and model.guide_step == 2, "the guide advances to add a mod")
-	check_equal(model.selected, _profile(), "the new profile is selected")
+	check_equal(model.selected, profile, "the new profile is selected")
 	check_equal(model.user_profiles().size(), 1, "one profile of the player")
 	screen.free()
 	_finish(model)
