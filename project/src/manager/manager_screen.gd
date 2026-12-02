@@ -167,6 +167,7 @@ func render() -> void:
 	_guide.visible = model.loaded and model.guide_step >= 2
 	_guide_text.text = "2  Add a mod: use Add or Workshop below." if model.guide_step == 2 else "3  Play: press PLAY to start your game."
 	_guide_skip.text = "Skip" if model.guide_step == 2 else "Dismiss"
+	_guide_skip.disabled = model.busy
 	(%ProfilesAndPlay as VisibleSplit).visible = model.loaded and not _first.visible
 	_button("Refresh").disabled = model.busy or _first.visible
 	(_button("ProfileMenu") as MenuButton).disabled = _first.visible
@@ -268,7 +269,6 @@ func _render_profiles() -> void:
 func _update_thread_warning() -> void:
 	## Non-blocking notice only; Play is never gated on it.
 	_thread_warning.visible = processor_count < 8 and model.names.thread_warning_enabled()
-
 func _launch_locked() -> bool:
 	return model.busy or model.selected_locked() or model.selected.is_empty()
 
