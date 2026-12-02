@@ -59,7 +59,7 @@ func _launch_process_gone(pending_path: String) -> bool:
 	if not FileAccess.file_exists(pending_path):
 		return false
 	var data: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(pending_path)))
-	var pid: int = int(str(data.get("pid", 0)))
+	var pid: int = int(str(data.get("pid", 0)).to_float())  # JSON numbers parse as floats
 	return pid > 0 and str(data.get("profile", "")) == pending_profile and not OS.is_process_running(pid)
 
 
