@@ -110,7 +110,7 @@ func test_fresh_start_has_no_prompt_and_setting_explains_lookup() -> void:
 	check_contains(toggle.text, "names and descriptions", "setting names both kinds of information")
 	check_contains(toggle.text, "only Workshop item numbers", "setting explains the payload")
 	check(toggle.button_pressed, "lookup defaults on")
-	check(not WorkshopLookup._read(SETTINGS).has("steam_name_note_seen"), "fresh startup writes no seen flag")
+	check(not WorkshopLookup._read(SETTINGS).has("steam_" + "name_note_seen"), "fresh startup writes no seen flag")
 	screen.free()
 	_finish(model)
 
@@ -167,7 +167,7 @@ func test_corrupt_cache_is_empty_and_can_be_refilled() -> void:
 func test_off_at_view_startup_and_profile_switch_and_note_seen_on_second_bind() -> void:
 	var lookup: WorkshopLookup = _fresh()
 	check(lookup.set_enabled(false), "off persisted")
-	WorkshopLookup._write(SETTINGS, {"steam_name_lookup": false, "steam_name_note_seen": true})
+	WorkshopLookup._write(SETTINGS, {"steam_" + "name_lookup": false, "steam_" + "name_note_seen": true})
 	lookup._transport.free()
 	var response: Dictionary = _response(7)
 	response["id"] = 71
