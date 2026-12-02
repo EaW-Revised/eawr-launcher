@@ -55,6 +55,52 @@ func test_gpu_reset_result_is_clear_and_releases_profile() -> void:
 	DirAccess.remove_absolute(state_path.get_base_dir())
 
 
+func _pending_launch(pid: int) -> GameLauncher:
+	var state_path: String = "user://test-pending-state/game-running.json"
+	DirAccess.make_dir_recursive_absolute(state_path.get_base_dir())
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop-stay-open": state_path})
+	launcher.pending_profile = "profile"
+	if pid > 0:
+		UpdateJsonFile.write(state_path.get_base_dir().path_join(GameLauncher.PENDING_FILE), {"profile": "profile", "pid": pid})
+	return launcher
+
+
+func _clean_pending_state() -> void:
+	for name: String in [GameLauncher.PENDING_FILE, "launch-result.json", "game-running.json"]:
+		DirAccess.remove_absolute("user://test-pending-state/" + name)
+	DirAccess.remove_absolute("user://test-pending-state")
+
+
+func test_game_killed_before_result_releases_profile_with_a_note() -> void:
+	var launcher: GameLauncher = _pending_launch(2147483000)
+	launcher.poll()
+	check_equal(launcher.locked_profile(), "", "dead process, no files: unlocked")
+	check_equal(launcher.error_message, "The game closed before it finished starting.", "plain note")
+	_clean_pending_state()
+
+
+func test_slow_start_stays_locked_while_the_process_lives() -> void:
+	var launcher: GameLauncher = _pending_launch(OS.get_process_id())
+	launcher.poll()
+	check_equal(launcher.locked_profile(), "profile", "live process: still starting")
+	check_equal(launcher.error_message, "", "no note")
+	_clean_pending_state()
+	var unknown: GameLauncher = _pending_launch(0)
+	unknown.poll()
+	check_equal(unknown.locked_profile(), "profile", "no process named yet: keep waiting")
+	_clean_pending_state()
+
+
+func test_dead_process_does_not_override_a_written_result() -> void:
+	var launcher: GameLauncher = _pending_launch(2147483000)
+	var folder: String = "user://test-pending-state/"
+	check(UpdateJsonFile.write(folder + "launch-result.json", {"profile": "profile", "status": "finished", "exit_code": 0}), "result")
+	launcher.poll()
+	check_equal(launcher.locked_profile(), "", "result releases")
+	check_equal(launcher.error_message, "", "clean exit: no note")
+	_clean_pending_state()
+
+
 func test_update_handoff_uses_native_parent_and_correct_fallback() -> void:
 	var path: String = "user://test-update-action.json"
 	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": path})

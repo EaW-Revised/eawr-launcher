@@ -5,6 +5,7 @@ extends RefCounted
 var options: Dictionary = {}
 var error_message: String = ""
 var should_quit: bool = false
+const PENDING_FILE: String = "launch-pending.json"
 var pending_profile: String = ""
 var running_profile: String = ""
 ## The game process of the last direct start (no launch loop), else 0.
@@ -35,6 +36,7 @@ func _poll_state() -> void:
 	if state_path.is_empty():
 		return
 	var result_path: String = state_path.get_base_dir().path_join("launch-result.json")
+	var pending_path: String = state_path.get_base_dir().path_join(PENDING_FILE)
 	if not pending_profile.is_empty() and FileAccess.file_exists(result_path):
 		var result: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(result_path)))
 		if str(result.get("profile", "")) == pending_profile and str(result.get("status", "")) in ["finished", "failed"]:
@@ -49,6 +51,16 @@ func _poll_state() -> void:
 		if json.parse(FileAccess.get_file_as_string(state_path)) == OK:
 			state = ManagerModel.object(json.data)
 	running_profile = str(state.get("profile", ""))
+
+
+## True when the launch loop named the game process it started (launch-pending.json: profile + pid) and that process
+## has exited. No file or no pid = unknown = keep waiting, so a slow start is never released.
+func _launch_process_gone(pending_path: String) -> bool:
+	if not FileAccess.file_exists(pending_path):
+		return false
+	var data: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(pending_path)))
+	var pid: int = int(str(data.get("pid", 0)))
+	return pid > 0 and str(data.get("profile", "")) == pending_profile and not OS.is_process_running(pid)
 
 
 func locked_profile() -> String:
@@ -126,6 +138,7 @@ func _write_action(path: String, profile_id: String) -> bool:
 		if FileAccess.file_exists(result_path) and DirAccess.remove_absolute(result_path) != OK:
 			error_message = "Could not clear the previous launch result."
 			return false
+		DirAccess.remove_absolute(result_path.get_base_dir().path_join(PENDING_FILE))
 		pending_profile = profile_id
 	var temporary: String = path + ".tmp"
 	var file: FileAccess = FileAccess.open(temporary, FileAccess.WRITE)
