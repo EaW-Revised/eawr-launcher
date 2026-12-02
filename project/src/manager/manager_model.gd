@@ -82,10 +82,11 @@ func select_profile(id: String) -> void:
 		return
 	banner = ""
 	if id == BUILTIN_ID:
-		guide_step = 0
-		guide_profile_id = ""
-		_skipped = true
-		first_run = false
+		if guide_step <= 1:
+			guide_step = 0
+			guide_profile_id = ""
+			_skipped = true
+			first_run = false
 		if builtin_unsaved():
 			_play_after_save = false
 			_preferred_id = BUILTIN_ID # not on disk yet: the first use saves it, the service fills in the launch defaults
