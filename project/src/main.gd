@@ -205,6 +205,9 @@ func _scan_instances() -> void:
 	if before != [_instances.rows, _instances.pending, _instances.primary_pending]:
 		_model.changed.emit()
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		_set_native_title.call_deferred()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _model != null:
 		MainWindowGeometry.save(get_window(), _model.names)
 		# Ask the native loop before Godot teardown: a hung GPU call must not delay tree termination.
@@ -392,6 +395,3 @@ func _show(state_word: String, title: String, details: String) -> void:
 func _set_native_title() -> void:
 	AboutText.set_native_title(DisplayServer.window_set_title)
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSLATION_CHANGED:
-		_set_native_title.call_deferred()
