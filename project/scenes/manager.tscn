@@ -480,7 +480,7 @@ button_pressed = true
 [node name="SteamNames" type="CheckBox" parent="ProfilesAndPlay/Details/Launch"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Look up mod names on Steam"
+text = "Look up mod names and descriptions on Steam (only Workshop item numbers are sent)"
 button_pressed = true
 
 [node name="RefreshSteamNames" type="Button" parent="ProfilesAndPlay/Details/Launch"]
@@ -494,14 +494,6 @@ text = "Refresh Steam names"
 unique_name_in_owner = true
 layout_mode = 2
 autowrap_mode = 3
-
-[node name="SteamNamesNote" type="AcceptDialog" parent="."]
-unique_name_in_owner = true
-title = "Mod names"
-dialog_text = "EAWR looks up mod names on Steam. Only Workshop item numbers are sent. You can turn this off in Settings."
-dialog_close_on_escape = false
-exclusive = true
-size = Vector2i(560, 0)
 
 [node name="Conflicts" type="ScrollContainer" parent="ProfilesAndPlay/Details"]
 layout_mode = 2

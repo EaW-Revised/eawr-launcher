@@ -8,7 +8,6 @@ signal collection_ready(success: bool, children: Array[Dictionary])
 const CACHE_PATH: String = "user://mods/workshop-cache.json"
 const MAX_AGE: int = 7 * 24 * 60 * 60
 var enabled: bool = true
-var noted: bool = false
 var failed: bool = false
 var clock: Callable = func() -> int: return int(Time.get_unix_time_from_system())
 var _settings_path: String
@@ -28,7 +27,6 @@ func _init(transport: WorkshopTransport, settings_path: String = LayerNames.SETT
 	_cache_path = cache_path
 	var settings: Dictionary = _read(_settings_path)
 	enabled = settings.get("steam_name_lookup", true) == true
-	noted = settings.get("steam_name_note_seen", false) == true
 	_cache = _read(_cache_path)
 	_transport.completed.connect(_completed)
 	_transport.collection_completed.connect(_collection_completed)
@@ -55,14 +53,12 @@ func descriptions() -> Dictionary:
 	return result
 
 
-func set_enabled(value: bool, acknowledge: bool = false) -> bool:
+func set_enabled(value: bool) -> bool:
 	var settings: Dictionary = _read(_settings_path)
 	settings["steam_name_lookup"] = value
-	settings["steam_name_note_seen"] = noted or acknowledge
 	if not _write(_settings_path, settings):
 		return false
 	enabled = value
-	noted = noted or acknowledge
 	if not enabled:
 		_pages.clear()
 		_transport.cancel()

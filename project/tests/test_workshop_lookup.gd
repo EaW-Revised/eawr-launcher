@@ -33,13 +33,13 @@ func _rows() -> Array[Dictionary]:
 func test_default_on_acknowledgement_and_off_transport_gate() -> void:
 	var lookup: WorkshopLookup = _fresh()
 	var fake: FakeTransport = lookup._transport as FakeTransport
-	check(lookup.enabled and not lookup.noted, "ships on with a first-run note")
-	check(lookup.set_enabled(false, true), "Turn off saved")
+	check(lookup.enabled, "lookup ships on")
+	check(lookup.set_enabled(false), "Turn off saved")
 	lookup.lookup(_rows(), _names_for_test(), true)
 	check_equal(fake.requests.size(), 0, "off blocks at transport seam, including forced refresh")
 	check(fake.canceled, "turning off cancels any in-flight request")
 	var restart: WorkshopLookup = WorkshopLookup.new(fake, SETTINGS, CACHE)
-	check(not restart.enabled and restart.noted, "off and note acknowledgement persist")
+	check(not restart.enabled, "off persists")
 	fake.free()
 
 
@@ -96,7 +96,7 @@ func test_local_names_fetch_update_times_and_off_ignores_late_reply() -> void:
 	fake.free()
 
 
-func test_note_ok_focus_and_turn_off_setting_in_launch_tab() -> void:
+func test_fresh_start_has_no_prompt_and_setting_explains_lookup() -> void:
 	var discarded: WorkshopLookup = _fresh()
 	discarded._transport.free()
 	var model: ManagerModel = _open([], true)
@@ -105,15 +105,12 @@ func test_note_ok_focus_and_turn_off_setting_in_launch_tab() -> void:
 	screen.add_child(view)
 	var fake: FakeTransport = FakeTransport.new()
 	view.bind(model, screen, fake, SETTINGS, CACHE)
-	var note: AcceptDialog = screen.get_node("%SteamNamesNote") as AcceptDialog
-	check(note.visible, "first-run note visible")
-	check_equal(note.get_ok_button().text, "OK", "note has OK action")
-	check(note.get_ok_button().has_focus(), "OK receives default focus")
-	check_contains(note.dialog_text, "Only Workshop item numbers", "privacy note explains payload")
-	note.custom_action.emit("off")
-	check(not view.lookup.enabled and view.lookup.noted, "Turn off persists and acknowledges note")
-	check(not note.visible, "Turn off closes note")
-	check(not (screen.get_node("%SteamNames") as CheckBox).button_pressed, "visible setting reflects off")
+	check(screen.find_child("SteamNamesNote", true, false) == null, "fresh startup has no names prompt")
+	var toggle: CheckBox = screen.get_node("%SteamNames") as CheckBox
+	check_contains(toggle.text, "names and descriptions", "setting names both kinds of information")
+	check_contains(toggle.text, "only Workshop item numbers", "setting explains the payload")
+	check(toggle.button_pressed, "lookup defaults on")
+	check(not WorkshopLookup._read(SETTINGS).has("steam_name_note_seen"), "fresh startup writes no seen flag")
 	screen.free()
 	_finish(model)
 
@@ -169,7 +166,8 @@ func test_corrupt_cache_is_empty_and_can_be_refilled() -> void:
 
 func test_off_at_view_startup_and_profile_switch_and_note_seen_on_second_bind() -> void:
 	var lookup: WorkshopLookup = _fresh()
-	check(lookup.set_enabled(false, true), "off and note_seen persisted")
+	check(lookup.set_enabled(false), "off persisted")
+	WorkshopLookup._write(SETTINGS, {"steam_name_lookup": false, "steam_name_note_seen": true})
 	lookup._transport.free()
 	var response: Dictionary = _response(7)
 	response["id"] = 71
@@ -188,7 +186,7 @@ func test_off_at_view_startup_and_profile_switch_and_note_seen_on_second_bind() 
 		screen.add_child(view)
 		var fake: FakeTransport = FakeTransport.new()
 		view.bind(model, screen, fake, SETTINGS, CACHE)
-		check(not (screen.get_node("%SteamNamesNote") as AcceptDialog).visible, "acknowledged note hidden on bind " + str(index))
+		check(screen.find_child("SteamNamesNote", true, false) == null, "no prompt on bind " + str(index))
 		check_equal(fake.requests.size(), 0, "off blocks transport during view startup")
 		if index == 0:
 			model.select_profile("other")
@@ -231,7 +229,7 @@ func test_unlisted_item_is_named_from_its_public_page_and_private_ones_are_not_r
 	check_equal(fake.requests[fake.requests.size() - 1], PackedStringArray(["3844242299", "777"]), "a page title without a description is retried")
 	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "777", "result": 9}]))
 	check_equal(fake.pages.size(), 2, "the private item's page is not read again within 7 days")
-	lookup.set_enabled(false, true)
+	lookup.set_enabled(false)
 	fake.free()
 
 
