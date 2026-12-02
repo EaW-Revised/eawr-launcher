@@ -272,7 +272,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		"profile.save":
 			profile_lists.saved(object(result.get("profile")))
 			selected = object(result.get("profile"))
-			if _guide_creating and guide_profile_id.is_empty():
+			if _guide_creating:
 				guide_profile_id = str(selected.get("id", ""))
 				guide_step = 2
 			_update_guide_mods()
