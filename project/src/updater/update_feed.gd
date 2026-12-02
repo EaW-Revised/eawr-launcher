@@ -11,8 +11,10 @@ const MAX_KITS: int = 20
 ## candidate: tag, version, prerelease, notes, manifest_url, assets {name: url}.
 ## The newest valid release of the channel wins by version (never by list order); it counts as an update only
 ## when it is newer than both the installed version and the highest version this channel already accepted.
+## One exception (issue #96): the running launcher is older than that highest version and the version is already
+## installed (`highest_ready`): it is offered, so "Install and restart" switches this launcher to it.
 static func choose(listing_text: String, channel: String, installed: String, highest: String = "",
-		allow_loopback: bool = false) -> Dictionary:
+		allow_loopback: bool = false, highest_ready: bool = false) -> Dictionary:
 	if listing_text.to_utf8_buffer().size() > MAX_BYTES:
 		return _result(false, "release list is too large")
 	var json: JSON = JSON.new()
@@ -35,7 +37,8 @@ static func choose(listing_text: String, channel: String, installed: String, hig
 		return _result(true, "")
 	var tag: String = str(best["tag_name"])
 	var floor_version: String = installed if highest.is_empty() or UpdateVersion.compare(installed, highest) >= 0 else highest
-	if UpdateVersion.compare(tag, floor_version) <= 0:
+	var is_installed_highest: bool = highest_ready and not highest.is_empty() and UpdateVersion.compare(tag, highest) == 0 		and UpdateVersion.compare(tag, installed) > 0
+	if UpdateVersion.compare(tag, floor_version) <= 0 and not is_installed_highest:
 		return _result(true, "")
 	return _candidate(best, tag, allow_loopback)
 

@@ -116,7 +116,8 @@ func _check_listing(stamp: int) -> Dictionary:
 		text = UpdateData.bytes(answer["body"]).get_string_from_utf8()
 	settings.record_check(stamp, str(UpdateData.dict(answer["headers"]).get("etag", settings.etag())))
 	var highest: String = str(_highest().get(settings.channel(), ""))
-	var chosen: Dictionary = UpdateFeed.choose(text, settings.channel(), installed_version, highest, download.allow_loopback)
+	var chosen: Dictionary = UpdateFeed.choose(text, settings.channel(), installed_version, highest, download.allow_loopback,
+		not highest.is_empty() and store.is_verified(highest))
 	if not chosen["ok"]:
 		return _fail(str(chosen["error"]))
 	if UpdateData.integer(answer["status"]) != 304:

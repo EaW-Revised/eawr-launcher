@@ -133,3 +133,22 @@ func test_updates_off_still_runs_the_selected_version() -> void:
 	client.store.confirm("0.3.11")
 	client.settings.set_enabled(false)
 	check_equal(_start(client, "0.3.9", _portable(client)), ["0.3.11"] as Array[String], "turning checks off keeps the installed version")
+
+
+func test_a_launcher_below_the_watermark_offers_the_installed_version() -> void:
+	var client: UpdateClient = _client("handover-h")
+	_apply(client, "0.3.11")
+	client.store.confirm("0.3.11")
+	var listing: String = JSON.stringify([UpdateFixture.listing("v0.3.11")])
+	var highest: String = str(client._highest().get("stable", ""))
+	check_equal(highest, "0.3.11", "the watermark is the installed update")
+	# The old launcher (0.3.9) runs below the watermark: the installed version is offered, not "latest".
+	check(UpdateData.flag(UpdateFeed.choose(listing, "stable", "0.3.9", highest, true, client.store.is_verified(highest)).get("update")),
+		"0.3.11 is offered to the older launcher")
+	# Not installed (folder gone): the watermark still hides it, so nothing is offered that cannot be switched to.
+	check(not UpdateData.flag(UpdateFeed.choose(listing, "stable", "0.3.9", highest, true, false).get("update")), "not installed: no offer")
+	# The version that is running is never offered again.
+	check(not UpdateData.flag(UpdateFeed.choose(listing, "stable", "0.3.11", highest, true, true).get("update")), "running version: latest")
+	# A release older than the watermark stays hidden.
+	var older: String = JSON.stringify([UpdateFixture.listing("v0.3.10")])
+	check(not UpdateData.flag(UpdateFeed.choose(older, "stable", "0.3.9", highest, true, true).get("update")), "below the watermark stays hidden")
