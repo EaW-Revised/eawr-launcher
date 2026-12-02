@@ -35,7 +35,7 @@ func test_details_header_shows_the_real_layer_count() -> void:
 	editor._selected = ManagerState.rows(editor.draft.get("layers")).size() - 1
 	editor.extras.show_details()
 	check_equal(editor.extras.chain_layers(key), 1, "no known parent is one layer")
-	check_contains(editor.extras.picture_priority.text, "Layers: 1 ·", "header shows one layer")
+	check_contains(editor.extras.picture_priority.text, "Mods: 1 ·", "header shows one mod")
 	model.records[0]["parents"] = ["workshop:11111"]
 	editor.add_layer({"key": "workshop:11111", "name": "Base", "state": "installed"})
 	editor.render()

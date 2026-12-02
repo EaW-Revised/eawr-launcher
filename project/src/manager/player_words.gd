@@ -56,6 +56,8 @@ static func scrub(text: String, model: ManagerState) -> String:
 	if text.is_empty():
 		return text
 	var out: String = text
+	out = RegEx.create_from_string("(?<![A-Za-z])layers(?![A-Za-z])").sub(out, "mods", true)
+	out = RegEx.create_from_string("(?<![A-Za-z])layer(?![A-Za-z])").sub(out, "mod", true)
 	for profile: Dictionary in model.profiles:
 		var id: String = str(profile.get("id", ""))
 		if not id.is_empty() and out.contains(id):
@@ -67,10 +69,13 @@ static func scrub(text: String, model: ManagerState) -> String:
 			keys.append(key)
 	keys.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
 	for key: String in keys:
-		out = out.replace(key, model.label_for_key(key))
+		if not key.begins_with("workshop:"):
+			out = out.replace(key, model.label_for_key(key))
 	var unknown_profile: RegEx = RegEx.create_from_string("profile-[0-9a-f]{8,}")
 	out = unknown_profile.sub(out, DELETED_PROFILE, true)
 	var workshop: RegEx = RegEx.create_from_string("workshop:(\\d+)")
-	for found: RegExMatch in workshop.search_all(out):
-		out = out.replace(found.get_string(), model.label_for_key(found.get_string()))
+	var matches: Array[RegExMatch] = workshop.search_all(out)
+	matches.reverse()
+	for found: RegExMatch in matches:
+		out = out.substr(0, found.get_start()) + model.label_for_key(found.get_string()) + out.substr(found.get_end())
 	return out

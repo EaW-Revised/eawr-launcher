@@ -18,13 +18,13 @@ func _unnamed(count: int) -> Array[Dictionary]:
 func test_repeated_codes_collapse_into_one_counted_line() -> void:
 	var all: Array[Dictionary] = []
 	for index: int in 4:
-		all.append({"code": "EAWR-MODS-0001", "text": "FFT patches %d - EAWR-MODS-0001: Workshop item %d" % [index, index]})
-	check_equal(WarningLines.lines(all), PackedStringArray(["4 Workshop items have no name (EAWR-MODS-0001)"]), "one line")
+		all.append({"code": "EAWR-MODS-0001", "text": "FFT patches %d - EAWR-MODS-0001: Workshop item %d" % [index, index], "message": "Workshop item %d" % index})
+	check_equal(WarningLines.lines(all), PackedStringArray(["4 Workshop items have no name"]), "one line")
 	check_equal(WarningLines.details(all).split("\n").size(), 4, "Details lists all four")
-	all.append({"code": "EAWR-MODS-0042", "text": "A - EAWR-MODS-0042: other"})
+	all.append({"code": "EAWR-MODS-0042", "text": "A - EAWR-MODS-0042: other", "message": "A: other"})
 	check_equal(WarningLines.lines(all).size(), 2, "a different code keeps its own line")
-	all.append({"code": "EAWR-MODS-0042", "text": "B - EAWR-MODS-0042: other"})
-	check_equal(WarningLines.lines(all)[1], "2 EAWR-MODS-0042 warnings, first: A - EAWR-MODS-0042: other", "generic count, no message key")
+	all.append({"code": "EAWR-MODS-0042", "text": "B - EAWR-MODS-0042: other", "message": "B: other"})
+	check_equal(WarningLines.lines(all)[1], "2 warnings, first: A: other", "generic count, no message key")
 	for code: String in ["X-1", "X-2", "X-3"]:
 		all.append({"code": code, "text": code + ": one"})
 	var capped: PackedStringArray = WarningLines.lines(all)
@@ -38,10 +38,10 @@ func test_generic_repeated_line_shows_count_code_and_first_message_and_details_l
 	model.discovery_warnings = [{"code": "EAWR-MODS-0042", "message": "first odd file"},
 		{"code": "EAWR-MODS-0042", "message": "second odd file"}, {"code": "EAWR-MODS-0042", "message": "third odd file"}]
 	screen.render()
-	check_equal((screen.get_node("%Warnings") as Label).text, "3 EAWR-MODS-0042 warnings, first: first odd file", "count + code + first message")
+	check_equal((screen.get_node("%Warnings") as Label).text, "3 warnings, first: first odd file", "count + code + first message")
 	var details: Button = screen.get_node("%WarningDetails") as Button
 	check(details.visible, "Details offered")
-	check_equal(str(details.get_meta("details")), "EAWR-MODS-0042: first odd file\nEAWR-MODS-0042: second odd file\nEAWR-MODS-0042: third odd file",
+	check_equal(str(details.get_meta("details")), "first odd file\nsecond odd file\nthird odd file",
 		"Details lists every message")
 	screen.free()
 	_finish(model)
@@ -86,7 +86,7 @@ func test_four_unnamed_items_show_one_line_and_the_window_fits_on_every_tab() ->
 	var screen: ManagerScreen = main.get_node("%Manager") as ManagerScreen
 	screen.render()
 	var label: Label = screen.get_node("%Warnings") as Label
-	check_equal(label.text, "6 Workshop items have no name (EAWR-MODS-0001)", "six warnings, one line")
+	check_equal(label.text, "6 Workshop items have no name", "six warnings, one line")
 	check(label.get_parent_control().visible, "warning row shown")
 	var details: Button = screen.get_node("%WarningDetails") as Button
 	check(details.visible, "Details offered for the collapsed line")

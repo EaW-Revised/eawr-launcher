@@ -83,3 +83,11 @@ func test_header_texts() -> void:
 	check_equal(AboutText.game_title({}), AboutText.TITLE, "unknown game keeps the product name")
 	check_equal(AboutText.subtitle("27 Nov 2026"), "Launcher %s · game build released 27 Nov 2026" % version, "second line")
 	check_equal(AboutText.subtitle(""), "Launcher " + version, "no date, no claim")
+
+
+func test_verifying_hides_download_progress_and_keeps_cancel() -> void:
+	var state: Dictionary = _describe({"phase": "verifying", "version": "0.1.38", "progress": 0.42})
+	check_contains(str(state["text"]), "Verifying files", "verification is named")
+	check(not str(state["text"]).contains("42%"), "no download percentage")
+	check_equal(state["actions"], ["cancel"], "verification can be cancelled")
+	check_equal(UpdateData.number(state["progress"]), -1.0, "no download bar")

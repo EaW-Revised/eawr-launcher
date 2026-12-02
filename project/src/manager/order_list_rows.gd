@@ -266,8 +266,8 @@ static func _state_text(state: String) -> String:
 
 func missing_notice() -> String:
 	if missing.size() > 1:
-		return "%s are no longer installed. The missing layers stay in your order until you remove them." % ", ".join(missing)
-	return "" if missing.is_empty() else "%s is no longer installed. The missing layer stays in your order until you remove it." % ", ".join(missing)
+		return "%s are no longer installed. The missing mods stay in your order until you remove them." % ", ".join(missing)
+	return "" if missing.is_empty() else "%s is no longer installed. The missing mod stays in your order until you remove it." % ", ".join(missing)
 
 
 static func _source(key: String, info: Dictionary) -> String:

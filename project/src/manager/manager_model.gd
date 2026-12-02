@@ -3,11 +3,16 @@ extends ManagerRequests
 ## Presentation state over finished service rows. No discovery or dependency resolution here; the request
 ## plumbing and the order check before a save are in ManagerRequests.
 
+func scrub_order_message(text: String) -> String:
+	return PlayerWords.scrub(text, self)
+
+
 func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client = service
 	names = layer_names if layer_names != null else LayerNames.new()
 	_preferred_id = names.last_launched_profile()
 	order_check.labeler = label_for_key
+	order_check.scrubber = scrub_order_message
 	load_check = LoadCheckModel.new(service)
 	load_check.play_blocker = download_note
 	load_check.check_enabled = check_enabled
@@ -227,6 +232,11 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		"chain.check":
 			order_check.read(result)
 			banner = order_check.note
+			var raw: PackedStringArray = []
+			for item: Dictionary in order_check.diagnostics + order_check.warnings:
+				raw.append("%s %s: %s" % [item.get("code", ""), item.get("key", ""), item.get("message", "")])
+			if not raw.is_empty():
+				show_problem(banner, "chain.check\n" + "\n".join(raw))
 			selected_launchable = result.get("launchable", false) == true and order_check.diagnostics.is_empty()
 			if selected_launchable and _save_after_resolve:
 				_save_after_resolve = false

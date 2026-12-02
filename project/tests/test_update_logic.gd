@@ -324,3 +324,18 @@ func test_release_notes_fall_back_to_the_listing_body() -> void:
 
 func test_failed_startup_check_says_one_quiet_line() -> void:
 	check_equal(UpdateNotice.FAILED_TEXT, "Could not check for updates right now.", "the one quiet line")
+
+
+func test_network_error_hides_server_codes_from_players() -> void:
+	var work: String = UpdateFixture.temp_dir("plain-network-error")
+	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(work.path_join("settings.json")), UpdateStore.new(work), UpdateDownload.new())
+	var result: Dictionary = client._network_fail({"headers": {}, "error": "the server answered 404"})
+	check_equal(str(result["error"]), "Could not reach the update server.", "no server code in the player message")
+	result = client._network_fail({"headers": {}, "error": "The saved download could not be read. Please try again."})
+	check_contains(str(result["error"]), "saved download", "local file failures stay clear")
+	result = client._network_fail({"headers": {}, "error": "archive rename failed: Error 5"})
+	check_equal(str(result["error"]), "The saved download could not be prepared. Please try again.", "placement failure is local and plain")
+	result = client._network_fail({"headers": {}, "cancelled": true})
+	check_contains(str(result["error"]), "cancelled", "cancel stays a cancellation")
+	client.download.free()
+	client.free()

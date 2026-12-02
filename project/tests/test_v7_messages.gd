@@ -199,3 +199,20 @@ func test_about_heading_is_bold_and_update_now_is_the_light_button() -> void:
 	check(UpdateStrip.is_primary(UpdateStripModel.ACTION_UPDATE), "Update now is the light button")
 	check(not UpdateStrip.is_primary(UpdateStripModel.ACTION_CHECK), "Check now is a normal one")
 	check(not UpdateStrip.is_primary(UpdateStripModel.ACTION_NOTES), "What is new is a normal one")
+
+
+func test_update_strip_follows_transfer_and_verification_signals() -> void:
+	var parts: Dictionary = _off_about({})
+	var updates: UpdatesPanel = parts["updates"]
+	var client: StubCheckClient = parts["client"]
+	updates.phase = "verifying"
+	client.download.transfer_started.emit()
+	client.download.progressed.emit(0.42)
+	check_equal(updates.phase, "downloading", "transfer is downloading")
+	check_equal(updates.progress, 0.42, "transfer progress")
+	client.stager.progressed.emit(0.5)
+	check_equal(updates.phase, "verifying", "staging changes the strip to verification")
+	check_equal(updates.progress, -1.0, "staging never shows a download percentage")
+	updates.cancel_download()
+	check(client.download._is_cancelled(), "verification can be cancelled")
+	_free_parts(parts)

@@ -131,7 +131,7 @@ func refresh_picture() -> void:
 			image += " (%sx%s, shown scaled)" % [dimensions.x, dimensions.y]
 	picture_note.text = source + " · " + image
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
-	picture_priority.text = "Layers: %s · Priority %s" % [chain_layers(key), layers.size() - editor._selected]
+	picture_priority.text = "Mods: %s · Priority %s" % [chain_layers(key), layers.size() - editor._selected]
 
 
 ## Layers in the selected mod's chain: the mod itself plus every mod it is a patch of that is in this
@@ -220,7 +220,7 @@ func render() -> void:
 	for warning: Dictionary in editor.model.order_check.diagnostics + editor.model.order_check.warnings:
 		var key: String = str(warning.get("key", ""))
 		var flags: PackedStringArray = flags_by_key.get(key, PackedStringArray())
-		flags.append(str(warning.get("message", "")))
+		flags.append(PlayerWords.scrub(str(warning.get("message", "")), editor.model))
 		flags_by_key[key] = flags
 	while row != null:
 		if row.get_metadata(0) is int:
@@ -262,7 +262,7 @@ func show_details() -> void:
 	var key: String = selected_key()
 	refresh_picture()
 	if key.is_empty():
-		details.text = "Select a layer to view its source, parents and modinfo.\nNo conflict or file results are available yet."
+		details.text = "Select a mod to view its source and parents.\nNo conflict or file results are available yet."
 		return
 	var info: Dictionary = editor._info(key)
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))

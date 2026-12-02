@@ -5,6 +5,7 @@ extends RefCounted
 var unchecked: bool = false
 ## Optional key -> "Name (key)" formatter supplied by the model.
 var labeler: Callable = Callable()
+var scrubber: Callable = Callable()
 var diagnostics: Array[Dictionary] = []
 var warnings: Array[Dictionary] = []
 var note: String = ""
@@ -35,7 +36,10 @@ func read(result: Dictionary) -> void:
 	warnings = ManagerModel.rows(result.get("warnings"))
 	var messages: PackedStringArray = PackedStringArray()
 	for warning: Dictionary in diagnostics + warnings:
-		messages.append("%s %s: %s" % [warning.get("code", ""), _label(str(warning.get("key", ""))), warning.get("message", "")])
+		var message: String = str(warning.get("message", ""))
+		if scrubber.is_valid():
+			message = scrubber.call(message)
+		messages.append("%s: %s" % [_label(str(warning.get("key", ""))), message])
 	if result.get("launchable", false) != true and messages.is_empty():
 		messages.append("The service did not approve this order.")
 	note = "\n".join(messages)

@@ -16,13 +16,13 @@ static func entries(model: ManagerModel) -> Array[Dictionary]:
 	var all: Array[Dictionary] = []
 	for warning: Dictionary in model.discovery_warnings:
 		var code: String = str(warning.get("code", ""))
-		var message: String = str(warning.get("message", ""))
+		var message: String = PlayerWords.scrub(str(warning.get("message", "")), model)
 		all.append({"code": code, "text": "%s: %s" % [code, message], "message": message})
 	for record: Dictionary in model.records:
 		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
 			var code: String = str(warning.get("code", ""))
 			var layer: String = model.layer_name(str(record.get("key", "")))
-			var message: String = str(warning.get("message", ""))
+			var message: String = PlayerWords.scrub(str(warning.get("message", "")), model)
 			all.append({"code": code, "text": "%s - %s: %s" % [layer, code, message], "message": "%s: %s" % [layer, message]})
 	return all
 
@@ -46,11 +46,11 @@ static func lines(all: Array[Dictionary]) -> PackedStringArray:
 	var shown: PackedStringArray = PackedStringArray()
 	for index: int in codes.size():
 		if counts[index] == 1:
-			shown.append(firsts[index])
+			shown.append(messages[index])
 		elif SUMMARIES.has(codes[index]):
-			shown.append("%s (%s)" % [str(SUMMARIES[codes[index]]) % counts[index], codes[index]])
+			shown.append(str(SUMMARIES[codes[index]]) % counts[index])
 		else:
-			shown.append("%d %s warnings, first: %s" % [counts[index], codes[index], messages[index]])
+			shown.append("%d warnings, first: %s" % [counts[index], messages[index]])
 	if shown.size() > MAX_LINES:
 		var hidden: int = 0
 		for index: int in range(MAX_LINES - 1, codes.size()):
@@ -64,5 +64,5 @@ static func lines(all: Array[Dictionary]) -> PackedStringArray:
 static func details(all: Array[Dictionary]) -> String:
 	var texts: PackedStringArray = PackedStringArray()
 	for entry: Dictionary in all:
-		texts.append(str(entry.get("text", "")))
+		texts.append(str(entry.get("message", "")))
 	return "\n".join(texts)

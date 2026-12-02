@@ -175,3 +175,40 @@ func test_a_cancel_in_the_windows_copy_fallback_keeps_the_response() -> void:
 		check(UpdateData.flag(answer["ok"]), "the rename placed the response")
 	lock.close()
 	download.free()
+
+
+class RefusePlace extends UpdateDownload:
+	func _place(_source: String, _target: String) -> Dictionary:
+		return {"ok": false, "cancelled": false, "error": "locked", "source_sha256": ""}
+
+
+class UnreadableHash extends UpdateFileWork:
+	func hash_file(_path: String, _stop: Callable) -> Dictionary:
+		return {"sha256": "", "cancelled": false}
+
+
+func test_failed_adoption_keeps_partial_next_for_a_later_resume() -> void:
+	var part: String = UpdateFixture.temp_dir("adopt-refused").path_join("a.zip.part")
+	_big_file(part + ".next", 1000)
+	UpdateJsonFile.write(part + ".json", {"sha256": "abc", "size": 2000})
+	var download: RefusePlace = RefusePlace.new()
+	var answer: Dictionary = await download.download_archive(REFUSED_URL, part, 2000, "abc")
+	check(not UpdateData.flag(answer["ok"]), "failed adoption reports failure")
+	check_equal(_length(part + ".next"), 1000, "the partial response remains")
+	check(not FileAccess.file_exists(part), "no empty replacement")
+	download.free()
+	var retry: UpdateDownload = UpdateDownload.new()
+	await retry.download_archive(REFUSED_URL, part, 2000, "abc")
+	check_equal(_length(part), 1000, "next attempt adopts the saved prefix")
+	retry.free()
+
+
+func test_unreadable_full_part_is_preserved() -> void:
+	var part: String = UpdateFixture.temp_dir("unreadable-hash").path_join("a.zip.part")
+	var sha: String = _big_file(part, 1000)
+	var download: UpdateDownload = UpdateDownload.new()
+	download.file_work = UnreadableHash.new()
+	var answer: Dictionary = await download.download_archive(REFUSED_URL, part, 1000, sha)
+	check(not UpdateData.flag(answer["ok"]) and not UpdateData.flag(answer.get("refused")), "read failure stops before network")
+	check_equal(FileAccess.get_sha256(part), sha, "unreadable data is preserved")
+	download.free()

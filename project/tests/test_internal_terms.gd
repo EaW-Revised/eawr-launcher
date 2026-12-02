@@ -99,3 +99,10 @@ func test_audited_fixed_strings_stay_gone() -> void:
 		check(not source.is_empty(), path + " readable")
 		for term: String in banned[path]:
 			check(not source.contains(term), "%s: no '%s'" % [path, term])
+
+
+func test_workshop_ids_with_shared_prefixes_are_replaced_whole() -> void:
+	var model: ManagerModel = _model()
+	model.layer_rows = [{"key": "workshop:42", "name": "Short"}, {"key": "workshop:421", "name": "Long"}]
+	check_equal(PlayerWords.scrub("workshop:42 and workshop:421 and workshop:4219", model),
+		"Short and Long and Workshop item 4219", "known and unknown shared prefixes")

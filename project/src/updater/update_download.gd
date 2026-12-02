@@ -7,9 +7,11 @@ extends Node
 
 ## Emitted while the archive arrives: the share of the expected size that is on disk (0.0 to 1.0).
 signal progressed(fraction: float)
+signal transfer_started
+signal checking_file
 
 ## How a whole-file check ended: no match, a match, or stopped by a cancel (nothing may be removed then).
-enum Check { NO, YES, STOPPED }
+enum Check { NO, YES, STOPPED, UNREADABLE }
 
 const REDIRECT_CODES: Array[int] = [301, 302, 303, 307, 308]
 const CHUNK: int = 1048576
@@ -57,6 +59,8 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 		var found: Check = await _verified(path, expected_size, expected_sha256)
 		if found == Check.STOPPED:
 			return _stopped(_fail(0, ""))
+		if found == Check.UNREADABLE:
+			return _fail(0, "The saved download could not be read. Please try again.")
 		if found == Check.YES:
 			return _accepted(path)
 	var known: Dictionary = UpdateJsonFile.read(sidecar)
@@ -71,6 +75,8 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 		var adopted: Dictionary = await _place(next, part_path)
 		if UpdateData.flag(adopted["cancelled"]):
 			return _stopped(_fail(0, ""))
+		if not UpdateData.flag(adopted["ok"]):
+			return _fail(0, "The saved download could not be prepared. Please try again.")
 	var have: int = _size_of(part_path)
 	if have > expected_size:
 		DirAccess.remove_absolute(part_path)
@@ -86,6 +92,7 @@ func download_archive(url: String, part_path: String, expected_size: int, expect
 	DirAccess.remove_absolute(next)
 	_have_before = have
 	_expected_total = expected_size
+	transfer_started.emit()
 	var answer: Dictionary = await _arrived(await _fetch(url, headers, next, expected_size + 1, token), part_path, have,
 		expected_size, expected_sha256)
 	# A player Cancel during the transfer ends here, not in the client's retry loop (launcher#132); what arrived is kept.
@@ -147,6 +154,8 @@ func _merge(answer: Dictionary, part_path: String, next: String, have: int, expe
 			var found: Check = await _verified(path, expected_size, expected_sha256)
 			if found == Check.STOPPED:
 				return _stopped(answer)
+			if found == Check.UNREADABLE:
+				return _fail(0, "The saved download could not be read. Please try again.")
 			if found == Check.YES:
 				return _accepted(path)
 		DirAccess.remove_absolute(next)
@@ -186,14 +195,24 @@ func _place(source: String, target: String) -> Dictionary:
 ## Whether `path` holds the manifest's archive. The hash runs off the main thread (launcher#128); `known` is a hash
 ## this attempt already took of the same file, so no file is hashed twice. The hash is not shown as download progress.
 func _verified(path: String, size: int, sha256: String, known: String = "") -> Check:
-	if not FileAccess.file_exists(path) or _size_of(path) != size:
+	if not FileAccess.file_exists(path):
+		return Check.NO
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return Check.UNREADABLE
+	var length: int = file.get_length()
+	file.close()
+	if length != size:
 		return Check.NO
 	var digest: String = known
 	if digest.is_empty():
+		checking_file.emit()
 		var hashed: Dictionary = await file_work.hash_file(path, _is_cancelled)
 		if UpdateData.flag(hashed.get("cancelled")):
 			return Check.STOPPED
 		digest = str(hashed.get("sha256", ""))
+		if digest.is_empty():
+			return Check.UNREADABLE
 	return Check.YES if not digest.is_empty() and digest == sha256 else Check.NO
 
 

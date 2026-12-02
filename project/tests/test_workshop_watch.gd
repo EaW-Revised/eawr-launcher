@@ -210,7 +210,7 @@ func test_transient_acf_keeps_old_rows_and_revision_with_note_only_after_three_p
 		check(not manager.can_request_play(), "download cannot bypass through a partial Steam write")
 		if attempt < 2:
 			check(manager.banner.is_empty(), "transient malformed write is silent")
-	check_contains(manager.banner, "EAWR-MODS-0002", "persistent failure has the usual note")
+	check_contains(manager.banner, "Synthetic unreadable Workshop list", "persistent failure has the usual note")
 	_change()
 	_discovered()
 	check(manager.banner.is_empty(), "recovery clears only the automatic error")

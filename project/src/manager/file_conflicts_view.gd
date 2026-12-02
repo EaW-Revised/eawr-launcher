@@ -98,7 +98,7 @@ func render() -> void:
 				losers.append(_candidate_label(candidate))
 		var tooltip: PackedStringArray = losers.duplicate()
 		if not own_copies.is_empty():
-			losers.append("%d same-layer %s (see details)" % [own_copies.size(), "copy" if own_copies.size() == 1 else "copies"])
+			losers.append("%d %s from the same mod (see details)" % [own_copies.size(), "copy" if own_copies.size() == 1 else "copies"])
 			tooltip.append_array(own_copies)
 		row.set_text(2, "; ".join(losers))
 		row.set_tooltip_text(2, "\n".join(tooltip))
