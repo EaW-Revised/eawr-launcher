@@ -394,4 +394,3 @@ func _show(state_word: String, title: String, details: String) -> void:
 
 func _set_native_title() -> void:
 	AboutText.set_native_title(DisplayServer.window_set_title)
-
