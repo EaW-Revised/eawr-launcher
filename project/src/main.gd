@@ -41,11 +41,10 @@ var _session_handoff: bool = false
 @onready var _status_label: MiddleLabel = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
 @onready var _manager: ManagerScreen = %Manager
-
 func _ready() -> void:
 	WindowIcon.install()
 	get_window().title = AboutText.title()
-	DisplayServer.window_set_title(AboutText.title())
+	_set_native_title.call_deferred()
 	var arguments: Dictionary = LauncherArguments.from_command_line()
 	_watchdog = SessionWatchdog.new(arguments)
 	_launcher = GameLauncher.new(arguments)
@@ -116,7 +115,6 @@ func _ready() -> void:
 	else:
 		_show("service not found", "Service not found",
 			"No EAWR mods service was given. Start EAWR Mods from EAWR so it can find the service.")
-
 func _process(delta: float) -> void:
 	var wait_usec: int = _idle.wait_usec(Time.get_ticks_usec())
 	if wait_usec > 0:
@@ -172,7 +170,6 @@ func _refresh_game_state() -> void:
 	if not _launcher.error_message.is_empty():
 		_model.show_error(_launcher.error_message)
 		_launcher.error_message = ""
-
 
 func _input(_event: InputEvent) -> void:
 	_idle.note_input(Time.get_ticks_msec())
@@ -396,3 +393,6 @@ func _show(state_word: String, title: String, details: String) -> void:
 	_details_label.text = details
 	_header.set_connection(state_word, title)
 	print("eawr-mods: state=%s %s" % [state_word, details])
+
+func _set_native_title() -> void:
+	DisplayServer.window_set_title(AboutText.title())
