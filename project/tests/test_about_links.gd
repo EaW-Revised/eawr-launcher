@@ -104,21 +104,29 @@ func test_the_notice_link_and_report_a_bug_share_one_constant() -> void:
 	check_contains(FileAccess.get_file_as_string("res://src/ui/header_controller.gd"), "EawrLinks.BUG_REPORT_URL", "the header uses the constant")
 
 
-## At a narrow window the row keeps every whole label: the row's minimum width holds all three buttons and the
-## subtitle/title column gives way; the buttons never overlap or leave the row.
+## Lay out the real scene at the minimum window width, including its margins and populated subtitle.
 func test_buttons_keep_whole_labels_and_do_not_overlap_when_narrow() -> void:
-	var made: Dictionary = _setup("hdr-narrow", 900)
-	var root: Control = made["root"]
-	var row: Control = root.get_node("Margin/Column/Header") as Control
-	row.size = Vector2(row.get_combined_minimum_size().x, row.get_combined_minimum_size().y)
-	row.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	_host = Node.new()
+	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(_host)
+	var root: Control = (load("res://main.tscn") as PackedScene).instantiate() as Control
+	root.set_script(null)
+	_host.add_child(root)
+	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	root.size = Vector2(MainWindowGeometry.MIN_SIZE)
+	var header: HeaderController = HeaderController.new()
+	_host.add_child(header)
+	header.setup(_updates("hdr-narrow"), root)
+	header.show_hello({"game_release": "0.3.8"})
+	var margin: Container = root.get_node("Margin") as Container
+	var column: Container = root.get_node("Margin/Column") as Container
+	var row: Container = root.get_node("Margin/Column/Header") as Container
+	for container: Container in [margin, column, row]:
+		container.notification(Container.NOTIFICATION_SORT_CHILDREN)
 	var buttons: Array[Button] = [root.find_child("ReportBug", true, false) as Button, root.find_child("ShareIdea", true, false) as Button, root.get_node("%AboutButton") as Button]
 	var last_right: float = -1.0
 	for button: Button in buttons:
-		var font: Font = button.get_theme_font("font")
-		var text_width: float = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x
-		check(button.size.x >= text_width, "%s keeps its whole label: %s < %s" % [button.name, button.size.x, text_width])
-		check(button.position.x >= last_right, "%s does not overlap the one before" % button.name)
-		check(button.position.x + button.size.x <= row.size.x + 0.5, "%s lies inside the row" % button.name)
+		check(button.size.x >= button.get_combined_minimum_size().x, "%s keeps its whole label" % button.name)
+		check(button.position.x >= last_right, "%s does not overlap" % button.name)
+		check(button.global_position.x + button.size.x <= root.global_position.x + root.size.x + 0.5, "%s stays inside the window" % button.name)
 		last_right = button.position.x + button.size.x
 	_host.free()

@@ -94,6 +94,7 @@ static func _monitors() -> Array[Rect2i]:
 ## game last used (game_folder is the game's user-data folder, read for that monitor only). A headless run keeps
 ## what the engine gave it.
 static func restore(window: Window, store: LayerNames, game_folder: String = "") -> void:
+	window.min_size = MIN_SIZE
 	if DisplayServer.get_name() == "headless":
 		return
 	var screens: Array[Rect2i] = []
