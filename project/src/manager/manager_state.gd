@@ -38,6 +38,9 @@ var _play_after_save: bool = false
 var _preferred_id: String = ""
 var _skipped: bool = false
 var _batch_saved: int = 0
+var guide_step: int = 0 # 0 = inactive, 1 = create, 2 = add, 3 = play
+var guide_profile_id: String = ""
+var _guide_creating: bool = false
 var _pending_error: String = ""
 var _validation_profile: Dictionary = {}
 var _save_after_resolve: bool = false

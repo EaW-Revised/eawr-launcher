@@ -150,9 +150,14 @@ func test_empty_or_clashing_name_says_so_and_creates_nothing() -> void:
 
 
 func test_new_profile_creates_and_selects_a_profile_with_the_typed_name() -> void:
+	var profile: Dictionary = {"id": "typed", "name": "My own name", "layers": []}
+	_draft_responses[5] = {"id": 5, "result": {"profile": profile}}
+	_draft_responses[6] = {"id": 6, "result": {"profiles": [{"id": "typed", "name": "My own name", "status": "ok"}]}}
+	_draft_responses[7] = {"id": 7, "result": {"profile": profile, "rows": [], "status": "ok"}}
 	var plan: Array[Dictionary] = []
-	_add(plan, "profile.save", {"profile": {"id": "typed", "name": "My own name", "layers": []}}, 5)
-	_list_load(plan)
+	_add(plan, "profile.save", {"profile": profile}, 5)
+	_add(plan, "profile.list", {}, 6)
+	_add(plan, "profile.load", {"id": "typed"}, 7)
 	var model: ManagerModel = _open(plan)
 	model.profile_id_factory = func() -> String: return "typed"
 	var screen: ManagerScreen = _screen(model)
@@ -162,8 +167,8 @@ func test_new_profile_creates_and_selects_a_profile_with_the_typed_name() -> voi
 	field.text_changed.emit(field.text)
 	(screen.get_node("%Create") as Button).pressed.emit()
 	_pump(model)
-	check(not model.first_run, "the card is gone once the profile exists")
-	check_equal(model.selected, _profile(), "the new profile is selected")
+	check(model.first_run and model.guide_step == 2, "the guide advances to add a mod")
+	check_equal(model.selected, profile, "the new profile is selected")
 	check_equal(model.user_profiles().size(), 1, "one profile of the player")
 	screen.free()
 	_finish(model)
@@ -261,4 +266,50 @@ func test_a_save_error_is_shown_once() -> void:
 	model._failed(-1, "profile.save", "EAWR-MODS-SVC-0005", "Cannot atomically replace profile x", {"diagnostics": [diagnostic]})
 	check_equal(model.banner.count("Cannot atomically replace"), 1, "the service message appears once")
 	check(not model.busy, "the card stays usable")
+	_finish(model)
+
+
+func test_guide_tracks_mod_skip_and_dismiss() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	model.guide_profile_id = "new"
+	model.guide_step = 2
+	model.selected = {"id": "new", "layers": [{"key": "base:foc"}, {"key": "builtin:revised"}]}
+	model._update_guide_mods()
+	check_equal(model.guide_step, 2, "built-in layers do not complete add a mod")
+	var layers: Array = model.selected["layers"]
+	layers.append({"key": "mods:Example"})
+	model._update_guide_mods()
+	check_equal(model.guide_step, 3, "a mod advances to play")
+	model.changed.emit()
+	check((screen.get_node("CompactGuide") as Control).visible, "compact guide remains visible")
+	model.guide_next()
+	check(not model.first_run, "dismiss completes the guide")
+	model.first_run = true
+	model.guide_step = 2
+	model.guide_next()
+	check_equal(model.guide_step, 3, "skip advances to play")
+	(screen.get_node("%Play") as Button).pressed.emit()
+	check_equal(model.guide_step, 0, "pressing play completes the guide")
+	screen.free()
+	_finish(model)
+
+
+func test_adding_a_mod_advances_guide_before_save() -> void:
+	var model: ManagerModel = _open([], true)
+	model.selected["layers"] = []
+	model.guide_profile_id = str(model.selected.get("id", ""))
+	model.guide_step = 2
+	model.first_run = true
+	var screen: ManagerScreen = _screen(model)
+	var order: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	order.add_layer({"key": "mods:New", "root": "/mods/new"})
+	check(order.dirty, "adding a mod leaves an unsaved draft")
+	check_equal(model.guide_step, 3, "adding a mod advances to play before save")
+	var guide: HBoxContainer = screen.get_node("CompactGuide") as HBoxContainer
+	check_contains((guide.get_child(0) as Label).text, "Save, then PLAY", "unsaved guide explains Save")
+	order.dirty = false
+	screen.render()
+	check_contains((guide.get_child(0) as Label).text, "press PLAY", "saved guide points at Play")
+	screen.free()
 	_finish(model)

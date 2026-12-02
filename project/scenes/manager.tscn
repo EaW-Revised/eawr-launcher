@@ -173,7 +173,7 @@ size_flags_vertical = 3
 
 [node name="Title" type="Label" parent="FirstRun"]
 layout_mode = 2
-text = "Welcome to EAWR Mods. Step 1, New profile: tick the suggested profiles you want (a profile is one saved set of mods)."
+text = "Welcome to Empire at War: Revised. Step 1, New profile: tick the suggested profiles you want (a profile is one saved set of mods)."
 
 [node name="NewProfile" type="Button" parent="FirstRun"]
 unique_name_in_owner = true

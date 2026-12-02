@@ -1,9 +1,9 @@
 class_name FirstRunLayout
 extends RefCounted
-## The look of the first-run card, as in the owner's mock-up (v4 pictures 12-14, v6 13b): a centred "Welcome to EAWR Mods"
+## The look of the first-run card, as in the owner's mock-up (v4 pictures 12-14, v6 13b): a centred "Welcome to Empire at War: Revised"
 ## card with three numbered steps. The step that is active (blue number and a blue outline) follows what the player has
 ## done: step 1 until something is picked, then step 2. As in v7 `guide()`, only the current step shows its controls; a
-## waiting step is its number, title and one line. Step 3 is text only: the card is gone once a profile exists.
+## waiting step is its number, title and one line. After creation, a compact guide sits above the main controls.
 ## The controls themselves (name field, suggestion rows, buttons) are the scene's own nodes, moved into the steps.
 
 const CARD_FILL: Color = Color("363636")
@@ -55,7 +55,7 @@ func build(first: VBoxContainer) -> void:
 	card.add_child(form)
 	var title: Label = Label.new()
 	title.name = "WelcomeTitle"
-	title.text = "Welcome to EAWR Mods"
+	title.text = "Welcome to Empire at War: Revised"
 	title.add_theme_font_size_override("font_size", 24)
 	form.add_child(title)
 	form.add_child(_dim("Three quick steps to your first game."))

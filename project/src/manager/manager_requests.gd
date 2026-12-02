@@ -121,6 +121,7 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 	var recover_batch: bool = not _creation_queue.is_empty() and _batch_saved > 0 \
 		and client.state == ModsServiceClient.State.READY and client.has_capability("profile.list")
 	_creation_queue.clear()
+	_guide_creating = false
 	_batch_saved = 0
 	_play_after_save = false
 	_save_after_resolve = false

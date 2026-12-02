@@ -41,11 +41,11 @@ var _session_handoff: bool = false
 @onready var _status_label: MiddleLabel = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
 @onready var _manager: ManagerScreen = %Manager
-
-
 func _ready() -> void:
 	WindowIcon.install()
 	get_window().title = AboutText.title()
+	get_window().title_changed.connect(_set_native_title)
+	_set_native_title.call_deferred()
 	var arguments: Dictionary = LauncherArguments.from_command_line()
 	_watchdog = SessionWatchdog.new(arguments)
 	_launcher = GameLauncher.new(arguments)
@@ -116,8 +116,6 @@ func _ready() -> void:
 	else:
 		_show("service not found", "Service not found",
 			"No EAWR mods service was given. Start EAWR Mods from EAWR so it can find the service.")
-
-
 func _process(delta: float) -> void:
 	var wait_usec: int = _idle.wait_usec(Time.get_ticks_usec())
 	if wait_usec > 0:
@@ -173,8 +171,6 @@ func _refresh_game_state() -> void:
 	if not _launcher.error_message.is_empty():
 		_model.show_error(_launcher.error_message)
 		_launcher.error_message = ""
-
-
 func _input(_event: InputEvent) -> void:
 	_idle.note_input(Time.get_ticks_msec())
 
@@ -199,7 +195,6 @@ func _update_idle() -> void:
 	if _idle.update(window.has_focus(), minimized, _game_active(), _client.pending_count() > 0):
 		print("eawr-mods: idle mode=%s" % ("unattended" if _idle.is_unattended() else "attended"))
 
-
 func _scan_instances() -> void:
 	var before: Array = [_instances.rows.duplicate(true), _instances.pending.duplicate(true), _instances.primary_pending]
 	for id: Variant in _instances.pending.keys():
@@ -210,14 +205,14 @@ func _scan_instances() -> void:
 	if before != [_instances.rows, _instances.pending, _instances.primary_pending]:
 		_model.changed.emit()
 
-
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		_set_native_title.call_deferred()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _model != null:
 		MainWindowGeometry.save(get_window(), _model.names)
 		# Ask the native loop before Godot teardown: a hung GPU call must not delay tree termination.
 		if _watchdog != null and not _session_handoff:
 			_watchdog.force_close()
-
 
 func _exit_tree() -> void:
 	if _watchdog != null and not _session_handoff:
@@ -227,7 +222,6 @@ func _exit_tree() -> void:
 	if _presence != null:
 		_presence.release()
 	_client.shutdown()
-
 
 func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 	match new_state:
@@ -397,3 +391,6 @@ func _show(state_word: String, title: String, details: String) -> void:
 	_details_label.text = details
 	_header.set_connection(state_word, title)
 	print("eawr-mods: state=%s %s" % [state_word, details])
+
+func _set_native_title() -> void:
+	AboutText.set_native_title(DisplayServer.window_set_title)

@@ -132,7 +132,7 @@ func sync() -> void:
 	var tooltip: String = reason if not reason.is_empty() else "Pick a .zip with a mod. It is unpacked into the game's Mods folder."
 	menus.set_disabled(TopMenus.ADD_ZIP, not reason.is_empty())
 	menus.set_tooltip(TopMenus.ADD_ZIP, tooltip)
-	bar_button.disabled = model.first_run or not reason.is_empty()
+	bar_button.disabled = (model.first_run and model.guide_step <= 1) or not reason.is_empty()
 	bar_button.tooltip_text = tooltip
 	availability_changed.emit()
 

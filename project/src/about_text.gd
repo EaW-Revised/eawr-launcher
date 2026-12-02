@@ -11,6 +11,10 @@ static func title() -> String:
 	return "%s %s" % [TITLE, ServiceProtocol.client_version()]
 
 
+static func set_native_title(setter: Callable) -> void:
+	setter.call(title())
+
+
 static func details(hello: Dictionary) -> String:
 	var protocol_value: Variant = hello.get("protocol", {})
 	var protocol: Dictionary = protocol_value if protocol_value is Dictionary else {}
