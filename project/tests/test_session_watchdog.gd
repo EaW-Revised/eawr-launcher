@@ -65,6 +65,15 @@ func _pending_launch(pid: int) -> GameLauncher:
 	return launcher
 
 
+## The id of a real process that has already exited.
+func _exited_process() -> int:
+	var pid: int = OS.create_process(OS.get_executable_path(), ["--headless", "--version"])
+	var deadline: int = Time.get_ticks_msec() + 20000
+	while OS.is_process_running(pid) and Time.get_ticks_msec() < deadline:
+		OS.delay_msec(50)
+	return pid
+
+
 func _clean_pending_state() -> void:
 	for name: String in [GameLauncher.PENDING_FILE, "launch-result.json", "game-running.json"]:
 		DirAccess.remove_absolute("user://test-pending-state/" + name)
@@ -72,7 +81,7 @@ func _clean_pending_state() -> void:
 
 
 func test_game_killed_before_result_releases_profile_with_a_note() -> void:
-	var launcher: GameLauncher = _pending_launch(2147483000)
+	var launcher: GameLauncher = _pending_launch(_exited_process())
 	launcher.poll()
 	check_equal(launcher.locked_profile(), "", "dead process, no files: unlocked")
 	check_equal(launcher.error_message, "The game closed before it finished starting.", "plain note")
@@ -92,7 +101,7 @@ func test_slow_start_stays_locked_while_the_process_lives() -> void:
 
 
 func test_dead_process_does_not_override_a_written_result() -> void:
-	var launcher: GameLauncher = _pending_launch(2147483000)
+	var launcher: GameLauncher = _pending_launch(_exited_process())
 	var folder: String = "user://test-pending-state/"
 	check(UpdateJsonFile.write(folder + "launch-result.json", {"profile": "profile", "status": "finished", "exit_code": 0}), "result")
 	launcher.poll()
