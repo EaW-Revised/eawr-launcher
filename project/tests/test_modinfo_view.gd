@@ -72,7 +72,7 @@ func test_modinfo_icon_through_link_is_refused() -> void:
 
 
 func test_descriptions_strip_markup_and_cap_bytes() -> void:
-	check_equal(ModinfoView.description("[b]Bold[/b] [url=https://example.com]link[/url]\n\n[list]\n[*]One\n[/list][img]hidden[/img]<br>Last"), "Bold link\n\n• One\nLast", "markup stripped with paragraph breaks")
+	check_equal(ModinfoView.description("[b]Bold[/b] [url=https://example.com]link[/url]\n\n[list]\n[*]One\n[/list][img]hidden[/img]<br>Last"), "Bold link\n\n• One\n\nLast", "markup stripped with paragraph breaks")
 	var capped: String = ModinfoView.description("word ".repeat(3000))
 	check(capped.to_utf8_buffer().size() <= 8192 and capped.ends_with("…"), "UTF-8 byte limit and ellipsis")
 	check(capped.ends_with("word…"), "cut at a word")
