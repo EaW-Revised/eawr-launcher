@@ -293,3 +293,23 @@ func test_guide_tracks_mod_skip_and_dismiss() -> void:
 	check_equal(model.guide_step, 0, "pressing play completes the guide")
 	screen.free()
 	_finish(model)
+
+
+func test_adding_a_mod_advances_guide_before_save() -> void:
+	var model: ManagerModel = _open([], true)
+	model.selected["layers"] = []
+	model.guide_profile_id = str(model.selected.get("id", ""))
+	model.guide_step = 2
+	model.first_run = true
+	var screen: ManagerScreen = _screen(model)
+	var order: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	order.add_layer({"key": "mods:New", "root": "/mods/new"})
+	check(order.dirty, "adding a mod leaves an unsaved draft")
+	check_equal(model.guide_step, 3, "adding a mod advances to play before save")
+	var guide: HBoxContainer = screen.get_node("CompactGuide") as HBoxContainer
+	check_contains((guide.get_child(0) as Label).text, "Save, then PLAY", "unsaved guide explains Save")
+	order.dirty = false
+	screen.render()
+	check_contains((guide.get_child(0) as Label).text, "press PLAY", "saved guide points at Play")
+	screen.free()
+	_finish(model)

@@ -36,3 +36,9 @@ func test_game_release_shown_when_it_differs_and_missing_is_unknown() -> void:
 	var text: String = AboutText.details({})
 	check_contains(text, "Game build unknown", "missing build is unknown, not invented")
 	check_contains(text, "Protocol unknown.unknown", "missing protocol")
+
+
+func test_native_window_title_uses_exact_version_without_debug_suffix() -> void:
+	var titles: Array[String] = []
+	AboutText.set_native_title(func(value: String) -> void: titles.append(value))
+	check_equal(titles, ["EAWR Mods " + ServiceProtocol.client_version()], "native setter receives the exact title")

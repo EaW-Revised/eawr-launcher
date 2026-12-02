@@ -116,7 +116,9 @@ func bind(state: ManagerModel) -> void:
 	_files.bind(model)
 	(%Records as RecordsView).bind(model)
 	model.file_conflicts.changed.connect(_order.render)
-	_order.draft_changed.connect(render)
+	_order.draft_changed.connect(func() -> void:
+		model.guide_observe(_order.draft)
+		render())
 	_unsaved.add_button("Discard", false, "discard")
 	_unsaved.confirmed.connect(func() -> void: _continue_order(true))
 	_unsaved.custom_action.connect(func(action: String) -> void:
@@ -165,7 +167,7 @@ func render() -> void:
 	ManagerBanner.render_warnings(model, _warnings)
 	_first.visible = model.loaded and model.first_run and model.guide_step <= 1
 	_guide.visible = model.loaded and model.guide_step >= 2
-	_guide_text.text = "2  Add a mod: use Add or Workshop below." if model.guide_step == 2 else "3  Play: press PLAY to start your game."
+	_guide_text.text = "2  Add a mod: use Add or Workshop." if model.guide_step == 2 else ("3  Play: press Save, then PLAY." if _order.dirty else "3  Play: press PLAY to start your game.")
 	_guide_skip.text = "Skip" if model.guide_step == 2 else "Dismiss"
 	_guide_skip.disabled = model.busy
 	(%ProfilesAndPlay as VisibleSplit).visible = model.loaded and not _first.visible
@@ -271,7 +273,6 @@ func _update_thread_warning() -> void:
 	_thread_warning.visible = processor_count < 8 and model.names.thread_warning_enabled()
 func _launch_locked() -> bool:
 	return model.busy or model.selected_locked() or model.selected.is_empty()
-
 func _menu_chosen(key: String) -> void:
 	match key:
 		TopMenus.NEW_PROFILE: _guard(func() -> void: _edit("New"))
@@ -281,12 +282,10 @@ func _menu_chosen(key: String) -> void:
 		TopMenus.IMPORT_LIST: _order.extras.open_exchange(true)
 		TopMenus.EXPORT_LIST: _order.extras.open_exchange(false)
 		TopMenus.BROWSE_WORKSHOP: _browse_workshop()
-
 func _browse_workshop() -> void:
 	var error: int = shell_open.call("steam://url/SteamWorkshopPage/32470")
 	if error != OK:
 		model.show_error("Steam could not open the EaW Workshop (%s)." % error)
-
 func _edit(action: String) -> void:
 	_dialog_action = action
 	_dialog.title = action + " profile"

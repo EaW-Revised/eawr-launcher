@@ -338,9 +338,13 @@ func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], p
 
 
 func _update_guide_mods() -> void:
-	if guide_step != 2 or str(selected.get("id", "")) != guide_profile_id:
+	guide_observe(selected)
+
+
+func guide_observe(profile: Dictionary) -> void:
+	if guide_step != 2 or str(profile.get("id", "")) != guide_profile_id:
 		return
-	for layer: Dictionary in rows(selected.get("layers")):
+	for layer: Dictionary in rows(profile.get("layers")):
 		var key: String = str(layer.get("key", ""))
 		if not key.is_empty() and not key.begins_with("base:") and not key.begins_with("builtin:"):
 			guide_step = 3
