@@ -1,10 +1,10 @@
 class_name FirstRunCard
 extends RefCounted
-## The first-run card, shown only while the player has no profile of their own (Unmodded FoC is built in and does not count).
+## The first-run card, shown while the player creates their first profile (Unmodded FoC does not count).
 ## Step 1: `New profile…` opens a name field and `Create profile`; with several suggestions they are plain tick rows under
 ## the field and the button counts them (`Create 2 profiles`). Unmodded FoC needs no step: it is in the Profile picker.
 ## Step 2: "Add from Steam" picks, numbered in load order, turned into one profile. Step 3: Play, which is the
-## normal green button once the profile exists (the card is gone by then).
+## normal green button once the profile exists, with the remaining steps shown in a compact guide.
 
 const DEFAULT_NAME: String = "My first profile"
 const SCROLL_ABOVE: int = 6 ## tick rows: no scroll container up to this many, a scrolling box above
