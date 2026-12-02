@@ -26,6 +26,7 @@ func _init(owner_editor: LoadOrderEditor) -> void:
 	editor = owner_editor
 	details = editor.get_node("%LayerDetails") as TextEdit
 	MonoFont.apply(details)
+	details.add_theme_color_override("font_readonly_color", details.get_theme_color("font_color"))
 	_build_picture_header()
 	technical = Button.new()
 	technical.text = "Technical ▸"
