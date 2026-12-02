@@ -162,7 +162,7 @@ func test_new_profile_creates_and_selects_a_profile_with_the_typed_name() -> voi
 	field.text_changed.emit(field.text)
 	(screen.get_node("%Create") as Button).pressed.emit()
 	_pump(model)
-	check(not model.first_run, "the card is gone once the profile exists")
+	check(model.first_run and model.guide_step == 2, "the guide advances to add a mod")
 	check_equal(model.selected, _profile(), "the new profile is selected")
 	check_equal(model.user_profiles().size(), 1, "one profile of the player")
 	screen.free()
@@ -261,4 +261,29 @@ func test_a_save_error_is_shown_once() -> void:
 	model._failed(-1, "profile.save", "EAWR-MODS-SVC-0005", "Cannot atomically replace profile x", {"diagnostics": [diagnostic]})
 	check_equal(model.banner.count("Cannot atomically replace"), 1, "the service message appears once")
 	check(not model.busy, "the card stays usable")
+	_finish(model)
+
+
+func test_guide_tracks_mod_skip_and_dismiss() -> void:
+	var model: ManagerModel = _open([])
+	var screen: ManagerScreen = _screen(model)
+	model.guide_profile_id = "new"
+	model.guide_step = 2
+	model.selected = {"id": "new", "layers": [{"key": "base:foc"}, {"key": "builtin:revised"}]}
+	model._update_guide_mods()
+	check_equal(model.guide_step, 2, "built-in layers do not complete add a mod")
+	model.selected["layers"].append({"key": "mods:Example"})
+	model._update_guide_mods()
+	check_equal(model.guide_step, 3, "a mod advances to play")
+	model.changed.emit()
+	check((screen.get_node("CompactGuide") as Control).visible, "compact guide remains visible")
+	model.guide_next()
+	check(not model.first_run, "dismiss completes the guide")
+	model.first_run = true
+	model.guide_step = 2
+	model.guide_next()
+	check_equal(model.guide_step, 3, "skip advances to play")
+	(screen.get_node("%Play") as Button).pressed.emit()
+	check_equal(model.guide_step, 0, "pressing play completes the guide")
+	screen.free()
 	_finish(model)

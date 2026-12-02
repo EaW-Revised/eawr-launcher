@@ -13,6 +13,9 @@ var shell_open: Callable = OS.shell_open
 var _pending_action: Callable = Callable()
 var _waiting_for_order: bool = false
 var _checking: bool = false
+var _guide: HBoxContainer
+var _guide_text: Label
+var _guide_skip: Button
 var _unchecked_profile: Dictionary = {}
 ## Hardware threads of this PC; tests inject a value instead of reading the real one.
 var processor_count: int = OS.get_processor_count()
@@ -61,6 +64,17 @@ func bind(state: ManagerModel) -> void:
 	PlayStyle.apply(_button("Play"))
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
 	first_run_card.bind(self, model)
+	_guide = HBoxContainer.new()
+	_guide.name = "CompactGuide"
+	_guide_text = Label.new()
+	_guide_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_guide.add_child(_guide_text)
+	_guide_skip = Button.new()
+	_guide_skip.text = "Skip"
+	_guide_skip.pressed.connect(model.guide_next)
+	_guide.add_child(_guide_skip)
+	add_child(_guide)
+	move_child(_guide, _first.get_index() + 1)
 	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
 	_button("CopyBanner").pressed.connect(copy_banner)
 	_button("WarningDetails").pressed.connect(func() -> void: ManagerBanner.show_warning_details(_button("WarningDetails"), %WarningDetailsDialog as AcceptDialog))
@@ -72,7 +86,10 @@ func bind(state: ManagerModel) -> void:
 	_dialog.confirmed.connect(_confirm_edit)
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
 	_button("ClearStaleState").pressed.connect(func() -> void: model.clear_stale_requested.emit())
-	_button("Play").pressed.connect(func() -> void: _save_launch(true))
+	_button("Play").pressed.connect(func() -> void:
+		if model.guide_step == 3:
+			model.guide_next()
+		_save_launch(true))
 	var thread_option: CheckBox = %ThreadWarningOption
 	thread_option.set_pressed_no_signal(model.names.thread_warning_enabled())
 	thread_option.toggled.connect(func(value: bool) -> void:
@@ -147,8 +164,11 @@ func render() -> void:
 		_counts.text = "All installed: discovering..." if model.client.state == ModsServiceClient.State.READY else "All installed: unknown"
 	_render_banner()
 	ManagerBanner.render_warnings(model, _warnings)
-	_first.visible = model.loaded and model.first_run
-	(%ProfilesAndPlay as VisibleSplit).visible = model.loaded and not model.first_run
+	_first.visible = model.loaded and model.first_run and model.guide_step <= 1
+	_guide.visible = model.loaded and model.guide_step >= 2
+	_guide_text.text = "2  Add a mod: use Add or Workshop below." if model.guide_step == 2 else "3  Play: press PLAY to start your game."
+	_guide_skip.text = "Skip" if model.guide_step == 2 else "Dismiss"
+	(%ProfilesAndPlay as VisibleSplit).visible = model.loaded and not _first.visible
 	_button("Refresh").disabled = model.busy or _first.visible
 	(_button("ProfileMenu") as MenuButton).disabled = _first.visible
 	(_button("WorkshopMenu") as MenuButton).disabled = _first.visible
@@ -219,7 +239,6 @@ func _fill_picker_for_card() -> void:
 	if _picker.item_count > 0:
 		_picker.select(0)
 
-
 func _render_profiles() -> void:
 	_profiles.clear()
 	_picker.clear()
@@ -249,15 +268,12 @@ func _render_profiles() -> void:
 		if launch.get("frame_rate_limit") != null:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
 
-
 func _update_thread_warning() -> void:
 	## Non-blocking notice only; Play is never gated on it.
 	_thread_warning.visible = processor_count < 8 and model.names.thread_warning_enabled()
 
-
 func _launch_locked() -> bool:
 	return model.busy or model.selected_locked() or model.selected.is_empty()
-
 
 func _menu_chosen(key: String) -> void:
 	match key:
@@ -269,12 +285,10 @@ func _menu_chosen(key: String) -> void:
 		TopMenus.EXPORT_LIST: _order.extras.open_exchange(false)
 		TopMenus.BROWSE_WORKSHOP: _browse_workshop()
 
-
 func _browse_workshop() -> void:
 	var error: int = shell_open.call("steam://url/SteamWorkshopPage/32470")
 	if error != OK:
 		model.show_error("Steam could not open the EaW Workshop (%s)." % error)
-
 
 func _edit(action: String) -> void:
 	_dialog_action = action
@@ -288,7 +302,6 @@ func _edit(action: String) -> void:
 	_leaf.refit()
 	_dialog.popup_centered()
 	_name.grab_focus()
-
 
 func _confirm_edit() -> void:
 	var name_text: String = _name.text.strip_edges()
@@ -305,10 +318,8 @@ func _confirm_edit() -> void:
 		"Copy": model.copy_profile(name_text)
 		"Rename": model.rename_profile(name_text)
 
-
 func _save_launch(play: bool) -> void:
 	model.save_launch(int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed)
-
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
@@ -361,7 +372,6 @@ func _button(node_name: String) -> Button:
 func guard(action: Callable) -> void:
 	_guard(action)
 
-
 func _guard(action: Callable) -> void:
 	if not _order.dirty:
 		action.call()
@@ -370,7 +380,6 @@ func _guard(action: Callable) -> void:
 	_unsaved.popup_centered()
 	render()
 
-
 func _continue_order(save: bool) -> void:
 	_waiting_for_order = true
 	if save:
@@ -378,15 +387,12 @@ func _continue_order(save: bool) -> void:
 	else:
 		_order.revert_order()
 
-
 func _confirm_delete() -> void:
 	_delete.dialog_text = "Delete profile '%s'? Installed mods are kept." % str(model.selected.get("name", ""))
 	_delete.popup_centered()
 
-
 func copy_banner() -> void:
 	ManagerBanner.copy(model, _banner, _game)
-
 
 func _render_banner() -> void:
 	ManagerBanner.render(model, _banner, _unchecked, _button("CopyBanner"), _button("ClearStaleState"))

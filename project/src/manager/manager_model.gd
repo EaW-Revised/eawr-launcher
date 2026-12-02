@@ -48,6 +48,8 @@ func refresh() -> void:
 
 func skip() -> void: # leaves the first-run card for the built-in Unmodded FoC
 	_skipped = true
+	guide_step = 0
+	guide_profile_id = ""
 	first_run = false
 	if user_profiles().is_empty(): select_profile(BUILTIN_ID)
 	changed.emit()
@@ -58,6 +60,7 @@ func create(items: Array[Dictionary]) -> void:
 		return
 	banner = ""
 	busy = true
+	_guide_creating = first_run and guide_step == 1
 	_batch_saved = 0
 	_creation_queue = items.duplicate(true)
 	_create_next()
@@ -79,6 +82,8 @@ func select_profile(id: String) -> void:
 		return
 	banner = ""
 	if id == BUILTIN_ID:
+		guide_step = 0
+		guide_profile_id = ""
 		_skipped = true
 		first_run = false
 		if builtin_unsaved():
@@ -215,6 +220,11 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				var mine: Array[Dictionary] = user_profiles()
 				_skipped = _skipped and mine.is_empty() # a skip only holds while the player has no profile of their own
 				first_run = mine.is_empty() and not _skipped
+				if first_run and guide_step == 0:
+					guide_step = 1
+				elif (mine.is_empty() and guide_step > 1) or (not mine.is_empty() and guide_step == 1):
+					guide_step = 0
+				first_run = guide_step > 0
 				if mine.is_empty():
 					load_check.reset()
 				var pick: String = profile_to_select(_preferred_id, _skipped)
@@ -225,6 +235,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				_failed(-1, method, "Invalid profile", "The service returned a different profile than requested.")
 				return
 			selected = object(result.get("profile"))
+			_update_guide_mods()
 			selected_status = str(result.get("status", "unknown"))
 			layer_rows = rows(result.get("rows"))
 			load_check.select_profile(str(selected.get("id", "")))
@@ -260,6 +271,10 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		"profile.save":
 			profile_lists.saved(object(result.get("profile")))
 			selected = object(result.get("profile"))
+			if _guide_creating and guide_profile_id.is_empty():
+				guide_profile_id = str(selected.get("id", ""))
+				guide_step = 2
+			_update_guide_mods()
 			_preferred_id = str(selected.get("id", ""))
 			if _play_after_save:
 				_play_after_save = false
@@ -273,6 +288,8 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			elif not _creation_queue.is_empty():
 				_batch_saved += 1
 				_creation_queue.pop_front()
+				if _creation_queue.is_empty():
+					_guide_creating = false
 				_create_next()
 			else:
 				profiles.clear()
@@ -316,4 +333,24 @@ func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], p
 		layer_rows = rows(profile_result.get("rows"))
 		selected_status = str(profile_result.get("status", "unknown"))
 		_validate_profile(selected, false)
+	changed.emit()
+
+
+func _update_guide_mods() -> void:
+	if guide_step != 2 or str(selected.get("id", "")) != guide_profile_id:
+		return
+	for layer: Dictionary in rows(selected.get("layers")):
+		var key: String = str(layer.get("key", ""))
+		if not key.is_empty() and not key.begins_with("base:") and not key.begins_with("builtin:"):
+			guide_step = 3
+			return
+
+
+func guide_next() -> void:
+	if guide_step == 2:
+		guide_step = 3
+	else:
+		guide_step = 0
+		guide_profile_id = ""
+		first_run = false
 	changed.emit()

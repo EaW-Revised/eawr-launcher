@@ -42,10 +42,10 @@ var _session_handoff: bool = false
 @onready var _details_label: Label = %DetailsLabel
 @onready var _manager: ManagerScreen = %Manager
 
-
 func _ready() -> void:
 	WindowIcon.install()
 	get_window().title = AboutText.title()
+	DisplayServer.window_set_title(AboutText.title())
 	var arguments: Dictionary = LauncherArguments.from_command_line()
 	_watchdog = SessionWatchdog.new(arguments)
 	_launcher = GameLauncher.new(arguments)
@@ -116,7 +116,6 @@ func _ready() -> void:
 	else:
 		_show("service not found", "Service not found",
 			"No EAWR mods service was given. Start EAWR Mods from EAWR so it can find the service.")
-
 
 func _process(delta: float) -> void:
 	var wait_usec: int = _idle.wait_usec(Time.get_ticks_usec())
