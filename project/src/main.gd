@@ -44,6 +44,7 @@ var _session_handoff: bool = false
 
 
 func _ready() -> void:
+	WindowIcon.install()
 	get_window().title = AboutText.title()
 	var arguments: Dictionary = LauncherArguments.from_command_line()
 	_watchdog = SessionWatchdog.new(arguments)
