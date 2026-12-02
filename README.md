@@ -333,6 +333,8 @@ Workshop titles: fixed the lookup request (format string).
 
 When started by an EAWR version that supports stay-open launches, EAWR Mods remains open while the game runs. The running profile is locked against edits and another launch is disabled until the game finishes; other profiles can still be managed. If the game or launcher crashes and leaves a running banner behind, use Clear stale state only after confirming the game has stopped. Older EAWR versions use the original exit-and-launch handoff.
 
+**Launch pending file** (optional, `launcher/launch-pending.json` beside `game-running.json`): the native launch loop writes `{"profile": "<id>", "pid": <game process id>, "written_utc": "<ISO time>"}` as soon as it starts the game and deletes it when it writes `game-running.json` or `launch-result.json`. EAWR Mods deletes any old copy when Play is pressed. While a launch is pending, and neither `game-running.json` nor `launch-result.json` exists, the launcher releases the profile lock with "The game closed before it finished starting." once the named process is no longer running. A live process is never released, however slow the start. Without the file nothing changes: the launcher never releases on time alone.
+
 The Check panel shows the last game-written load notes when the service supports them. Notes with an unavailable chain identity are marked unverified, and notes from a different chain are marked out of date.
 
 ## Built-in Revised layer
