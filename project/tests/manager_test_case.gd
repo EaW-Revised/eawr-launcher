@@ -15,7 +15,7 @@ func _assert_blocked(model: ManagerModel, response_id: int) -> void:
 	for diagnostic: Dictionary in ManagerModel.rows(_result(response_id).get("diagnostics")):
 		check_contains(model.problem_copy, str(diagnostic["code"]), "domain code retained in the Copy text")
 		check(not model.banner.contains(str(diagnostic["code"])), "no domain code on screen (#98)")
-		check_contains(model.banner, str(diagnostic["message"]), "service explanation retained")
+		check_contains(model.banner, PlayerWords.scrub(str(diagnostic["message"]), model), "service explanation retained in player words")
 	var screen: ManagerScreen = _screen(model)
 	var banner: Label = screen.get_node("%Banner") as Label
 	check(banner.visible, "diagnostic banner visible")

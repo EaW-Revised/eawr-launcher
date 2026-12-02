@@ -16,15 +16,24 @@ static func entries(model: ManagerModel) -> Array[Dictionary]:
 	var all: Array[Dictionary] = []
 	for warning: Dictionary in model.discovery_warnings:
 		var code: String = str(warning.get("code", ""))
-		var message: String = str(warning.get("message", ""))
-		all.append({"code": code, "text": "%s: %s" % [code, message], "message": message})
+		var message: String = _player_message(code, warning, model)
+		all.append({"code": code, "text": "%s: %s" % [code, str(warning.get("message", ""))], "message": message})
 	for record: Dictionary in model.records:
 		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
 			var code: String = str(warning.get("code", ""))
-			var layer: String = model.layer_name(str(record.get("key", "")))
-			var message: String = str(warning.get("message", ""))
-			all.append({"code": code, "text": "%s - %s: %s" % [layer, code, message], "message": "%s: %s" % [layer, message]})
+			var key: String = str(record.get("key", ""))
+			var layer: String = model.layer_name(key)
+			if code == "EAWR-MODS-0001" and not LayerNames.workshop_id(key).is_empty() and layer == "Workshop item " + LayerNames.workshop_id(key):
+				layer = "Unnamed Workshop mod"
+			var message: String = _player_message(code, warning, model)
+			all.append({"code": code, "text": "%s - %s: %s" % [str(record.get("key", "")), code, str(warning.get("message", ""))], "message": "%s: %s" % [layer, message]})
 	return all
+
+
+static func _player_message(code: String, warning: Dictionary, model: ManagerModel) -> String:
+	if code == "EAWR-MODS-0001":
+		return "A Workshop mod has a folder but no name in Steam's Workshop list"
+	return PlayerWords.scrub(str(warning.get("message", "")), model)
 
 
 ## The shown lines: one per code (counted when it repeats), first-seen order, capped with a "more" line.
@@ -46,11 +55,11 @@ static func lines(all: Array[Dictionary]) -> PackedStringArray:
 	var shown: PackedStringArray = PackedStringArray()
 	for index: int in codes.size():
 		if counts[index] == 1:
-			shown.append(firsts[index])
+			shown.append(messages[index])
 		elif SUMMARIES.has(codes[index]):
-			shown.append("%s (%s)" % [str(SUMMARIES[codes[index]]) % counts[index], codes[index]])
+			shown.append(str(SUMMARIES[codes[index]]) % counts[index])
 		else:
-			shown.append("%d %s warnings, first: %s" % [counts[index], codes[index], messages[index]])
+			shown.append("%d warnings, first: %s" % [counts[index], messages[index]])
 	if shown.size() > MAX_LINES:
 		var hidden: int = 0
 		for index: int in range(MAX_LINES - 1, codes.size()):
@@ -64,5 +73,5 @@ static func lines(all: Array[Dictionary]) -> PackedStringArray:
 static func details(all: Array[Dictionary]) -> String:
 	var texts: PackedStringArray = PackedStringArray()
 	for entry: Dictionary in all:
-		texts.append(str(entry.get("text", "")))
+		texts.append(str(entry.get("message", "")))
 	return "\n".join(texts)

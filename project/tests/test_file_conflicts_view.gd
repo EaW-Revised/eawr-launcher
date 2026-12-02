@@ -104,7 +104,7 @@ func test_other_layers_precede_same_layer_copy_note() -> void:
 	var view: FileConflictsView = screen.get_node("%Conflicts") as FileConflictsView
 	var table: Tree = view.get_node("%ConflictRows") as Tree
 	var row: TreeItem = table.get_root().get_first_child()
-	check_contains(row.get_text(2), "fixture.meg; 1 same-layer copy (see details)", "other layer before copy note")
+	check_contains(row.get_text(2), "fixture.meg; 1 copy from the same mod (see details)", "other layer before copy note")
 	check_contains(row.get_tooltip_text(2), "own.meg", "tooltip retains same-layer source")
 	row.select(0)
 	table.item_selected.emit()

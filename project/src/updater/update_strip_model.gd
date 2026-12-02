@@ -42,6 +42,8 @@ static func describe(snapshot: Dictionary) -> Dictionary:
 	if phase == "downloading":
 		var percent: String = " %d%%" % int(progress * 100.0) if progress >= 0.0 else ""
 		return _make(KIND_DOWNLOADING, "Downloading %s%s%s" % [version, channel_note, percent], [ACTION_CANCEL], progress)
+	if phase == "verifying":
+		return _make(KIND_DOWNLOADING, "Verifying files for %s ..." % version, [ACTION_CANCEL], -1.0)
 	if phase == "installing":
 		return _make(KIND_DOWNLOADING, "Installing %s ..." % version, [], -1.0)
 	if not failure.is_empty():

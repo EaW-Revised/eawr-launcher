@@ -34,20 +34,14 @@ var _manifest_sha256: String = ""
 var _confirmed: String = ""
 var _checking: bool = false
 var _quiet_check: bool = false
-
-
 func _init(update_settings: UpdateSettings, update_store: UpdateStore, update_download: UpdateDownload) -> void:
 	settings = update_settings
 	store = update_store
 	download = update_download
 	stager.progressed.connect(func(fraction: float) -> void: _say("Verifying files... %d%%" % int(fraction * 100.0)))
-
-
 func _ready() -> void:
 	if download.get_parent() == null:
 		add_child(download)
-
-
 func _allowed() -> bool:
 	return settings.enabled() or manual_while_off
 
@@ -91,7 +85,6 @@ func check(manual: bool, now: int = 0) -> Dictionary:
 func release_notes() -> String:
 	return UpdateNotice.notes(manifest, candidate)
 
-
 func _check_listing(stamp: int) -> Dictionary:
 	candidate = {}
 	manifest = {}
@@ -119,7 +112,8 @@ func _check_listing(stamp: int) -> Dictionary:
 	var chosen: Dictionary = UpdateFeed.choose(text, settings.channel(), installed_version, highest, download.allow_loopback,
 		not highest.is_empty() and store.is_verified(highest))
 	if not chosen["ok"]:
-		return _fail(str(chosen["error"]))
+		print("eawr-updater: " + UpdateRules.redact(str(chosen["error"]), settings.private_token()))
+		return _fail("The update list could not be read. Please try again.")
 	if UpdateData.integer(answer["status"]) != 304:
 		_write_text(_listing_cache(), text)
 	if not chosen["update"]:
@@ -127,7 +121,6 @@ func _check_listing(stamp: int) -> Dictionary:
 		_say("You have the latest version.")
 		return {"ok": true, "error": "", "update": false}
 	return await _load_manifest(UpdateData.dict(chosen["candidate"]), stamp)
-
 
 func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 	var private: bool = UpdateData.flag(release.get("private"))
@@ -141,7 +134,8 @@ func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 	var body: String = UpdateData.bytes(answer["body"]).get_string_from_utf8()
 	var parsed: Dictionary = UpdateManifest.parse(body, str(release["tag"]), settings.channel())
 	if not parsed["ok"]:
-		return _fail(str(parsed["error"]))
+		print("eawr-updater: " + UpdateRules.redact(str(parsed["error"]), settings.private_token()))
+		return _fail("The update information could not be read. Please try again.")
 	var data: Dictionary = parsed["manifest"]
 	var archive_name: String = str(UpdateData.dict(data["archive"])["name"])
 	if not UpdateData.dict(release["assets"]).has(archive_name):
@@ -201,10 +195,12 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 		if UpdateData.flag(staged.get("archive_bad")):
 			DirAccess.remove_absolute(part)
 			DirAccess.remove_absolute(part + ".json")
-		return _fail(str(staged["error"]))
+		print("eawr-updater: " + UpdateRules.redact(str(staged["error"]), settings.private_token()))
+		return _fail("The update files could not be verified. Please try again.")
 	var placed: String = UpdateStageRunner.put_in_place(store, version, _manifest_sha256)
 	if not placed.is_empty():
-		return _fail(placed)
+		print("eawr-updater: " + UpdateRules.redact(placed, settings.private_token()))
+		return _fail("The new version could not be prepared. Please try again.")
 	DirAccess.remove_absolute(part)
 	DirAccess.remove_absolute(part + ".next")
 	DirAccess.remove_absolute(part + ".json")
@@ -285,7 +281,8 @@ func _check_private(stamp: int) -> Dictionary:
 	var chosen: Dictionary = UpdateFeed.choose_private(UpdateData.bytes(answer["body"]).get_string_from_utf8(),
 		installed_version, download.allow_loopback)
 	if not chosen["ok"]:
-		return _fail(str(chosen["error"]))
+		print("eawr-updater: " + UpdateRules.redact(str(chosen["error"]), settings.private_token()))
+		return _fail("The update list could not be read. Please try again.")
 	for kit: Variant in UpdateData.list(chosen["kits"]):
 		kits.append(UpdateData.dict(kit))
 	if kits.is_empty():
@@ -352,13 +349,18 @@ func _write_text(path: String, text: String) -> void:
 		file.store_string(text)
 		file.close()
 
-
 func _network_fail(answer: Dictionary) -> Dictionary:
+	if UpdateData.flag(answer.get("cancelled")):
+		return _fail("The update was cancelled. Nothing was changed.")
+	if str(answer.get("error", "")).begins_with("archive rename failed"):
+		return _fail("The saved download could not be prepared. Please try again.")
+	if str(answer.get("error", "")).begins_with("The saved download"):
+		return _fail(str(answer["error"]))
 	var retry: String = str(UpdateData.dict(answer["headers"]).get("retry-after", ""))
 	var wait: int = _bounded_header(retry, UpdateSettings.MAX_BACKOFF_SECONDS)
 	var extra: String = " Try again in %d s." % wait if wait > 0 else ""
-	return _fail("Could not reach the update server: %s.%s" % [answer["error"], extra])
-
+	print("eawr-updater: " + UpdateRules.redact(str(answer.get("error", "")), settings.private_token()))
+	return _fail("Could not reach the update server." + extra)
 
 func _record_backoff(answer: Dictionary, stamp: int) -> void:
 	var status: int = UpdateData.integer(answer["status"])
@@ -387,12 +389,10 @@ static func _bounded_header(value: String, maximum: int) -> int:
 		bounded = mini(maximum, bounded * 10 + digit)
 	return bounded
 
-
 func _fail(message: String) -> Dictionary:
 	var clean: String = UpdateRules.redact(message, settings.private_token())
 	_say(clean)
 	return {"ok": false, "error": clean, "update": false}
-
 
 func _say(text: String) -> void:
 	if not _quiet_check:

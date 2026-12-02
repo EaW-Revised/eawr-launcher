@@ -18,13 +18,13 @@ func _unnamed(count: int) -> Array[Dictionary]:
 func test_repeated_codes_collapse_into_one_counted_line() -> void:
 	var all: Array[Dictionary] = []
 	for index: int in 4:
-		all.append({"code": "EAWR-MODS-0001", "text": "FFT patches %d - EAWR-MODS-0001: Workshop item %d" % [index, index]})
-	check_equal(WarningLines.lines(all), PackedStringArray(["4 Workshop items have no name (EAWR-MODS-0001)"]), "one line")
+		all.append({"code": "EAWR-MODS-0001", "text": "FFT patches %d - EAWR-MODS-0001: Workshop item %d" % [index, index], "message": "Workshop item %d" % index})
+	check_equal(WarningLines.lines(all), PackedStringArray(["4 Workshop items have no name"]), "one line")
 	check_equal(WarningLines.details(all).split("\n").size(), 4, "Details lists all four")
-	all.append({"code": "EAWR-MODS-0042", "text": "A - EAWR-MODS-0042: other"})
+	all.append({"code": "EAWR-MODS-0042", "text": "A - EAWR-MODS-0042: other", "message": "A: other"})
 	check_equal(WarningLines.lines(all).size(), 2, "a different code keeps its own line")
-	all.append({"code": "EAWR-MODS-0042", "text": "B - EAWR-MODS-0042: other"})
-	check_equal(WarningLines.lines(all)[1], "2 EAWR-MODS-0042 warnings, first: A - EAWR-MODS-0042: other", "generic count, no message key")
+	all.append({"code": "EAWR-MODS-0042", "text": "B - EAWR-MODS-0042: other", "message": "B: other"})
+	check_equal(WarningLines.lines(all)[1], "2 warnings, first: A: other", "generic count, no message key")
 	for code: String in ["X-1", "X-2", "X-3"]:
 		all.append({"code": code, "text": code + ": one"})
 	var capped: PackedStringArray = WarningLines.lines(all)
@@ -38,10 +38,10 @@ func test_generic_repeated_line_shows_count_code_and_first_message_and_details_l
 	model.discovery_warnings = [{"code": "EAWR-MODS-0042", "message": "first odd file"},
 		{"code": "EAWR-MODS-0042", "message": "second odd file"}, {"code": "EAWR-MODS-0042", "message": "third odd file"}]
 	screen.render()
-	check_equal((screen.get_node("%Warnings") as Label).text, "3 EAWR-MODS-0042 warnings, first: first odd file", "count + code + first message")
+	check_equal((screen.get_node("%Warnings") as Label).text, "3 warnings, first: first odd file", "count + code + first message")
 	var details: Button = screen.get_node("%WarningDetails") as Button
 	check(details.visible, "Details offered")
-	check_equal(str(details.get_meta("details")), "EAWR-MODS-0042: first odd file\nEAWR-MODS-0042: second odd file\nEAWR-MODS-0042: third odd file",
+	check_equal(str(details.get_meta("details")), "first odd file\nsecond odd file\nthird odd file",
 		"Details lists every message")
 	screen.free()
 	_finish(model)
@@ -86,12 +86,12 @@ func test_four_unnamed_items_show_one_line_and_the_window_fits_on_every_tab() ->
 	var screen: ManagerScreen = main.get_node("%Manager") as ManagerScreen
 	screen.render()
 	var label: Label = screen.get_node("%Warnings") as Label
-	check_equal(label.text, "6 Workshop items have no name (EAWR-MODS-0001)", "six warnings, one line")
+	check_equal(label.text, "6 Workshop items have no name", "six warnings, one line")
 	check(label.get_parent_control().visible, "warning row shown")
 	var details: Button = screen.get_node("%WarningDetails") as Button
 	check(details.visible, "Details offered for the collapsed line")
 	check_equal(str(details.get_meta("details")).split("\n").size(), 6, "Details lists every warning")
-	check_contains(str(details.get_meta("details")), "9990000004", "full text in Details")
+	check(not str(details.get_meta("details")).contains("9990000004"), "Details hides Workshop IDs")
 	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
 	for page_name: String in ["Load check", "Conflicts", "Files", "Records"]:
 		var page: ScrollContainer = tabs.get_node(page_name) as ScrollContainer
@@ -198,3 +198,56 @@ func test_details_block_lines_follow_v7() -> void:
 	check_equal(DetailsBlock.files({}), "Files:     run the load check to count them", "no totals yet")
 	check_equal(DetailsBlock.picture("", Vector2i.ZERO, "FS"), "Picture:   none found (initials tile FS)", "tile fallback")
 	check_equal(DetailsBlock.picture("preview.png", Vector2i(1920, 1080), "RE"), "Picture:   preview.png (1920x1080, shown scaled)", "picture")
+
+
+func test_warning_copy_keeps_codes_and_raw_messages() -> void:
+	var model: ManagerModel = _open([], true)
+	model.discovery_warnings = [{"code": "EAWR-MODS-0042", "message": "first workshop:421"}, {"code": "EAWR-MODS-0042", "message": "second"}]
+	model.records[0]["warnings"] = [{"code": "EAWR-MODS-0043", "message": "per mod"}]
+	var screen: ManagerScreen = _screen(model)
+	screen.render()
+	var label: Label = screen.get_node("%Warnings") as Label
+	check(not label.text.contains("EAWR-MODS"), "warning text is code-free")
+	var details: Button = screen.get_node("%WarningDetails") as Button
+	check(not str(details.get_meta("details")).contains("EAWR-MODS"), "Details text is code-free")
+	var banner: Label = Label.new()
+	var game: Label = Label.new()
+	var copied: String = ManagerBanner.copy_text(model, banner, game)
+	banner.free()
+	game.free()
+	check_contains(copied, "EAWR-MODS-0042: first workshop:421", "Copy retains raw discovery warning")
+	check_contains(copied, "EAWR-MODS-0042: second", "Copy retains repeated warnings")
+	check_contains(copied, "EAWR-MODS-0043: per mod", "Copy retains mod warning")
+	screen.free()
+	_finish(model)
+
+
+func test_unnamed_workshop_warning_never_shows_code() -> void:
+	var model: ManagerModel = _open([], true)
+	model.discovery_warnings = _unnamed(1)
+	var screen: ManagerScreen = _screen(model)
+	screen.render()
+	var label: Label = screen.get_node("%Warnings") as Label
+	check(not label.text.contains("EAWR-MODS-0001"), "single warning is code-free")
+	check(not label.text.contains("9990000001"), "single warning hides Workshop ID")
+	check_contains(label.text, "no name", "single warning explains the missing name")
+	model.discovery_warnings = _unnamed(2)
+	screen.render()
+	check_equal(label.text, "2 Workshop items have no name", "repeated warnings are code-free")
+	var details: String = str((screen.get_node("%WarningDetails") as Button).get_meta("details"))
+	check(not details.contains("9990000001") and not details.contains("9990000002"), "Details hides Workshop IDs")
+	model.records[0]["key"] = "workshop:9990000003"
+	model.records[0]["name"] = ""
+	model.records[0]["warnings"] = _unnamed(1)
+	screen.render()
+	details = str((screen.get_node("%WarningDetails") as Button).get_meta("details"))
+	check(not details.contains("9990000003"), "Details hides unnamed per-mod key")
+	var banner: Label = Label.new()
+	var game: Label = Label.new()
+	var copied: String = ManagerBanner.copy_text(model, banner, game)
+	check_contains(copied, "EAWR-MODS-0001", "Copy retains the code")
+	check_contains(copied, "9990000001", "Copy retains the diagnostic ID")
+	banner.free()
+	game.free()
+	screen.free()
+	_finish(model)

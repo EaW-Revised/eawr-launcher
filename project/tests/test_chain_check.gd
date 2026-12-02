@@ -34,7 +34,7 @@ func test_all_recorded_chain_checks_through_client() -> void:
 				check(not gate.can_accept(), "diagnostics cannot be accepted")
 				gate.accept()
 				check_equal(gate.params({"layers": []})["accepted_warnings"], [], "no diagnostic code accepted")
-				check_contains(gate.note, "EAWR-MODS-0003", "diagnostic displayed")
+				check_contains(gate.note, "required layer is", "diagnostic displayed")
 		client.shutdown()
 		check(replay.is_finished() and replay.last_error().is_empty(), "complete session: " + replay.last_error())
 
@@ -47,8 +47,8 @@ func test_diagnostics_block_warning_acceptance_even_with_same_code() -> void:
 	check(not gate.can_accept(), "blocking diagnostic prevents acceptance")
 	gate.accept()
 	check_equal(gate.params({})["accepted_warnings"], [], "accept is guarded")
-	check_contains(gate.note, "EAWR-MODS-0019", "warning displayed")
-	check_contains(gate.note, "EAWR-MODS-0003", "diagnostic displayed beside warning")
+	check_contains(gate.note, "declared order requires", "warning displayed")
+	check_contains(gate.note, "required layer is absent", "diagnostic displayed beside warning")
 
 
 func test_checked_player_order_plays_without_unchecked_confirmation() -> void:

@@ -365,7 +365,7 @@ func _download_blocked(include_report: bool = true) -> bool:
 	if include_report:
 		for group: Dictionary in groups:
 			if str(group.get("code", "")) == "EAWR-MODS-0010":
-				message = "Steam is downloading a profile layer. Wait for Steam to finish before Play."
+				message = "Steam is downloading a profile mod. Wait for Steam to finish before Play."
 	if message.is_empty():
 		return false
 	_play = false

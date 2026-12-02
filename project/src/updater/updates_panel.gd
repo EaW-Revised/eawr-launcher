@@ -1,10 +1,7 @@
 class_name UpdatesPanel
 extends VBoxContainer
-## The Updates strip on the main screen. With the switch off it shows one line and nothing else
-## runs. Plain texts only; every control is a normal focusable button in layout order.
 
 signal restart_requested(version: String)
-## The strip's data changed (phase, failure, progress, the known update).
 signal state_changed
 
 var client: UpdateClient
@@ -26,11 +23,8 @@ var _check: Button = Button.new()
 var _fetch: Button = Button.new()
 var _install: Button = Button.new()
 var _busy: bool = false
-## "idle", "checking", "downloading" or "installing": what the strip shows while work is running.
 var phase: String = "idle"
-## The last failure in words for the strip ("" = none). A new action clears it.
 var failure: String = ""
-## Share of the archive that is on disk while downloading, -1 when unknown.
 var progress: float = -1.0
 var _retry: Callable = Callable()
 var _cancelled_by_player: bool = false
@@ -46,7 +40,9 @@ func _ready() -> void:
 	add_child(client)
 	client.status_changed.connect(_set_status)
 	client.download.progressed.connect(_on_progress)
-	client.stager.progressed.connect(_on_progress)
+	client.download.checking_file.connect(_set_download_phase.bind("verifying"))
+	client.download.transfer_started.connect(_set_download_phase.bind("downloading"))
+	client.stager.progressed.connect(_on_stage_progress)
 	var row: HBoxContainer = HBoxContainer.new()
 	add_child(row)
 	_switch.text = "Check for updates"
@@ -302,7 +298,7 @@ func _on_fetch() -> void:
 func _fetch_confirmed(confirmed: bool) -> void:
 	_busy = true
 	_cancelled_by_player = false
-	phase = "downloading"
+	phase = "verifying"
 	progress = -1.0
 	_refresh()
 	var result: Dictionary = await client.fetch_and_stage(confirmed)
@@ -375,7 +371,7 @@ func check_and_wait() -> void:
 
 
 func cancel_download() -> void:
-	if phase == "downloading":
+	if phase == "downloading" or phase == "verifying":
 		_cancelled_by_player = true
 		client.download.cancel()
 		client.stager.cancel()
@@ -388,8 +384,16 @@ func retry() -> void:
 	else:
 		check_now()
 
-
 func _on_progress(fraction: float) -> void:
 	if absf(fraction - progress) >= 0.01 or fraction >= 1.0:
 		progress = fraction
+		state_changed.emit()
+
+func _on_stage_progress(_fraction: float) -> void:
+	_set_download_phase("verifying")
+
+func _set_download_phase(value: String) -> void:
+	if phase != value:
+		phase = value
+		progress = -1.0
 		state_changed.emit()

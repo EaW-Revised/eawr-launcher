@@ -55,22 +55,40 @@ static func where(key: String) -> String:
 static func scrub(text: String, model: ManagerState) -> String:
 	if text.is_empty():
 		return text
-	var out: String = text
+	var replacements: Dictionary = {}
 	for profile: Dictionary in model.profiles:
 		var id: String = str(profile.get("id", ""))
-		if not id.is_empty() and out.contains(id):
-			out = out.replace(id, "\"%s\"" % profile_name(model.profiles, id))
-	var keys: Array[String] = []
+		if not id.is_empty():
+			replacements[id] = "\"%s\"" % profile_name(model.profiles, id)
 	for row: Dictionary in model.layer_rows + model.records + ManagerState.rows(model.selected.get("layers")):
 		var key: String = str(row.get("key", ""))
-		if key.contains(":") and not keys.has(key):
-			keys.append(key)
+		if key.contains(":") and not key.begins_with("workshop:"):
+			replacements[key] = model.label_for_key(key)
+	var keys: Array = replacements.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
-	for key: String in keys:
-		out = out.replace(key, model.label_for_key(key))
-	var unknown_profile: RegEx = RegEx.create_from_string("profile-[0-9a-f]{8,}")
-	out = unknown_profile.sub(out, DELETED_PROFILE, true)
-	var workshop: RegEx = RegEx.create_from_string("workshop:(\\d+)")
-	for found: RegExMatch in workshop.search_all(out):
-		out = out.replace(found.get_string(), model.label_for_key(found.get_string()))
+	var pattern: RegEx = RegEx.create_from_string("profile-[0-9a-f]{8,}|workshop:(\\d+)|(?<![A-Za-z])layers?(?![A-Za-z])")
+	var out: String = ""
+	var cursor: int = 0
+	while cursor < text.length():
+		var found: RegExMatch = pattern.search(text, cursor)
+		var at: int = found.get_start() if found != null else text.length()
+		var token: String = found.get_string() if found != null else ""
+		for key: String in keys:
+			var position: int = text.find(key, cursor)
+			if position >= 0 and (position < at or (position == at and key.length() > token.length())):
+				at = position
+				token = key
+		if token.is_empty():
+			out += text.substr(cursor)
+			break
+		out += text.substr(cursor, at - cursor)
+		if replacements.has(token):
+			out += str(replacements[token])
+		elif token.begins_with("workshop:"):
+			out += model.label_for_key(token)
+		elif token.begins_with("profile-"):
+			out += DELETED_PROFILE
+		else:
+			out += "mods" if token == "layers" else "mod"
+		cursor = at + token.length()
 	return out

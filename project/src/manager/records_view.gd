@@ -67,7 +67,7 @@ func bind(state: ManagerModel) -> void:
 	_dropped.toggled.connect(func(_on: bool) -> void: _apply_filters())
 	_clear.pressed.connect(clear_filters)
 	_objects.columns = 4
-	var titles: PackedStringArray = PackedStringArray(["Object", "Type", "Category", "Defining layers"])
+	var titles: PackedStringArray = PackedStringArray(["Object", "Type", "Category", "Defining mods"])
 	for i: int in 4:
 		_objects.set_column_title(i, titles[i])
 	_memory_objects = RecordsColumns.attach(_objects, manager.names, "objects")
@@ -144,7 +144,7 @@ func render() -> void:
 			_restoring = true
 			item.select(0)
 			_restoring = false
-	_memory_objects.fit(PackedStringArray(["Object", "Type", "Category", "Defining layers"]))
+	_memory_objects.fit(PackedStringArray(["Object", "Type", "Category", "Defining mods"]))
 	_render_problems()
 	_render_tags()
 
@@ -298,7 +298,7 @@ func _update_layers() -> void:
 	var wanted: String = str(records.filters.get("changed_by_layer", ""))
 	_layer_items.assign(records.layer_order)
 	_layer_filter.clear()
-	_layer_filter.add_item("All layers")
+	_layer_filter.add_item("Any mod")
 	for key: String in _layer_items:
 		_layer_filter.add_item(key)
 		if key == wanted:

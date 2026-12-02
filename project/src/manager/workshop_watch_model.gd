@@ -120,7 +120,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				_manifest_failures += 1
 				_abandon()
 				if _manifest_failures >= 3:
-					_manifest_note = "EAWR-MODS-0002: " + str(warning.get("message", "Steam's Workshop list could not be read."))
+					_manifest_note = str(warning.get("message", "Steam's Workshop list could not be read."))
 					manager.show_error(_manifest_note)
 				return
 		_records.append_array(ManagerState.rows(result.get("records")))

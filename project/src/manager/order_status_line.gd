@@ -2,7 +2,7 @@ class_name OrderStatusLine
 extends RefCounted
 ## The line under the load order, as in the v7 mock-up: "Unsaved changes: <what> · <check state>".
 
-const HINT: String = "Drag layers, Alt+Up/Down, or controller shoulders to reorder."
+const HINT: String = "Drag mods, Alt+Up/Down, or controller shoulders to reorder."
 
 
 static func unchecked(model: ManagerModel, draft: Dictionary, dirty: bool) -> bool:
