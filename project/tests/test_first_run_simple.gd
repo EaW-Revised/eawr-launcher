@@ -272,7 +272,8 @@ func test_guide_tracks_mod_skip_and_dismiss() -> void:
 	model.selected = {"id": "new", "layers": [{"key": "base:foc"}, {"key": "builtin:revised"}]}
 	model._update_guide_mods()
 	check_equal(model.guide_step, 2, "built-in layers do not complete add a mod")
-	model.selected["layers"].append({"key": "mods:Example"})
+	var layers: Array = model.selected["layers"]
+	layers.append({"key": "mods:Example"})
 	model._update_guide_mods()
 	check_equal(model.guide_step, 3, "a mod advances to play")
 	model.changed.emit()
