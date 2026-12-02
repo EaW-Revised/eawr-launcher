@@ -17,13 +17,13 @@ static func entries(model: ManagerModel) -> Array[Dictionary]:
 	for warning: Dictionary in model.discovery_warnings:
 		var code: String = str(warning.get("code", ""))
 		var message: String = PlayerWords.scrub(str(warning.get("message", "")), model)
-		all.append({"code": code, "text": "%s: %s" % [code, message], "message": message})
+		all.append({"code": code, "text": "%s: %s" % [code, str(warning.get("message", ""))], "message": message})
 	for record: Dictionary in model.records:
 		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
 			var code: String = str(warning.get("code", ""))
 			var layer: String = model.layer_name(str(record.get("key", "")))
 			var message: String = PlayerWords.scrub(str(warning.get("message", "")), model)
-			all.append({"code": code, "text": "%s - %s: %s" % [layer, code, message], "message": "%s: %s" % [layer, message]})
+			all.append({"code": code, "text": "%s - %s: %s" % [str(record.get("key", "")), code, str(warning.get("message", ""))], "message": "%s: %s" % [layer, message]})
 	return all
 
 

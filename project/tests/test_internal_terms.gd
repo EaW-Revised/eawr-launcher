@@ -106,3 +106,9 @@ func test_workshop_ids_with_shared_prefixes_are_replaced_whole() -> void:
 	model.layer_rows = [{"key": "workshop:42", "name": "Short"}, {"key": "workshop:421", "name": "Long"}]
 	check_equal(PlayerWords.scrub("workshop:42 and workshop:421 and workshop:4219", model),
 		"Short and Long and Workshop item 4219", "known and unknown shared prefixes")
+
+
+func test_mod_names_containing_keys_are_not_scrubbed_again() -> void:
+	var model: ManagerModel = _model()
+	model.layer_rows = [{"key": "mods:Leaf", "name": "Real workshop:421 mod"}, {"key": "workshop:421", "name": "Other"}]
+	check_equal(PlayerWords.scrub("mods:Leaf and workshop:421", model), "Real workshop:421 mod and Other", "substitute original tokens only")

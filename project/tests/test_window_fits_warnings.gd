@@ -198,3 +198,25 @@ func test_details_block_lines_follow_v7() -> void:
 	check_equal(DetailsBlock.files({}), "Files:     run the load check to count them", "no totals yet")
 	check_equal(DetailsBlock.picture("", Vector2i.ZERO, "FS"), "Picture:   none found (initials tile FS)", "tile fallback")
 	check_equal(DetailsBlock.picture("preview.png", Vector2i(1920, 1080), "RE"), "Picture:   preview.png (1920x1080, shown scaled)", "picture")
+
+
+func test_warning_copy_keeps_codes_and_raw_messages() -> void:
+	var model: ManagerModel = _open([], true)
+	model.discovery_warnings = [{"code": "EAWR-MODS-0042", "message": "first workshop:421"}, {"code": "EAWR-MODS-0042", "message": "second"}]
+	model.records[0]["warnings"] = [{"code": "EAWR-MODS-0043", "message": "per mod"}]
+	var screen: ManagerScreen = _screen(model)
+	screen.render()
+	var label: Label = screen.get_node("%Warnings") as Label
+	check(not label.text.contains("EAWR-MODS"), "warning text is code-free")
+	var details: Button = screen.get_node("%WarningDetails") as Button
+	check(not str(details.get_meta("details")).contains("EAWR-MODS"), "Details text is code-free")
+	var banner: Label = Label.new()
+	var game: Label = Label.new()
+	var copied: String = ManagerBanner.copy_text(model, banner, game)
+	banner.free()
+	game.free()
+	check_contains(copied, "EAWR-MODS-0042: first workshop:421", "Copy retains raw discovery warning")
+	check_contains(copied, "EAWR-MODS-0042: second", "Copy retains repeated warnings")
+	check_contains(copied, "EAWR-MODS-0043: per mod", "Copy retains mod warning")
+	screen.free()
+	_finish(model)
