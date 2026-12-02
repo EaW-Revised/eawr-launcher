@@ -228,7 +228,7 @@ func test_unlisted_item_is_named_from_its_public_page_and_private_ones_are_not_r
 	var restart: WorkshopLookup = WorkshopLookup.new(fake, SETTINGS, CACHE)
 	restart.clock = func() -> int: return 2000000 + 3600
 	restart.lookup(rows, _names_for_test())
-	check_equal(fake.requests[fake.requests.size() - 1], PackedStringArray(["777"]), "a cached page title is not asked again")
+	check_equal(fake.requests[fake.requests.size() - 1], PackedStringArray(["3844242299", "777"]), "a page title without a description is retried")
 	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "777", "result": 9}]))
 	check_equal(fake.pages.size(), 2, "the private item's page is not read again within 7 days")
 	lookup.set_enabled(false, true)
@@ -250,3 +250,23 @@ func test_page_title_parsing_is_plain_text_only() -> void:
 	check_equal(WorkshopTransport.page_wait_ms(10000, 10200), 800, "a page right after another waits out the interval")
 	check_equal(WorkshopTransport.page_wait_ms(10000, 11500), 0, "later pages go at once")
 	check_equal(WorkshopPage.url("3844242299"), "https://steamcommunity.com/sharedfiles/filedetails/?id=3844242299", "only the item number goes out")
+
+
+func test_legacy_title_cache_fetches_once_and_empty_description_stays_fresh() -> void:
+	var discarded: WorkshopLookup = _fresh()
+	discarded._transport.free()
+	WorkshopLookup._write(CACHE, {"123": {"title": "Old title", "fetched_at": 1000000}})
+	var fake: FakeTransport = FakeTransport.new()
+	var lookup: WorkshopLookup = WorkshopLookup.new(fake, SETTINGS, CACHE)
+	lookup.clock = func() -> int: return 1000001
+	lookup.lookup(_rows(), _names_for_test())
+	check_equal(fake.requests.size(), 1, "fresh legacy entry without description is fetched")
+	fake.completed.emit(true, ManagerState.rows([{"publishedfileid": "123", "result": 1, "title": "Old title", "description": ""}]))
+	var entry: Dictionary = ManagerState.object(WorkshopLookup._read(CACHE).get("123"))
+	check(entry.has("description"), "empty description is persisted")
+	check_equal(entry.get("description"), "", "empty description stays empty")
+	var restart: WorkshopLookup = WorkshopLookup.new(fake, SETTINGS, CACHE)
+	restart.clock = func() -> int: return 1000002
+	restart.lookup(_rows(), _names_for_test())
+	check_equal(fake.requests.size(), 1, "fresh empty description does not refetch after restart")
+	fake.free()

@@ -92,7 +92,7 @@ func lookup(records: Array[Dictionary], _names: LayerNames, refresh: bool = fals
 			continue
 		var entry: Dictionary = ManagerState.object(_cache.get(id))
 		var fetched: int = int(str(entry.get("fetched_at", 0)))
-		if not refresh and not str(entry.get("title", "")).is_empty() and now >= fetched and now - fetched < MAX_AGE:
+		if not refresh and entry.has("description") and not str(entry.get("title", "")).is_empty() and now >= fetched and now - fetched < MAX_AGE:
 			continue
 		ids.append(id)
 		if ids.size() == 100:
