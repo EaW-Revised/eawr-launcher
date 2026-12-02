@@ -122,7 +122,7 @@ func test_batch_failure_recovers_already_saved_profiles_and_diagnostics() -> voi
 	model.create([{"name": "Fixture", "leaf": ""}, {"name": "Blocked", "leaf": "mods:unknown"}])
 	_pump(model)
 	check_equal(model.user_profiles().size(), 1, "earlier service save remains listed")
-	check(model.first_run and model.guide_step == 2, "saved profile continues the guide without duplicate creation")
+	check(model.first_run and model.guide_step == 3, "loaded modded profile continues the guide at play")
 	check_contains(model.banner, PlayerWords.NOT_LAUNCHABLE, "diagnostics survive list/load/revalidation")
 	check(not model.banner.contains("EAWR-MODS"), "the banner shows no service code (#98)")
 	_finish(model)
