@@ -44,7 +44,6 @@ var menus: TopMenus = TopMenus.new()
 @onready var _delete: ConfirmationDialog = %DeleteDialog
 @onready var _unsaved: ConfirmationDialog = %UnsavedOrderDialog
 @onready var _unchecked: ConfirmationDialog = %UncheckedOrderDialog
-
 func bind(state: ManagerModel) -> void:
 	model = state
 	model.changed.connect(render)
@@ -134,7 +133,6 @@ func bind(state: ManagerModel) -> void:
 		_unchecked_profile = {})
 	_unchecked.canceled.connect(func() -> void: _unchecked_profile = {})
 	render()
-
 func render() -> void:
 	if model == null:
 		return
@@ -239,7 +237,6 @@ func _fill_picker_for_card() -> void:
 		_picker.add_item("%s - %s" % [str(profile.get("name", "")), status_words(str(profile.get("status", "ok")))])
 	if _picker.item_count > 0:
 		_picker.select(0)
-
 func _render_profiles() -> void:
 	_profiles.clear()
 	_picker.clear()
@@ -268,7 +265,6 @@ func _render_profiles() -> void:
 		_no_fog.set_pressed_no_signal(LaunchFlags.enabled(launch, "no_fog"))
 		if launch.get("frame_rate_limit") != null:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
-
 func _update_thread_warning() -> void:
 	## Non-blocking notice only; Play is never gated on it.
 	_thread_warning.visible = processor_count < 8 and model.names.thread_warning_enabled()
