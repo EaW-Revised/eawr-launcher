@@ -45,6 +45,11 @@ func _poll_state() -> void:
 			elif str(result["status"]) == "failed":
 				error_message = "The game could not be launched (exit code %s)." % CountText.whole(result.get("exit_code", 0))
 			pending_profile = ""
+			DirAccess.remove_absolute(pending_path)
+	elif not pending_profile.is_empty() and not FileAccess.file_exists(state_path) and _launch_process_gone(pending_path):
+		error_message = "The game closed before it finished starting."
+		pending_profile = ""
+		DirAccess.remove_absolute(pending_path)
 	var state: Dictionary = {}
 	if FileAccess.file_exists(state_path):
 		var json: JSON = JSON.new()
