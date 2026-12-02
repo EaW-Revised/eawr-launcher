@@ -21,7 +21,10 @@ static func entries(model: ManagerModel) -> Array[Dictionary]:
 	for record: Dictionary in model.records:
 		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
 			var code: String = str(warning.get("code", ""))
-			var layer: String = model.layer_name(str(record.get("key", "")))
+			var key: String = str(record.get("key", ""))
+			var layer: String = model.layer_name(key)
+			if code == "EAWR-MODS-0001" and not LayerNames.workshop_id(key).is_empty() and layer == "Workshop item " + LayerNames.workshop_id(key):
+				layer = "Unnamed Workshop mod"
 			var message: String = _player_message(code, warning, model)
 			all.append({"code": code, "text": "%s - %s: %s" % [str(record.get("key", "")), code, str(warning.get("message", ""))], "message": "%s: %s" % [layer, message]})
 	return all

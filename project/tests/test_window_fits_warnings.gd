@@ -236,6 +236,12 @@ func test_unnamed_workshop_warning_never_shows_code() -> void:
 	check_equal(label.text, "2 Workshop items have no name", "repeated warnings are code-free")
 	var details: String = str((screen.get_node("%WarningDetails") as Button).get_meta("details"))
 	check(not details.contains("9990000001") and not details.contains("9990000002"), "Details hides Workshop IDs")
+	model.records[0]["key"] = "workshop:9990000003"
+	model.records[0]["name"] = ""
+	model.records[0]["warnings"] = _unnamed(1)
+	screen.render()
+	details = str((screen.get_node("%WarningDetails") as Button).get_meta("details"))
+	check(not details.contains("9990000003"), "Details hides unnamed per-mod key")
 	var banner: Label = Label.new()
 	var game: Label = Label.new()
 	var copied: String = ManagerBanner.copy_text(model, banner, game)
