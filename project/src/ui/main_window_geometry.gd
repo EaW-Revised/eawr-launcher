@@ -13,7 +13,7 @@ extends RefCounted
 
 const KEY: String = "window:main"
 const DEFAULT_SIZE: Vector2i = Vector2i(1200, 800)
-const MIN_SIZE: Vector2i = Vector2i(640, 480)
+const MIN_SIZE: Vector2i = Vector2i(900, 480)
 ## A restored rectangle has to show at least this much of itself on some screen, else it is placed afresh.
 const MIN_VISIBLE: Vector2i = Vector2i(120, 80)
 
@@ -94,6 +94,7 @@ static func _monitors() -> Array[Rect2i]:
 ## game last used (game_folder is the game's user-data folder, read for that monitor only). A headless run keeps
 ## what the engine gave it.
 static func restore(window: Window, store: LayerNames, game_folder: String = "") -> void:
+	window.min_size = MIN_SIZE
 	if DisplayServer.get_name() == "headless":
 		return
 	var screens: Array[Rect2i] = []

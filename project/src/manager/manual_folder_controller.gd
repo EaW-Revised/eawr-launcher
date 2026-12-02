@@ -152,6 +152,8 @@ func _cancelled() -> void:
 ## Also when a background refresh is dropped: the folder stays stored and the next Refresh lists it, so no message
 ## about the old records (issue 134).
 func _drop_pending() -> void:
+	if not _refresh_started:
+		return
 	pending = ""
 	_refresh_started = false
 

@@ -57,9 +57,9 @@ func test_saved_rectangle_is_restored_and_clamped() -> void:
 	var too_big: Dictionary = MainWindowGeometry.plan({"x": 0, "y": 0, "w": 5000, "h": 4000}, 1.0, _screens(), 0)
 	check_equal(too_big["size"], SCREEN.size, "larger than the screen: shrunk to it")
 	var tiny: Dictionary = MainWindowGeometry.plan({"x": 0, "y": 0, "w": 10, "h": 10}, 1.0, _screens(), 0)
-	check_equal(tiny["size"], Vector2i(640, 480), "never below the minimum")
+	check_equal(tiny["size"], MainWindowGeometry.MIN_SIZE, "never below the minimum")
 	var edge: Dictionary = MainWindowGeometry.plan({"x": 1500, "y": 900, "w": 800, "h": 500}, 1.0, _screens(), 0)
-	check_equal(edge["position"], Vector2i(1120, 540), "pulled back inside the screen")
+	check_equal(edge["position"], Vector2i(1020, 540), "pulled back inside the screen after widening to the minimum")
 
 
 func test_off_screen_position_is_replaced_by_the_centered_default_position() -> void:

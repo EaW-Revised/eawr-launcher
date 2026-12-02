@@ -118,3 +118,26 @@ func test_dropped_rediscover_leaves_no_stale_message() -> void:
 	check(manager.problem.is_empty(), "still no message: " + manager.problem)
 	screen.free()
 	_finish_watch()
+
+
+func test_unrelated_dropped_refresh_preserves_folder_waiting_for_confirmation() -> void:
+	_open_watch()
+	var screen: ManagerScreen = ManagerTestCase._screen(manager)
+	var controller: ManualFolderController = screen.get_node("ManualFolders") as ManualFolderController
+	_baseline()
+	_change()
+	controller.pending = VOICE
+	controller._refresh_started = false
+	_fail_latest()
+	check_equal(controller.pending, VOICE, "unrelated failure does not clear the pending folder")
+	screen.free()
+	_finish_watch()
+
+
+func test_rediscover_works_without_changes_capability() -> void:
+	_open_watch(4, false)
+	check(not watch.available(), "polling is unavailable on the older service")
+	check(watch.rediscover(), "manual rediscovery still starts")
+	_rediscovered([_record("workshop:77"), _record("workshop:88"), _manual(VOICE)])
+	check(not ManualFolders.record_for(manager.records, VOICE).is_empty(), "the folder is published")
+	_finish_watch()

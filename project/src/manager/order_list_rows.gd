@@ -63,7 +63,7 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_text(0, str(layers.size() - index))
 		row.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
 		var unmanaged: bool = layers[index].get("unmanaged", false) == true
-		var editable: bool = not editor._tree.locked and not unmanaged
+		var editable: bool = not editor.is_locked() and not unmanaged
 		var enabled: bool = layers[index].get("enabled", true) == true and not unmanaged
 		row.set_editable(1, editable)
 		row.set_checked(1, enabled)
@@ -103,7 +103,7 @@ func render(editor: LoadOrderEditor) -> void:
 			builtin.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
 			var builtin_enabled: bool = editor._builtin_pending if editor._builtin_request >= 0 else info.get("enabled") == true
 			builtin.set_checked(1, builtin_enabled)
-			builtin.set_editable(1, not editor._tree.locked and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
+			builtin.set_editable(1, not editor.is_locked() and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
 			builtin.set_tooltip_text(1, "Applies on the next game start")
 			builtin.set_tooltip_text(LoadOrderTree.COL_NAME, "Version: " + AboutText.version_cell(info.get("version")))
 			# Same icon-file rules as a mod (owner 12-01): an .ico, then named pictures, in Revised/ and Revised/Data.
