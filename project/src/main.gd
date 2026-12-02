@@ -44,7 +44,7 @@ var _session_handoff: bool = false
 
 
 func _ready() -> void:
-	_set_window_icon()
+	WindowIcon.install()
 	get_window().title = AboutText.title()
 	var arguments: Dictionary = LauncherArguments.from_command_line()
 	_watchdog = SessionWatchdog.new(arguments)
@@ -276,19 +276,6 @@ func _update_blocker() -> String:
 	if _launcher != null and (not _launcher.pending_profile.is_empty() or (_instances != null and _instances.count() > 0)):
 		return "Close the game before installing the update."
 	return ""
-
-
-static func _window_icon_path(project_dir: String) -> String:
-	var path: String = project_dir.trim_suffix("/").get_base_dir().path_join("Revised/revised.ico")
-	return path if FileAccess.file_exists(path) else ""
-
-
-func _set_window_icon() -> void:
-	var path: String = _window_icon_path(ProjectSettings.globalize_path("res://"))
-	if path.is_empty():
-		print("Launcher icon not found; keeping the current icon.")
-		return
-	DisplayServer.set_native_icon(path)
 
 
 func _player_root() -> String:
