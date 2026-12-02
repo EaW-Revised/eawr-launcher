@@ -111,7 +111,10 @@ func test_buttons_keep_whole_labels_and_do_not_overlap_when_narrow() -> void:
 	var root: Control = (load("res://main.tscn") as PackedScene).instantiate() as Control
 	root.set_script(null)
 	_host.add_child(root)
-	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	var client: ModsServiceClient = ModsServiceClient.new()
+	var model: ManagerModel = ManagerModel.new(client)
+	(root.get_node("%Manager") as ManagerScreen).bind(model)
+	root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	root.size = Vector2(MainWindowGeometry.MIN_SIZE)
 	var header: HeaderController = HeaderController.new()
 	_host.add_child(header)
@@ -127,6 +130,7 @@ func test_buttons_keep_whole_labels_and_do_not_overlap_when_narrow() -> void:
 	for button: Button in buttons:
 		check(button.size.x >= button.get_combined_minimum_size().x, "%s keeps its whole label" % button.name)
 		check(button.position.x >= last_right, "%s does not overlap" % button.name)
-		check(button.global_position.x + button.size.x <= root.global_position.x + root.size.x + 0.5, "%s stays inside the window" % button.name)
+		check(button.global_position.x + button.size.x <= root.global_position.x + root.size.x + 0.5, "%s stays inside window: right=%s root=%s row=%s margin=%s" % [button.name, button.global_position.x + button.size.x, root.size, row.size, margin.size])
 		last_right = button.position.x + button.size.x
 	_host.free()
+	client.shutdown()
