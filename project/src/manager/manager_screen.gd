@@ -67,6 +67,7 @@ func bind(state: ManagerModel) -> void:
 	_guide = HBoxContainer.new()
 	_guide.name = "CompactGuide"
 	_guide_text = Label.new()
+	_guide_text.add_theme_color_override("font_color", Color("75b5fa"))
 	_guide_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_guide.add_child(_guide_text)
 	_guide_skip = Button.new()
@@ -323,6 +324,8 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
+	if _guide.visible:
+		controls.append(_guide_skip)
 	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
