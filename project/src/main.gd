@@ -340,7 +340,6 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		_client.shutdown()
 		get_tree().quit(0)
 
-
 func _play_after_note() -> void:
 	if _model.refuse_download(_queued_profile): # the queued profile's mods can change while the note is open
 		return
@@ -350,7 +349,6 @@ func _play_after_note() -> void:
 	_play_extra(_queued_profile, _queued_root)
 	_queued_profile = {}
 	_queued_root = ""
-
 
 func _play_extra(profile: Dictionary, game_root: String) -> void:
 	if _instances.count() >= _model.names.max_instances():
