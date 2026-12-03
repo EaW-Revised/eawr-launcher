@@ -180,7 +180,7 @@ func test_card_returns_after_skip_when_every_profile_is_deleted() -> void:
 	_finish(model)
 
 
-func test_card_is_the_numbered_welcome_card_and_the_active_step_follows_the_picks() -> void:
+func test_card_is_the_numbered_welcome_card_and_follows_the_guide() -> void:
 	var model: ManagerModel = _open([])
 	var screen: ManagerScreen = _screen(model)
 	var card: FirstRunCard = screen.first_run_card

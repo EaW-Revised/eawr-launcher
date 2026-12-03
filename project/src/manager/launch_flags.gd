@@ -1,9 +1,9 @@
 class_name LaunchFlags
 extends RefCounted
-## The launch object a profile saves, and the optional "Fog of war: off" flag inside it.
+## The launch object and opt-in flags saved per profile.
 
 
-## The profile's launch settings. no_fog is written only when on, so other profiles stay unchanged.
+## The profile's launch settings. Optional flags are written only when on.
 ## Mode and Render thread are gone (owner 2026-11-30: outdated): the launcher never sends them, and the service fills its
 ## own defaults (front-end, Separate: the only render thread the game runs).
 static func build(fps: Variant, no_fog: bool, skip_intros: bool = false) -> Dictionary:
