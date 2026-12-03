@@ -76,13 +76,13 @@ func test_left_width_keeps_both_panes_usable() -> void:
 	check_equal(ModsSplit.left_width(0.5, 0.0, 260.0, 330.0), 0.0, "no width, no pane")
 
 
-func test_default_is_today_ratio() -> void:
+func test_default_gives_load_order_more_room() -> void:
 	var names: LayerNames = _settings()
 	var split: VisibleSplit = _split()
 	var binder: ModsSplit = _bind(split, names)
 	var available: float = _left(split) + _right(split)
 	check_equal(available, WIDTH - 12.0, "the gap is the only thing between the panes")
-	check(absf(_left(split) / available - 0.425) < 0.003, "default 0.85 : 1.15, got %s" % (_left(split) / available))
+	check(absf(_left(split) / available - 0.575) < 0.003, "default 1.15 : 0.85, got %s" % (_left(split) / available))
 	check_equal(binder.share, ModsSplit.DEFAULT_SHARE, "no saved value")
 	check(names.ui_value(ModsSplit.KEY) == null, "looking at it saves nothing")
 	_free(split)
