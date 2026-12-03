@@ -180,7 +180,7 @@ func test_card_returns_after_skip_when_every_profile_is_deleted() -> void:
 	_finish(model)
 
 
-func test_card_is_the_numbered_welcome_card_and_the_active_step_follows_the_picks() -> void:
+func test_card_is_the_numbered_welcome_card_and_follows_the_guide() -> void:
 	var model: ManagerModel = _open([])
 	var screen: ManagerScreen = _screen(model)
 	var card: FirstRunCard = screen.first_run_card
@@ -202,9 +202,9 @@ func test_card_is_the_numbered_welcome_card_and_the_active_step_follows_the_pick
 	check_equal((screen.get_node("%Create") as Button).text, "Create profile", "one primary button")
 	check((screen.get_node("%Create") as Button).pressed.is_connected(card._create_selected), "Create profile runs the create action")
 	check((screen.get_node("%FirstName") as Control).is_inside_tree(), "the scene's own controls are still in the tree and found by name")
-	card.picks.set_keys(["mods:Leaf"] as Array[String])
+	model.guide_step = 2
 	card.update()
-	check_equal(card.layout.active, 1, "step 2 is active once something is picked")
+	check_equal(card.layout.active, 1, "step 2 is active after profile creation")
 	check((screen.get_node("%AddFromSteam") as Control).is_visible_in_tree(), "the current step 2 shows its controls")
 	check(not (screen.get_node("%NewProfile") as Control).is_visible_in_tree(), "the done step 1 shows none")
 	screen.free()

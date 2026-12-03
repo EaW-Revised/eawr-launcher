@@ -55,7 +55,7 @@ func test_card_shown_only_while_no_profile_exists() -> void:
 
 
 func test_card_never_shown_before_the_list_has_loaded() -> void:
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(), LayerNames.new(NAMES_PATH))
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1), LayerNames.new(NAMES_PATH))
 	check(not model.loaded and not model.first_run, "not connected or no list yet: no card")
 
 

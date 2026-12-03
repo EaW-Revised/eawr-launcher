@@ -7,7 +7,7 @@ const HELLO_TRANSCRIPT: String = "res://tests/transcripts/hello.jsonl"
 func test_hello_ok() -> void:
 	var transport: ReplayTransport = ReplayTransport.from_file(HELLO_TRANSCRIPT)
 	check(not transport.is_draft, "hello.jsonl is recorded")
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	check(client.start(transport), "start succeeds")
 	check_equal(client.state, ModsServiceClient.State.CONNECTING, "state before the answer")
 	client.poll()
@@ -20,7 +20,7 @@ func test_hello_ok() -> void:
 
 
 func test_request_before_ready_is_refused() -> void:
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	check_equal(client.request("mods.discover"), -1, "no request before start")
 	client.start(_replay([_hello_c2s(1)]))
 	check_equal(client.request("mods.discover"), -1, "no request before hello answered")
@@ -154,7 +154,7 @@ func test_unattributed_service_error_keeps_session() -> void:
 
 func test_request_timeout() -> void:
 	var now: Array[int] = [1000]
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	client.clock = func() -> int: return now[0]
 	client.timeout_msec = 500
 	client.start(_replay([_hello_c2s(1), _s2c({"id": 1, "result": _hello_result(1, 1)}),
@@ -175,7 +175,7 @@ func test_request_timeout() -> void:
 
 func test_progress_event_renews_deadline() -> void:
 	var now: Array[int] = [0]
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	client.clock = func() -> int: return now[0]
 	client.timeout_msec = 100
 	var transport: ReplayTransport = _replay([_hello_c2s(1), _s2c({"id": 1, "result": _hello_result(1, 1)}),
@@ -193,7 +193,7 @@ func test_progress_event_renews_deadline() -> void:
 
 func test_hello_timeout_fails_session() -> void:
 	var now: Array[int] = [0]
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	client.clock = func() -> int: return now[0]
 	client.start(_replay([_hello_c2s(1)]))
 	now[0] = client.timeout_msec
@@ -224,7 +224,7 @@ func _ready_client(after_hello: Array[Dictionary]) -> ModsServiceClient:
 
 
 func _started(entries: Array[Dictionary]) -> ModsServiceClient:
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	check(client.start(_replay(entries)), "helper: start")
 	return client
 
@@ -252,3 +252,11 @@ static func _c2s(msg: Dictionary) -> Dictionary:
 
 static func _s2c(msg: Dictionary) -> Dictionary:
 	return {"dir": "s2c", "msg": msg}
+
+
+func test_current_launcher_requires_protocol_1_15() -> void:
+	var client: ModsServiceClient = ModsServiceClient.new()
+	var entries: Array[Dictionary] = [_c2s({"id": 1, "method": "hello", "params": {"client": "eawr-launcher", "client_version": "ignored", "protocol": {"major": 1, "min_minor": 15}}}), _s2c({"id": 1, "result": _hello_result(1, 14)})]
+	check(client.start(_replay(entries)), "hello starts")
+	client.poll()
+	check_equal(client.state, ModsServiceClient.State.INCOMPATIBLE, "older service is refused")

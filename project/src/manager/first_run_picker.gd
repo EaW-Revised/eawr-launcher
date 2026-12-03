@@ -160,7 +160,7 @@ func _below(anchor: Control) -> Vector2i:
 func _installed() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	for record: Dictionary in _model.records:
-		if str(record.get("state", "installed")) == "installed" and not str(record.get("key", "")).is_empty():
+		if str(record.get("state", "installed")) == "installed" and str(record.get("kind", "")) in ["workshop", "mods-folder"] and not str(record.get("key", "")).is_empty():
 			found.append(record)
 	return found
 

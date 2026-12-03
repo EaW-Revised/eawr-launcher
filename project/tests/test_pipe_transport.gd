@@ -11,7 +11,7 @@ func test_missing_executable_does_not_open() -> void:
 
 
 func test_client_reports_service_not_found() -> void:
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	check(not client.start(PipeTransport.new("res://tests/no-such-service.exe")), "start fails")
 	check_equal(client.state, ModsServiceClient.State.FAILED, "state")
 	check_equal(client.error_code, ServiceProtocol.ERR_SERVICE_NOT_FOUND, "error code")

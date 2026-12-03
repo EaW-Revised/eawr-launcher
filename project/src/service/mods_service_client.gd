@@ -17,6 +17,13 @@ signal service_reported(code: String, message: String)
 
 enum State { IDLE, CONNECTING, READY, INCOMPATIBLE, FAILED, CLOSED }
 
+var minimum_minor: int = ServiceProtocol.PROTOCOL_MIN_MINOR
+
+
+func _init(minimum: int = ServiceProtocol.PROTOCOL_MIN_MINOR) -> void:
+	minimum_minor = minimum
+
+
 var state: State = State.IDLE
 ## The hello result once READY: protocol, service_version, engine_build, game_release, capabilities.
 var hello_result: Dictionary = {}
@@ -45,7 +52,7 @@ func start(transport: ServiceTransport) -> bool:
 	var params: Dictionary = {
 		"client": ServiceProtocol.CLIENT_NAME,
 		"client_version": ServiceProtocol.client_version(),
-		"protocol": {"major": ServiceProtocol.PROTOCOL_MAJOR, "min_minor": ServiceProtocol.PROTOCOL_MIN_MINOR},
+		"protocol": {"major": ServiceProtocol.PROTOCOL_MAJOR, "min_minor": minimum_minor},
 	}
 	_hello_id = _send("hello", params, timeout_msec)
 	return _hello_id > 0
@@ -298,10 +305,10 @@ static func _protocol_of(service_hello: Dictionary) -> Vector2i:
 
 
 ## Returns "" when the service's version suits this launcher (or is unknown), else the player's message.
-static func _mismatch_message(version: Vector2i) -> String:
+func _mismatch_message(version: Vector2i) -> String:
 	if version.x < 0:
 		return ""
-	if version.x == ServiceProtocol.PROTOCOL_MAJOR and version.y >= ServiceProtocol.PROTOCOL_MIN_MINOR:
+	if version.x == ServiceProtocol.PROTOCOL_MAJOR and version.y >= minimum_minor:
 		return ""
 	var needs: String = "This launcher needs a newer EAWR."
 	if version.x > ServiceProtocol.PROTOCOL_MAJOR:
@@ -309,7 +316,7 @@ static func _mismatch_message(version: Vector2i) -> String:
 	var template: String = "%s The EAWR mods service speaks eawr-mods-protocol %d.%d; "
 	template += "this launcher needs %d.%d or a later %d.x."
 	return template % [
-		needs, version.x, version.y, ServiceProtocol.PROTOCOL_MAJOR, ServiceProtocol.PROTOCOL_MIN_MINOR,
+		needs, version.x, version.y, ServiceProtocol.PROTOCOL_MAJOR, minimum_minor,
 		ServiceProtocol.PROTOCOL_MAJOR]
 
 

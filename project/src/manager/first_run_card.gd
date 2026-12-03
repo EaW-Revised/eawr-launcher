@@ -69,7 +69,13 @@ func bind(screen: Control, model: ManagerModel) -> void:
 	_zip.pressed.connect(_zip_import.request)
 	_from_picks.pressed.connect(_create_from_picks)
 	picker.accepted.connect(func(keys: Array[String]) -> void:
-		picks.set_keys(keys)
+		var order: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+		var ordered: Array[String] = keys.duplicate()
+		ordered.reverse()
+		for key: String in ordered:
+			for record: Dictionary in _model.records:
+				if str(record.get("key", "")) == key:
+					order.add_layer(record)
 		update())
 	screen.add_child(picker)
 
@@ -164,7 +170,7 @@ func update() -> void:
 	_add.disabled = not ready or not step_ready
 	_zip.disabled = not step_ready or not _zip_import.unavailable_reason().is_empty()
 	_zip.tooltip_text = "Create a profile first." if not step_ready else _zip_import.unavailable_reason()
-	layout.show_active(picks.size(), step_ready)
+	layout.show_active(_model.guide_step, step_ready)
 	layout.show_tick_help(several)
 	_summary.text = "No mods picked yet" if picks.size() == 0 else "%d mod%s picked" % [picks.size(), "" if picks.size() == 1 else "s"]
 	_name.editable = step_ready

@@ -111,7 +111,7 @@ func test_buttons_keep_whole_labels_and_do_not_overlap_when_narrow() -> void:
 	var root: Control = (load("res://main.tscn") as PackedScene).instantiate() as Control
 	root.set_script(null)
 	_host.add_child(root)
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	var model: ManagerModel = ManagerModel.new(client)
 	var manager: ManagerScreen = root.get_node("%Manager") as ManagerScreen
 	manager.bind(model)

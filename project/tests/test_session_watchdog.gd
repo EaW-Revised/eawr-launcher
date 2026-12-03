@@ -123,7 +123,7 @@ func test_update_handoff_uses_native_parent_and_correct_fallback() -> void:
 func test_running_panel_shows_force_close_only_for_hung_session() -> void:
 	var path: String = "user://test-watchdog-panel.json"
 	var watchdog: SessionWatchdog = SessionWatchdog.new({"--eawr-watchdog": path, "--eawr-watchdog-token": "panel"})
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	var panel: RunningPanel = RunningPanel.new()
 	panel.bind(model, watchdog)
 	check(panel.force_button.visible and panel.force_button.disabled, "healthy session: Force close is shown but disabled")
@@ -144,7 +144,7 @@ func test_healthy_loading_paused_and_minimized_sessions_never_offer_force_close(
 	var path: String = folder.path_join("watchdog.json")
 	var request: String = folder.path_join("force-close.json")
 	var watchdog: SessionWatchdog = SessionWatchdog.new({"--eawr-watchdog": path, "--eawr-watchdog-token": "healthy"})
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	var panel: RunningPanel = RunningPanel.new()
 	panel.bind(model, watchdog)
 	for state: String in ["loading-cache-build", "paused", "minimized"]:
@@ -162,7 +162,7 @@ func test_healthy_loading_paused_and_minimized_sessions_never_offer_force_close(
 
 
 func test_running_strip_is_one_line_with_divider_and_secondary_button() -> void:
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	var panel: RunningPanel = RunningPanel.new()
 	panel.bind(model, null)
 	check(panel.get_child(0) is HSeparator, "thin divider above the strip")

@@ -74,7 +74,7 @@ class ReleaseTest(unittest.TestCase):
         written = json.loads((self.work / "a" / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(written, manifest)
         self.assertEqual(written["launcher_version"], self.version)
-        self.assertEqual(written["protocol"], {"major": 1, "min_minor": 1})
+        self.assertEqual(written["protocol"], {"major": 1, "min_minor": 15})
         self.assertEqual(written["game"], release.GAME_RANGE)
         self.assertEqual([entry["path"] for entry in written["files"]], names)
 

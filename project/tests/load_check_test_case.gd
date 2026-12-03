@@ -28,7 +28,7 @@ class ControlledTransport extends ServiceTransport:
 		opened = false
 
 var transport: ControlledTransport = ControlledTransport.new()
-var client: ModsServiceClient = ModsServiceClient.new()
+var client: ModsServiceClient = ModsServiceClient.new(1)
 var gate: LoadCheckModel
 
 

@@ -3,7 +3,7 @@ extends TestCase
 
 
 func test_running_game_line_uses_the_profile_name() -> void:
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	model.profiles = [{"id": "profile-90b8c2ea9aa2a3c74a4df0d28d64f4e0", "name": "My first profile", "status": "ok"}]
 	check_equal(ManagerBanner.profile_label(model, "profile-90b8c2ea9aa2a3c74a4df0d28d64f4e0"), "My first profile", "name shown")
 	check_equal(ManagerBanner.profile_label(model, "profile-unknown"), "a deleted profile", "an unknown id never shows (#98)")

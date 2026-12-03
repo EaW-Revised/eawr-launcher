@@ -145,7 +145,7 @@ func test_a_missing_mod_is_refused_before_the_notice() -> void:
 	var path: String = _settings_path()
 	var notice: ModNotice = _notice(path)
 	var names: LayerNames = LayerNames.new(path)
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(), names)
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1), names)
 	var gone: Dictionary = {"id": "gone", "layers": [{"key": "mods:GONE", "root": "synthetic-gone"}]}
 	model.selected = gone
 	model.records = [{"key": "mods:GONE", "state": "missing"}]

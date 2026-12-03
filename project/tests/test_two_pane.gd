@@ -96,19 +96,19 @@ func test_panes_tabs_filter_import_and_priority() -> void:
 	_finish(model)
 
 
-func test_right_panel_is_never_narrower_than_the_left() -> void:
+func test_default_panes_give_load_order_room_and_keep_details_usable() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var left: Control = screen.get_node("%LoadOrder") as Control
 	var right: Control = screen.get_node("%Details") as Control
-	check(right.size_flags_stretch_ratio >= left.size_flags_stretch_ratio, "right panel's share is the larger one or equal")
+	check(left.size_flags_stretch_ratio > right.size_flags_stretch_ratio, "load order has the larger default share")
 	var row: Container = screen.get_node("%ProfilesAndPlay") as Container
 	row.visible = true
-	# Below about 920 px the left panel's own minimum content width (its button row) is wider than its share.
 	for width: int in [1000, 1200, 1920, 3000]:
 		row.size = Vector2(width, 700)
 		row.notification(Container.NOTIFICATION_SORT_CHILDREN)
-		check(right.size.x >= left.size.x, "right panel at least as wide as the left at %d px (%d vs %d)" % [width, right.size.x, left.size.x])
+		check(right.size.x >= ModsSplit.MIN_RIGHT, "details remains usable at %d px (%d px)" % [width, right.size.x])
+		check(left.size.x >= ModsSplit.MIN_LEFT, "load order remains usable at %d px (%d px)" % [width, left.size.x])
 	screen.free()
 	_finish(model)
 

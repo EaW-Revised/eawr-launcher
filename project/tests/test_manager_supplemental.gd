@@ -173,7 +173,7 @@ func test_accepted_stay_open_launch_remembers_profile() -> void:
 	var state: String = "user://test-last-profile-state.json"
 	DirAccess.remove_absolute(action)
 	DirAccess.remove_absolute(state)
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(), LayerNames.new(NAMES_PATH))
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1), LayerNames.new(NAMES_PATH))
 	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": action, "--eawr-launch-loop-stay-open": state})
 	var main_script: GDScript = load("res://src/main.gd")
 	var main: Control = main_script.new()

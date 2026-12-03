@@ -13,7 +13,7 @@ func test_hello_round_trip_stderr_drain_and_shutdown() -> void:
 	var transport: PipeTransport = _stub("serve")
 	if transport == null:
 		return
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	client.timeout_msec = WAIT_MSEC
 	check(client.start(transport), "the stub starts: " + transport.last_error())
 	var pid: int = transport._pid
@@ -50,7 +50,7 @@ func test_child_exiting_early_fails_with_its_log_line() -> void:
 	var transport: PipeTransport = _stub("exit-early")
 	if transport == null:
 		return
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	client.timeout_msec = WAIT_MSEC
 	client.start(transport)
 	check(_poll_until(client, ModsServiceClient.State.FAILED), "the session fails")

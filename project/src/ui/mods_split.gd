@@ -4,12 +4,12 @@ extends RefCounted
 ##
 ## The player's position is remembered per user under KEY in the launcher settings as the LEFT pane's share of the
 ## width the two panes share (0..1), not as pixels: a share still looks right after the window is resized or opened
-## on another screen. Nothing saved means today's look (DEFAULT_SHARE, the 0.85 : 1.15 ratio the scene always had).
+## on another screen. Nothing saved uses DEFAULT_SHARE, with room for the load-order controls.
 ## Whatever is saved or dragged is clamped so neither pane drops below a usable width (MIN_LEFT, MIN_RIGHT, or the
 ## pane's own minimum when that is larger); on a window too narrow for both, the two minimums share what there is.
 
 const KEY: String = "split:mods"
-const DEFAULT_SHARE: float = 0.85 / (0.85 + 1.15)
+const DEFAULT_SHARE: float = 1.15 / (1.15 + 0.85)
 ## Narrowest usable load order: the tool row plus a list row.
 const MIN_LEFT: float = 260.0
 ## Narrowest usable Details pane (the scene's own minimum for it).

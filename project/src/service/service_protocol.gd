@@ -5,7 +5,7 @@ extends RefCounted
 ## tools/release.py reads PROTOCOL_MAJOR and PROTOCOL_MIN_MINOR from this file for the release manifest.
 
 const PROTOCOL_MAJOR: int = 1
-const PROTOCOL_MIN_MINOR: int = 1
+const PROTOCOL_MIN_MINOR: int = 15
 const CLIENT_NAME: String = "eawr-launcher"
 ## One line, either way, may not exceed this many bytes (1 MiB).
 const MAX_LINE_BYTES: int = 1048576

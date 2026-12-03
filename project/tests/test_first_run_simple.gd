@@ -282,15 +282,14 @@ func test_guide_tracks_mod_skip_and_dismiss() -> void:
 	model._update_guide_mods()
 	check_equal(model.guide_step, 3, "a mod advances to play")
 	model.changed.emit()
-	check((screen.get_node("CompactGuide") as Control).visible, "compact guide remains visible")
+	check((screen.get_node("%FirstRun") as Control).visible, "guide remains visible")
 	model.guide_next()
 	check(not model.first_run, "dismiss completes the guide")
 	model.first_run = true
 	model.guide_step = 2
 	model.guide_next()
 	check_equal(model.guide_step, 3, "skip advances to play")
-	(screen.get_node("%Play") as Button).pressed.emit()
-	check_equal(model.guide_step, 0, "pressing play completes the guide")
+	check((screen.get_node("%GuidePlay") as Button).is_visible_in_tree(), "the guide offers Play")
 	screen.free()
 	_finish(model)
 
@@ -306,10 +305,88 @@ func test_adding_a_mod_advances_guide_before_save() -> void:
 	order.add_layer({"key": "mods:New", "root": "/mods/new"})
 	check(order.dirty, "adding a mod leaves an unsaved draft")
 	check_equal(model.guide_step, 3, "adding a mod advances to play before save")
-	var guide: HBoxContainer = screen.get_node("CompactGuide") as HBoxContainer
-	check_contains((guide.get_child(0) as Label).text, "Save, then PLAY", "unsaved guide explains Save")
-	order.dirty = false
+	check((screen.get_node("%GuidePlay") as Button).disabled, "Play waits for the save")
+	screen.free()
+	_finish(model)
+
+
+func test_guide_picker_lists_and_adds_installed_mods() -> void:
+	var model: ManagerModel = _open([], true)
+	model.guide_profile_id = str(model.selected.get("id", ""))
+	model.guide_step = 2
+	model.first_run = true
+	model.records = [{"key": "workshop:101", "kind": "workshop", "name": "Steam mod", "root": "/workshop/101"}, {"key": "mods:Folder", "kind": "mods-folder", "name": "Folder mod", "root": "/mods/folder"}]
+	var screen: ManagerScreen = _screen(model)
+	var picker: FirstRunPicker = screen.first_run_card.picker
+	picker.open(model, [] as Array[String], ChainParents.new())
+	check_equal(picker._installed().size(), 2, "Workshop and Mods folder are listed")
+	picker.accepted.emit(["mods:Folder"] as Array[String])
+	var order: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	check(ManagerModel.rows(order.draft.get("layers")).any(func(layer: Dictionary) -> bool: return layer.get("key") == "mods:Folder"), "selection adds to the current profile")
+	check_equal(model.guide_step, 3, "adding completes step 2")
+	check((screen.get_node("%GuidePlay") as Control).is_visible_in_tree(), "step 3 offers Play")
+	screen.free()
+	_finish(model)
+
+
+func test_guide_zip_adds_the_import_to_current_profile() -> void:
+	var model: ManagerModel = _open([], true)
+	model.guide_profile_id = str(model.selected.get("id", ""))
+	model.guide_step = 2
+	model.first_run = true
+	var screen: ManagerScreen = _screen(model)
+	var importer: ZipImportController = screen.get_node("ZipImport") as ZipImportController
+	check((screen.get_node("%AddFromZip") as Button).pressed.is_connected(importer.request), "guide uses the zip flow")
+	importer._added = {"name": "Archive", "path": "/mods/archive"}
+	importer._add_to_profile()
+	var order: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	check(ManagerModel.rows(order.draft.get("layers")).any(func(layer: Dictionary) -> bool: return layer.get("key") == "mods:Archive"), "zip is added to the current profile")
+	check_equal(model.guide_step, 3, "zip advances the guide")
+	screen.free()
+	_finish(model)
+
+
+func test_skip_intros_checkbox_follows_selected_profile() -> void:
+	var model: ManagerModel = _open([], true)
+	model.selected["launch"] = {"frame_rate_limit": 60, "skip_intros": true}
+	var screen: ManagerScreen = _screen(model)
+	var box: CheckBox = screen.get_node("%SkipIntros") as CheckBox
+	check(box.button_pressed, "saved option is on for this profile")
+	model.selected = {"id": "second", "name": "Second", "layers": [], "launch": {"frame_rate_limit": 60}}
+	model.changed.emit()
+	check(not box.button_pressed, "another profile defaults to off")
+	screen.free()
+	_finish(model)
+
+
+func test_guide_play_invokes_the_existing_play_action() -> void:
+	var model: ManagerModel = _open([], true)
+	model.guide_profile_id = str(model.selected.get("id", ""))
+	model.guide_step = 3
+	model.first_run = true
+	var screen: ManagerScreen = _screen(model)
+	var calls: Array[int] = []
+	(screen.get_node("%Play") as Button).pressed.connect(func() -> void: calls.append(1))
+	model.busy = true
+	(screen.get_node("%GuidePlay") as Button).pressed.emit()
+	check_equal(calls.size(), 1, "guide Play invokes the normal Play action")
+	model.busy = false
+	screen.free()
+	_finish(model)
+
+
+func test_guide_can_review_an_order_the_service_cannot_save() -> void:
+	var model: ManagerModel = _open([], true)
+	model.guide_step = 3
+	model.first_run = true
+	var screen: ManagerScreen = _screen(model)
+	var order: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	order.dirty = true
+	model.order_check.note = "Review the order."
 	screen.render()
-	check_contains((guide.get_child(0) as Label).text, "press PLAY", "saved guide points at Play")
+	var review: Button = screen.get_node("%GuideReview") as Button
+	check(review.is_visible_in_tree(), "the player can review a blocked save")
+	review.pressed.emit()
+	check(not (screen.get_node("%FirstRun") as Control).visible and order.dirty, "the order editor opens with its draft intact")
 	screen.free()
 	_finish(model)

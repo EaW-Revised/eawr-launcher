@@ -324,3 +324,17 @@ func test_a_running_other_profile_leaves_this_one_editable() -> void:
 	check((screen.get_node("%Layers") as LoadOrderTree).locked, "the same screen locks once this profile runs")
 	screen.free()
 	_finish(model)
+
+
+func test_skip_intros_reaches_the_saved_launch() -> void:
+	var profile: Dictionary = _profile()
+	profile["launch"] = {"mode": "front-end", "render_thread": "separate", "frame_rate_limit": 72, "skip_intros": true}
+	var plan: Array[Dictionary] = []
+	_add(plan, "chain.resolve", _resolve_params(), 4)
+	_add(plan, "profile.save", {"profile": profile}, 5)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan, true)
+	model.save_launch(72, false, false, false, true)
+	_pump(model)
+	check(not model.banner.contains("EAWR-MODS-SVC"), "profile save includes skip_intros")
+	_finish(model)

@@ -162,3 +162,11 @@ func test_clear_stale_running_state() -> void:
 	check(not FileAccess.file_exists(state_path), "state file removed")
 	check_equal(launcher.locked_profile(), "", "clear releases lock")
 	check(not launcher.clear_stale_state(), "missing state cannot be cleared")
+
+
+func test_skip_intros_argument_is_opt_in() -> void:
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-game-project": "game"})
+	var profile: Dictionary = {"launch": {"frame_rate_limit": 60}}
+	check(not launcher.arguments_for(profile, "game").has("--eawr-skip-intros"), "off by default")
+	profile["launch"]["skip_intros"] = true
+	check(launcher.arguments_for(profile, "game").has("--eawr-skip-intros"), "on sends the flag")

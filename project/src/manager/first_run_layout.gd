@@ -2,8 +2,8 @@ class_name FirstRunLayout
 extends RefCounted
 ## The look of the first-run card, as in the owner's mock-up (v4 pictures 12-14, v6 13b): a centred "Welcome to Empire at War: Revised"
 ## card with three numbered steps. The step that is active (blue number and a blue outline) follows what the player has
-## done: step 1 until something is picked, then step 2. As in v7 `guide()`, only the current step shows its controls; a
-## waiting step is its number, title and one line. After creation, a compact guide sits above the main controls.
+## done: profile creation, adding a mod, then Play. As in v7 `guide()`, only the current step shows its controls; a
+## waiting step is its number, title and one line.
 ## The controls themselves (name field, suggestion rows, buttons) are the scene's own nodes, moved into the steps.
 
 const CARD_FILL: Color = Color("363636")
@@ -20,6 +20,7 @@ var _owner: Node = null
 var _blocks: Array[PanelContainer] = []
 var _circles: Array[PanelContainer] = []
 var _help1: Label = null
+var _digits: Array[Label] = []
 var _controls: Array[Array] = [] ## per step: the boxes holding its controls, shown only while it is the current step
 
 
@@ -29,6 +30,8 @@ func build(first: VBoxContainer) -> void:
 	var new_profile: Control = first.get_node("%NewProfile")
 	var name_step: Control = first.get_node("%NameStep")
 	var picks_row: Control = first.get_node("PicksRow")
+	for name: String in ["PicksName", "PicksSummary", "CreateFromPicks"]:
+		(first.get_node("PicksRow/" + name) as Control).hide()
 	var zip: Button = Button.new()
 	zip.name = "AddFromZip"
 	zip.unique_name_in_owner = true
@@ -60,20 +63,35 @@ func build(first: VBoxContainer) -> void:
 	form.add_child(title)
 	form.add_child(_dim("Three quick steps to your first game."))
 	_step(form, "1", "New profile", STEP1_HELP, [name_step], [new_profile])
-	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop + game Mods folder), or add a zip.", [picks_row])
-	_step(form, "3", "Play", "Start Empire at War with your mods.", [])
+	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop + game Mods folder), or add a zip.", [], [picks_row])
+	var play: Button = Button.new()
+	play.name = "GuidePlay"
+	play.unique_name_in_owner = true
+	play.text = "▶ PLAY"
+	PlayStyle.apply(play)
+	var review: Button = Button.new()
+	review.name = "GuideReview"
+	review.unique_name_in_owner = true
+	review.text = "Review load order"
+	review.hide()
+	var retry: Button = Button.new()
+	retry.name = "GuideRetry"
+	retry.unique_name_in_owner = true
+	retry.text = "Retry save"
+	retry.hide()
+	_step(form, "3", "Play", "Start Empire at War with your mods.", [retry, review], [play])
 	show_active(0)
 
 
-## Highlights step 1 (nothing picked yet) or step 2 (something picked).
-func show_active(picked: int, ready: bool = true) -> void:
-	active = 1 if picked > 0 else 0
+## Highlights the current step and marks earlier steps as done.
+func show_active(step: int, _ready: bool = true) -> void:
+	active = clampi(step - 1, 0, 2)
 	for index: int in _blocks.size():
 		var on: bool = index == active
+		_digits[index].text = "✓" if index < active else str(index + 1)
 		_blocks[index].add_theme_stylebox_override("panel", _box(Color(0, 0, 0, 0), ACTIVE if on else Color(0, 0, 0, 0), 6, 10, 1))
-		_circles[index].add_theme_stylebox_override("panel", _circle(ACTIVE if on else IDLE))
-		# Steps 2 and 3 wait for a profile.
-		_blocks[index].modulate = Color(1, 1, 1, 0.45) if index >= 1 and not ready else Color.WHITE
+		_circles[index].add_theme_stylebox_override("panel", _circle(ACTIVE if on else (Color("3f8f56") if index < active else IDLE)))
+		_blocks[index].modulate = Color.WHITE if on else Color(1, 1, 1, 0.45)
 		for holder: Control in _controls[index]:
 			holder.visible = on
 
@@ -99,6 +117,7 @@ func _step(form: VBoxContainer, number: String, title: String, help: String, con
 	digit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	digit.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	circle.add_child(digit)
+	_digits.append(digit)
 	row.add_child(circle)
 	var body: VBoxContainer = VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
