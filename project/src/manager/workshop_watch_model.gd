@@ -27,6 +27,8 @@ var _validating: bool = false
 var _validation_note: String = ""
 var _validation_before: String = ""
 var _queued: bool = false
+var _pending_snapshot: bool = false
+var _snapshot_request: bool = false
 
 
 func _init(state: ManagerModel) -> void:
@@ -79,16 +81,21 @@ func rediscovering() -> bool:
 	return _refreshing or _queued
 
 
-func _start(next_revision: String) -> void:
+func _start(next_revision: String, published: bool = false) -> void:
 	_queued = false
 	_refreshing = true
+	_snapshot_request = published
+	_pending_snapshot = _pending_snapshot or published
 	_target_revision = next_revision
 	_profile = manager.selected.duplicate(true)
 	_records.clear()
 	_warnings.clear()
 	_cursors.clear()
 	manager.busy = true
-	_send("mods.discover", ManualFolders.discover_params(manager.names, {"walk_trees": false}))
+	if manager.client.has_capability("mods.startup"):
+		_send("mods.startup", ManualFolders.discover_params(manager.names, {} if published else {"start": true}))
+	else:
+		_send("mods.discover", ManualFolders.discover_params(manager.names, {"walk_trees": false}))
 	manager.changed.emit()
 
 
@@ -108,13 +115,15 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			if _queued and not manager.busy:
 				_start(revision)
 			return # Keep last revision and rows on an unavailable library.
-		if result.get("changed", false) != true and not _queued:
+		var changed: bool = result.get("changed", false) == true
+		var published: bool = result.get("startup_update", false) == true or _pending_snapshot
+		if not changed and not _queued and not published:
 			revision = next_revision
 			return
 		if manager.busy:
 			return # The old revision makes the next idle poll retry this change; a queued rediscover waits for it too.
-		_start(next_revision)
-	elif method == "mods.discover":
+		_start(next_revision, published and not changed and not _queued)
+	elif method == "mods.discover" or method == "mods.startup":
 		for warning: Dictionary in ManagerState.rows(result.get("warnings")):
 			if str(warning.get("code", "")) == "EAWR-MODS-0002":
 				_manifest_failures += 1
@@ -131,7 +140,9 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				_abandon()
 				return
 			_cursors[cursor] = true
-			_send(method, ManualFolders.discover_params(manager.names, {"walk_trees": false, "cursor": cursor}))
+			var page: Dictionary = {"cursor": cursor}
+			if method == "mods.discover": page["walk_trees"] = false
+			_send(method, ManualFolders.discover_params(manager.names, page))
 		elif _profile.is_empty():
 			_publish({})
 		else:
@@ -148,6 +159,8 @@ func _publish(profile_result: Dictionary) -> void:
 		_abandon()
 		return
 	revision = _target_revision
+	if _snapshot_request: _pending_snapshot = false
+	_snapshot_request = false
 	_refreshing = false
 	_manifest_failures = 0
 	if not _manifest_note.is_empty() and manager.banner == _manifest_note:
@@ -170,6 +183,7 @@ func _abandon() -> void:
 	_request = -1
 	var dropped: bool = _queued or _refreshing
 	_queued = false
+	_snapshot_request = false
 	if _refreshing:
 		_refreshing = false
 		manager.busy = false

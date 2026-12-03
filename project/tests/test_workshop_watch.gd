@@ -1,5 +1,37 @@
 extends WorkshopWatchTestCase
 
+func test_published_startup_catalog_replaces_rows_atomically() -> void:
+	_open_watch()
+	var capabilities: Array = client.hello_result["capabilities"]
+	capabilities.append("mods.startup")
+	_baseline()
+	var before: Array[Dictionary] = manager.records.duplicate(true)
+	watch.tick(3.0, true)
+	_answer(_latest_id(), {"revision": "a".repeat(64), "changed": false, "complete": true, "startup_update": true})
+	check_equal(transport.sent.back()["method"], "mods.startup", "fetch the published complete catalog")
+	check_equal(manager.records, before, "old complete rows remain until publication")
+	_discovered()
+	check_equal(manager.records.size(), 3, "published rows arrive")
+	_finish_watch()
+
+
+func test_failed_startup_catalog_fetch_retries_after_service_acknowledged_it() -> void:
+	_open_watch()
+	var capabilities: Array = client.hello_result["capabilities"]
+	capabilities.append("mods.startup")
+	_baseline()
+	watch.tick(3.0, true)
+	_answer(_latest_id(), {"revision": "a".repeat(64), "changed": false, "complete": true, "startup_update": true})
+	transport.replies.append(JSON.stringify({"id": _latest_id(), "error": {"code": "EAWR-MODS-SVC-0005", "message": "stale cursor"}}))
+	client.poll()
+	check(not manager.busy, "failure leaves the previous rows usable")
+	watch.tick(3.0, true)
+	_answer(_latest_id(), {"revision": "a".repeat(64), "changed": false, "complete": true})
+	check_equal(transport.sent.back()["method"], "mods.startup", "retry published snapshot even without another service flag")
+	_discovered()
+	check_equal(manager.records.size(), 3, "retry eventually publishes")
+	_finish_watch()
+
 
 func test_older_service_or_missing_capability_keeps_manual_refresh() -> void:
 	_open_watch(4)

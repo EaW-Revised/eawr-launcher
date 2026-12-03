@@ -202,8 +202,11 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			game_checked = true
 			records.clear()
 			discovery_warnings.clear()
-			_send("mods.discover", ManualFolders.discover_params(names))
-		"mods.discover":
+			if client.has_capability("mods.startup"):
+				_send("mods.startup", ManualFolders.discover_params(names, {"start": true}))
+			else:
+				_send("mods.discover", ManualFolders.discover_params(names))
+		"mods.discover", "mods.startup":
 			records.append_array(rows(result.get("records")))
 			discovery_warnings.append_array(rows(result.get("warnings")))
 			if result.get("next_cursor") != null:
