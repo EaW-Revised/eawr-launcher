@@ -2,7 +2,8 @@ extends WorkshopWatchTestCase
 
 func test_published_catalog_refreshes_all_profile_status_pages_and_keeps_draft() -> void:
 	_open_watch()
-	client.hello_result["capabilities"].append("mods.startup")
+	var capabilities: Array = client.hello_result["capabilities"]
+	capabilities.append("mods.startup")
 	manager.profiles = [{"id": "fixture", "name": "fixture", "status": "ok"},
 		{"id": "other", "name": "other", "status": "ok"}]
 	var screen: ManagerScreen = ManagerTestCase._screen(manager)
