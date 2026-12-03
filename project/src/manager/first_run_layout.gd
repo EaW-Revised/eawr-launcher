@@ -74,7 +74,12 @@ func build(first: VBoxContainer) -> void:
 	review.unique_name_in_owner = true
 	review.text = "Review load order"
 	review.hide()
-	_step(form, "3", "Play", "Start Empire at War with your mods.", [review], [play])
+	var retry: Button = Button.new()
+	retry.name = "GuideRetry"
+	retry.unique_name_in_owner = true
+	retry.text = "Retry save"
+	retry.hide()
+	_step(form, "3", "Play", "Start Empire at War with your mods.", [retry, review], [play])
 	show_active(0)
 
 

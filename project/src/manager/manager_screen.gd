@@ -63,6 +63,7 @@ func bind(state: ManagerModel) -> void:
 	first_run_card.bind(self, model)
 	(_first.get_node("%GuidePlay") as Button).pressed.connect(func() -> void: _button("Play").pressed.emit())
 	(_first.get_node("%GuideReview") as Button).pressed.connect(model.guide_next)
+	(_first.get_node("%GuideRetry") as Button).pressed.connect(_order.save_order)
 	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
 	_button("CopyBanner").pressed.connect(copy_banner)
 	_button("WarningDetails").pressed.connect(func() -> void: ManagerBanner.show_warning_details(_button("WarningDetails"), %WarningDetailsDialog as AcceptDialog))
@@ -181,7 +182,9 @@ func render() -> void:
 	_button("Play").disabled = model.guide_step == 2 or not model.can_request_play() or _order.dirty
 	_button("Play").text = "Play another instance" if model.instances != null and model.instances.count() > 0 else "▶ PLAY"
 	_button("Play").tooltip_text = "Add a mod first." if model.guide_step == 2 else (PlayReason.text(model, _order.dirty) if _button("Play").disabled else "")
-	(_first.get_node("%GuideReview") as Button).visible = model.guide_step == 3 and _order.dirty and not model.busy and not model.order_check.note.is_empty()
+	var recover_order: bool = model.guide_step == 3 and _order.dirty and not model.busy
+	(_first.get_node("%GuideReview") as Button).visible = recover_order
+	(_first.get_node("%GuideRetry") as Button).visible = recover_order
 	(_first.get_node("%GuidePlay") as Button).disabled = _button("Play").disabled
 	(_first.get_node("%GuidePlay") as Button).tooltip_text = _button("Play").tooltip_text
 	_button("SaveLaunch").disabled = model.busy or model.selected_locked() or model.selected.is_empty() or _order.dirty
@@ -301,7 +304,7 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "GuideReview", "GuidePlay", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "GuideRetry", "GuideReview", "GuidePlay", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
 		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
