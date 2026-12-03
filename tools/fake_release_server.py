@@ -145,6 +145,7 @@ class Handler(BaseHTTPRequestHandler):
         return getattr(self.server, "main", self.server)  # type: ignore[return-value]
 
     def _send(self, code: int, body: bytes = b"", headers: dict[str, str] | None = None) -> None:
+        self.request_record["status"] = code
         self.send_response(code)
         for key, value in (headers or {}).items():
             self.send_header(key, value)
@@ -155,11 +156,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:  # noqa: N802
         state = self.state
-        state.requests.append({"path": self.path, "range": self.headers.get("Range"),
+        self.request_record = {"path": self.path, "range": self.headers.get("Range"),
                                "if_none_match": self.headers.get("If-None-Match"),
                                "user_agent": self.headers.get("User-Agent"),
                                "authorization": self.headers.get("Authorization"),
-                               "origin": "cdn" if self.server is not state else "api"})
+                               "origin": "cdn" if self.server is not state else "api"}
+        state.requests.append(self.request_record)
         release = state.release
         if self.path.startswith("/cdn/"):
             return self._cdn()
