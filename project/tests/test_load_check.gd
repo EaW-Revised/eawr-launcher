@@ -270,7 +270,7 @@ func test_loadcheck_transcripts_through_production_client() -> void:
 		var path: String = "res://tests/transcripts/" + file_name
 		var replay: ReplayTransport = ReplayTransport.from_file(path)
 		check(not replay.is_draft, "load check session is recorded: " + file_name)
-		var service: ModsServiceClient = ModsServiceClient.new()
+		var service: ModsServiceClient = ModsServiceClient.new(1)
 		check(service.start(replay), "transcript opens " + file_name)
 		service.poll()
 		var request_ids: Dictionary = {}

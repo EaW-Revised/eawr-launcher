@@ -296,7 +296,7 @@ def idle_rate_smoke(godot: str, results: Results, transcript: str) -> None:
 
 
 def smoke_tests(godot: str, results: Results) -> None:
-    transcript = str(PROJECT / "tests" / "transcripts" / "hello.jsonl")
+    transcript = str(PROJECT / "tests" / "transcripts" / "hello_1_15.jsonl")
     idle_smoke(godot, results, transcript)
     idle_rate_smoke(godot, results, transcript)
     smoke(godot, results, "no_service", PROJECT, [], "service not found")

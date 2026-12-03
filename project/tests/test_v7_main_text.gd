@@ -10,7 +10,7 @@ func test_all_installed_has_total_then_the_per_source_counts() -> void:
 
 
 func _checking_model() -> ManagerModel:
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	model.client.hello_result = {"capabilities": ["chain.check"]}
 	return model
 
@@ -38,7 +38,7 @@ func test_clean_non_player_order_has_no_check_part() -> void:
 
 
 func test_player_order_the_service_cannot_check() -> void:
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	var player: Dictionary = {"order_source": "player"}
 	check_equal(OrderStatusLine.text(model, player, false), "Unsaved changes: none · order not checked", "service cannot check")
 	check_contains(OrderStatusLine.tooltip(model, player, false), "Alt+Up/Down", "the hint is the tooltip")

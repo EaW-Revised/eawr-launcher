@@ -7,7 +7,7 @@ func test_labels_with_a_tooltip_receive_the_mouse() -> void:
 	var middle: MiddleLabel = MiddleLabel.new()
 	check(middle.mouse_filter != Control.MOUSE_FILTER_IGNORE, "middle-trimmed label shows its full text as a tooltip")
 	middle.free()
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	var screen: ManagerScreen = _screen(model)
 	check((screen.get_node("%Game") as Label).mouse_filter != Control.MOUSE_FILTER_IGNORE, "game line")
 	check((screen.get_node("%ProfileName") as Label).mouse_filter != Control.MOUSE_FILTER_IGNORE, "profile name heading")

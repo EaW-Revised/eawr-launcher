@@ -87,7 +87,7 @@ func test_order_missing_rows_service_save_and_sidecar() -> void:
 	check_equal(entries[2]["enabled"], false, "unknown member disabled")
 	check_equal(entries[3]["enabled"], true, "needs-update is installed and available")
 	check_equal(entries[3]["root"], records[2]["root"], "needs-update retains service root")
-	var model: CaptureModel = CaptureModel.new(ModsServiceClient.new(), LayerNames.new(SETTINGS))
+	var model: CaptureModel = CaptureModel.new(ModsServiceClient.new(1), LayerNames.new(SETTINGS))
 	model.profile_id_factory = func() -> String: return "collection-fixture"
 	model.profile_lists.state.directory = "user://collection-sidecar-" + str(Time.get_ticks_usec())
 	WorkshopCollectionProfile.save(model, "My collection", entries)

@@ -457,6 +457,11 @@ layout_mode = 2
 text = "Fog of war: off"
 tooltip_text = "Draws every unit in battles and the whole galaxy. A convenience, not how the original game plays. Single player only: multiplayer games refuse it."
 
+[node name="SkipIntros" type="CheckBox" parent="ProfilesAndPlay/Details/Launch"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Skip intro movies"
+
 [node name="SaveLaunch" type="Button" parent="ProfilesAndPlay/Details/Launch"]
 theme_type_variation = &"SmallButton"
 size_flags_horizontal = 0

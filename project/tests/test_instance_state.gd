@@ -7,7 +7,7 @@ func test_instance_scan_notifies_only_on_change() -> void:
 	DirAccess.make_dir_recursive_absolute(root.path_join("launcher"))
 	var instances: InstanceState = InstanceState.new(root)
 	var launcher: GameLauncher = GameLauncher.new({})
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	main.set("_instances", instances)
 	main.set("_launcher", launcher)
 	main.set("_model", model)
@@ -43,7 +43,7 @@ func test_running_panel_ticks_without_model_notification() -> void:
 	var main_script: GDScript = load("res://src/main.gd")
 	var main: Control = main_script.new()
 	var instances: InstanceState = InstanceState.new("user://panel-tick-test")
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	model.instances = instances
 	main.set("_instances", instances)
 	main.set("_launcher", GameLauncher.new({}))
@@ -158,7 +158,7 @@ func test_unreadable_primary_requires_clear_before_primary_play() -> void:
 	state.scan({}, [1])
 	check(state.primary_uncertain(), "unreadable primary requires a decision")
 	check_equal(state.count(), 0, "unreadable primary does not imply another game")
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	client.state = ModsServiceClient.State.READY
 	var model: ManagerModel = ManagerModel.new(client)
 	model.instances = state
@@ -259,7 +259,7 @@ func test_stay_open_cycle_pending_running_exit_crash_restart_stale() -> void:
 	DirAccess.make_dir_recursive_absolute(root.path_join("launcher"))
 	var main: Control = (load("res://src/main.gd") as GDScript).new()
 	var instances: InstanceState = InstanceState.new(root)
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	model.instances = instances
 	model.selected = {"id": "alpha"}
 	var launcher: GameLauncher = GameLauncher.new(options)

@@ -6,7 +6,7 @@ func test_all_recorded_chain_checks_through_client() -> void:
 	for case_name: String in ["clean", "warning", "accepted", "missing", "unknown"]:
 		var path: String = "res://tests/transcripts/chain_check_%s.jsonl" % case_name
 		var replay: ReplayTransport = ReplayTransport.from_file(path)
-		var client: ModsServiceClient = ModsServiceClient.new()
+		var client: ModsServiceClient = ModsServiceClient.new(1)
 		var checks: Array[Dictionary] = []
 		client.response_received.connect(func(_id: int, method: String, result: Dictionary) -> void:
 			if method == "chain.check":

@@ -3,7 +3,7 @@ extends LoadCheckTestCase
 
 func test_recorded_empty_exchange() -> void:
 	var replay: ReplayTransport = ReplayTransport.from_file("res://tests/transcripts/loadnotes_empty.jsonl")
-	var service: ModsServiceClient = ModsServiceClient.new()
+	var service: ModsServiceClient = ModsServiceClient.new(1)
 	check(not replay.is_draft and service.start(replay), "recorded session opens")
 	service.poll()
 	var id: int = service.request("loadnotes.read", {"chain_fingerprint": "0".repeat(64)})

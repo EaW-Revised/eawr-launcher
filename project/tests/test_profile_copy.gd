@@ -6,7 +6,7 @@ var _launched: Array[Dictionary] = []
 
 func _model(service: FakeProfileService, preferred: String) -> ManagerModel:
 	_transport = null
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	DirAccess.remove_absolute(NAMES_PATH)
 	var names: LayerNames = LayerNames.new(NAMES_PATH)
 	if not preferred.is_empty():

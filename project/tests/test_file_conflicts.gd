@@ -207,7 +207,7 @@ func test_synthetic_protocol_four_transcripts_replay_strictly() -> void:
 	for name: String in ["files_page_ready", "files_page_requires_loadcheck"]:
 		var replay: ReplayTransport = ReplayTransport.from_file("res://tests/transcripts/" + name + ".jsonl")
 		check(replay.is_draft, "presentation fixtures explicitly marked synthetic draft")
-		var replay_client: ModsServiceClient = ModsServiceClient.new()
+		var replay_client: ModsServiceClient = ModsServiceClient.new(1)
 		check(replay_client.start(replay), "replay opens")
 		replay_client.poll()
 		var replay_gate: LoadCheckModel = LoadCheckModel.new(replay_client)

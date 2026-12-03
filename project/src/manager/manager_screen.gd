@@ -13,9 +13,6 @@ var shell_open: Callable = OS.shell_open
 var _pending_action: Callable = Callable()
 var _waiting_for_order: bool = false
 var _checking: bool = false
-var _guide: HBoxContainer
-var _guide_text: Label
-var _guide_skip: Button
 var _unchecked_profile: Dictionary = {}
 ## Hardware threads of this PC; tests inject a value instead of reading the real one.
 var processor_count: int = OS.get_processor_count()
@@ -38,6 +35,7 @@ var menus: TopMenus = TopMenus.new()
 @onready var _fps: SpinBox = %FPS
 @onready var _use_my_fps: CheckBox = %UseMyFPS
 @onready var _no_fog: CheckBox = %NoFog
+@onready var _skip_intros: CheckBox = %SkipIntros
 @onready var _dialog: ConfirmationDialog = %ProfileDialog
 @onready var _name: LineEdit = %NameInput
 @onready var _leaf: MiddleOptionButton = %Leaf
@@ -63,18 +61,8 @@ func bind(state: ManagerModel) -> void:
 	PlayStyle.apply(_button("Play"))
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
 	first_run_card.bind(self, model)
-	_guide = HBoxContainer.new()
-	_guide.name = "CompactGuide"
-	_guide_text = Label.new()
-	_guide_text.add_theme_color_override("font_color", Color("75b5fa"))
-	_guide_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_guide.add_child(_guide_text)
-	_guide_skip = Button.new()
-	_guide_skip.text = "Skip"
-	_guide_skip.pressed.connect(model.guide_next)
-	_guide.add_child(_guide_skip)
-	add_child(_guide)
-	move_child(_guide, _first.get_index() + 1)
+	(_first.get_node("%GuidePlay") as Button).pressed.connect(func() -> void: _button("Play").pressed.emit())
+	(_first.get_node("%GuideReview") as Button).pressed.connect(model.guide_next)
 	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
 	_button("CopyBanner").pressed.connect(copy_banner)
 	_button("WarningDetails").pressed.connect(func() -> void: ManagerBanner.show_warning_details(_button("WarningDetails"), %WarningDetailsDialog as AcceptDialog))
@@ -87,8 +75,6 @@ func bind(state: ManagerModel) -> void:
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
 	_button("ClearStaleState").pressed.connect(func() -> void: model.clear_stale_requested.emit())
 	_button("Play").pressed.connect(func() -> void:
-		if model.guide_step == 3:
-			model.guide_next()
 		_save_launch(true))
 	var thread_option: CheckBox = %ThreadWarningOption
 	thread_option.set_pressed_no_signal(model.names.thread_warning_enabled())
@@ -117,7 +103,10 @@ func bind(state: ManagerModel) -> void:
 	(%Records as RecordsView).bind(model)
 	model.file_conflicts.changed.connect(_order.render)
 	_order.draft_changed.connect(func() -> void:
+		var was_add: bool = model.guide_step == 2
 		model.guide_observe(_order.draft)
+		if was_add and model.guide_step == 3 and _order.dirty:
+			_order.save_order.call_deferred()
 		render())
 	_unsaved.add_button("Discard", false, "discard")
 	_unsaved.confirmed.connect(func() -> void: _continue_order(true))
@@ -165,21 +154,16 @@ func render() -> void:
 		_counts.text = "All installed: discovering..." if model.client.state == ModsServiceClient.State.READY else "All installed: unknown"
 	_render_banner()
 	ManagerBanner.render_warnings(model, _warnings)
-	_first.visible = model.loaded and model.first_run and model.guide_step <= 1
-	_guide.visible = model.loaded and model.guide_step >= 2
-	_guide_text.text = "2  Add a mod: use Add or Workshop." if model.guide_step == 2 else ("3  Play: press Save, then PLAY." if _order.dirty else "3  Play: press PLAY to start your game.")
-	_guide_skip.text = "Skip" if model.guide_step == 2 else "Dismiss"
-	_guide_skip.disabled = model.busy
+	_first.visible = model.loaded and model.first_run and model.guide_step > 0
 	(%ProfilesAndPlay as VisibleSplit).visible = model.loaded and not _first.visible
-	_button("Refresh").disabled = model.busy or _first.visible
-	(_button("ProfileMenu") as MenuButton).disabled = _first.visible
-	(_button("WorkshopMenu") as MenuButton).disabled = _first.visible
-	_button("AddZip").disabled = _first.visible or not (get_node("ZipImport") as ZipImportController).unavailable_reason().is_empty()
+	var first_step: bool = _first.visible and model.guide_step == 1
+	_button("Refresh").disabled = model.busy or first_step
+	(_button("ProfileMenu") as MenuButton).disabled = first_step
+	(_button("WorkshopMenu") as MenuButton).disabled = first_step
+	_button("AddZip").disabled = first_step or not (get_node("ZipImport") as ZipImportController).unavailable_reason().is_empty()
 	if _first.visible:
 		first_run_card.render()
-		_fill_picker_for_card()
-	else:
-		_render_profiles()
+	_render_profiles()
 	menus.set_disabled(TopMenus.NEW_COPY, model.busy or model.selected.is_empty())
 	menus.set_disabled(TopMenus.RENAME, model.busy or model.selected.is_empty() or model.selected_locked() or model.selected_is_builtin())
 	menus.set_disabled(TopMenus.DELETE, model.busy or model.selected.is_empty() or model.selected_locked() or model.selected_is_builtin())
@@ -191,16 +175,20 @@ func render() -> void:
 	if model.profiles.is_empty():
 		_picker.clear()
 		_picker.add_item("No profile yet")
-	_picker.disabled = model.busy or _first.visible
+	_picker.disabled = model.busy or first_step
 	_profiles.mouse_filter = Control.MOUSE_FILTER_IGNORE if model.busy else Control.MOUSE_FILTER_STOP
 	_profiles.focus_mode = Control.FOCUS_NONE if model.busy else Control.FOCUS_ALL
-	_button("Play").disabled = not model.can_request_play() or _order.dirty
+	_button("Play").disabled = model.guide_step == 2 or not model.can_request_play() or _order.dirty
 	_button("Play").text = "Play another instance" if model.instances != null and model.instances.count() > 0 else "▶ PLAY"
-	_button("Play").tooltip_text = PlayReason.text(model, _order.dirty) if _button("Play").disabled else ""
+	_button("Play").tooltip_text = "Add a mod first." if model.guide_step == 2 else (PlayReason.text(model, _order.dirty) if _button("Play").disabled else "")
+	(_first.get_node("%GuideReview") as Button).visible = model.guide_step == 3 and _order.dirty and not model.busy and not model.order_check.note.is_empty()
+	(_first.get_node("%GuidePlay") as Button).disabled = _button("Play").disabled
+	(_first.get_node("%GuidePlay") as Button).tooltip_text = _button("Play").tooltip_text
 	_button("SaveLaunch").disabled = model.busy or model.selected_locked() or model.selected.is_empty() or _order.dirty
 	var launch_locked: bool = _launch_locked()
 	_use_my_fps.disabled = launch_locked
 	_no_fog.disabled = launch_locked
+	_skip_intros.disabled = launch_locked
 	_fps.editable = not launch_locked and not _use_my_fps.button_pressed
 	if model.load_check.active and not _checking:
 		(%Details as TabContainer).current_tab = 1
@@ -233,13 +221,6 @@ static func installed_text(counts: Dictionary, busy: bool) -> String:
 static func status_words(status: String) -> String:
 	return str(PROFILE_STATUS.get(status, status.replace("_", " ")))
 
-## While the welcome card is up the picker (greyed, as in the mock-up) already lists Unmodded FoC, the built-in profile.
-func _fill_picker_for_card() -> void:
-	_picker.clear()
-	for profile: Dictionary in model.profiles:
-		_picker.add_item("%s - %s" % [str(profile.get("name", "")), status_words(str(profile.get("status", "ok")))])
-	if _picker.item_count > 0:
-		_picker.select(0)
 func _render_profiles() -> void:
 	_profiles.clear()
 	_picker.clear()
@@ -266,6 +247,7 @@ func _render_profiles() -> void:
 		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
 		_use_my_fps.set_pressed_no_signal(launch.get("frame_rate_limit") == null)
 		_no_fog.set_pressed_no_signal(LaunchFlags.enabled(launch, "no_fog"))
+		_skip_intros.set_pressed_no_signal(LaunchFlags.enabled(launch, "skip_intros"))
 		if launch.get("frame_rate_limit") != null:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
 func _update_thread_warning() -> void:
@@ -315,15 +297,13 @@ func _confirm_edit() -> void:
 		"Rename": model.rename_profile(name_text)
 
 func _save_launch(play: bool) -> void:
-	model.save_launch(int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed)
+	model.save_launch(int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed, _skip_intros.button_pressed)
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	if _guide.visible:
-		controls.append(_guide_skip)
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "GuideReview", "GuidePlay", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
-		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
+		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "AddFolder", "ManualFolderChoice", "ForgetFolder"]
 	for control_name: String in names:

@@ -104,7 +104,7 @@ func test_recorded_profile_locks_transcript_through_client() -> void:
 	var replay: ReplayTransport = ReplayTransport.from_file("res://tests/transcripts/profile_locks.jsonl")
 	var codes: Array[String] = []
 	var locks: Array[Dictionary] = []
-	var local: ModsServiceClient = ModsServiceClient.new()
+	var local: ModsServiceClient = ModsServiceClient.new(1)
 	local.request_failed.connect(func(_id: int, _method: String, code: String, _message: String, _data: Dictionary) -> void:
 		codes.append(code))
 	local.response_received.connect(func(_id: int, method: String, result: Dictionary) -> void:

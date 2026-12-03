@@ -44,7 +44,7 @@ func _open(after: Array[Dictionary], existing: bool = false, missing: bool = fal
 	for entry: Dictionary in plan:
 		lines.append(JSON.stringify(entry))
 	_transport = ReplayTransport.new(lines)
-	var client: ModsServiceClient = ModsServiceClient.new()
+	var client: ModsServiceClient = ModsServiceClient.new(1)
 	DirAccess.remove_absolute(NAMES_PATH)
 	if not settings.is_empty():
 		var file: FileAccess = FileAccess.open(NAMES_PATH, FileAccess.WRITE)

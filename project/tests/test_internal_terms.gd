@@ -8,7 +8,7 @@ const WORKSHOP_KEY: String = "workshop:1770851727"
 
 
 func _model() -> ManagerModel:
-	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new())
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	model.names = LayerNames.new("user://test-internal-terms.json")
 	model.profiles = [{"id": PROFILE_ID, "name": "My Remake", "status": "ok"}]
 	model.layer_rows = [{"key": WORKSHOP_KEY, "name": "Remake 4.0"}, {"key": "mods:Leaf", "name": ""}]

@@ -328,6 +328,8 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		_model.show_error(_launcher.error_message)
 		return
 	_model.names.remember_launched_profile(str(profile.get("id", "")))
+	if _model.guide_step == 3:
+		_model.guide_next()
 	if not _launcher.should_quit:
 		if _instances != null:
 			_instances.primary_pending = true
@@ -360,6 +362,8 @@ func _play_extra(profile: Dictionary, game_root: String) -> void:
 		return
 	_instances.pending[pid] = {"profile": str(profile.get("id", ""))}
 	_model.names.remember_launched_profile(str(profile.get("id", "")))
+	if _model.guide_step == 3:
+		_model.guide_next()
 	_model.changed.emit()
 
 
