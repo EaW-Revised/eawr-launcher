@@ -229,7 +229,11 @@ SCENARIOS: dict[str, Scenario] = {
         and not any(PRIVATE_PATH in x["path"] for x in q),
         "without a saved repository and token the channel stays Stable and nothing private is requested")),
     "second_check_uses_etag": ("ok", "twice", "stable", lambda r, q: _expect(
-        ok(r, "check2") and not r["check2"].get("update") and any(x["if_none_match"] for x in q),
+        ok(r, "check") and ok(r, "fetch") and ok(r, "activate") and r["etag_first"] == '"L1"'
+        and ok(r, "check2") and not r["check2"].get("update") and installed(r)
+        and [(x["if_none_match"], x["status"]) for x in q if "/releases?" in x["path"]]
+        == [(None, 200), (r["etag_first"], 304)]
+        and len(q) == 4,
         "a second check is conditional (If-None-Match) and offers nothing already installed")),
 }
 
@@ -249,7 +253,7 @@ def run_all(godot: str, project, run_godot, results) -> None:
             if fake.DUMMY_TOKEN in output or fake.DUMMY_TOKEN in match.group(1):
                 failure = "the dummy token appeared in the output or the result: " + failure
             if failure:
-                failure += ' | ' + ' / '.join(l for l in output.splitlines() if 'UPDATE-DEBUG' in l) + f" | result {match.group(1)[:700]} | requests {[(r['path'][-30:], r['range']) for r in server.requests]}"
+                failure += ' | ' + ' / '.join(l for l in output.splitlines() if 'UPDATE-DEBUG' in l) + f" | result {match.group(1)[:700]} | requests {[(r['path'][-30:], r['range'], r['if_none_match']) for r in server.requests]}"
             results.add(f"update_integration::{name}", failure == "", failure)
         finally:
             server.shutdown()

@@ -121,6 +121,8 @@ func _run(server: String, flow: String, channel: String) -> void:
 		await _unreachable(download, store)
 		return
 	_result["check"] = await client.check(true)
+	if flow == "twice":
+		_result["etag_first"] = settings.etag()
 	if UpdateData.flag(UpdateData.dict(_result["check"]).get("update")):
 		if flow in ["recover_part", "recover_next"]:
 			DirAccess.make_dir_recursive_absolute(store.staging_dir())
@@ -139,6 +141,9 @@ func _run(server: String, flow: String, channel: String) -> void:
 		if UpdateData.flag(UpdateData.dict(_result["fetch"]).get("ok")):
 			_result["activate"] = client.activate()
 	if flow == "twice":
+		# Activation selects the next launch; simulate restarting into that selected version.
+		if UpdateData.flag(UpdateData.dict(_result.get("activate")).get("ok")):
+			client.installed_version = str(store.resolve().get("version", ""))
 		_result["check2"] = await client.check(true)
 	_result["versions"] = Array(store.installed_versions())
 	_result["current"] = store.resolve()
