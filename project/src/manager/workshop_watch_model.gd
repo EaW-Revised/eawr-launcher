@@ -29,6 +29,9 @@ var _validation_before: String = ""
 var _queued: bool = false
 var _pending_snapshot: bool = false
 var _snapshot_request: bool = false
+var _profiles: Array[Dictionary] = []
+var _profile_cursors: Dictionary = {}
+var _refresh_profiles: bool = false
 
 
 func _init(state: ManagerModel) -> void:
@@ -91,6 +94,9 @@ func _start(next_revision: String, published: bool = false) -> void:
 	_records.clear()
 	_warnings.clear()
 	_cursors.clear()
+	_profiles.clear()
+	_profile_cursors.clear()
+	_refresh_profiles = false
 	manager.busy = true
 	if manager.client.has_capability("mods.startup"):
 		_send("mods.startup", ManualFolders.discover_params(manager.names, {} if published else {"start": true}))
@@ -143,6 +149,22 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			var page: Dictionary = {"cursor": cursor}
 			if method == "mods.discover": page["walk_trees"] = false
 			_send(method, ManualFolders.discover_params(manager.names, page))
+		elif method == "mods.startup":
+			_refresh_profiles = true
+			_send("profile.list", {})
+		elif _profile.is_empty():
+			_publish({})
+		else:
+			_send("profile.load", {"id": str(_profile.get("id", ""))})
+	elif method == "profile.list":
+		_profiles.append_array(ManagerState.rows(result.get("profiles")))
+		if result.get("next_cursor") != null:
+			var cursor: String = str(result["next_cursor"])
+			if _profile_cursors.has(cursor) or _profile_cursors.size() >= 256:
+				_abandon()
+				return
+			_profile_cursors[cursor] = true
+			_send("profile.list", {"cursor": cursor})
 		elif _profile.is_empty():
 			_publish({})
 		else:
@@ -170,7 +192,7 @@ func _publish(profile_result: Dictionary) -> void:
 		manager.banner = ""
 	_validation_before = manager.banner
 	_validating = not _profile.is_empty()
-	manager.workshop_refreshed(_records.duplicate(true), _warnings.duplicate(true), profile_result)
+	manager.workshop_refreshed(_records.duplicate(true), _warnings.duplicate(true), profile_result, _profiles.duplicate(true), _refresh_profiles)
 
 
 func _manager_changed() -> void:

@@ -331,11 +331,14 @@ func _load_check_finished(launch: bool) -> void:
 		play_requested.emit(selected, game_root())
 
 
-func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], profile_result: Dictionary) -> void:
+func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], profile_result: Dictionary, profile_rows: Array[Dictionary] = [], update_profiles: bool = false) -> void:
 	if banner == download_note():
 		banner = ""
 	records = ManualFolders.without_doubles(found)
 	discovery_warnings = warnings
+	if update_profiles:
+		profiles = profile_rows
+		put_builtin_first()
 	busy = not selected.is_empty()
 	if not selected.is_empty():
 		layer_rows = rows(profile_result.get("rows"))
