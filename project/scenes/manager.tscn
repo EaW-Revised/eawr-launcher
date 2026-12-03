@@ -277,25 +277,6 @@ size_flags_horizontal = 3
 size_flags_stretch_ratio = 0.85
 script = ExtResource("2")
 
-[node name="ListTools" type="HBoxContainer" parent="ProfilesAndPlay/LoadOrder"]
-layout_mode = 2
-
-[node name="ToolsSpacer" type="Control" parent="ProfilesAndPlay/LoadOrder/ListTools"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="SaveOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/ListTools"]
-theme_type_variation = &"SmallButton"
-unique_name_in_owner = true
-layout_mode = 2
-text = "Save"
-
-[node name="RevertOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/ListTools"]
-theme_type_variation = &"SmallButton"
-unique_name_in_owner = true
-layout_mode = 2
-text = "Revert"
-
 [node name="OrderActions" type="HFlowContainer" parent="ProfilesAndPlay/LoadOrder"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -352,7 +333,20 @@ text = "Add…"
 
 [node name="PriorityHint" type="Label" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Higher # wins (top)"
+
+[node name="SaveOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
+theme_type_variation = &"SmallButton"
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save"
+
+[node name="RevertOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
+theme_type_variation = &"SmallButton"
+unique_name_in_owner = true
+layout_mode = 2
+text = "Revert"
 
 [node name="Layers" type="Tree" parent="ProfilesAndPlay/LoadOrder"]
 unique_name_in_owner = true
