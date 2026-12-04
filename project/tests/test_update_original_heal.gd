@@ -29,7 +29,6 @@ func _original(base: String, name: String = "kit") -> String:
 ## and the log names the engine of the original player folder. Version 0.3.11 is selected but not yet confirmed (a fresh start).
 ## {"store", "original", "base", "log"}
 func _world(name: String) -> Dictionary:
-	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
 	var base: String = UpdateFixture.temp_dir(name)
 	var store: UpdateStore = UpdateStore.new(base.path_join("EAWR Mods/updates"))
 	for version: String in ["0.3.9", "0.3.11"]:
@@ -51,6 +50,7 @@ func _first_start(world: Dictionary) -> PackedStringArray:
 	store.confirm("0.3.11")
 	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
 	var result: PackedStringArray = UpdateOriginalHeal.run(store, store.version_dir("0.3.11"), str(world["log"]), fresh)
+	UpdateOriginalHeal.shortcut_override = Callable()
 	return result
 
 
@@ -215,7 +215,9 @@ func test_a_failed_temp_write_leaves_the_original_file_and_is_retried() -> void:
 	check_equal(FileAccess.get_file_as_string(project), PROJECT_TEXT, "project.godot untouched")
 	check_equal(store.heal_target(), original, "kept for the next managed start")
 	DirAccess.remove_absolute(project + ".tmp")
+	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
 	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11")), PackedStringArray([original]), "the next start heals it")
+	UpdateOriginalHeal.shortcut_override = Callable()
 	check_contains(FileAccess.get_file_as_string(project), "handover_stub.tscn", "healed")
 
 
@@ -259,7 +261,9 @@ func test_the_first_start_through_the_handover_runs_the_heal() -> void:
 	var download: UpdateDownload = UpdateDownload.new()
 	var client: UpdateClient = UpdateClient.new(settings, store, download)
 	client.add_child(download)
+	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
 	check_equal(UpdateHandover.on_start(client, store.version_dir("0.3.11"), str(world["log"])).size(), 0, "a managed folder stays")
+	UpdateOriginalHeal.shortcut_override = Callable()
 	check_contains(FileAccess.get_file_as_string(original.path_join("launcher/project.godot")), "handover_stub.tscn", "on_start healed the original")
 	client.free()
 
