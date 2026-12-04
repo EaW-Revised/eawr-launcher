@@ -19,6 +19,9 @@ func _header(width: int) -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "Header"
 	column.add_child(row)
+	var logo: TextureRect = TextureRect.new()
+	logo.name = "Logo"
+	row.add_child(logo)
 	var titles: VBoxContainer = VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(titles)
