@@ -486,3 +486,11 @@ The update notice is reliable: a known pending update is remembered (`available_
 ## 0.1.40
 
 The first-run guide explains adding mods and starting a game, with Save and Revert and an option to skip intros. Startup is faster, and the app is now named Revised Launcher while retaining existing settings and update compatibility. No service protocol version change.
+
+## 0.1.41
+
+The new Revised logo in the window, the header and the first-run guide, and a Discord button in the header next to Report a bug, Share an idea and About. No service protocol version change.
+
+## 0.2.0
+
+The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 and 0.1.41 work (new look and logo, first-run guide, mod management with profiles, load order and Save/Revert, Report a bug, Share an idea and Discord buttons, faster start-up, the Revised Launcher name) released under one new version number. No code change from 0.1.41 and no service protocol version change (protocol 1, minimum minor 15).
