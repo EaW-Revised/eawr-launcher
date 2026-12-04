@@ -44,16 +44,16 @@ func setup(updates: UpdatesPanel, root: Control) -> void:
 	refresh()
 
 
-## Issue 143: Report a bug and Share an idea sit in the header row right before About (same targets as issue 119).
+## The public links sit in the header row right before About.
 ## They keep their whole labels; the row's minimum width follows them, never a clip.
 func _add_link_buttons(about: Button) -> void:
 	var row: Node = about.get_parent()
 	var spot: int = about.get_index()
-	for spec: Array in [["ReportBug", "Report a bug", EawrLinks.BUG_REPORT_URL], ["ShareIdea", "Share an idea", EawrLinks.IDEAS_URL]]:
+	for spec: Array in [["ReportBug", "Report a bug", EawrLinks.BUG_REPORT_URL], ["ShareIdea", "Share an idea", EawrLinks.IDEAS_URL], ["Discord", "Discord", EawrLinks.DISCORD_URL]]:
 		var button: Button = Button.new()
 		button.name = str(spec[0])
 		button.text = str(spec[1])
-		button.tooltip_text = EawrLinks.TOOLTIP
+		button.tooltip_text = "Opens Discord in your browser" if str(spec[0]) == "Discord" else EawrLinks.TOOLTIP
 		button.size_flags_vertical = about.size_flags_vertical
 		button.focus_mode = about.focus_mode
 		var url: String = str(spec[2])
