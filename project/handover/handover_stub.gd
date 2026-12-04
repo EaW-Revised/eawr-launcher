@@ -2,7 +2,7 @@ extends Node
 ## Start scene of an ORIGINAL player folder that an updated launcher has healed (issue #96).
 ##
 ## Why it exists: an older launcher left in the folder the player unzipped never reads the version pointer, so every
-## start through that folder (EAWR Mods.exe, the shortcut, EAWR.exe) ran the old version. The updated launcher points
+## start through that folder (Revised Launcher.exe, the shortcut, EAWR.exe) ran the old version. The updated launcher points
 ## this folder's start scene here. The stub is SELF-CONTAINED (no class_name types): it runs in the old project's
 ## context next to the old service and talks to nobody.
 ##

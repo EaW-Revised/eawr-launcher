@@ -4,8 +4,9 @@ extends RefCounted
 ## reads the version pointer. The running, confirmed version points that folder's start scene at a hand-over stub
 ## (res://handover/), so every start through it ends in the selected version.
 ## Only the one folder that started the update is touched, and only when it passes the identity checks; only
-## project.godot's start scene line changes (a backup stays next to it) and a "handover" folder is added. A write
-## that fails or comes out short leaves project.godot as it was. A folder holding launcher/handover.off is never touched.
+## project.godot's start scene line changes (a backup stays next to it), a "handover" folder is added, and the old
+## starter and its owned desktop shortcut migrate after the selected version confirms. A failed or short project write
+## leaves project.godot as it was. A folder holding launcher/handover.off is never touched.
 
 const STUB_FOLDER: String = "handover"
 const BACKUP: String = "project.godot.before-handover"
@@ -28,12 +29,24 @@ static func run(store: UpdateStore, running_root: String, log_path: String = "",
 	var running: String = store.running_version(running_root)
 	if running.is_empty() or not store.pending_confirm().is_empty() or str(store.read_pointer("current.json").get("version", "")) != running:
 		return healed
-	if fresh and not log_path.is_empty():
-		store.set_heal_target(last_original(log_path, store.versions_dir()))
+	if not log_path.is_empty():
+		var direct: String = last_original(log_path, store.versions_dir())
+		if not direct.is_empty() and (fresh or _needs_migration(direct)):
+			store.set_original_folder(direct)
+			store.set_heal_target(direct)
+	if store.heal_target().is_empty():
+		var original: String = store.original_folder()
+		if not _needs_migration(original) and not log_path.is_empty():
+			original = previous_healed_original(log_path, store.versions_dir())
+		if _needs_migration(original):
+			store.set_original_folder(original)
+			store.set_heal_target(original)
 	var folder: String = store.heal_target()
 	if folder.is_empty():
 		return healed
 	var result: int = Result.REFUSED if folder == running_root.replace("\\", "/").trim_suffix("/") else heal_folder(folder)
+	if result == Result.HEALED and not _migrate_entry(folder, running_root):
+		result = Result.RETRY
 	if result != Result.RETRY:
 		store.set_heal_target("")
 	if result == Result.HEALED:
@@ -45,6 +58,7 @@ enum Result { HEALED, REFUSED, RETRY }
 
 ## Test seam: replaces the text write of _write (a short or failing write).
 static var store_override: Callable = Callable()
+static var shortcut_override: Callable = Callable()
 
 
 ## The player folder of the start line directly before THIS session's own start line (the last line of the log); ""
@@ -68,11 +82,66 @@ static func last_original(log_path: String, versions_dir: String) -> String:
 	return previous if not previous.to_lower().begins_with(managed) and is_player_folder(previous) else ""
 
 
+## For an older already-managed install, follow only the contiguous managed suffix back to its nearest original.
+## The original must already carry our handover and backup; never skip an unrelated intervening folder.
+static func previous_healed_original(log_path: String, versions_dir: String) -> String:
+	var starts: PackedStringArray = PackedStringArray()
+	var expression: RegEx = RegEx.create_from_string(START_PATTERN)
+	for line: String in FileAccess.get_file_as_string(log_path).split("\n"):
+		var hit: RegExMatch = expression.search(line)
+		if hit != null:
+			var folder: String = hit.get_string(1).replace("\\", "/")
+			starts.append(folder.get_base_dir() if folder.get_file().to_lower() == "godot" else folder)
+	var managed: String = versions_dir.replace("\\", "/").trim_suffix("/").to_lower() + "/"
+	if starts.size() < 3 or not starts[starts.size() - 1].to_lower().begins_with(managed) \
+			or not starts[starts.size() - 2].to_lower().begins_with(managed):
+		return ""
+	for index: int in range(starts.size() - 3, -1, -1):
+		var candidate: String = starts[index]
+		if not candidate.to_lower().begins_with(managed):
+			return candidate if _needs_migration(candidate) else ""
+	return ""
+
+
+## A remembered or recovered folder must still be a healed install with its old entry point.
+static func _needs_migration(folder: String) -> bool:
+	if folder.is_empty() or not is_player_folder(folder) or not FileAccess.file_exists(folder.path_join("EAWR Mods.exe")):
+		return false
+	var launcher: String = folder.path_join("launcher")
+	return not FileAccess.file_exists(launcher.path_join(OPT_OUT)) \
+		and FileAccess.file_exists(launcher.path_join(BACKUP)) \
+		and FileAccess.file_exists(launcher.path_join(STUB_FOLDER).path_join("handover_stub.tscn")) \
+		and FileAccess.get_file_as_string(launcher.path_join("project.godot")).contains(STUB_LINE)
+
+
 static func is_player_folder(folder: String) -> bool:
-	for name: String in ["EAWR.exe", "EAWR Mods.exe", "launcher/project.godot", "launcher/main.tscn"]:
+	for name: String in ["EAWR.exe", "launcher/project.godot", "launcher/main.tscn"]:
 		if not FileAccess.file_exists(folder.path_join(name)):
 			return false
-	return FileAccess.get_file_as_string(folder.path_join("launcher/project.godot")).contains("config/name=\"EAWR Mods\"")
+	if not FileAccess.file_exists(folder.path_join("EAWR Mods.exe")) and not FileAccess.file_exists(folder.path_join("Revised Launcher.exe")):
+		return false
+	var project: String = FileAccess.get_file_as_string(folder.path_join("launcher/project.godot"))
+	return project.contains("config/name=\"EAWR Mods\"") or project.contains("config/name=\"Revised Launcher\"")
+
+
+## Copy the confirmed version's entry point before retiring the old one. Failure is retried.
+static func _migrate_entry(folder: String, running_root: String) -> bool:
+	var old: String = folder.path_join("EAWR Mods.exe")
+	if not FileAccess.file_exists(old):
+		return true
+	var target: String = folder.path_join("Revised Launcher.exe")
+	var source: String = running_root.path_join("Revised Launcher.exe")
+	if FileAccess.file_exists(target) and FileAccess.get_file_as_bytes(target) != FileAccess.get_file_as_bytes(source):
+		return false
+	if not _copy(source, target):
+		return false
+	if shortcut_override.is_valid():
+		if not shortcut_override.call(target):
+			return false
+	elif not UpdateApply.migrate_shortcut(target):
+		return false
+	return DirAccess.remove_absolute(old) == OK
+
 
 
 ## HEALED when the folder's start scene is the stub afterwards (also when it already was), REFUSED when the folder

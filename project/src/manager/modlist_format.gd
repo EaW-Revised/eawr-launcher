@@ -12,7 +12,7 @@ static func token(layer: Dictionary) -> String:
 
 
 static func encode(layers: Array[Dictionary], separators: Array[Dictionary]) -> String:
-	var lines: PackedStringArray = PackedStringArray(["# EAWR Mods / MO2 modlist — highest priority first"])
+	var lines: PackedStringArray = PackedStringArray(["# Revised Launcher / MO2 modlist — highest priority first"])
 	for index: int in layers.size() + 1:
 		for separator: Dictionary in separators:
 			if int(str(separator.get("before", -1))) == index:

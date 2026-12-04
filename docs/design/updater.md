@@ -167,7 +167,7 @@ pattern comes from Velopack's `start_windows_impl.rs` (stub waits for the parent
    (a copy, so it does not depend on the folder being replaced), and starts the helper: the same Godot runtime,
    `--headless --script <helper copy> -- --wait-pid <launcher pid> --start <command>`, no console window.
 2. The launcher quits. The helper polls `OS.is_process_running(pid)` (up to 30 s), then verifies the target version has
-   `.verified`, then starts the new launcher (`EAWR Mods` entry or `godot --path versions/<v>/launcher ...` with the same
+   `.verified`, then starts the new launcher (`Revised Launcher` entry or `godot --path versions/<v>/launcher ...` with the same
    arguments) and exits. If the wait times out or the start fails, the helper restores `previous.json` and starts the old
    launcher (the folder was never changed).
 3. The helper is a plain text script in the old and new versions; its source is covered by the per-file hashes of the version
@@ -175,7 +175,7 @@ pattern comes from Velopack's `start_windows_impl.rs` (stub waits for the parent
 
 ### 6.3a Every start path ends in the selected version (issue #96)
 
-The native entry points (`EAWR Mods.exe`, the shortcut, `EAWR.exe --mods`) start the launcher project of the folder they
+The native entry points (`Revised Launcher.exe`, the shortcut, `EAWR.exe --mods`) start the launcher project of the folder they
 live in and never read `updates/`. So the pointer is honoured in the launcher itself:
 
 - **Portable folder** (the unzipped player folder, not under `versions/`): at the start `UpdateHandover.on_start` resolves
@@ -194,17 +194,19 @@ live in and never read `updates/`. So the pointer is honoured in the launcher it
     the launcher's own `user://` (`EAWR Mods`): by default it is `%APPDATA%\Godot\app_userdata\EAWR Viewer`. The new version
     reads the log of its own session (`UpdateHandover.native_log`) and takes ONLY the start line directly before its own
     start line, and only when that line is a player folder (not a managed one): the session that was replaced. A managed
-    version started from another managed version (versions/A to versions/B) therefore heals nothing; older lines are never read. Nothing in `user://updates` records the original folder (the `state.json` journal holds
-    only the two versions; the helper's arguments are not kept), so the native log is the only source. It exists for updates
-    started by an old 0.1.37 launcher, because the native launcher writes it, not the updater. No log, a last start that is
-    not a player folder, or a managed folder before our own line: nothing is healed (never a guess).
+    version started from another managed version (versions/A to versions/B) uses the remembered original folder; for an
+    older install without that record it walks back through the contiguous managed starts to the nearest earlier original,
+    only if that folder already has our handover, backup and old starter. It does not skip an unrelated intervening folder.
+    The chosen folder is retained in `state.json` for later updates, and every managed start retries an unfinished migration.
+    If an older install has no remembered folder and its native log no longer contains the original, it cannot be located safely;
+    starting the original folder once supplies its path again.
   - *What it does.* The folder is remembered in `state.json` (`heal_folder`), checked as a player folder (`EAWR.exe`,
-    `EAWR Mods.exe`, `launcher/project.godot` named "EAWR Mods", `launcher/main.tscn`), and only its start scene line changes
+    either `EAWR Mods.exe` or `Revised Launcher.exe`, `launcher/project.godot` named "EAWR Mods" or "Revised Launcher", `launcher/main.tscn`), and its start scene line changes
     to `res://handover/handover_stub.tscn`. The new text is written to `project.godot.tmp` in the same folder, read back, and
     renamed over `project.godot` (on Windows the rename may remove the target first, so a crash in that microsecond window could leave no `project.godot`; the backup is the way back). A failed or short write removes the temp file and leaves `project.godot` as it was (the
     kept `heal_folder` retries it at the next managed start). A backup `project.godot.before-handover` is taken from the
     file as it is just before the change. The stub and a copy of the helper go to `launcher/handover/`; after a failure the
-    copied stub files or the backup may remain (nothing starts them).
+    copied stub files or the backup may remain (nothing starts them). Once the selected version confirms, the new starter is copied into the original folder, its owned desktop shortcut is migrated, and the old starter is removed; failures are retried.
   - *Later starts do nothing.* Only the start that confirms a version picks a new heal target; a second start of the same
     version changes nothing. The heal also runs with updates switched off (the version is already installed; no network).
   - *Opt out and undo.* A file `launcher/handover.off` in the original folder keeps it untouched. To undo by hand, copy
@@ -212,7 +214,7 @@ live in and never read `updates/`. So the pointer is honoured in the launcher it
     restores `project.godot` too and leaves `handover/` orphaned and harmless.
   - The stub asks the native parent for the same `apply-update` restart the launcher writes and quits; with nothing to hand
     over to it opens the folder's own launcher. It needs the folder to be writable; if it is not, nothing changes and the
-    player uses the selected version's own `EAWR Mods.exe`.
+    player uses the selected version's own `Revised Launcher.exe`.
   - *Reach.* The heal belongs to the NEW version, so it runs in the first start of the next version that ships a launcher
     with this change; an old 0.1.37 launcher offers that version (the watermark is the installed version, so a newer one is
     offered). Players who already updated once with a 0.1.37 launcher run the updated version through its own `EAWR Mods.exe`

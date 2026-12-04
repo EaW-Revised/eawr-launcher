@@ -130,6 +130,18 @@ func set_heal_target(folder: String) -> void:
 		write_state(state)
 
 
+## Last original folder that led to a managed update, retained after the pending heal finishes.
+func original_folder() -> String:
+	return str(read_state().get("original_folder", ""))
+
+
+func set_original_folder(folder: String) -> void:
+	var state: Dictionary = read_state()
+	if str(state.get("original_folder", "")) != folder:
+		state["original_folder"] = folder
+		write_state(state)
+
+
 ## Counts hand-offs to a managed version that have not been confirmed yet; returns the new count.
 func note_handoff() -> int:
 	var state: Dictionary = read_state()

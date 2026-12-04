@@ -123,7 +123,7 @@ func play(profile: Dictionary, game_root: String) -> bool:
 		return _write_action(next_action, str(profile.get("id", "")))
 	var executable: String = str(options.get("--eawr-godot", ""))
 	if executable.is_empty() or str(options.get("--eawr-game-project", "")).is_empty():
-		error_message = "Start EAWR Mods with a game runtime and game project to play."
+		error_message = "Start Revised Launcher with a game runtime and game project to play."
 		return false
 	var arguments: PackedStringArray = arguments_for(profile, game_root)
 	if arguments.is_empty():

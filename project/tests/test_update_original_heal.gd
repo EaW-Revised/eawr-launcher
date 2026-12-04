@@ -33,6 +33,7 @@ func _world(name: String) -> Dictionary:
 	var store: UpdateStore = UpdateStore.new(base.path_join("EAWR Mods/updates"))
 	for version: String in ["0.3.9", "0.3.11"]:
 		_write(store.version_dir(version).path_join("EAWR.exe"), "x")
+		_write(store.version_dir(version).path_join("Revised Launcher.exe"), "new stub")
 		store.mark_verified(version, "m")
 	check(store.activate("0.3.11", "b"), "0.3.11 selected")
 	var original: String = _original(base)
@@ -47,7 +48,43 @@ func _first_start(world: Dictionary) -> PackedStringArray:
 	var store: UpdateStore = world["store"]
 	var fresh: bool = store.pending_confirm() == "0.3.11"
 	store.confirm("0.3.11")
-	return UpdateOriginalHeal.run(store, store.version_dir("0.3.11"), str(world["log"]), fresh)
+	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
+	var result: PackedStringArray = UpdateOriginalHeal.run(store, store.version_dir("0.3.11"), str(world["log"]), fresh)
+	UpdateOriginalHeal.shortcut_override = Callable()
+	return result
+
+
+func test_old_and_new_entry_points_are_accepted_and_migrated() -> void:
+	var world: Dictionary = _world("heal-entry")
+	var original: String = world["original"]
+	check(UpdateOriginalHeal.is_player_folder(original), "legacy install recognized")
+	check_equal(_first_start(world), PackedStringArray([original]), "legacy install healed")
+	check(FileAccess.file_exists(original.path_join("Revised Launcher.exe")), "new entry copied")
+	check(not FileAccess.file_exists(original.path_join("EAWR Mods.exe")), "old entry removed after success")
+	_write(original.path_join("launcher/project.godot"), PROJECT_TEXT.replace("EAWR Mods", "Revised Launcher"))
+	check(UpdateOriginalHeal.is_player_folder(original), "new install recognized")
+	check_equal(UpdateOriginalHeal.heal_folder(original), UpdateOriginalHeal.Result.HEALED, "new install heals normally")
+
+
+func test_a_new_install_updates_normally() -> void:
+	var world: Dictionary = _world("heal-new-entry")
+	var original: String = world["original"]
+	DirAccess.remove_absolute(original.path_join("EAWR Mods.exe"))
+	_write(original.path_join("Revised Launcher.exe"), "new stub")
+	_write(original.path_join("launcher/project.godot"), PROJECT_TEXT.replace("EAWR Mods", "Revised Launcher"))
+	check_equal(_first_start(world), PackedStringArray([original]), "new install updates")
+	check(FileAccess.file_exists(original.path_join("Revised Launcher.exe")), "new entry remains available")
+	check_contains(FileAccess.get_file_as_string(original.path_join("launcher/project.godot")), "handover_stub.tscn", "new install hands over")
+
+
+func test_missing_new_starter_leaves_the_old_one_for_retry() -> void:
+	var world: Dictionary = _world("heal-entry-failure")
+	var store: UpdateStore = world["store"]
+	var original: String = world["original"]
+	DirAccess.remove_absolute(store.version_dir("0.3.11").path_join("Revised Launcher.exe"))
+	check_equal(_first_start(world).size(), 0, "missing new starter cannot complete migration")
+	check(FileAccess.file_exists(original.path_join("EAWR Mods.exe")), "old entry remains available")
+	check_equal(store.heal_target(), original, "migration remains queued for retry")
 
 
 func test_the_last_start_line_names_the_original_folder() -> void:
@@ -178,7 +215,9 @@ func test_a_failed_temp_write_leaves_the_original_file_and_is_retried() -> void:
 	check_equal(FileAccess.get_file_as_string(project), PROJECT_TEXT, "project.godot untouched")
 	check_equal(store.heal_target(), original, "kept for the next managed start")
 	DirAccess.remove_absolute(project + ".tmp")
+	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
 	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11")), PackedStringArray([original]), "the next start heals it")
+	UpdateOriginalHeal.shortcut_override = Callable()
 	check_contains(FileAccess.get_file_as_string(project), "handover_stub.tscn", "healed")
 
 
@@ -222,7 +261,9 @@ func test_the_first_start_through_the_handover_runs_the_heal() -> void:
 	var download: UpdateDownload = UpdateDownload.new()
 	var client: UpdateClient = UpdateClient.new(settings, store, download)
 	client.add_child(download)
+	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
 	check_equal(UpdateHandover.on_start(client, store.version_dir("0.3.11"), str(world["log"])).size(), 0, "a managed folder stays")
+	UpdateOriginalHeal.shortcut_override = Callable()
 	check_contains(FileAccess.get_file_as_string(original.path_join("launcher/project.godot")), "handover_stub.tscn", "on_start healed the original")
 	client.free()
 

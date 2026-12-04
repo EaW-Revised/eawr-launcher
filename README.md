@@ -143,6 +143,8 @@ other host), and verifies the manifest, the archive and every file hash before i
 kit" with a warning, and asks before a kit older than your version is installed, before a public build replaces a kit, and
 before you leave the channel while a kit is in use. Design: `docs/design/updater.md` section 13.
 
+If an older update has lost the original folder from its rotated log, start that original folder once to migrate its old launcher and shortcut.
+
 ## Lint, test, release
 
 All three need only Python 3 and, for the Godot steps, the Godot 4.7.2 console binary (`--godot <exe>` or the
@@ -330,9 +332,9 @@ no Steam request. The launcher continues to accept protocol 1.x with min_minor 1
 
 Workshop titles: fixed the lookup request (format string).
 
-When started by an EAWR version that supports stay-open launches, EAWR Mods remains open while the game runs. The running profile is locked against edits and another launch is disabled until the game finishes; other profiles can still be managed. If the game or launcher crashes and leaves a running banner behind, use Clear stale state only after confirming the game has stopped. Older EAWR versions use the original exit-and-launch handoff.
+When started by an EAWR version that supports stay-open launches, Revised Launcher remains open while the game runs. The running profile is locked against edits and another launch is disabled until the game finishes; other profiles can still be managed. If the game or launcher crashes and leaves a running banner behind, use Clear stale state only after confirming the game has stopped. Older EAWR versions use the original exit-and-launch handoff.
 
-**Launch pending file** (optional, `launcher/launch-pending.json` beside `game-running.json`): the native launch loop writes `{"profile": "<id>", "pid": <game process id>, "written_utc": "<ISO time>"}` as soon as it starts the game and deletes it when it writes `game-running.json` or `launch-result.json`. EAWR Mods deletes any old copy when Play is pressed. While a launch is pending, and neither `game-running.json` nor `launch-result.json` exists, the launcher releases the profile lock with "The game closed before it finished starting." once the named process is no longer running. A live process is never released, however slow the start. Without the file nothing changes: the launcher never releases on time alone.
+**Launch pending file** (optional, `launcher/launch-pending.json` beside `game-running.json`): the native launch loop writes `{"profile": "<id>", "pid": <game process id>, "written_utc": "<ISO time>"}` as soon as it starts the game and deletes it when it writes `game-running.json` or `launch-result.json`. Revised Launcher deletes any old copy when Play is pressed. While a launch is pending, and neither `game-running.json` nor `launch-result.json` exists, the launcher releases the profile lock with "The game closed before it finished starting." once the named process is no longer running. A live process is never released, however slow the start. Without the file nothing changes: the launcher never releases on time alone.
 
 The Check panel shows the last game-written load notes when the service supports them. Notes with an unavailable chain identity are marked unverified, and notes from a different chain are marked out of date.
 
@@ -442,7 +444,7 @@ through the native watchdog. No service protocol change.
 ## 0.1.29
 
 The idle manager window is no longer reported by Windows as "not responding": accessibility support stays on, so the
-game's "EAWR Mods is busy" prompt no longer appears for an idle manager. No service protocol change.
+game's "Revised Launcher is busy" prompt no longer appears for an idle manager. No service protocol change.
 
 ## 0.1.30
 

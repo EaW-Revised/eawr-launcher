@@ -1,6 +1,6 @@
 class_name AboutPanel
 extends AcceptDialog
-## About EAWR Mods: the versions and the connection, then everything about updates that used to sit in the
+## About Revised Launcher: the versions and the connection, then everything about updates that used to sit in the
 ## header (the repeated strip, the switch, the channel, Check now, kits and the way back). The panel keeps one
 ## button of its own: Copy details.
 
@@ -17,7 +17,7 @@ var _strip: UpdateStrip = UpdateStrip.new()
 
 
 func bind(updates: UpdatesPanel) -> void:
-	title = "About EAWR Mods"
+	title = "About Revised Launcher"
 	# v7 (as the zip clash dialog z3): no title bar above the bold heading; Close and Escape close it.
 	borderless = true
 	ok_button_text = "Close"
@@ -31,7 +31,7 @@ func bind(updates: UpdatesPanel) -> void:
 	column.add_theme_constant_override("separation", 10)
 	scroll.add_child(column)
 	var heading: Label = Label.new()
-	heading.text = "About EAWR Mods"
+	heading.text = "About Revised Launcher"
 	heading.name = "Heading"
 	heading.add_theme_font_override("font", heading.get_theme_font("bold_font", "RichTextLabel"))
 	heading.add_theme_font_size_override("font_size", 18)

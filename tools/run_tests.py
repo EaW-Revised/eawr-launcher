@@ -112,8 +112,7 @@ def _inside(path: Path, root: Path) -> bool:
 
 def real_user_dir() -> Path:
     """The launcher's real user:// folder as Godot resolves it for this user (before run_tests redirects it)."""
-    match = re.search(r'^config/name="([^"]+)"', (PROJECT / "project.godot").read_text(encoding="utf-8"), re.MULTILINE)
-    name = match.group(1) if match else "EAWR Mods"
+    name = "EAWR Mods"
     xdg = os.environ.get("XDG_DATA_HOME", "")
     if xdg and os.path.isabs(xdg):
         base = Path(xdg)
@@ -123,7 +122,7 @@ def real_user_dir() -> Path:
         base = Path.home() / "Library" / "Application Support"
     else:
         base = Path.home() / ".local" / "share"
-    return base / "Godot" / "app_userdata" / name
+    return base / ("godot" if sys.platform.startswith("linux") else "Godot") / "app_userdata" / name
 
 
 def snapshot(folder: Path) -> dict[str, tuple[int, int]]:
