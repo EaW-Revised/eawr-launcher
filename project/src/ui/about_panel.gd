@@ -30,6 +30,12 @@ func bind(updates: UpdatesPanel) -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 10)
 	scroll.add_child(column)
+	var logo: TextureRect = TextureRect.new()
+	logo.texture = preload("res://revised-logo.png")
+	logo.custom_minimum_size = Vector2(48, 48)
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	column.add_child(logo)
 	var heading: Label = Label.new()
 	heading.text = "About Revised Launcher"
 	heading.name = "Heading"

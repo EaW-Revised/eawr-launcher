@@ -56,6 +56,12 @@ func build(first: VBoxContainer) -> void:
 	var form: VBoxContainer = VBoxContainer.new()
 	form.add_theme_constant_override("separation", 8)
 	card.add_child(form)
+	var logo: TextureRect = TextureRect.new()
+	logo.texture = preload("res://revised-logo.png")
+	logo.custom_minimum_size = Vector2(48, 48)
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	form.add_child(logo)
 	var title: Label = Label.new()
 	title.name = "WelcomeTitle"
 	title.text = "Welcome to Empire at War: Revised"
