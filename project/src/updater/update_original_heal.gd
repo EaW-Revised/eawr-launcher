@@ -29,8 +29,18 @@ static func run(store: UpdateStore, running_root: String, log_path: String = "",
 	var running: String = store.running_version(running_root)
 	if running.is_empty() or not store.pending_confirm().is_empty() or str(store.read_pointer("current.json").get("version", "")) != running:
 		return healed
-	if fresh and not log_path.is_empty():
-		store.set_heal_target(last_original(log_path, store.versions_dir()))
+	if not log_path.is_empty():
+		var direct: String = last_original(log_path, store.versions_dir())
+		if not direct.is_empty() and (fresh or _needs_migration(direct)):
+			store.set_original_folder(direct)
+			store.set_heal_target(direct)
+	if store.heal_target().is_empty():
+		var original: String = store.original_folder()
+		if original.is_empty() and not log_path.is_empty():
+			original = previous_healed_original(log_path, store.versions_dir())
+		if _needs_migration(original):
+			store.set_original_folder(original)
+			store.set_heal_target(original)
 	var folder: String = store.heal_target()
 	if folder.is_empty():
 		return healed
@@ -70,6 +80,38 @@ static func last_original(log_path: String, versions_dir: String) -> String:
 		return ""
 	var previous: String = starts[starts.size() - 2]
 	return previous if not previous.to_lower().begins_with(managed) and is_player_folder(previous) else ""
+
+
+## For an older already-managed install, follow only the contiguous managed suffix back to its nearest original.
+## The original must already carry our handover and backup; never skip an unrelated intervening folder.
+static func previous_healed_original(log_path: String, versions_dir: String) -> String:
+	var starts: PackedStringArray = PackedStringArray()
+	var expression: RegEx = RegEx.create_from_string(START_PATTERN)
+	for line: String in FileAccess.get_file_as_string(log_path).split("\n"):
+		var hit: RegExMatch = expression.search(line)
+		if hit != null:
+			var folder: String = hit.get_string(1).replace("\\", "/")
+			starts.append(folder.get_base_dir() if folder.get_file().to_lower() == "godot" else folder)
+	var managed: String = versions_dir.replace("\\", "/").trim_suffix("/").to_lower() + "/"
+	if starts.size() < 3 or not starts[starts.size() - 1].to_lower().begins_with(managed) \
+			or not starts[starts.size() - 2].to_lower().begins_with(managed):
+		return ""
+	for index: int in range(starts.size() - 3, -1, -1):
+		var candidate: String = starts[index]
+		if not candidate.to_lower().begins_with(managed):
+			return candidate if _needs_migration(candidate) else ""
+	return ""
+
+
+## A remembered or recovered folder must still be a healed install with its old entry point.
+static func _needs_migration(folder: String) -> bool:
+	if folder.is_empty() or not is_player_folder(folder) or not FileAccess.file_exists(folder.path_join("EAWR Mods.exe")):
+		return false
+	var launcher: String = folder.path_join("launcher")
+	return not FileAccess.file_exists(launcher.path_join(OPT_OUT)) \
+		and FileAccess.file_exists(launcher.path_join(BACKUP)) \
+		and FileAccess.file_exists(launcher.path_join(STUB_FOLDER).path_join("handover_stub.tscn")) \
+		and FileAccess.get_file_as_string(launcher.path_join("project.godot")).contains(STUB_LINE)
 
 
 static func is_player_folder(folder: String) -> bool:

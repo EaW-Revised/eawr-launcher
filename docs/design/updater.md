@@ -194,10 +194,12 @@ live in and never read `updates/`. So the pointer is honoured in the launcher it
     the launcher's own `user://` (`EAWR Mods`): by default it is `%APPDATA%\Godot\app_userdata\EAWR Viewer`. The new version
     reads the log of its own session (`UpdateHandover.native_log`) and takes ONLY the start line directly before its own
     start line, and only when that line is a player folder (not a managed one): the session that was replaced. A managed
-    version started from another managed version (versions/A to versions/B) therefore heals nothing; older lines are never read. Nothing in `user://updates` records the original folder (the `state.json` journal holds
-    only the two versions; the helper's arguments are not kept), so the native log is the only source. It exists for updates
-    started by an old 0.1.37 launcher, because the native launcher writes it, not the updater. No log, a last start that is
-    not a player folder, or a managed folder before our own line: nothing is healed (never a guess).
+    version started from another managed version (versions/A to versions/B) uses the remembered original folder; for an
+    older install without that record it walks back through the contiguous managed starts to the nearest earlier original,
+    only if that folder already has our handover, backup and old starter. It does not skip an unrelated intervening folder.
+    The chosen folder is retained in `state.json` for later updates, and every managed start retries an unfinished migration.
+    If an older install has no remembered folder and its native log no longer contains the original, it cannot be located safely;
+    starting the original folder once supplies its path again.
   - *What it does.* The folder is remembered in `state.json` (`heal_folder`), checked as a player folder (`EAWR.exe`,
     either `EAWR Mods.exe` or `Revised Launcher.exe`, `launcher/project.godot` named "EAWR Mods" or "Revised Launcher", `launcher/main.tscn`), and its start scene line changes
     to `res://handover/handover_stub.tscn`. The new text is written to `project.godot.tmp` in the same folder, read back, and
