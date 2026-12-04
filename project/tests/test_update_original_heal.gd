@@ -29,10 +29,12 @@ func _original(base: String, name: String = "kit") -> String:
 ## and the log names the engine of the original player folder. Version 0.3.11 is selected but not yet confirmed (a fresh start).
 ## {"store", "original", "base", "log"}
 func _world(name: String) -> Dictionary:
+	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
 	var base: String = UpdateFixture.temp_dir(name)
 	var store: UpdateStore = UpdateStore.new(base.path_join("EAWR Mods/updates"))
 	for version: String in ["0.3.9", "0.3.11"]:
 		_write(store.version_dir(version).path_join("EAWR.exe"), "x")
+		_write(store.version_dir(version).path_join("Revised Launcher.exe"), "new stub")
 		store.mark_verified(version, "m")
 	check(store.activate("0.3.11", "b"), "0.3.11 selected")
 	var original: String = _original(base)
@@ -47,7 +49,21 @@ func _first_start(world: Dictionary) -> PackedStringArray:
 	var store: UpdateStore = world["store"]
 	var fresh: bool = store.pending_confirm() == "0.3.11"
 	store.confirm("0.3.11")
-	return UpdateOriginalHeal.run(store, store.version_dir("0.3.11"), str(world["log"]), fresh)
+	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
+	var result: PackedStringArray = UpdateOriginalHeal.run(store, store.version_dir("0.3.11"), str(world["log"]), fresh)
+	return result
+
+
+func test_old_and_new_entry_points_are_accepted_and_migrated() -> void:
+	var world: Dictionary = _world("heal-entry")
+	var original: String = world["original"]
+	check(UpdateOriginalHeal.is_player_folder(original), "legacy install recognized")
+	check_equal(_first_start(world), PackedStringArray([original]), "legacy install healed")
+	check(FileAccess.file_exists(original.path_join("Revised Launcher.exe")), "new entry copied")
+	check(not FileAccess.file_exists(original.path_join("EAWR Mods.exe")), "old entry removed after success")
+	_write(original.path_join("launcher/project.godot"), PROJECT_TEXT.replace("EAWR Mods", "Revised Launcher"))
+	check(UpdateOriginalHeal.is_player_folder(original), "new install recognized")
+	check_equal(UpdateOriginalHeal.heal_folder(original), UpdateOriginalHeal.Result.HEALED, "new install heals normally")
 
 
 func test_the_last_start_line_names_the_original_folder() -> void:

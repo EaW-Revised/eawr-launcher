@@ -67,3 +67,11 @@ static func prepare_helper(root: String, helper_args: PackedStringArray) -> Pack
 	var command: PackedStringArray = PackedStringArray(["--headless", "--script", copy])
 	command.append_array(helper_args)
 	return command
+
+
+## Migrate the original install's owned desktop link before retiring its old entry point.
+static func migrate_shortcut(executable: String) -> bool:
+	if OS.get_name() != "Windows":
+		return true
+	var output: Array = []
+	return OS.execute(executable, PackedStringArray(["--migrate-shortcut"]), output) == 0

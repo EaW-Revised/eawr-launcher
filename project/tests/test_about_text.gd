@@ -10,7 +10,7 @@ func _hello() -> Dictionary:
 func test_title_and_details_use_the_project_version() -> void:
 	var version: String = str(ProjectSettings.get_setting("application/config/version"))
 	check(not version.is_empty() and version != "0.0.0", "project has a version")
-	check_equal(AboutText.title(), "EAWR Mods " + version, "title carries the launcher version")
+	check_equal(AboutText.title(), "Revised Launcher " + version, "title carries the launcher version")
 	check_contains(AboutText.details(_hello()), "Launcher " + version, "details carry the launcher version")
 	check_equal(ServiceProtocol.client_version(), version, "hello client_version is the same value")
 
@@ -41,4 +41,4 @@ func test_game_release_shown_when_it_differs_and_missing_is_unknown() -> void:
 func test_native_window_title_uses_exact_version_without_debug_suffix() -> void:
 	var titles: Array[String] = []
 	AboutText.set_native_title(func(value: String) -> void: titles.append(value))
-	check_equal(titles, ["EAWR Mods " + ServiceProtocol.client_version()], "native setter receives the exact title")
+	check_equal(titles, ["Revised Launcher " + ServiceProtocol.client_version()], "native setter receives the exact title")

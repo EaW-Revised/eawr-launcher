@@ -11,7 +11,10 @@ general/accessibility_support=1
 
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/show_image=false
-config/name="EAWR Mods"
+config/name="Revised Launcher"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/EAWR Mods"
+config/custom_user_dir_name.linuxbsd="godot/app_userdata/EAWR Mods"
 config/description="Mod manager and launcher for Empire at War Revised."
 config/version="0.1.38"
 run/main_scene="res://main.tscn"

@@ -1,6 +1,6 @@
 extends TestCase
 ## Windows decides "this window does not respond" (IsHungAppWindow, which the EAWR supervisor reads for its
-## "EAWR Mods is busy" prompt) from the message pump alone. Godot 4.7 pumps with filtered PeekMessage calls; with an
+## "Revised Launcher is busy" prompt) from the message pump alone. Godot 4.7 pumps with filtered PeekMessage calls; with an
 ## empty queue Windows does not count those as pumping, so an idle launcher window was reported as hung from about
 ## seven seconds after it opened until the next click, although it answered SendMessage in a few milliseconds
 ## (game#8018, measured on an empty Godot project, stock 4.7.2 and the EAWR build, DEBUG and release).

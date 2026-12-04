@@ -21,6 +21,12 @@ class Collect:
 
 
 class UserDirSandboxTests(unittest.TestCase):
+    def test_legacy_user_directory_is_pinned(self) -> None:
+        project = (run_tests.PROJECT / "project.godot").read_text(encoding="utf-8")
+        self.assertIn('config/use_custom_user_dir=true', project)
+        self.assertIn('config/custom_user_dir_name="Godot/app_userdata/EAWR Mods"', project)
+        self.assertEqual(run_tests.real_user_dir().name, "EAWR Mods")
+
     def test_guard_fails_on_a_new_entry_and_passes_on_none(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             real = Path(folder) / "EAWR Mods"

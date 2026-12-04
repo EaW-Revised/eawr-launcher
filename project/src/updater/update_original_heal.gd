@@ -34,6 +34,8 @@ static func run(store: UpdateStore, running_root: String, log_path: String = "",
 	if folder.is_empty():
 		return healed
 	var result: int = Result.REFUSED if folder == running_root.replace("\\", "/").trim_suffix("/") else heal_folder(folder)
+	if result == Result.HEALED and not _migrate_entry(folder, running_root):
+		result = Result.RETRY
 	if result != Result.RETRY:
 		store.set_heal_target("")
 	if result == Result.HEALED:
@@ -45,6 +47,7 @@ enum Result { HEALED, REFUSED, RETRY }
 
 ## Test seam: replaces the text write of _write (a short or failing write).
 static var store_override: Callable = Callable()
+static var shortcut_override: Callable = Callable()
 
 
 ## The player folder of the start line directly before THIS session's own start line (the last line of the log); ""
@@ -69,10 +72,33 @@ static func last_original(log_path: String, versions_dir: String) -> String:
 
 
 static func is_player_folder(folder: String) -> bool:
-	for name: String in ["EAWR.exe", "EAWR Mods.exe", "launcher/project.godot", "launcher/main.tscn"]:
+	for name: String in ["EAWR.exe", "launcher/project.godot", "launcher/main.tscn"]:
 		if not FileAccess.file_exists(folder.path_join(name)):
 			return false
-	return FileAccess.get_file_as_string(folder.path_join("launcher/project.godot")).contains("config/name=\"EAWR Mods\"")
+	if not FileAccess.file_exists(folder.path_join("EAWR Mods.exe")) and not FileAccess.file_exists(folder.path_join("Revised Launcher.exe")):
+		return false
+	var project: String = FileAccess.get_file_as_string(folder.path_join("launcher/project.godot"))
+	return project.contains("config/name=\"EAWR Mods\"") or project.contains("config/name=\"Revised Launcher\"")
+
+
+## Copy the confirmed version's entry point before retiring the old one. Failure is retried.
+static func _migrate_entry(folder: String, running_root: String) -> bool:
+	var old: String = folder.path_join("EAWR Mods.exe")
+	if not FileAccess.file_exists(old):
+		return true
+	var target: String = folder.path_join("Revised Launcher.exe")
+	var source: String = running_root.path_join("Revised Launcher.exe")
+	if FileAccess.file_exists(target) and FileAccess.get_file_as_bytes(target) != FileAccess.get_file_as_bytes(source):
+		return false
+	if not _copy(source, target):
+		return false
+	if shortcut_override.is_valid():
+		if not shortcut_override.call(target):
+			return false
+	elif not UpdateApply.migrate_shortcut(target):
+		return false
+	return DirAccess.remove_absolute(old) == OK
+
 
 
 ## HEALED when the folder's start scene is the stub afterwards (also when it already was), REFUSED when the folder

@@ -3,7 +3,7 @@ extends RefCounted
 ## Every version string the launcher shows comes from here: its own version from config/version,
 ## everything else exactly as the service reports it in hello. Nothing is typed by hand.
 
-const TITLE: String = "EAWR Mods"
+const TITLE: String = "Revised Launcher"
 const UNKNOWN: String = "unknown"
 
 

@@ -115,7 +115,7 @@ func _ready() -> void:
 		_client.start(PipeTransport.new(service_path, LauncherArguments.service_arguments(arguments)))
 	else:
 		_show("service not found", "Service not found",
-			"No EAWR mods service was given. Start EAWR Mods from EAWR so it can find the service.")
+			"No EAWR mods service was given. Start Revised Launcher from EAWR so it can find the service.")
 func _process(delta: float) -> void:
 	var wait_usec: int = _idle.wait_usec(Time.get_ticks_usec())
 	if wait_usec > 0:

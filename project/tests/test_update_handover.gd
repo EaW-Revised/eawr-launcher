@@ -58,7 +58,7 @@ func test_relaunch_through_the_original_folder_runs_the_updated_version() -> voi
 	# The new version's own first start confirms it and hands over to nothing.
 	check_equal(_start(client, "0.3.11", new_folder), [] as Array[String], "the managed folder never hands over")
 	check_equal(client.store.pending_confirm(), "", "the new version confirmed")
-	# Every later start of the original folder (EAWR Mods.exe, shortcut, EAWR.exe, unzipped folder) hands over.
+	# Every later start of the original folder (Revised Launcher.exe, shortcut, EAWR.exe, unzipped folder) hands over.
 	for start: int in 5:
 		check_equal(_start(client, "0.3.9", _portable(client)), ["0.3.11"] as Array[String], "original start %d runs 0.3.11" % start)
 	# The target is a managed folder: it does not hand over again (no ping-pong).
