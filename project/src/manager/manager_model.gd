@@ -202,8 +202,11 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			game_checked = true
 			records.clear()
 			discovery_warnings.clear()
-			_send("mods.discover", ManualFolders.discover_params(names))
-		"mods.discover":
+			if client.has_capability("mods.startup"):
+				_send("mods.startup", ManualFolders.discover_params(names, {"start": true}))
+			else:
+				_send("mods.discover", ManualFolders.discover_params(names))
+		"mods.discover", "mods.startup":
 			records.append_array(rows(result.get("records")))
 			discovery_warnings.append_array(rows(result.get("warnings")))
 			if result.get("next_cursor") != null:
@@ -328,11 +331,14 @@ func _load_check_finished(launch: bool) -> void:
 		play_requested.emit(selected, game_root())
 
 
-func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], profile_result: Dictionary) -> void:
+func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], profile_result: Dictionary, profile_rows: Array[Dictionary] = [], update_profiles: bool = false) -> void:
 	if banner == download_note():
 		banner = ""
 	records = ManualFolders.without_doubles(found)
 	discovery_warnings = warnings
+	if update_profiles:
+		profiles = profile_rows
+		put_builtin_first()
 	busy = not selected.is_empty()
 	if not selected.is_empty():
 		layer_rows = rows(profile_result.get("rows"))

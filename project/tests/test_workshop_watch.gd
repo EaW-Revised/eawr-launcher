@@ -1,5 +1,68 @@
 extends WorkshopWatchTestCase
 
+func test_published_catalog_refreshes_all_profile_status_pages_and_keeps_draft() -> void:
+	_open_watch()
+	var capabilities: Array = client.hello_result["capabilities"]
+	capabilities.append("mods.startup")
+	manager.profiles = [{"id": "fixture", "name": "fixture", "status": "ok"},
+		{"id": "other", "name": "other", "status": "ok"}]
+	var screen: ManagerScreen = ManagerTestCase._screen(manager)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	editor._selected = 0
+	editor.step(1)
+	var draft: Dictionary = editor.draft.duplicate(true)
+	var selected: Dictionary = manager.selected.duplicate(true)
+	_baseline()
+	for status: String in ["missing", "ok"]:
+		watch.tick(3.0, true)
+		_answer(_latest_id(), {"revision": "a".repeat(64), "changed": false, "complete": true, "startup_update": true})
+		_answer(_latest_id(), {"records": [_record("workshop:77"), _record("workshop:88")], "warnings": [], "next_cursor": null})
+		check_equal(transport.sent.back()["method"], "profile.list", "refresh the whole profile list")
+		_answer(_latest_id(), {"profiles": [{"id": "fixture", "name": "fixture", "status": status}], "next_cursor": "page-two"})
+		check_equal(ManagerState.object(transport.sent.back()["params"]).get("cursor"), "page-two", "forward profile cursor")
+		_answer(_latest_id(), {"profiles": [{"id": "other", "name": "other", "status": status}], "next_cursor": null})
+		_answer(_latest_id(), {"profile": selected.duplicate(true), "status": status, "rows": []})
+		_answer(_latest_id(), {"launchable": status == "ok", "diagnostics": [], "edges": [], "rows": []})
+		check_equal(manager.profiles[1].get("status"), status, "selected list status refreshed")
+		check_equal(manager.profiles[2].get("status"), status, "unselected list status refreshed")
+		check_equal(manager.selected, selected, "selection retained")
+		check_equal(editor.draft, draft, "unsaved order retained")
+		check(editor.dirty, "dirty state retained")
+	screen.free()
+	_finish_watch()
+
+func test_published_startup_catalog_replaces_rows_atomically() -> void:
+	_open_watch()
+	var capabilities: Array = client.hello_result["capabilities"]
+	capabilities.append("mods.startup")
+	_baseline()
+	var before: Array[Dictionary] = manager.records.duplicate(true)
+	watch.tick(3.0, true)
+	_answer(_latest_id(), {"revision": "a".repeat(64), "changed": false, "complete": true, "startup_update": true})
+	check_equal(transport.sent.back()["method"], "mods.startup", "fetch the published complete catalog")
+	check_equal(manager.records, before, "old complete rows remain until publication")
+	_discovered()
+	check_equal(manager.records.size(), 3, "published rows arrive")
+	_finish_watch()
+
+
+func test_failed_startup_catalog_fetch_retries_after_service_acknowledged_it() -> void:
+	_open_watch()
+	var capabilities: Array = client.hello_result["capabilities"]
+	capabilities.append("mods.startup")
+	_baseline()
+	watch.tick(3.0, true)
+	_answer(_latest_id(), {"revision": "a".repeat(64), "changed": false, "complete": true, "startup_update": true})
+	transport.replies.append(JSON.stringify({"id": _latest_id(), "error": {"code": "EAWR-MODS-SVC-0005", "message": "stale cursor"}}))
+	client.poll()
+	check(not manager.busy, "failure leaves the previous rows usable")
+	watch.tick(3.0, true)
+	_answer(_latest_id(), {"revision": "a".repeat(64), "changed": false, "complete": true})
+	check_equal(transport.sent.back()["method"], "mods.startup", "retry published snapshot even without another service flag")
+	_discovered()
+	check_equal(manager.records.size(), 3, "retry eventually publishes")
+	_finish_watch()
+
 
 func test_older_service_or_missing_capability_keeps_manual_refresh() -> void:
 	_open_watch(4)

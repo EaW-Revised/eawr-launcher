@@ -27,6 +27,11 @@ var _validating: bool = false
 var _validation_note: String = ""
 var _validation_before: String = ""
 var _queued: bool = false
+var _pending_snapshot: bool = false
+var _snapshot_request: bool = false
+var _profiles: Array[Dictionary] = []
+var _profile_cursors: Dictionary = {}
+var _refresh_profiles: bool = false
 
 
 func _init(state: ManagerModel) -> void:
@@ -79,16 +84,24 @@ func rediscovering() -> bool:
 	return _refreshing or _queued
 
 
-func _start(next_revision: String) -> void:
+func _start(next_revision: String, published: bool = false) -> void:
 	_queued = false
 	_refreshing = true
+	_snapshot_request = published
+	_pending_snapshot = _pending_snapshot or published
 	_target_revision = next_revision
 	_profile = manager.selected.duplicate(true)
 	_records.clear()
 	_warnings.clear()
 	_cursors.clear()
+	_profiles.clear()
+	_profile_cursors.clear()
+	_refresh_profiles = false
 	manager.busy = true
-	_send("mods.discover", ManualFolders.discover_params(manager.names, {"walk_trees": false}))
+	if manager.client.has_capability("mods.startup"):
+		_send("mods.startup", ManualFolders.discover_params(manager.names, {} if published else {"start": true}))
+	else:
+		_send("mods.discover", ManualFolders.discover_params(manager.names, {"walk_trees": false}))
 	manager.changed.emit()
 
 
@@ -108,13 +121,15 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			if _queued and not manager.busy:
 				_start(revision)
 			return # Keep last revision and rows on an unavailable library.
-		if result.get("changed", false) != true and not _queued:
+		var changed: bool = result.get("changed", false) == true
+		var published: bool = result.get("startup_update", false) == true or _pending_snapshot
+		if not changed and not _queued and not published:
 			revision = next_revision
 			return
 		if manager.busy:
 			return # The old revision makes the next idle poll retry this change; a queued rediscover waits for it too.
-		_start(next_revision)
-	elif method == "mods.discover":
+		_start(next_revision, published and not changed and not _queued)
+	elif method == "mods.discover" or method == "mods.startup":
 		for warning: Dictionary in ManagerState.rows(result.get("warnings")):
 			if str(warning.get("code", "")) == "EAWR-MODS-0002":
 				_manifest_failures += 1
@@ -131,7 +146,25 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				_abandon()
 				return
 			_cursors[cursor] = true
-			_send(method, ManualFolders.discover_params(manager.names, {"walk_trees": false, "cursor": cursor}))
+			var page: Dictionary = {"cursor": cursor}
+			if method == "mods.discover": page["walk_trees"] = false
+			_send(method, ManualFolders.discover_params(manager.names, page))
+		elif method == "mods.startup":
+			_refresh_profiles = true
+			_send("profile.list", {})
+		elif _profile.is_empty():
+			_publish({})
+		else:
+			_send("profile.load", {"id": str(_profile.get("id", ""))})
+	elif method == "profile.list":
+		_profiles.append_array(ManagerState.rows(result.get("profiles")))
+		if result.get("next_cursor") != null:
+			var cursor: String = str(result["next_cursor"])
+			if _profile_cursors.has(cursor) or _profile_cursors.size() >= 256:
+				_abandon()
+				return
+			_profile_cursors[cursor] = true
+			_send("profile.list", {"cursor": cursor})
 		elif _profile.is_empty():
 			_publish({})
 		else:
@@ -148,6 +181,8 @@ func _publish(profile_result: Dictionary) -> void:
 		_abandon()
 		return
 	revision = _target_revision
+	if _snapshot_request: _pending_snapshot = false
+	_snapshot_request = false
 	_refreshing = false
 	_manifest_failures = 0
 	if not _manifest_note.is_empty() and manager.banner == _manifest_note:
@@ -157,7 +192,7 @@ func _publish(profile_result: Dictionary) -> void:
 		manager.banner = ""
 	_validation_before = manager.banner
 	_validating = not _profile.is_empty()
-	manager.workshop_refreshed(_records.duplicate(true), _warnings.duplicate(true), profile_result)
+	manager.workshop_refreshed(_records.duplicate(true), _warnings.duplicate(true), profile_result, _profiles.duplicate(true), _refresh_profiles)
 
 
 func _manager_changed() -> void:
@@ -170,6 +205,7 @@ func _abandon() -> void:
 	_request = -1
 	var dropped: bool = _queued or _refreshing
 	_queued = false
+	_snapshot_request = false
 	if _refreshing:
 		_refreshing = false
 		manager.busy = false

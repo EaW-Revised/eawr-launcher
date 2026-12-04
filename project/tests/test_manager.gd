@@ -2,6 +2,23 @@ extends ManagerTestCase
 ## UI request sequences use unchanged response objects extracted from the recorded 1.1 contract.
 ## Requests are asserted strictly by ReplayTransport; no manager response shape is hand-written.
 
+func test_startup_catalog_uses_capability_and_pages_before_profiles() -> void:
+	var hello: Dictionary = _response(1)
+	var result: Dictionary = ManagerModel.object(hello.get("result"))
+	var capabilities: Array = result.get("capabilities", [])
+	capabilities.append("mods.startup")
+	result["capabilities"] = capabilities
+	hello["result"] = result
+	_draft_responses[1] = hello
+	var bootstrap: Array[Dictionary] = []
+	_add(bootstrap, "mods.startup", {"start": true}, 3)
+	_add(bootstrap, "mods.startup", {"cursor": "<cursor>"}, 15)
+	_add(bootstrap, "profile.list", {}, 9)
+	var model: ManagerModel = _open([], false, false, 4, bootstrap)
+	check_equal(model.records.size(), 2, "all completed catalog pages reach the manager")
+	check(model.first_run, "profiles still load after the snapshot")
+	_finish(model)
+
 func test_recorded_discovery_pages_and_unknown_roles() -> void:
 	var plan: Array[Dictionary] = []
 	_add(plan, "profile.save", {"profile": {"id": ManagerState.BUILTIN_ID, "name": "Unmodded FoC", "layers": [], "separators": []}}, 5)
