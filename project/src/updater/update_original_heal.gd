@@ -4,8 +4,9 @@ extends RefCounted
 ## reads the version pointer. The running, confirmed version points that folder's start scene at a hand-over stub
 ## (res://handover/), so every start through it ends in the selected version.
 ## Only the one folder that started the update is touched, and only when it passes the identity checks; only
-## project.godot's start scene line changes (a backup stays next to it) and a "handover" folder is added. A write
-## that fails or comes out short leaves project.godot as it was. A folder holding launcher/handover.off is never touched.
+## project.godot's start scene line changes (a backup stays next to it), a "handover" folder is added, and the old
+## starter and its owned desktop shortcut migrate after the selected version confirms. A failed or short project write
+## leaves project.godot as it was. A folder holding launcher/handover.off is never touched.
 
 const STUB_FOLDER: String = "handover"
 const BACKUP: String = "project.godot.before-handover"
