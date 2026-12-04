@@ -7,6 +7,14 @@ const TITLE: String = "Revised Launcher"
 const UNKNOWN: String = "unknown"
 
 
+## Release zips do not contain Godot import caches, so load the shipped PNG directly.
+static func logo_texture() -> ImageTexture:
+	var image: Image = Image.new()
+	if image.load_png_from_buffer(FileAccess.get_file_as_bytes("res://revised-logo.png")) != OK:
+		return null
+	return ImageTexture.create_from_image(image)
+
+
 static func title() -> String:
 	return "%s %s" % [TITLE, ServiceProtocol.client_version()]
 

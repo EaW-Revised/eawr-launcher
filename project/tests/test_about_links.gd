@@ -19,6 +19,9 @@ func _header(width: int) -> Control:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "Header"
 	column.add_child(row)
+	var logo: TextureRect = TextureRect.new()
+	logo.name = "Logo"
+	row.add_child(logo)
 	var titles: VBoxContainer = VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(titles)
@@ -67,20 +70,25 @@ func test_the_header_has_both_buttons_before_about_and_each_opens_its_url() -> v
 	var root: Control = made["root"]
 	var bug: Button = root.find_child("ReportBug", true, false) as Button
 	var idea: Button = root.find_child("ShareIdea", true, false) as Button
+	var discord: Button = root.find_child("Discord", true, false) as Button
 	var about: Button = root.get_node("%AboutButton") as Button
-	check(bug != null and idea != null, "the header has both buttons")
-	if bug != null and idea != null:
+	check(bug != null and idea != null and discord != null, "the header has all three link buttons")
+	if bug != null and idea != null and discord != null:
 		check_equal(bug.text, "Report a bug", "label")
 		check_equal(idea.text, "Share an idea", "label")
+		check_equal(discord.text, "Discord", "label")
 		check_equal(bug.tooltip_text, "Opens GitHub in your browser", "tooltip names where it goes")
 		check_equal(idea.tooltip_text, "Opens GitHub in your browser", "tooltip names where it goes")
-		check(not bug.flat and not idea.flat, "toolbar buttons, boxed like About")
-		check(bug.get_parent() == about.get_parent() and idea.get_parent() == about.get_parent(), "same row as About")
-		check_equal([bug.get_index(), idea.get_index(), about.get_index()], [about.get_index() - 2, about.get_index() - 1, about.get_index()], "order: Report a bug, Share an idea, About")
+		check_equal(discord.tooltip_text, "Opens Discord in your browser", "tooltip names where it goes")
+		check(not bug.flat and not idea.flat and not discord.flat, "toolbar buttons, boxed like About")
+		check(bug.get_parent() == about.get_parent() and idea.get_parent() == about.get_parent() and discord.get_parent() == about.get_parent(), "same row as About")
+		check_equal([bug.get_index(), idea.get_index(), discord.get_index(), about.get_index()], [about.get_index() - 3, about.get_index() - 2, about.get_index() - 1, about.get_index()], "order: Report a bug, Share an idea, Discord, About")
 		bug.pressed.emit()
 		check_equal(_opened, PackedStringArray(["https://github.com/EaW-Revised/EaW-Revised/issues/new?template=bug_report.yml"]), "Report a bug")
 		idea.pressed.emit()
 		check_equal(_opened[1], "https://github.com/EaW-Revised/EaW-Revised/discussions/categories/ideas", "Share an idea")
+		discord.pressed.emit()
+		check_equal(_opened[2], EawrLinks.DISCORD_URL, "Discord")
 	_host.free()
 
 
@@ -129,7 +137,7 @@ func test_buttons_keep_whole_labels_and_do_not_overlap_when_narrow() -> void:
 	var row: Container = root.get_node("Margin/Column/Header") as Container
 	for container: Container in [margin, column, row]:
 		container.notification(Container.NOTIFICATION_SORT_CHILDREN)
-	var buttons: Array[Button] = [root.find_child("ReportBug", true, false) as Button, root.find_child("ShareIdea", true, false) as Button, root.get_node("%AboutButton") as Button]
+	var buttons: Array[Button] = [root.find_child("ReportBug", true, false) as Button, root.find_child("ShareIdea", true, false) as Button, root.find_child("Discord", true, false) as Button, root.get_node("%AboutButton") as Button]
 	var last_right: float = -1.0
 	for button: Button in buttons:
 		check(button.size.x >= button.get_combined_minimum_size().x, "%s keeps its whole label" % button.name)

@@ -33,6 +33,12 @@ theme_override_constants/separation = 4
 layout_mode = 2
 theme_override_constants/separation = 16
 
+[node name="Logo" type="TextureRect" parent="Margin/Column/Header"]
+custom_minimum_size = Vector2(48, 48)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
 [node name="Titles" type="VBoxContainer" parent="Margin/Column/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
