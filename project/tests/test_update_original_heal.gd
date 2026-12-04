@@ -66,6 +66,27 @@ func test_old_and_new_entry_points_are_accepted_and_migrated() -> void:
 	check_equal(UpdateOriginalHeal.heal_folder(original), UpdateOriginalHeal.Result.HEALED, "new install heals normally")
 
 
+func test_a_new_install_updates_normally() -> void:
+	var world: Dictionary = _world("heal-new-entry")
+	var original: String = world["original"]
+	DirAccess.remove_absolute(original.path_join("EAWR Mods.exe"))
+	_write(original.path_join("Revised Launcher.exe"), "new stub")
+	_write(original.path_join("launcher/project.godot"), PROJECT_TEXT.replace("EAWR Mods", "Revised Launcher"))
+	check_equal(_first_start(world), PackedStringArray([original]), "new install updates")
+	check(FileAccess.file_exists(original.path_join("Revised Launcher.exe")), "new entry remains available")
+	check_contains(FileAccess.get_file_as_string(original.path_join("launcher/project.godot")), "handover_stub.tscn", "new install hands over")
+
+
+func test_missing_new_starter_leaves_the_old_one_for_retry() -> void:
+	var world: Dictionary = _world("heal-entry-failure")
+	var store: UpdateStore = world["store"]
+	var original: String = world["original"]
+	DirAccess.remove_absolute(store.version_dir("0.3.11").path_join("Revised Launcher.exe"))
+	check_equal(_first_start(world).size(), 0, "missing new starter cannot complete migration")
+	check(FileAccess.file_exists(original.path_join("EAWR Mods.exe")), "old entry remains available")
+	check_equal(store.heal_target(), original, "migration remains queued for retry")
+
+
 func test_the_last_start_line_names_the_original_folder() -> void:
 	var world: Dictionary = _world("heal-a")
 	var store: UpdateStore = world["store"]
