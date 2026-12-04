@@ -286,8 +286,9 @@ func _complete(done: Dictionary) -> void:
 			known = true
 	if not known:
 		model.records.append({"key": key, "root": str(done["path"]), "name": str(_plan["title"]), "kind": "mods-folder", "state": "installed"})
-	var full_path: String = str(done["path"]).replace("/", "\\")
-	var slash: String = String.chr(92)
+	var windows: bool = OS.get_name() == "Windows"
+	var full_path: String = str(done["path"]).replace("/", "\\") if windows else str(done["path"])
+	var slash: String = String.chr(92) if windows else "/"
 	var shown: String = slash.join(["…", "Corruption", "Mods", shorten(str(done["name"]))])
 	var title: String = str(_plan["title"])
 	result_label.text = "✓ Added “%s” to the game's Mods folder:" % shorten(title)

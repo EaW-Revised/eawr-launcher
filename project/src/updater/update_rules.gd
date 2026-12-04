@@ -11,6 +11,13 @@ const TOKEN_HOST: String = "api.github.com"
 ## Tags of the private channel, and the folder of an installed kit is its whole tag, so a kit can never share
 ## a folder name (and therefore a ".verified" marker) with a public version.
 const KIT_PREFIX: String = "kit-"
+## The update kits are the Windows player's: a Linux player updates by downloading the new AppImage.
+const LINUX_UPDATES: String = "On Linux, update by downloading the new EAWR AppImage."
+
+
+## "" where this platform installs update kits, else the reason it does not.
+static func platform_blocker() -> String:
+	return "" if OS.get_name() == "Windows" else LINUX_UPDATES
 
 
 ## A path inside a player folder: relative, forward slashes, no empty / "." / ".." segment, no drive,

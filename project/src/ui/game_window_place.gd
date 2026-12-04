@@ -17,10 +17,11 @@ static func game_folder() -> String:
 	return OS.get_data_dir().path_join(godot_folder).path_join("app_userdata").path_join(GAME_PROJECT)
 
 
-## The game's user-data folder under a redirected APPDATA folder: an extra instance's game runs with
-## APPDATA = <user-data>/instances/<n>/appdata (Windows only, so always the Windows layout).
+## The game's user-data folder under a redirected data folder: an extra instance's game runs with
+## APPDATA (Windows) or XDG_DATA_HOME (Linux) = <user-data>/instances/<n>/appdata.
 static func folder_under_appdata(appdata: String) -> String:
-	return appdata.path_join("Godot").path_join("app_userdata").path_join(GAME_PROJECT)
+	var godot_folder: String = "Godot" if OS.get_name() == "Windows" else "godot"
+	return appdata.path_join(godot_folder).path_join("app_userdata").path_join(GAME_PROJECT)
 
 
 ## The monitor rectangle (desktop pixels) in `folder`'s file, or an empty Rect2i when the file is missing, from
