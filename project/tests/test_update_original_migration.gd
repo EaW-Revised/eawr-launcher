@@ -65,6 +65,20 @@ func test_original_start_recovers_after_the_old_log_was_rotated() -> void:
 	check(not FileAccess.file_exists(original.path_join("EAWR Mods.exe")), "old starter retired")
 
 
+func test_rotated_log_without_original_is_a_no_op() -> void:
+	var world: Dictionary = _world("heal-managed-no-origin")
+	var store: UpdateStore = world["store"]
+	var original: String = world["original"]
+	check_equal(UpdateOriginalHeal.heal_folder(original), UpdateOriginalHeal.Result.HEALED, "older update installed handover")
+	var log_path: String = world["log"]
+	_write(log_path, "starting %s\nstarting %s\n" % [_engine(store.version_dir("0.3.9")),
+		_engine(store.version_dir("0.3.11"))])
+	store.confirm("0.3.11")
+	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11"), log_path, true).size(), 0, "no recoverable original: no-op")
+	check(FileAccess.file_exists(original.path_join("EAWR Mods.exe")), "unidentified original untouched")
+	check_equal(store.heal_target(), "", "no retry or error for an unknown original")
+
+
 func test_recovery_does_not_skip_an_unrelated_intervening_folder() -> void:
 	var world: Dictionary = _world("heal-managed-other")
 	var store: UpdateStore = world["store"]

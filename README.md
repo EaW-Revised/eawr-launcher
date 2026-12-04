@@ -143,6 +143,8 @@ other host), and verifies the manifest, the archive and every file hash before i
 kit" with a warning, and asks before a kit older than your version is installed, before a public build replaces a kit, and
 before you leave the channel while a kit is in use. Design: `docs/design/updater.md` section 13.
 
+If an older update has lost the original folder from its rotated log, start that original folder once to migrate its old launcher and shortcut.
+
 ## Lint, test, release
 
 All three need only Python 3 and, for the Godot steps, the Godot 4.7.2 console binary (`--godot <exe>` or the
