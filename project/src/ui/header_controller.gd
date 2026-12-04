@@ -25,7 +25,9 @@ func setup(updates: UpdatesPanel, root: Control) -> void:
 	_problem = root.get_node("%Problem") as Control
 	_status = root.get_node("%StatusLabel") as Label
 	var column: Control = root.get_node("Margin/Column") as Control
-	(root.get_node("Margin/Column/Header/Logo") as TextureRect).texture = AboutText.logo_texture()
+	var logo: TextureRect = root.get_node_or_null("Margin/Column/Header/Logo") as TextureRect
+	if logo != null:
+		logo.texture = AboutText.logo_texture()
 	_title.text = AboutText.TITLE
 	_subtitle.text = AboutText.subtitle("")
 	_about = AboutPanel.new()
