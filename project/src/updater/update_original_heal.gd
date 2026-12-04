@@ -36,7 +36,7 @@ static func run(store: UpdateStore, running_root: String, log_path: String = "",
 			store.set_heal_target(direct)
 	if store.heal_target().is_empty():
 		var original: String = store.original_folder()
-		if original.is_empty() and not log_path.is_empty():
+		if not _needs_migration(original) and not log_path.is_empty():
 			original = previous_healed_original(log_path, store.versions_dir())
 		if _needs_migration(original):
 			store.set_original_folder(original)

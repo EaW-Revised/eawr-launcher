@@ -79,6 +79,23 @@ func test_remembered_original_migrates_without_a_log() -> void:
 	check(not FileAccess.file_exists(original.path_join("EAWR Mods.exe")), "old starter retired")
 
 
+func test_stale_remembered_folder_does_not_hide_the_current_original() -> void:
+	var world: Dictionary = _world("heal-managed-stale")
+	var store: UpdateStore = world["store"]
+	var original: String = world["original"]
+	check_equal(UpdateOriginalHeal.heal_folder(original), UpdateOriginalHeal.Result.HEALED, "older update installed handover")
+	store.set_original_folder(str(world["base"]).path_join("moved-away"))
+	var log_path: String = world["log"]
+	_write(log_path, "starting %s\nstarting %s\nstarting %s\n" % [_engine(original),
+		_engine(store.version_dir("0.3.9")), _engine(store.version_dir("0.3.11"))])
+	store.confirm("0.3.11")
+	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
+	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11"), log_path, true), PackedStringArray([original]),
+		"current original replaces stale remembered folder")
+	UpdateOriginalHeal.shortcut_override = Callable()
+	check_equal(store.original_folder(), original, "current original remembered")
+
+
 func test_rotated_log_without_original_is_a_no_op() -> void:
 	var world: Dictionary = _world("heal-managed-no-origin")
 	var store: UpdateStore = world["store"]
