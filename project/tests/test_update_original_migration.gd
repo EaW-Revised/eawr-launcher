@@ -65,6 +65,20 @@ func test_original_start_recovers_after_the_old_log_was_rotated() -> void:
 	check(not FileAccess.file_exists(original.path_join("EAWR Mods.exe")), "old starter retired")
 
 
+func test_remembered_original_migrates_without_a_log() -> void:
+	var world: Dictionary = _world("heal-managed-remembered")
+	var store: UpdateStore = world["store"]
+	var original: String = world["original"]
+	check_equal(UpdateOriginalHeal.heal_folder(original), UpdateOriginalHeal.Result.HEALED, "older update installed handover")
+	store.set_original_folder(original)
+	store.confirm("0.3.11")
+	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
+	check_equal(UpdateOriginalHeal.run(store, store.version_dir("0.3.11"), "", false), PackedStringArray([original]),
+		"remembered original migrates without a log")
+	UpdateOriginalHeal.shortcut_override = Callable()
+	check(not FileAccess.file_exists(original.path_join("EAWR Mods.exe")), "old starter retired")
+
+
 func test_rotated_log_without_original_is_a_no_op() -> void:
 	var world: Dictionary = _world("heal-managed-no-origin")
 	var store: UpdateStore = world["store"]
