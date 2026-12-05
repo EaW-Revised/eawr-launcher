@@ -195,7 +195,7 @@ func play_instance(profile: Dictionary, user_data: String, game_root: String) ->
 	var names_path: String = _write_names(action.get_base_dir(), profile) if not action.is_empty() else ""
 	if not names_path.is_empty():
 		args.append_array(["--eawr-mod-names-file", names_path])
-	var pid: int = OS.create_process(executable, args, false)
+	var pid: int = _start_instance(executable, args)
 	if pid <= 0:
 		if not names_path.is_empty():
 			DirAccess.remove_absolute(names_path)
@@ -203,11 +203,17 @@ func play_instance(profile: Dictionary, user_data: String, game_root: String) ->
 	return pid
 
 
+func _start_instance(executable: String, args: PackedStringArray) -> int:
+	return OS.create_process(executable, args, false)
+
+
 func _name_token() -> String:
 	return "%d-%d-%s" % [OS.get_process_id(), Time.get_ticks_usec(), Crypto.new().generate_random_bytes(8).hex_encode()]
 
 
 func _prune_names(folder: String, now: int = -1) -> void:
+	if not DirAccess.dir_exists_absolute(folder):
+		return
 	if now < 0:
 		now = int(Time.get_unix_time_from_system())
 	for name: String in DirAccess.get_files_at(folder):

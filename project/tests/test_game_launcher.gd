@@ -20,6 +20,11 @@ class FixedTickLauncher extends GameLauncher:
 		return token
 
 
+class FailedInstanceLauncher extends GameLauncher:
+	func _start_instance(_executable: String, _args: PackedStringArray) -> int:
+		return -1
+
+
 func test_launch_never_tells_the_game_where_to_open() -> void:
 	# #8382: the game keeps its own window place; no monitor hint goes to it, direct, extra instance or loop handoff.
 	var launcher: GrantLauncher = GrantLauncher.new({"--eawr-game-project": "synthetic project"})
@@ -157,7 +162,7 @@ func test_names_cleanup_failed_handoffs_and_old_files() -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	var action: String = folder.path_join("action.json")
 	DirAccess.make_dir_absolute(action) # A directory at the destination forces rename failure.
-	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": action, "--eawr-mods-service": folder.path_join("missing-service")})
+	var launcher: FailedInstanceLauncher = FailedInstanceLauncher.new({"--eawr-launch-loop": action, "--eawr-mods-service": folder.path_join("missing-service")})
 	launcher.model = ManagerModel.new(ModsServiceClient.new())
 	launcher.model.records = [{"key": "workshop:1", "name": "One"}]
 	var profile: Dictionary = {"id": "one", "layers": [{"key": "workshop:1"}]}
