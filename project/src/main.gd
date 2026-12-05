@@ -37,11 +37,9 @@ var _queued_root: String = ""
 var _idle: IdleGovernor = IdleGovernor.new()
 var _watchdog: SessionWatchdog = null
 var _session_handoff: bool = false
-
 @onready var _status_label: MiddleLabel = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
 @onready var _manager: ManagerScreen = %Manager
-
 func _ready() -> void:
 	if UpdateImageFlow.early_start(self, _client):
 		return
