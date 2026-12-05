@@ -35,7 +35,9 @@ func poll() -> void:
 	var data: Variant = json.data
 	if not data is Dictionary:
 		return
-	var status: Dictionary = data as Dictionary
+	var status: Dictionary = {}
+	for key: Variant in data:
+		status[key] = data[key]
 	accept_status(status)
 
 
