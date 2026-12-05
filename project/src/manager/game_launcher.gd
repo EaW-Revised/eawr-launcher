@@ -13,6 +13,8 @@ var pending_profile: String = ""
 var running_profile: String = ""
 ## The game process of the last direct start (no launch loop), else 0.
 var direct_pid: int = 0
+var direct_closing: bool = false
+var direct_start_time: String = ""
 func owns_state(path: String) -> bool:
 	var own: String = str(options.get("--eawr-launch-loop-stay-open", "")).replace("\\", "/").simplify_path()
 	var requested: String = path.replace("\\", "/").simplify_path()
@@ -31,8 +33,10 @@ func clear_stale_state() -> bool:
 
 
 func poll() -> void:
-	if OS.get_name() == "Linux" and direct_pid > 0 and not OS.is_process_running(direct_pid):
+	if OS.get_name() == "Linux" and direct_pid > 0 and not identity_alive(direct_start_time, _read_process_stat(direct_pid)):
 		direct_pid = 0
+		direct_closing = false
+		direct_start_time = ""
 		running_profile = ""
 	_poll_state()
 
@@ -123,6 +127,8 @@ func play(profile: Dictionary, game_root: String) -> bool:
 	error_message = ""
 	should_quit = false
 	direct_pid = 0
+	direct_closing = false
+	direct_start_time = ""
 	var next_action: String = str(options.get("--eawr-launch-loop", ""))
 	if not next_action.is_empty():
 		poll()
@@ -140,7 +146,7 @@ func play(profile: Dictionary, game_root: String) -> bool:
 	_allow_game_foreground()
 	var pid: int
 	if OS.get_name() == "Linux":
-		var grouped: PackedStringArray = ["/bin/sh", "-c", '"$@"; /bin/kill -KILL -- -$$', "eawr-owned", executable]
+		var grouped: PackedStringArray = ["/bin/sh", "-c", 'trap \'sleep 3; /bin/kill -KILL -- -$$\' TERM; "$@" & wait $!; /bin/kill -KILL -- -$$', "eawr-owned", executable]
 		grouped.append_array(arguments)
 		pid = OS.create_process("/usr/bin/setsid", grouped, false)
 	else:
@@ -150,6 +156,7 @@ func play(profile: Dictionary, game_root: String) -> bool:
 		return false
 	direct_pid = pid
 	if OS.get_name() == "Linux":
+		direct_start_time = str(_read_process_stat(pid).get("start_time", ""))
 		running_profile = str(profile.get("id", ""))
 	return true
 
@@ -300,11 +307,55 @@ func handoff_update(executable: String, arguments: PackedStringArray) -> bool:
 
 
 ## End only the process group created for this manager's direct Linux launch.
+func request_direct_game_close() -> bool:
+	if OS.get_name() != "Linux" or not can_request_direct_close(direct_pid, direct_closing) or not _direct_identity_matches():
+		return false
+	direct_closing = OS.execute("/bin/kill", PackedStringArray(["-TERM", "--", "-%d" % direct_pid])) == 0
+	return direct_closing
+
+
+static func can_request_direct_close(pid: int, closing: bool) -> bool:
+	return pid > 0 and not closing
+
+
 func close_direct_game() -> void:
 	if OS.get_name() != "Linux" or direct_pid <= 0:
 		return
-	if OS.is_process_running(direct_pid):
+	if _direct_identity_matches():
 		OS.execute("/bin/kill", PackedStringArray(["-KILL", "--", "-%d" % direct_pid]))
-		OS.kill(direct_pid) # also covers teardown before setsid has run
 	direct_pid = 0
+	direct_closing = false
+	direct_start_time = ""
 	running_profile = ""
+
+
+## /proc stat has a parenthesized comm that can contain spaces and parentheses.
+static func parse_process_stat(line: String) -> Dictionary:
+	var end: int = line.rfind(")")
+	if end < 0:
+		return {}
+	var fields: PackedStringArray = line.substr(end + 1).strip_edges().split(" ", false)
+	if fields.size() < 20:
+		return {}
+	return {"state": fields[0], "pgid": fields[2], "start_time": fields[19]}
+
+
+static func identity_alive(start_time: String, stat: Dictionary) -> bool:
+	return not start_time.is_empty() and str(stat.get("state", "")) not in ["", "Z", "X", "x"] and str(stat.get("start_time", "")) == start_time
+
+
+static func identity_matches(pid: int, start_time: String, stat: Dictionary) -> bool:
+	return pid > 0 and identity_alive(start_time, stat) and str(stat.get("pgid", "")) == str(pid)
+
+
+static func _read_process_stat(pid: int) -> Dictionary:
+	var file: FileAccess = FileAccess.open("/proc/%d/stat" % pid, FileAccess.READ)
+	if file == null:
+		return {}
+	var line: String = file.get_line()
+	file.close()
+	return parse_process_stat(line)
+
+
+func _direct_identity_matches() -> bool:
+	return identity_matches(direct_pid, direct_start_time, _read_process_stat(direct_pid))

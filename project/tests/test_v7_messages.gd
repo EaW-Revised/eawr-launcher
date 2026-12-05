@@ -23,7 +23,7 @@ func test_service_down_is_one_red_bar_and_copy_has_the_code_and_log() -> void:
 	check(ManagerBanner.is_problem(model, banner.text), "the banner is the problem")
 	check_contains(model.problem_copy, "EAWR-MODS-CLI-0004", "Copy takes the code")
 	check_contains(model.problem_copy, "Log: user-data", "Copy takes the log path")
-	check(not model.problem_copy.contains("/"), "the log path in Windows form")
+	check(not model.problem_copy.contains("/" if OS.get_name() == "Windows" else "\\"), "the log path in the system's form")
 	var found: int = screen.get_node("Installed").get_index()
 	check(screen.get_node("BannerBar").get_index() in [found + 1, found + 2], "under the found line (after the zip bar's slot)")
 	model.show_error("Cleaned 0 stopped instance folder(s).")

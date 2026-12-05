@@ -33,6 +33,12 @@ static func plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: 
 	return away_from(own, screens, primary, avoid)
 
 
+## The scale the controls are drawn at on Linux: the desktop's scale where the engine reports one (Wayland, where the
+## manager runs when it can), else 1.0 (X11 reports 1.0; its windows only grow by the DPI rule).
+static func ui_scale(reported: float) -> float:
+	return maxf(reported, 1.0)
+
+
 ## The manager's own rectangle, ignoring the game completely.
 static func _own_plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int) -> Dictionary:
 	var home: Rect2i = screens[clampi(primary, 0, screens.size() - 1)] if not screens.is_empty() else Rect2i(0, 0, 1920, 1080)
@@ -101,6 +107,11 @@ static func restore(window: Window, store: LayerNames, game_folder: String = "")
 	for index: int in DisplayServer.get_screen_count():
 		screens.append(DisplayServer.screen_get_usable_rect(index))
 	var primary: int = DisplayServer.get_primary_screen()
+	if OS.has_feature("linuxbsd"):
+		# Wayland reports a fractional scale only for the main window's screen; a screen index is rounded up.
+		var ui: float = ui_scale(DisplayServer.screen_get_scale(DisplayServer.SCREEN_OF_MAIN_WINDOW))
+		window.content_scale_factor = ui
+		window.min_size = Vector2i(roundi(MIN_SIZE.x * ui), roundi(MIN_SIZE.y * ui))
 	var scale: float = DisplayServer.screen_get_dpi(primary) / 96.0 if primary >= 0 else 1.0
 	var saved: Variant = store.ui_value(KEY) if store != null else null
 	var avoid: int = avoid_index(GameWindowPlace.monitor(game_folder), _monitors(), primary)

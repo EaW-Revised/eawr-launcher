@@ -38,8 +38,11 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	check(controller.result_line.visible, "result line shown after the add")
 	check_contains(controller.result_label.text, "Leaf Two", "result line names the mod")
 	check_contains(controller.result_label.text, "Mods", "result line says where it went")
-	check_contains(controller.path_link.text, String.chr(92).join(["…", "Corruption", "Mods", "Leaf Two"]), "result uses the short path")
-	check_equal(controller.result_label.tooltip_text, base.path_join("game/corruption/Mods/Leaf Two").replace("/", "\\"), "tooltip holds the full path")
+	var windows: bool = OS.get_name() == "Windows"
+	var separator: String = String.chr(92) if windows else "/"
+	var full: String = base.path_join("game/corruption/Mods/Leaf Two")
+	check_contains(controller.path_link.text, separator.join(["…", "Corruption", "Mods", "Leaf Two"]), "result uses the short path")
+	check_equal(controller.result_label.tooltip_text, full.replace("/", "\\") if windows else full, "tooltip holds the full path")
 	check(DirAccess.dir_exists_absolute(base.path_join("game/corruption/Mods/Leaf Two/Data")), "mod unpacked into the game's Mods folder")
 	_pump(model)
 	var layers: Array[Dictionary] = ManagerModel.rows((screen.get_node("%LoadOrder") as LoadOrderEditor).draft.get("layers"))

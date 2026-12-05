@@ -172,3 +172,13 @@ func test_running_strip_is_one_line_with_divider_and_secondary_button() -> void:
 	check_equal(panel.force_button.get_index(), panel.row.get_child_count() - 1, "Force close stays at the far right")
 	check(panel.find_child("CleanInstances", true, false) == null, "Clean instance folders is no longer on the Running strip")
 	panel.free()
+
+
+func test_linux_supervisor_status_uses_windows_prompt_contract() -> void:
+	var watchdog: SessionWatchdog = SessionWatchdog.new({"--eawr-watchdog": "user://linux-status.json", "--eawr-watchdog-token": "session"})
+	watchdog.accept_status({"version": 1, "token": "session", "hung": true, "prompt": false})
+	check(not watchdog.hung, "a short stall does not enable Force close")
+	watchdog.accept_status({"version": 1, "token": "wrong", "hung": true, "prompt": true})
+	check(not watchdog.hung, "another session cannot report a hang")
+	watchdog.accept_status({"version": 1, "token": "session", "hung": true, "prompt": true})
+	check(watchdog.hung, "the sustained authenticated prompt enables Force close")

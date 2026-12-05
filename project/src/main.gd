@@ -7,7 +7,6 @@ extends Control
 ##   --user-data <folder>       forward this exact user-data folder to the service
 ##   --quit-after-frames <n>     quit with exit code 0 after n frames (headless smoke test)
 ##   --quit-after-seconds <n>    quit with exit code 0 after n seconds, printing one idle-stats line for the run
-
 var _client: ModsServiceClient = ModsServiceClient.new()
 var _quit_after_frames: int = -1
 var _play_hook: ReplayPlayHook = null
@@ -73,22 +72,23 @@ func _ready() -> void:
 		_model.linux_supervisor = not action.is_empty()
 		_model.locks_requested.connect(_instances.locks_requested)
 		_model.locks_updated.connect(_instances.locks_received)
-		_running_panel = RunningPanel.new()
-		_running_panel.name = "RunningPanel"
-		_manager.add_child(_running_panel)
-		_running_panel.bind(_model, _watchdog)
 		_instance_note = AcceptDialog.new()
 		_instance_note.title = "More than one game"
 		_instance_note.dialog_text = "Each instance uses its own GPU memory, threads and disk cache."
 		add_child(_instance_note)
 		_instance_note.confirmed.connect(_play_after_note)
+	if not user_data.is_empty() or OS.get_name() == "Linux":
+		_running_panel = RunningPanel.new()
+		_running_panel.name = "RunningPanel"
+		_manager.add_child(_running_panel)
+		_running_panel.bind(_model, _watchdog, _launcher if OS.get_name() == "Linux" else null)
 	_manager.bind(_model)
 	# Transcript playback is always offline; real manager runs use the asynchronous title adapter.
 	if not arguments.has("--eawr-mods-replay"):
 		var workshop: WorkshopNamesView = WorkshopNamesView.new()
 		add_child(workshop)
 		workshop.bind(_model, _manager)
-	_add_updates_panel(not arguments.has("--eawr-mods-replay"))
+	_add_updates_panel(not arguments.has("--eawr-mods-replay") and UpdateRules.platform_blocker().is_empty())
 	_cleanup_dialog = ConfirmationDialog.new()
 	_cleanup_dialog.dialog_text = "Remove stopped instance folders? Their settings, logs, replays and caches are deleted. Shared saves and fonts are kept."
 	add_child(_cleanup_dialog)
@@ -270,6 +270,7 @@ func _add_updates_panel(startup_checks_allowed: bool) -> void:
 
 ## "" when the version may be switched now, else the reason.
 func _update_blocker() -> String:
+	if not UpdateRules.platform_blocker().is_empty(): return UpdateRules.platform_blocker()
 	if _launcher != null and OS.get_name() == "Linux" and not _launcher.locked_profile().is_empty():
 		return "Close the game before installing the update."
 	if _launcher != null and (not _launcher.pending_profile.is_empty() or (_instances != null and _instances.count() > 0)):
@@ -292,11 +293,11 @@ func _restart_into(version: String) -> void:
 	var helper: PackedStringArray = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_godot, new_arguments, old_arguments)
 	var started: bool = false
 	if _watchdog != null and _watchdog.configured():
-		# Restart through EAWR.exe so the new session gets native containment again.
+		# Restart through the native launcher so the new session gets native containment again.
 		var native_args: PackedStringArray = ["--mods", "--user-data", str(_launcher.options.get("--user-data", "")),
 			"--game-root", str(_launcher.options.get("--eawr-game-root", ""))]
-		helper = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_root.path_join("EAWR.exe"), native_args,
-			native_args, old_root.path_join("EAWR.exe"))
+		helper = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_root.path_join(GameLauncher.native_launcher_name(OS.get_name())),
+			native_args, native_args, old_root.path_join(GameLauncher.native_launcher_name(OS.get_name())))
 		started = _launcher.handoff_update(godot, UpdateApply.prepare_helper(store.root, helper))
 	else:
 		started = UpdateApply.start_helper(store.root, godot, helper) > 0
