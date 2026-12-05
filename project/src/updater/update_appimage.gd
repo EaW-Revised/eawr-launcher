@@ -68,7 +68,7 @@ static func swap(image: String, staged: String, size: int, sha256: String) -> St
 	var wrong: String = verify(staged, size, sha256)
 	if not wrong.is_empty():
 		return wrong
-	if FileAccess.set_unix_permissions(staged, EXECUTABLE_MODE) != OK:
+	if UpdateRules.is_linux_name(OS.get_name()) and FileAccess.set_unix_permissions(staged, EXECUTABLE_MODE) != OK:
 		return "the new image could not be made executable"
 	var previous: String = previous_path(image)
 	if FileAccess.file_exists(previous):

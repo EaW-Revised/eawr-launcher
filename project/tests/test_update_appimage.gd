@@ -20,7 +20,7 @@ func _release(assets: Array) -> String:
 
 func test_platform_blocker_follows_appimage() -> void:
 	check_equal(UpdateRules.blocker_for("Windows", ""), "", "Windows installs updates")
-	check_equal(UpdateRules.blocker_for("Linux", "/home/p/EAWR.AppImage"), "", "a running AppImage updates itself")
+	check_equal(UpdateRules.blocker_for("Linux", "/data/p/EAWR.AppImage"), "", "a running AppImage updates itself")
 	check_equal(UpdateRules.blocker_for("Linux", ""), UpdateRules.LINUX_UPDATES, "the plain zip has nothing to replace")
 	check_equal(UpdateRules.blocker_for("macOS", "/x.AppImage"), UpdateRules.LINUX_UPDATES, "other systems unchanged")
 
@@ -98,11 +98,11 @@ func test_bad_download_never_touches_the_old_image() -> void:
 
 
 func test_watchdog_arguments_keep_values_out_of_the_script() -> void:
-	var command: PackedStringArray = UpdateAppImage.watchdog_arguments(42, "/home/a b/EAWR.AppImage", "/home/u/updates", PackedStringArray(["--mods"]))
+	var command: PackedStringArray = UpdateAppImage.watchdog_arguments(42, "/data/a b/EAWR.AppImage", "/data/u/updates", PackedStringArray(["--mods"]))
 	check_equal(command[0], "-c", "sh -c")
 	check_equal(command[1], UpdateAppImage.WATCHDOG, "the script text is constant")
 	check(not command[1].contains("a b"), "paths are positional parameters")
-	check_equal(command.slice(3), PackedStringArray(["42", "/home/a b/EAWR.AppImage", "/home/a b/EAWR.AppImage.previous", "/home/u/updates/appimage-confirm", "40", "--mods"]), "positional values")
+	check_equal(command.slice(3), PackedStringArray(["42", "/data/a b/EAWR.AppImage", "/data/a b/EAWR.AppImage.previous", "/data/u/updates/appimage-confirm", "40", "--mods"]), "positional values")
 
 
 ## Linux only: a new image that never confirms is rolled back; one that confirms drops the old image.
@@ -118,15 +118,14 @@ func test_watchdog_rolls_back_and_confirms() -> void:
 	# Failure: the new image exits at once without confirming; the old image (which records a start) is restored.
 	_script(image, "#!/bin/sh\nexit 1\n")
 	_script(previous, "#!/bin/sh\necho old >> '%s'\n" % marker)
-	var output: Array = []
-	OS.execute("/bin/sh", PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "0", image, previous, confirm, "5"]), output)
+	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "0", image, previous, confirm, "5"]))
 	OS.delay_msec(500)
 	check(not FileAccess.file_exists(previous), "rolled back: previous moved over the image")
 	check(FileAccess.file_exists(marker), "rolled back: the old image was started again")
 	# Success: the new image writes the confirmation; the old one is deleted.
 	_script(previous, "#!/bin/sh\nexit 0\n")
 	_script(image, "#!/bin/sh\necho ok > '%s'\nsleep 3\n" % confirm)
-	OS.execute("/bin/sh", PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "0", image, previous, confirm, "10"]), output)
+	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "0", image, previous, confirm, "10"]))
 	check(not FileAccess.file_exists(previous), "confirmed: the old image is dropped")
 	check(FileAccess.file_exists(image), "confirmed: the new image stays")
 
