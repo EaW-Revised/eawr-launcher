@@ -264,3 +264,38 @@ func test_skip_intros_argument_is_opt_in() -> void:
 	check(not launcher.arguments_for(profile, "game").has("--eawr-skip-intros"), "off by default")
 	profile["launch"]["skip_intros"] = true
 	check(launcher.arguments_for(profile, "game").has("--eawr-skip-intros"), "on sends the flag")
+
+
+func test_linux_direct_game_is_closed_with_manager() -> void:
+	if OS.get_name() != "Linux":
+		return
+	var script: String = ProjectSettings.globalize_path("user://test-game-process.sh")
+	var file: FileAccess = FileAccess.open(script, FileAccess.WRITE)
+	file.store_string("#!/bin/sh\nsleep 30 &\necho $! > \"$0.child\"\nwait\n")
+	file.close()
+	FileAccess.set_unix_permissions(script, 448)
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-godot": script, "--eawr-game-project": "unused"})
+	check(launcher.play({"id": "test", "launch": {"frame_rate_limit": 60}}, "/game"), "direct game started")
+	var pid: int = launcher.direct_pid
+	check(pid > 0, "direct game PID retained")
+	var child_file: String = script + ".child"
+	for attempt: int in 20:
+		if FileAccess.file_exists(child_file):
+			break
+		OS.delay_msec(50)
+	var child: int = int(FileAccess.get_file_as_string(child_file).strip_edges())
+	check(child > 0, "game spawned a descendant")
+	launcher.close_direct_game()
+	for attempt: int in 20:
+		if not OS.is_process_running(pid):
+			break
+		OS.delay_msec(50)
+	check(not OS.is_process_running(pid), "the owned game exits on close")
+	for attempt: int in 40:
+		if child <= 0 or not OS.is_process_running(child):
+			break
+		OS.delay_msec(50)
+	check(child > 0 and not OS.is_process_running(child), "the game's descendant exits on close")
+	check_equal(launcher.direct_pid, 0, "closing forgets the owned group")
+	DirAccess.remove_absolute(child_file)
+	DirAccess.remove_absolute(script)

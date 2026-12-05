@@ -355,3 +355,29 @@ func test_skip_intros_reaches_the_saved_launch() -> void:
 	_pump(model)
 	check(not model.banner.contains("EAWR-MODS-SVC"), "profile save includes skip_intros")
 	_finish(model)
+
+
+func test_game_root_state_preserves_other_launcher_fields() -> void:
+	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
+	var folder: String = ProjectSettings.globalize_path("user://game-root-state-test")
+	DirAccess.make_dir_recursive_absolute(folder)
+	model.game_state_path = folder.path_join("launcher.json")
+	check(UpdateJsonFile.write(model.game_state_path, {"schema": "eawr-launcher/1", "last_profile": "mine"}), "seed state")
+	check(model._save_game_root("/a game/folder"), "save selected root")
+	var state: Dictionary = UpdateJsonFile.read(model.game_state_path)
+	check_equal(state.get("game_root"), "/a game/folder", "validated root is saved")
+	check_equal(state.get("last_profile"), "mine", "other launcher state is preserved")
+	DirAccess.remove_absolute(model.game_state_path)
+	DirAccess.remove_absolute(folder)
+
+
+func test_choosing_game_folder_sends_hint_and_rediscovers() -> void:
+	var plan: Array[Dictionary] = []
+	_add(plan, "game.find", {"hint": "/chosen folder"}, 2)
+	_discovery(plan)
+	_add(plan, "profile.list", {}, 9)
+	var model: ManagerModel = _open(plan, false, true)
+	model.choose_game_folder("/chosen folder")
+	_pump(model)
+	check(not model.game_root().is_empty(), "validated game root reaches the manager")
+	_finish(model)

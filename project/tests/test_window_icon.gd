@@ -16,3 +16,13 @@ func test_icon_path_present_and_missing() -> void:
 	DirAccess.remove_absolute(icon)
 	DirAccess.remove_absolute(revised)
 	DirAccess.remove_absolute(root)
+
+
+func test_linux_icon_image_is_available() -> void:
+	var path: String = "user://window-icon-raw.png"
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(FileAccess.get_file_as_bytes("res://revised-logo.png"))
+	file.close()
+	var image: Image = WindowIcon.load_image(path)
+	check(image != null and not image.is_empty(), "the Linux icon source is a readable image")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

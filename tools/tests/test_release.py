@@ -67,7 +67,7 @@ class ReleaseTest(unittest.TestCase):
             names = archive.namelist()
             infos = archive.infolist()
         self.assertEqual(names, sorted(names))
-        for required in ("project.godot", "main.tscn", "data/known-chains.json", release.CLASS_CACHE):
+        for required in ("project.godot", "main.tscn", "revised-logo.png", "data/known-chains.json", release.CLASS_CACHE):
             self.assertIn(required, names)
         self.assertFalse([name for name in names if name.startswith("tests/")])
         self.assertTrue(all(info.date_time == release.FIXED_TIME for info in infos))

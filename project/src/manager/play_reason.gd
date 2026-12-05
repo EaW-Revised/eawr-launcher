@@ -4,7 +4,7 @@ extends RefCounted
 
 
 static func text(model: ManagerModel, order_dirty: bool) -> String:
-	if model.instances != null and model.instances.count() >= model.names.max_instances():
+	if model.instances != null and model.instances.count() >= ManagerState.instance_limit(OS.get_name(), model.names.max_instances()):
 		return "Instance limit reached."
 	if model.instances != null and model.instances.primary_uncertain():
 		return "Instance 1 is not verified. If its game is closed, clear the stale state first."
@@ -23,7 +23,7 @@ static func text(model: ManagerModel, order_dirty: bool) -> String:
 	var download: String = model.download_note()
 	if not download.is_empty():
 		return download
-	if model.instances == null and not model.game_profile.is_empty():
+	if (model.instances == null or OS.get_name() == "Linux") and not model.game_profile.is_empty():
 		return "A game is already starting or running."
 	if model.selected_status != "ok":
 		return "This profile has a problem (%s). See the Load check tab." % model.selected_status
