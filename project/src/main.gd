@@ -301,7 +301,7 @@ func _restart_into(version: String) -> void:
 	else:
 		started = UpdateApply.start_helper(store.root, godot, helper) > 0
 	if not started:
-		_updates.show_message("The update could not be started; nothing was changed.")
+		_updates.show_message(UpdateImageFlow.restart_failure_message(_updates.client))
 		return
 	_session_handoff = true
 	_client.shutdown()

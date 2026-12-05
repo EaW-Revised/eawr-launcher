@@ -28,6 +28,7 @@ var private_listing_override: String = ""
 var force_linux: bool = false
 var image_override: String = ""
 var staged_image: String = ""
+var image_recovery_error: bool = false
 
 ## Check now with automatic checks off lets this session check, download and install on request.
 var manual_while_off: bool = false
@@ -242,7 +243,8 @@ func folder_name() -> String:
 ## True while the selected or running version is a private kit.
 func on_kit() -> bool:
 	return UpdateRules.is_kit_name(str(store.read_pointer("current.json").get("version", ""))) \
-		or UpdateRules.is_kit_name(running_folder)
+		or UpdateRules.is_kit_name(running_folder) \
+		or (UpdateImageFlow.active(self) and str(UpdateJsonFile.read(UpdateAppImage.active_path(UpdateImageFlow.image_of(self))).get("channel", "")) == "private")
 
 
 ## Why the candidate needs an explicit yes (a kit older than the installed version, or a public build replacing a

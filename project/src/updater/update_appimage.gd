@@ -9,24 +9,41 @@ extends RefCounted
 
 const CONFIRM_SECONDS: int = 40
 const EXECUTABLE_MODE: int = 493  # 0o755
-const CONFIRM_FILE: String = "appimage-confirm"
+const HANDOFF_ENV: String = "EAWR_APPIMAGE_HANDOFF"
 
-## sh watchdog. $1 old pid, $2 image, $3 previous, $4 confirm file, $5 seconds, rest: arguments for the new image.
-const WATCHDOG: String = """old=$1; image=$2; previous=$3; confirm=$4; limit=$5; shift 5
+## Values are positional parameters; the confirmation includes the started manager's PID.
+const WATCHDOG: String = """old=$1; image=$2; previous=$3; confirm=$4; limit=$5; id=$6; pending=$7; active=$8; shift 8
+printf '%s' "$$" > "$pending.watchdog" || exit 1
 i=0
 while kill -0 "$old" 2>/dev/null && [ "$i" -lt 30 ]; do sleep 1; i=$((i+1)); done
 rm -f "$confirm"
-"$image" "$@" &
+EAWR_APPIMAGE_HANDOFF="$id" "$image" "$@" &
 new=$!
 i=0
 while [ "$i" -lt "$limit" ]; do
-  if [ -e "$confirm" ]; then rm -f "$previous"; exit 0; fi
+  if [ -e "$confirm" ]; then
+    pid=$(cat "$confirm")
+    while [ "$pid" -gt 1 ] 2>/dev/null; do
+      if [ "$pid" = "$new" ]; then
+        if mv -f "$pending" "$active"; then rm -f "$previous" "$confirm" "$pending.watchdog"; exit 0; fi
+        break
+      fi
+      pid=$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/$pid/status" 2>/dev/null)
+    done
+  fi
   kill -0 "$new" 2>/dev/null || break
   sleep 1; i=$((i+1))
 done
-if [ -e "$confirm" ]; then rm -f "$previous"; exit 0; fi
 kill "$new" 2>/dev/null; sleep 1; kill -9 "$new" 2>/dev/null
-if [ -e "$previous" ]; then mv -f "$previous" "$image" && chmod +x "$image" && "$image" "$@" & fi
+if [ -e "$previous" ]; then
+  if mv -f "$previous" "$image" && chmod +x "$image"; then
+    mv -f "$pending" "$image.update-failed" || exit 1
+    rm -f "$pending.watchdog" "$confirm"
+    "$image" "$@" &
+  else
+    echo 'eawr-updater: could not restore the previous AppImage' >&2
+  fi
+fi
 exit 1
 """
 
@@ -62,7 +79,7 @@ static func verify(path: String, size: int, sha256: String) -> String:
 
 ## Swaps `staged` in for `image`, keeping the old file as previous_path(image). "" on success; any failure leaves
 ## (or puts back) the original image and the staged file untouched where possible.
-static func swap(image: String, staged: String, size: int, sha256: String) -> String:
+static func swap(image: String, staged: String, size: int, sha256: String, journal: String = "") -> String:
 	if image.is_empty() or staged.get_base_dir() != image.get_base_dir():
 		return "the new image must be next to the running image"
 	var wrong: String = verify(staged, size, sha256)
@@ -72,11 +89,17 @@ static func swap(image: String, staged: String, size: int, sha256: String) -> St
 		return "the new image could not be made executable"
 	var previous: String = previous_path(image)
 	if FileAccess.file_exists(previous):
-		DirAccess.remove_absolute(previous)
-	if DirAccess.rename_absolute(image, previous) != OK:
+		return "an earlier update is still awaiting recovery"
+	if DirAccess.copy_absolute(image, previous) != OK:
 		return "the running image could not be set aside"
+	if not journal.is_empty():
+		var pending: Dictionary = UpdateJsonFile.read(journal)
+		pending["phase"] = "ready"
+		if not UpdateJsonFile.write(journal, pending):
+			return "the recovery copy could not be recorded"
 	if DirAccess.rename_absolute(staged, image) != OK:
-		DirAccess.rename_absolute(previous, image)
+		if DirAccess.remove_absolute(previous) != OK:
+			return "the new image could not be put in place; the old image and recovery copy were kept"
 		return "the new image could not be put in place; the old one was kept"
 	return ""
 
@@ -89,25 +112,71 @@ static func restore(image: String) -> bool:
 	return DirAccess.rename_absolute(previous, image) == OK
 
 
-static func confirm_path(updates_root: String) -> String:
-	return updates_root.path_join(CONFIRM_FILE)
+## Recover an interrupted handoff only after neither its manager nor its watchdog is alive.
+static func recover(image: String) -> String:
+	var pending: Dictionary = UpdateJsonFile.read(pending_path(image))
+	if pending.is_empty():
+		if FileAccess.file_exists(pending_path(image)):
+			return "the AppImage recovery journal cannot be read"
+		if FileAccess.file_exists(previous_path(image)):
+			var active: Dictionary = UpdateJsonFile.read(active_path(image))
+			var hash: String = str(active.get("sha256", ""))
+			if not hash.is_empty() and FileAccess.file_exists(image) and FileAccess.get_sha256(image) == hash:
+				if DirAccess.remove_absolute(previous_path(image)) != OK:
+					return "the confirmed AppImage recovery copy could not be removed"
+			elif not restore(image):
+				return "the previous AppImage could not be restored"
+		return ""
+	var owner: int = UpdateData.integer(pending.get("owner", 0))
+	var watcher_file: String = pending_path(image) + ".watchdog"
+	var watcher: int = int(FileAccess.get_file_as_string(watcher_file)) if FileAccess.file_exists(watcher_file) else 0
+	if (owner > 0 and OS.is_process_running(owner)) or (watcher > 0 and OS.is_process_running(watcher)):
+		return ""
+	if FileAccess.file_exists(previous_path(image)):
+		if str(pending.get("phase", "ready")) == "preparing":
+			if DirAccess.remove_absolute(previous_path(image)) != OK:
+				return "the incomplete recovery copy could not be removed"
+		elif not restore(image):
+			return "the previous AppImage could not be restored"
+	if DirAccess.rename_absolute(pending_path(image), image + ".update-failed") != OK:
+		return "the AppImage recovery failure could not be recorded"
+	DirAccess.remove_absolute(pending_path(image) + ".watchdog")
+	DirAccess.remove_absolute(confirm_path(image, str(pending.get("id", ""))))
+	return ""
+
+
+static func pending_path(image: String) -> String:
+	return image + ".update-pending"
+
+
+static func active_path(image: String) -> String:
+	return image + ".update-active"
+
+
+static func confirm_path(image: String, id: String) -> String:
+	return image + ".confirm-" + id
 
 
 ## The new image calls this once its window is up: the watchdog then drops the old image.
-static func confirm_start(updates_root: String) -> void:
-	if running_image().is_empty():
+static func confirm_start(_updates_root: String) -> void:
+	var image: String = running_image()
+	if image.is_empty():
 		return
-	DirAccess.make_dir_recursive_absolute(updates_root)
-	var file: FileAccess = FileAccess.open(confirm_path(updates_root), FileAccess.WRITE)
+	var pending: Dictionary = UpdateJsonFile.read(pending_path(image))
+	var id: String = OS.get_environment(HANDOFF_ENV)
+	OS.unset_environment(HANDOFF_ENV)
+	if id.is_empty() or id != str(pending.get("id", "")):
+		return
+	var file: FileAccess = FileAccess.open(confirm_path(image, id), FileAccess.WRITE)
 	if file != null:
-		file.store_string("ok")
+		file.store_string(str(OS.get_process_id()))
 		file.close()
 
 
 ## Arguments of "/bin/sh" that run WATCHDOG (values are positional parameters, never part of the script text).
-static func watchdog_arguments(old_pid: int, image: String, updates_root: String, new_arguments: PackedStringArray,
+static func watchdog_arguments(old_pid: int, image: String, id: String, new_arguments: PackedStringArray,
 		seconds: int = CONFIRM_SECONDS) -> PackedStringArray:
 	var result: PackedStringArray = PackedStringArray(["-c", WATCHDOG, "eawr-update", str(old_pid), image,
-		previous_path(image), confirm_path(updates_root), str(seconds)])
+		previous_path(image), confirm_path(image, id), str(seconds), id, pending_path(image), active_path(image)])
 	result.append_array(new_arguments)
 	return result

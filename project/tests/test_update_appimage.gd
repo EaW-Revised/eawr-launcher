@@ -98,11 +98,11 @@ func test_bad_download_never_touches_the_old_image() -> void:
 
 
 func test_watchdog_arguments_keep_values_out_of_the_script() -> void:
-	var command: PackedStringArray = UpdateAppImage.watchdog_arguments(42, "/data/a b/EAWR.AppImage", "/data/u/updates", PackedStringArray(["--mods"]))
+	var command: PackedStringArray = UpdateAppImage.watchdog_arguments(42, "/data/a b/EAWR.AppImage", "1234", PackedStringArray(["--mods"]))
 	check_equal(command[0], "-c", "sh -c")
 	check_equal(command[1], UpdateAppImage.WATCHDOG, "the script text is constant")
 	check(not command[1].contains("a b"), "paths are positional parameters")
-	check_equal(command.slice(3), PackedStringArray(["42", "/data/a b/EAWR.AppImage", "/data/a b/EAWR.AppImage.previous", "/data/u/updates/appimage-confirm", "40", "--mods"]), "positional values")
+	check_equal(command.slice(3), PackedStringArray(["42", "/data/a b/EAWR.AppImage", "/data/a b/EAWR.AppImage.previous", "/data/a b/EAWR.AppImage.confirm-1234", "40", "1234", "/data/a b/EAWR.AppImage.update-pending", "/data/a b/EAWR.AppImage.update-active", "--mods"]), "positional values")
 
 
 ## Linux only: a new image that never confirms is rolled back; one that confirms drops the old image.
@@ -114,20 +114,96 @@ func test_watchdog_rolls_back_and_confirms() -> void:
 	DirAccess.make_dir_recursive_absolute(image.get_base_dir())
 	var previous: String = UpdateAppImage.previous_path(image)
 	var marker: String = base.path_join("started")
-	var confirm: String = base.path_join("confirm")
+	var confirm: String = UpdateAppImage.confirm_path(image, "1234")
+	var pending: String = UpdateAppImage.pending_path(image)
+	var active: String = UpdateAppImage.active_path(image)
 	# Failure: the new image exits at once without confirming; the old image (which records a start) is restored.
 	_script(image, "#!/bin/sh\nexit 1\n")
 	_script(previous, "#!/bin/sh\necho old >> '%s'\n" % marker)
-	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "0", image, previous, confirm, "5"]))
+	UpdateJsonFile.write(pending, {"id": "1234"})
+	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "99999999", image, previous, confirm, "5", "1234", pending, active]))
 	OS.delay_msec(500)
 	check(not FileAccess.file_exists(previous), "rolled back: previous moved over the image")
 	check(FileAccess.file_exists(marker), "rolled back: the old image was started again")
 	# Success: the new image writes the confirmation; the old one is deleted.
 	_script(previous, "#!/bin/sh\nexit 0\n")
-	_script(image, "#!/bin/sh\necho ok > '%s'\nsleep 3\n" % confirm)
-	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "0", image, previous, confirm, "10"]))
+	_script(image, "#!/bin/sh\necho $$ > '%s'\nsleep 3\n" % confirm)
+	UpdateJsonFile.write(pending, {"id": "1234", "channel": "private"})
+	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "99999999", image, previous, confirm, "10", "1234", pending, active]))
 	check(not FileAccess.file_exists(previous), "confirmed: the old image is dropped")
 	check(FileAccess.file_exists(image), "confirmed: the new image stays")
+	check_equal(str(UpdateJsonFile.read(active).get("channel", "")), "private", "confirmed identity is persisted")
+	# A stale marker and an unrelated process ID cannot confirm this handoff.
+	_script(previous, "#!/bin/sh\nexit 0\n")
+	_script(image, "#!/bin/sh\nsleep 3\nexit 1\n")
+	var stale: FileAccess = FileAccess.open(confirm, FileAccess.WRITE)
+	stale.store_string("1")
+	stale.close()
+	var other: int = UpdateApply.start_shell(PackedStringArray(["-c", "sleep 1; echo $$ > \"$1\"", "other-manager", confirm]))
+	check(other > 0, "second process started")
+	UpdateJsonFile.write(pending, {"id": "another", "channel": "stable"})
+	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "99999999", image, previous, confirm, "4", "another", pending, active]))
+	check_equal(str(UpdateJsonFile.read(active).get("channel", "")), "private", "unrelated confirmation leaves prior identity")
+
+
+func test_interrupted_swap_recovers_and_preserves_identity() -> void:
+	var fixture: Dictionary = _folder("appimage-recovery")
+	var image: String = str(fixture["image"])
+	UpdateJsonFile.write(UpdateAppImage.active_path(image), {"channel": "private"})
+	UpdateJsonFile.write(UpdateAppImage.pending_path(image), {"id": "abc", "owner": 0, "channel": "stable"})
+	check_equal(UpdateAppImage.swap(image, str(fixture["staged"]), IMAGE_BYTES.length(), IMAGE_BYTES.sha256_text()), "", "swap")
+	check_equal(UpdateAppImage.recover(image), "", "recovery succeeds")
+	check_equal(FileAccess.get_file_as_string(image), "old image", "old image restored")
+	check_equal(str(UpdateJsonFile.read(UpdateAppImage.active_path(image)).get("channel", "")), "private", "old identity remains")
+	check(not FileAccess.file_exists(UpdateAppImage.pending_path(image)), "pending handoff removed")
+
+
+func test_other_manager_cannot_recover_live_handoff() -> void:
+	var fixture: Dictionary = _folder("appimage-concurrent")
+	var image: String = str(fixture["image"])
+	UpdateJsonFile.write(UpdateAppImage.pending_path(image), {"id": "abc", "owner": OS.get_process_id()})
+	check_equal(UpdateAppImage.swap(image, str(fixture["staged"]), IMAGE_BYTES.length(), IMAGE_BYTES.sha256_text()), "", "swap")
+	check_equal(UpdateAppImage.recover(image), "", "live handoff is left alone")
+	check_equal(FileAccess.get_file_as_string(image), IMAGE_BYTES, "second manager does not restore the image")
+	check(FileAccess.file_exists(UpdateAppImage.previous_path(image)), "recovery copy remains")
+
+
+func test_interrupted_copy_does_not_replace_the_original() -> void:
+	var fixture: Dictionary = _folder("appimage-copy-interrupted")
+	var image: String = str(fixture["image"])
+	UpdateJsonFile.write(UpdateAppImage.pending_path(image), {"id": "abc", "owner": 0, "phase": "preparing"})
+	var partial: FileAccess = FileAccess.open(UpdateAppImage.previous_path(image), FileAccess.WRITE)
+	partial.store_string("partial copy")
+	partial.close()
+	check_equal(UpdateAppImage.recover(image), "", "interrupted copy is cleaned")
+	check_equal(FileAccess.get_file_as_string(image), "old image", "incomplete copy never replaces the original")
+
+
+func test_highest_and_kit_identity_follow_confirmed_image() -> void:
+	var fixture: Dictionary = _folder("appimage-identity")
+	var base: String = str(fixture["base"])
+	var image: String = str(fixture["image"])
+	var store: UpdateStore = UpdateStore.new(base.path_join("updates"))
+	DirAccess.make_dir_recursive_absolute(store.root)
+	store.write_state({"highest": {"stable": "0.3.1"}})
+	var download: UpdateDownload = UpdateDownload.new()
+	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(base.path_join("settings.json")), store, download)
+	client.add_child(download)
+	client.force_linux = true
+	client.image_override = image
+	client.staged_image = str(fixture["staged"])
+	client.manifest = _header()
+	check(UpdateData.flag(UpdateImageFlow.activate(client, "0.3.2")["ok"]), "image activated")
+	UpdateImageFlow.record_confirmed(client)
+	check_equal(str(UpdateData.dict(store.read_state().get("highest", {})).get("stable", "")), "0.3.1", "pending version is not recorded")
+	UpdateJsonFile.write(UpdateAppImage.active_path(image), {"channel": "private", "version": "kit-0.3.2-kit.1"})
+	check(client.on_kit(), "confirmed private image is a kit")
+	check(not UpdateGuard.leave_reason(client.on_kit()).is_empty(), "leaving a private image asks")
+	UpdateJsonFile.write(UpdateAppImage.active_path(image), {"channel": "stable", "version": "0.3.2"})
+	UpdateImageFlow.record_confirmed(client)
+	check_equal(str(UpdateData.dict(store.read_state().get("highest", {})).get("stable", "")), "0.3.2", "confirmed version is recorded")
+	check(not client.on_kit(), "confirmed public image leaves the kit")
+	client.free()
 
 
 func _script(path: String, text: String) -> void:
