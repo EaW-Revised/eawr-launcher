@@ -11,7 +11,7 @@ static func early_start(root: Control, service: ModsServiceClient) -> bool:
 		var core: ManagerModel = ManagerModel.new(service)
 		if core != null:
 			print("EAWR_SELF_CHECK_OK")
-		_finish_self_check.call_deferred(root, service, 0 if core != null else 1)
+		_finish_self_check.call_deferred(root, 0 if core != null else 1)
 		return true
 	var image: String = UpdateAppImage.running_image()
 	if not image.is_empty():
@@ -21,9 +21,8 @@ static func early_start(root: Control, service: ModsServiceClient) -> bool:
 	return false
 
 
-static func _finish_self_check(root: Control, service: ModsServiceClient, code: int) -> void:
+static func _finish_self_check(root: Control, code: int) -> void:
 	var tree: SceneTree = root.get_tree()
-	service.free()
 	root.free()
 	tree.quit(code)
 
