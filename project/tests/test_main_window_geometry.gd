@@ -38,7 +38,7 @@ func test_first_run_scales_with_dpi_and_never_below_one() -> void:
 
 func test_controls_follow_the_desktop_scale_and_never_shrink() -> void:
 	check_equal(MainWindowGeometry.ui_scale(2.0), 2.0, "a 2x Wayland screen draws the controls at 2x")
-	check_equal(MainWindowGeometry.ui_scale(1.0), 1.0, "Windows and X11 report 1.0: unchanged")
+	check_equal(MainWindowGeometry.ui_scale(1.0), 1.0, "X11 reports 1.0: unchanged")
 	check_equal(MainWindowGeometry.ui_scale(0.0), 1.0, "an unknown scale keeps 1.0")
 
 
