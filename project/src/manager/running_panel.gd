@@ -57,12 +57,13 @@ func _process(delta: float) -> void:
 
 func render() -> void:
 	if watchdog != null:
+		if linux_launcher != null and linux_launcher.direct_pid == 0:
+			watchdog.closing = false
 		watchdog.poll()
 	var hung: bool = watchdog != null and (watchdog.hung or watchdog.closing)
 	force_button.visible = true
 	force_button.disabled = not hung or watchdog.closing
 	if linux_launcher != null and linux_launcher.direct_pid > 0:
-		force_button.disabled = not GameLauncher.can_request_direct_close(linux_launcher.direct_pid, linux_launcher.direct_closing)
 		force_button.tooltip_text = "End the game started by this launcher and its helpers. Unsaved progress is lost."
 	warning.text = "Closing this session..." if watchdog != null and watchdog.closing else "A game window is not responding. Force close ends this session and its helpers."
 	warning.visible = hung
@@ -83,7 +84,11 @@ func render() -> void:
 
 func _force_close() -> void:
 	if linux_launcher != null and linux_launcher.direct_pid > 0:
-		if not linux_launcher.request_direct_game_close():
+		if watchdog == null or not watchdog.hung or watchdog.closing:
+			return
+		if linux_launcher.request_direct_game_close():
+			watchdog.closing = true
+		else:
 			model.show_error("Could not request the game to close.")
 		render()
 		return

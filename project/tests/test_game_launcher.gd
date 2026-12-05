@@ -312,7 +312,7 @@ func test_linux_force_close_terminates_owned_group() -> void:
 		return
 	var script: String = ProjectSettings.globalize_path("user://test-force-game.sh")
 	var file: FileAccess = FileAccess.open(script, FileAccess.WRITE)
-	file.store_string("#!/bin/sh\ntrap '' TERM\necho ready > \"$0.ready\"\nwhile :; do sleep 1; done\n")
+	file.store_string("#!/bin/sh\ntrap '' TERM\nsleep 30 &\necho $! > \"$0.child\"\necho ready > \"$0.ready\"\nwait\n")
 	file.close()
 	FileAccess.set_unix_permissions(script, 448)
 	var launcher: GameLauncher = GameLauncher.new({"--eawr-godot": script, "--eawr-game-project": "unused"})
@@ -323,12 +323,31 @@ func test_linux_force_close_terminates_owned_group() -> void:
 			break
 		OS.delay_msec(50)
 	check(FileAccess.file_exists(script + ".ready"), "game is ready")
+	var child: int = int(FileAccess.get_file_as_string(script + ".child").strip_edges())
 	check(launcher.request_direct_game_close(), "TERM sent to the owned group")
 	for attempt: int in 120:
 		if not OS.is_process_running(pid):
 			break
 		OS.delay_msec(50)
 	check(not OS.is_process_running(pid), "TERM-resistant game group is killed after grace")
+	for attempt: int in 40:
+		if child > 0 and not GameLauncher.identity_alive(str(GameLauncher._read_process_stat(child).get("start_time", "")), GameLauncher._read_process_stat(child)):
+			break
+		OS.delay_msec(50)
+	check(child > 0 and not GameLauncher.identity_alive(str(GameLauncher._read_process_stat(child).get("start_time", "")), GameLauncher._read_process_stat(child)), "descendant is gone or a zombie")
 	launcher.close_direct_game()
 	DirAccess.remove_absolute(script + ".ready")
+	DirAccess.remove_absolute(script + ".child")
 	DirAccess.remove_absolute(script)
+
+
+func test_process_identity_rejects_reuse_exit_and_wrong_group() -> void:
+	var stat: Dictionary = GameLauncher.parse_process_stat("123 (name with ) spaces) S 1 123 123 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 987 0")
+	check(GameLauncher.identity_matches(123, "987", stat), "original live group leader")
+	check(not GameLauncher.identity_matches(123, "986", stat), "reused pid rejected")
+	check(not GameLauncher.identity_matches(123, "987", {}), "exited process rejected")
+	stat["state"] = "Z"
+	check(not GameLauncher.identity_matches(123, "987", stat), "zombie rejected")
+	stat["state"] = "S"
+	stat["pgid"] = "124"
+	check(not GameLauncher.identity_matches(123, "987", stat), "wrong process group rejected")
