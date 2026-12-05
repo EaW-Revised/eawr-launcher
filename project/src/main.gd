@@ -323,7 +323,7 @@ func _restart_image() -> void:
 	if _watchdog != null and _watchdog.configured():
 		started = _launcher.handoff_update("/bin/sh", command)
 	if not started:
-		started = OS.create_process("/bin/sh", command, false) > 0
+		started = UpdateApply.start_shell(command) > 0
 	if not started:
 		UpdateAppImage.restore(image)
 		_updates.show_message("The update could not be started; the previous version was restored.")

@@ -75,3 +75,14 @@ static func migrate_shortcut(executable: String) -> bool:
 		return true
 	var output: Array = []
 	return OS.execute(executable, PackedStringArray(["--migrate-shortcut"]), output) == 0
+
+
+## Linux AppImage restart: starts the sh watchdog (UpdateAppImage.watchdog_arguments) detached. The process id, or -1.
+static func start_shell(arguments: PackedStringArray) -> int:
+	return OS.create_process("/bin/sh", arguments, false)
+
+
+## Runs /bin/sh to completion (the watchdog tests). The exit code.
+static func run_shell(arguments: PackedStringArray) -> int:
+	var output: Array = []
+	return OS.execute("/bin/sh", arguments, output)
