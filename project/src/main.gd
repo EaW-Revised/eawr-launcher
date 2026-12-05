@@ -42,30 +42,9 @@ var _session_handoff: bool = false
 @onready var _details_label: Label = %DetailsLabel
 @onready var _manager: ManagerScreen = %Manager
 
-func _finish_self_check(code: int) -> void:
-	var tree: SceneTree = get_tree()
-	_client.free()
-	free()
-	tree.quit(code)
-
-
 func _ready() -> void:
-	var tokens: PackedStringArray = OS.get_cmdline_args()
-	tokens.append_array(OS.get_cmdline_user_args())
-	if tokens.has("--eawr-self-check"):
-		set_process(false)
-		var core: ManagerModel = ManagerModel.new(_client)
-		if core != null:
-			print("EAWR_SELF_CHECK_OK")
-			_finish_self_check.call_deferred(0)
-		else:
-			_finish_self_check.call_deferred(1)
+	if UpdateImageFlow.early_start(self, _client):
 		return
-	var image: String = UpdateAppImage.running_image()
-	if not image.is_empty():
-		var recovery: String = UpdateAppImage.recover(image)
-		if not recovery.is_empty():
-			push_error("eawr-updater: " + recovery)
 	WindowIcon.install()
 	get_window().title = AboutText.title()
 	get_window().title_changed.connect(_set_native_title)
