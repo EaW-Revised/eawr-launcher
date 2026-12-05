@@ -3,9 +3,12 @@ extends RefCounted
 ## One seam for replacing mod-root with mod-profile when the engine supports profiles.
 
 var options: Dictionary = {}
+var model: ManagerModel = null
 var error_message: String = ""
 var should_quit: bool = false
 const PENDING_FILE: String = "launch-pending.json"
+const MAX_NAMES_BYTES: int = 65536
+const NAMES_MAX_AGE: int = 86400
 var pending_profile: String = ""
 var running_profile: String = ""
 ## The game process of the last direct start (no launch loop), else 0.
@@ -75,6 +78,9 @@ func locked_profile() -> String:
 
 func _init(arguments: Dictionary = {}) -> void:
 	options = arguments
+	var action: String = str(options.get("--eawr-launch-loop", ""))
+	if not action.is_empty():
+		_prune_names(action.get_base_dir())
 
 
 func _allow_game_foreground() -> void:
@@ -120,7 +126,7 @@ func play(profile: Dictionary, game_root: String) -> bool:
 		if not locked_profile().is_empty():
 			error_message = "A game is already starting or running."
 			return false
-		return _write_action(next_action, str(profile.get("id", "")))
+		return _write_action(next_action, profile)
 	var executable: String = str(options.get("--eawr-godot", ""))
 	if executable.is_empty() or str(options.get("--eawr-game-project", "")).is_empty():
 		error_message = "Start Revised Launcher with a game runtime and game project to play."
@@ -137,8 +143,9 @@ func play(profile: Dictionary, game_root: String) -> bool:
 	return true
 
 
-func _write_action(path: String, profile_id: String) -> bool:
+func _write_action(path: String, profile: Dictionary) -> bool:
 	# The caller supplies the launcher's user-data path; no game or mod files are opened.
+	var profile_id: String = str(profile.get("id", ""))
 	var stay_open: bool = not str(options.get("--eawr-launch-loop-stay-open", "")).is_empty()
 	if stay_open:
 		var result_path: String = str(options["--eawr-launch-loop-stay-open"]).get_base_dir().path_join("launch-result.json")
@@ -147,13 +154,16 @@ func _write_action(path: String, profile_id: String) -> bool:
 			return false
 		DirAccess.remove_absolute(result_path.get_base_dir().path_join(PENDING_FILE))
 		pending_profile = profile_id
-	var temporary: String = path + ".tmp"
+	var temporary: String = path + "." + _name_token() + ".tmp"
 	var file: FileAccess = FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		pending_profile = ""
 		error_message = "Could not write the launch request."
 		return false
 	var action: Dictionary = {"action": "launch-profile", "profile": profile_id}
+	var names_path: String = _write_names(path.get_base_dir(), profile)
+	if not names_path.is_empty():
+		action["mod_names_file"] = names_path
 	if stay_open:
 		action["stay_open"] = true
 	file.store_string(JSON.stringify(action))
@@ -166,22 +176,99 @@ func _write_action(path: String, profile_id: String) -> bool:
 		pending_profile = ""
 		error_message = "Could not commit the launch request."
 		DirAccess.remove_absolute(temporary)
+		if not names_path.is_empty():
+			DirAccess.remove_absolute(names_path)
 		return false
 	should_quit = not stay_open
 	return true
 
 
-func play_instance(profile_id: String, user_data: String, game_root: String) -> int:
+func play_instance(profile: Dictionary, user_data: String, game_root: String) -> int:
 	var service: String = str(options.get("--eawr-mods-service", ""))
 	if service.is_empty() or user_data.is_empty():
 		error_message = "Cannot locate EAWR to start another instance."
 		return -1
 	var executable: String = service.get_base_dir().path_join("EAWR.exe")
 	_allow_game_foreground()
-	var pid: int = OS.create_process(executable, instance_arguments(profile_id, user_data, game_root), false)
+	var args: PackedStringArray = instance_arguments(str(profile.get("id", "")), user_data, game_root)
+	var action: String = str(options.get("--eawr-launch-loop", ""))
+	var names_path: String = _write_names(action.get_base_dir(), profile) if not action.is_empty() else ""
+	if not names_path.is_empty():
+		args.append_array(["--eawr-mod-names-file", names_path])
+	var pid: int = _start_instance(executable, args)
 	if pid <= 0:
+		if not names_path.is_empty():
+			DirAccess.remove_absolute(names_path)
 		error_message = "The additional game instance could not be started."
 	return pid
+
+
+func _start_instance(executable: String, args: PackedStringArray) -> int:
+	return OS.create_process(executable, args, false)
+
+
+func _name_token() -> String:
+	return "%d-%d-%s" % [OS.get_process_id(), Time.get_ticks_usec(), Crypto.new().generate_random_bytes(8).hex_encode()]
+
+
+func _prune_names(folder: String, now: int = -1) -> void:
+	if not DirAccess.dir_exists_absolute(folder):
+		return
+	if now < 0:
+		now = int(Time.get_unix_time_from_system())
+	for name: String in DirAccess.get_files_at(folder):
+		if not name.begins_with("mod-names-") or not name.ends_with(".json"):
+			continue
+		var path: String = folder.path_join(name)
+		var modified: int = int(FileAccess.get_modified_time(path))
+		if modified > 0 and now - modified > NAMES_MAX_AGE and modified == int(FileAccess.get_modified_time(path)):
+			DirAccess.remove_absolute(path)
+	for name: String in DirAccess.get_directories_at(folder):
+		if not name.begins_with("mod-names-") or not name.ends_with(".lock"):
+			continue
+		var path: String = folder.path_join(name)
+		var modified: int = int(FileAccess.get_modified_time(path))
+		if modified > 0 and now - modified > NAMES_MAX_AGE and modified == int(FileAccess.get_modified_time(path)):
+			DirAccess.remove_absolute(path.path_join("names.tmp"))
+			DirAccess.remove_absolute(path)
+
+
+func _write_names(folder: String, profile: Dictionary) -> String:
+	if model == null or folder.is_empty():
+		return ""
+	var names: Dictionary = {}
+	for row: Dictionary in ManagerListState.active_layers(profile):
+		var key: String = str(row.get("key", ""))
+		if not key.is_empty():
+			names[key] = model.layer_name(key)
+	var document: String = JSON.stringify({"version": 1, "names": names})
+	if document.to_utf8_buffer().size() > MAX_NAMES_BYTES:
+		push_warning("Mod names exceed the game handoff limit; launching without them.")
+		return ""
+	for attempt: int in range(8):
+		var stem: String = ProjectSettings.globalize_path(folder.path_join("mod-names-" + _name_token()))
+		var path: String = stem + ".json"
+		var lock: String = stem + ".lock"
+		if DirAccess.make_dir_absolute(lock) != OK:
+			continue
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(lock)
+			continue
+		var temporary: String = lock.path_join("names.tmp")
+		var file: FileAccess = FileAccess.open(temporary, FileAccess.WRITE)
+		if file == null:
+			DirAccess.remove_absolute(lock)
+			return ""
+		file.store_string(document)
+		file.flush()
+		var error: Error = file.get_error()
+		file.close()
+		if error == OK:
+			error = DirAccess.rename_absolute(temporary, path)
+		DirAccess.remove_absolute(temporary)
+		DirAccess.remove_absolute(lock)
+		return path if error == OK else ""
+	return ""
 
 
 func instance_arguments(profile_id: String, user_data: String, game_root: String) -> PackedStringArray:

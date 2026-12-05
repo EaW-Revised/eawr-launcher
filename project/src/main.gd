@@ -50,6 +50,7 @@ func _ready() -> void:
 	_watchdog = SessionWatchdog.new(arguments)
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
+	_launcher.model = _model
 	MainWindowGeometry.restore(get_window(), _model.names)
 	var action: String = str(arguments.get("--eawr-launch-loop", ""))
 	var user_data: String = str(arguments.get("--user-data", ""))
@@ -354,7 +355,7 @@ func _play_extra(profile: Dictionary, game_root: String) -> void:
 	if _instances.count() >= _model.names.max_instances():
 		_model.show_error("The instance limit has been reached.")
 		return
-	var pid: int = _launcher.play_instance(str(profile.get("id", "")), _instances.root, game_root)
+	var pid: int = _launcher.play_instance(profile, _instances.root, game_root)
 	if pid <= 0:
 		_model.show_error(_launcher.error_message)
 		return

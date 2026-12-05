@@ -10,6 +10,21 @@ class GrantLauncher extends GameLauncher:
 		action_existed_at_grant = FileAccess.file_exists(str(options.get("--eawr-launch-loop", "")))
 
 
+class FixedTickLauncher extends GameLauncher:
+	var fake_pid: int = 1
+	var attempts: int = 0
+
+	func _name_token() -> String:
+		var token: String = "%d-42-%d" % [fake_pid, attempts]
+		attempts += 1
+		return token
+
+
+class FailedInstanceLauncher extends GameLauncher:
+	func _start_instance(_executable: String, _args: PackedStringArray) -> int:
+		return -1
+
+
 func test_launch_never_tells_the_game_where_to_open() -> void:
 	# #8382: the game keeps its own window place; no monitor hint goes to it, direct, extra instance or loop handoff.
 	var launcher: GrantLauncher = GrantLauncher.new({"--eawr-game-project": "synthetic project"})
@@ -82,6 +97,85 @@ func test_loop_play_writes_atomic_action_and_requests_exit_zero() -> void:
 	var broken: GameLauncher = GameLauncher.new({"--eawr-launch-loop": "user://absent-dir/action.json"})
 	check(not broken.play({"id": "test"}, ""), "failed handoff stays open")
 	check(not broken.should_quit, "failed write cannot quit")
+
+
+func test_loop_hands_resolved_names_to_game() -> void:
+	var path: String = "user://test-names-action.json"
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": path})
+	launcher.model = ManagerModel.new(ModsServiceClient.new())
+	launcher.model.records = [{"key": "workshop:123", "name": "Étoile 雪"}, {"key": "workshop:456", "name": "Other"}]
+	var profile: Dictionary = {"id": "synthetic-profile", "layers": [{"key": "workshop:123"}]}
+	check(launcher.play(profile, ""), "action written")
+	var action: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(path)))
+	var names_path: String = str(action.get("mod_names_file", ""))
+	check(names_path.is_absolute_path(), "names path is absolute")
+	var document: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(names_path)))
+	check_equal(document, {"version": 1.0, "names": {"workshop:123": "Étoile 雪"}}, "only the launched Unicode name is handed off")
+	DirAccess.remove_absolute(names_path)
+	DirAccess.remove_absolute(path)
+
+
+func test_names_limit_counts_utf8_bytes() -> void:
+	var launcher: GameLauncher = GameLauncher.new()
+	launcher.model = ManagerModel.new(ModsServiceClient.new())
+	var key: String = "workshop:123"
+	var profile: Dictionary = {"layers": [{"key": key}, {"key": "workshop:456", "enabled": false}]}
+	var base: int = JSON.stringify({"version": 1, "names": {key: ""}}).to_utf8_buffer().size()
+	var record: Dictionary = {"key": key, "name": "é".repeat((GameLauncher.MAX_NAMES_BYTES - base) / 2)}
+	launcher.model.records = [record, {"key": "workshop:456", "name": "Disabled"}]
+	var path: String = launcher._write_names("user://", profile)
+	check(not path.is_empty(), "a document at or immediately below the byte limit is accepted")
+	check(FileAccess.get_file_as_bytes(path).size() <= GameLauncher.MAX_NAMES_BYTES, "UTF-8 bytes fit the reader")
+	DirAccess.remove_absolute(path)
+	record["name"] = str(record["name"]) + "éé"
+	check(launcher._write_names("user://", profile).is_empty(), "oversized UTF-8 document is omitted")
+
+
+func test_names_unique_at_same_tick_and_retry_collision() -> void:
+	var folder: String = "user://names-collision-test"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var first: FixedTickLauncher = FixedTickLauncher.new()
+	var second: FixedTickLauncher = FixedTickLauncher.new()
+	first.fake_pid = 7
+	second.fake_pid = 8
+	first.model = ManagerModel.new(ModsServiceClient.new())
+	second.model = ManagerModel.new(ModsServiceClient.new())
+	first.model.records = [{"key": "workshop:1", "name": "First"}]
+	second.model.records = [{"key": "workshop:1", "name": "Second"}]
+	var profile: Dictionary = {"layers": [{"key": "workshop:1"}]}
+	var one: String = first._write_names(folder, profile)
+	var two: String = second._write_names(folder, profile)
+	check(not one.is_empty() and not two.is_empty() and one != two, "same tick in different processes gets distinct files")
+	check_contains(FileAccess.get_file_as_string(one), "First", "the first published file is intact")
+	check_contains(FileAccess.get_file_as_string(two), "Second", "the second file is complete")
+	first.attempts = 0
+	var three: String = first._write_names(folder, profile)
+	check(not three.is_empty() and three != one, "an existing name causes a collision retry")
+	check_contains(FileAccess.get_file_as_string(one), "First", "collision never overwrites the original")
+	for path: String in [one, two, three]:
+		DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(folder)
+
+
+func test_names_cleanup_failed_handoffs_and_old_files() -> void:
+	var folder: String = "user://names-cleanup-test"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var action: String = folder.path_join("action.json")
+	DirAccess.make_dir_absolute(action) # A directory at the destination forces rename failure.
+	var launcher: FailedInstanceLauncher = FailedInstanceLauncher.new({"--eawr-launch-loop": action, "--eawr-mods-service": folder.path_join("missing-service")})
+	launcher.model = ManagerModel.new(ModsServiceClient.new())
+	launcher.model.records = [{"key": "workshop:1", "name": "One"}]
+	var profile: Dictionary = {"id": "one", "layers": [{"key": "workshop:1"}]}
+	check(not launcher.play(profile, ""), "failed action rename is reported")
+	check_equal(DirAccess.get_files_at(folder).size(), 0, "failed rename removes its names and temporary files")
+	check(launcher.play_instance(profile, folder, "") <= 0, "failed additional process is reported")
+	check_equal(DirAccess.get_files_at(folder).size(), 0, "failed process creation removes its names file")
+	var old: String = launcher._write_names(folder, profile)
+	var modified: int = int(FileAccess.get_modified_time(old))
+	launcher._prune_names(folder, modified + GameLauncher.NAMES_MAX_AGE + 1)
+	check(not FileAccess.file_exists(old), "expired names file is pruned")
+	DirAccess.remove_absolute(action)
+	DirAccess.remove_absolute(folder)
 
 
 func test_semicolon_in_root_refuses_direct_launch() -> void:
