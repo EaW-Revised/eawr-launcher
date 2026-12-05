@@ -279,6 +279,9 @@ func _player_root() -> String:
 
 func _restart_into(version: String) -> void:
 	var store: UpdateStore = _updates.client.store
+	if _updates.client.linux_image():
+		_restart_image()
+		return
 	var old_root: String = _player_root()
 	var new_root: String = store.version_dir(version)
 	var godot: String = OS.get_executable_path()
@@ -300,6 +303,28 @@ func _restart_into(version: String) -> void:
 		started = UpdateApply.start_helper(store.root, godot, helper) > 0
 	if not started:
 		_updates.show_message("The update could not be started; nothing was changed.")
+		return
+	_session_handoff = true
+	_client.shutdown()
+	get_tree().quit(0)
+
+
+## Linux AppImage: the new image is already in place; the watchdog starts it and restores the old one if it never confirms.
+func _restart_image() -> void:
+	var image: String = _updates.client.current_image()
+	var arguments: PackedStringArray = PackedStringArray()
+	if _watchdog != null and _watchdog.configured():
+		arguments = ["--mods", "--user-data", str(_launcher.options.get("--user-data", "")),
+			"--game-root", str(_launcher.options.get("--eawr-game-root", ""))]
+	var command: PackedStringArray = UpdateAppImage.watchdog_arguments(OS.get_process_id(), image, _updates.client.store.root, arguments)
+	var started: bool = false
+	if _watchdog != null and _watchdog.configured():
+		started = _launcher.handoff_update("/bin/sh", command)
+	if not started:
+		started = OS.create_process("/bin/sh", command, false) > 0
+	if not started:
+		UpdateAppImage.restore(image)
+		_updates.show_message("The update could not be started; the previous version was restored.")
 		return
 	_session_handoff = true
 	_client.shutdown()

@@ -33,6 +33,32 @@ static func parse(text: String, expected_tag: String = "", expected_channel: Str
 	return {"ok": true, "error": "", "manifest": data}
 
 
+## The Linux sidecar (update-manifest-linux.json): the same header, `platform` "linux-x64", and ONE AppImage in
+## `archive` (name ending .AppImage, size, SHA-256); no file list. Returned with an empty `files` so callers that
+## read it as a manifest keep working; `image` is true.
+static func parse_image(text: String, expected_tag: String = "", expected_channel: String = "") -> Dictionary:
+	if text.to_utf8_buffer().size() > MAX_BYTES:
+		return _fail("manifest is too large")
+	if has_duplicate_keys(text):
+		return _fail("manifest has a duplicate key")
+	var json: JSON = JSON.new()
+	if json.parse(text) != OK or not json.data is Dictionary:
+		return _fail("manifest is not a JSON object")
+	var data: Dictionary = json.data
+	var checked: String = _check_header(data, expected_tag, expected_channel)
+	if checked.is_empty() and data.get("platform") != "linux-x64":
+		checked = "manifest is for another platform"
+	if checked.is_empty() and data.has("files"):
+		checked = "a Linux manifest lists one image, not files"
+	if checked.is_empty():
+		checked = _check_archive(data.get("archive"), ".AppImage")
+	if not checked.is_empty():
+		return _fail(checked)
+	data["files"] = []
+	data["image"] = true
+	return {"ok": true, "error": "", "manifest": data}
+
+
 static func _fail(message: String) -> Dictionary:
 	return {"ok": false, "error": message, "manifest": {}}
 
@@ -69,11 +95,11 @@ static func _check_header(data: Dictionary, expected_tag: String, expected_chann
 	return ""
 
 
-static func _check_archive(archive_value: Variant) -> String:
+static func _check_archive(archive_value: Variant, suffix: String = ".zip") -> String:
 	if not archive_value is Dictionary:
 		return "manifest archive is missing"
 	var archive: Dictionary = archive_value
-	if not (archive.get("name") is String and UpdateRules.is_safe_name(str(archive["name"])) and str(archive["name"]).ends_with(".zip")):
+	if not (archive.get("name") is String and UpdateRules.is_safe_name(str(archive["name"])) and str(archive["name"]).ends_with(suffix)):
 		return "manifest archive name is not valid"
 	if not (archive.get("size") is float and UpdateData.number(archive["size"]) > 0 and UpdateData.number(archive["size"]) <= MAX_EXPANDED and UpdateData.number(archive["size"]) == floorf(UpdateData.number(archive["size"]))):
 		return "manifest archive size is not valid"
