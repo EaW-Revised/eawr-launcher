@@ -84,6 +84,21 @@ func test_loop_play_writes_atomic_action_and_requests_exit_zero() -> void:
 	check(not broken.should_quit, "failed write cannot quit")
 
 
+func test_loop_hands_resolved_names_to_game() -> void:
+	var path: String = "user://test-names-action.json"
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-launch-loop": path})
+	launcher.model = ManagerModel.new(ModsServiceClient.new())
+	launcher.model.records = [{"key": "workshop:123", "name": "Resolved title"}]
+	check(launcher.play({"id": "synthetic-profile"}, ""), "action written")
+	var action: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(path)))
+	var names_path: String = str(action.get("mod_names_file", ""))
+	check(names_path.is_absolute_path(), "names path is absolute")
+	var document: Dictionary = ManagerModel.object(JSON.parse_string(FileAccess.get_file_as_string(names_path)))
+	check_equal(document, {"version": 1.0, "names": {"workshop:123": "Resolved title"}}, "resolved names handed off")
+	DirAccess.remove_absolute(names_path)
+	DirAccess.remove_absolute(path)
+
+
 func test_semicolon_in_root_refuses_direct_launch() -> void:
 	var launcher: GameLauncher = GameLauncher.new({"--eawr-godot": "never-started-runtime",
 		"--eawr-game-project": "synthetic-project"})

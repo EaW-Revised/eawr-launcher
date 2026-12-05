@@ -3,6 +3,7 @@ extends RefCounted
 ## One seam for replacing mod-root with mod-profile when the engine supports profiles.
 
 var options: Dictionary = {}
+var model: ManagerModel = null
 var error_message: String = ""
 var should_quit: bool = false
 const PENDING_FILE: String = "launch-pending.json"
@@ -154,6 +155,9 @@ func _write_action(path: String, profile_id: String) -> bool:
 		error_message = "Could not write the launch request."
 		return false
 	var action: Dictionary = {"action": "launch-profile", "profile": profile_id}
+	var names_path: String = _write_names(path.get_base_dir())
+	if not names_path.is_empty():
+		action["mod_names_file"] = names_path
 	if stay_open:
 		action["stay_open"] = true
 	file.store_string(JSON.stringify(action))
@@ -178,10 +182,33 @@ func play_instance(profile_id: String, user_data: String, game_root: String) -> 
 		return -1
 	var executable: String = service.get_base_dir().path_join("EAWR.exe")
 	_allow_game_foreground()
-	var pid: int = OS.create_process(executable, instance_arguments(profile_id, user_data, game_root), false)
+	var args: PackedStringArray = instance_arguments(profile_id, user_data, game_root)
+	var names_path: String = _write_names(str(options.get("--eawr-launch-loop", "")).get_base_dir())
+	if not names_path.is_empty():
+		args.append_array(["--eawr-mod-names-file", names_path])
+	var pid: int = OS.create_process(executable, args, false)
 	if pid <= 0:
 		error_message = "The additional game instance could not be started."
 	return pid
+
+
+func _write_names(folder: String) -> String:
+	if model == null or folder.is_empty():
+		return ""
+	var names: Dictionary = {}
+	for row: Dictionary in model.layer_rows + model.records:
+		var key: String = str(row.get("key", ""))
+		if not key.is_empty():
+			names[key] = model.layer_name(key)
+	var path: String = ProjectSettings.globalize_path(folder.path_join("mod-names-%d.json" % Time.get_ticks_usec()))
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return ""
+	file.store_string(JSON.stringify({"version": 1, "names": names}))
+	file.flush()
+	var error: Error = file.get_error()
+	file.close()
+	return path if error == OK else ""
 
 
 func instance_arguments(profile_id: String, user_data: String, game_root: String) -> PackedStringArray:

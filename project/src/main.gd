@@ -50,6 +50,7 @@ func _ready() -> void:
 	_watchdog = SessionWatchdog.new(arguments)
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
+	_launcher.model = _model
 	MainWindowGeometry.restore(get_window(), _model.names)
 	var action: String = str(arguments.get("--eawr-launch-loop", ""))
 	var user_data: String = str(arguments.get("--user-data", ""))
