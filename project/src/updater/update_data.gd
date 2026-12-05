@@ -37,3 +37,15 @@ static func bytes(value: Variant) -> PackedByteArray:
 
 static func strings(value: Variant) -> PackedStringArray:
 	return value if value is PackedStringArray else PackedStringArray()
+
+
+## Validate all digits while saturating before conversion, including values beyond a signed integer.
+static func bounded_header(value: String, maximum: int) -> int:
+	var digits: String = value.strip_edges().trim_prefix("+")
+	var bounded: int = 0
+	for index: int in digits.length():
+		var digit: int = digits.unicode_at(index) - 48
+		if digit < 0 or digit > 9:
+			return 0
+		bounded = mini(maximum, bounded * 10 + digit)
+	return bounded
