@@ -25,6 +25,11 @@ var kits: Array[Dictionary] = []
 var running_folder: String = ""
 ## Tests point the private listing at the local fake server; otherwise it is built from the saved repository.
 var private_listing_override: String = ""
+## Tests set this to run the Linux AppImage path on any OS; otherwise it follows the platform.
+var force_linux: bool = false
+## The AppImage this launcher runs from (tests set it; otherwise $APPIMAGE) and the downloaded image waiting to be swapped in.
+var image_override: String = ""
+var staged_image: String = ""
 
 ## Check now with automatic checks off lets this session check, download and install on request.
 var manual_while_off: bool = false
@@ -110,7 +115,7 @@ func _check_listing(stamp: int) -> Dictionary:
 	settings.record_check(stamp, str(UpdateData.dict(answer["headers"]).get("etag", settings.etag())))
 	var highest: String = str(_highest().get(settings.channel(), ""))
 	var chosen: Dictionary = UpdateFeed.choose(text, settings.channel(), installed_version, highest, download.allow_loopback,
-		not highest.is_empty() and store.is_verified(highest))
+		not highest.is_empty() and store.is_verified(highest), _os_name())
 	if not chosen["ok"]:
 		print("eawr-updater: " + UpdateRules.redact(str(chosen["error"]), settings.private_token()))
 		return _fail("The update list could not be read. Please try again.")
@@ -132,7 +137,8 @@ func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 		_record_backoff(answer, stamp)
 		return _network_fail(answer)
 	var body: String = UpdateData.bytes(answer["body"]).get_string_from_utf8()
-	var parsed: Dictionary = UpdateManifest.parse(body, str(release["tag"]), settings.channel())
+	var parsed: Dictionary = UpdateManifest.parse_image(body, str(release["tag"]), settings.channel()) if linux_image() \
+		else UpdateManifest.parse(body, str(release["tag"]), settings.channel())
 	if not parsed["ok"]:
 		print("eawr-updater: " + UpdateRules.redact(str(parsed["error"]), settings.private_token()))
 		return _fail("The update information could not be read. Please try again.")
@@ -160,6 +166,8 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 	var version: String = folder_name()
 	if confirmed and not reason.is_empty():
 		_confirmed = version
+	if linux_image():
+		return await _fetch_image(version)
 	DirAccess.make_dir_recursive_absolute(store.staging_dir())
 	DirAccess.make_dir_recursive_absolute(store.versions_dir())
 	if store.is_verified(version):
@@ -218,8 +226,72 @@ func activate(confirmed: bool = false) -> Dictionary:
 	var version: String = folder_name()
 	if confirmed and not reason.is_empty():
 		_confirmed = version
+	if linux_image():
+		return _activate_image(version)
 	if not store.activate(version, str(manifest["build_id"])):
 		return _fail("The new version could not be selected; the current version is unchanged.")
+	if settings.channel() != "private":
+		var state: Dictionary = store.read_state()
+		var highest: Dictionary = _highest()
+		highest[settings.channel()] = version
+		state["highest"] = highest
+		store.write_state(state)
+	return {"ok": true, "error": "", "version": version}
+
+
+## True on a Linux launcher running from an AppImage: updates replace that file instead of installing a version folder.
+func linux_image() -> bool:
+	return force_linux or not UpdateAppImage.running_image().is_empty()
+
+
+func current_image() -> String:
+	return image_override if not image_override.is_empty() else UpdateAppImage.running_image()
+
+
+func _os_name() -> String:
+	return "Linux" if force_linux else ""
+
+
+## Downloads the AppImage next to the running one (so the final rename stays on one filesystem) and verifies it
+## completely. Does not touch the running image.
+func _fetch_image(version: String) -> Dictionary:
+	var image: String = current_image()
+	if image.is_empty():
+		return _fail("The running AppImage could not be found.")
+	var archive: Dictionary = manifest["archive"]
+	var size: int = UpdateData.integer(archive["size"])
+	var folder: DirAccess = DirAccess.open(image.get_base_dir())
+	if folder == null:
+		return _fail("The folder of the running AppImage cannot be used.")
+	if float(folder.get_space_left()) < float(size) * 1.1:
+		return _fail("There is not enough free disk space (about %d MB needed)." % int(float(size) * 1.1 / 1048576.0))
+	var part: String = UpdateAppImage.part_path(image, version)
+	var url: String = str(UpdateData.dict(candidate["assets"])[str(archive["name"])])
+	var got: Dictionary = await _download_with_retries(url, part, size, str(archive["sha256"]))
+	if not _allowed():
+		return _fail("Updates are off.")
+	if not got["ok"]:
+		return got
+	var path: String = str(got.get("path", part))
+	var wrong: String = UpdateAppImage.verify(path, size, str(archive["sha256"]))
+	if not wrong.is_empty():
+		DirAccess.remove_absolute(path)
+		print("eawr-updater: " + UpdateRules.redact(wrong, settings.private_token()))
+		return _fail("The update could not be verified. Please try again.")
+	staged_image = path
+	_say("Version %s is ready to install." % version)
+	return {"ok": true, "error": "", "version": version}
+
+
+func _activate_image(version: String) -> Dictionary:
+	var archive: Dictionary = manifest["archive"]
+	if staged_image.is_empty():
+		return _fail("There is no downloaded update to install.")
+	var failed: String = UpdateAppImage.swap(current_image(), staged_image, UpdateData.integer(archive["size"]), str(archive["sha256"]))
+	if not failed.is_empty():
+		print("eawr-updater: " + UpdateRules.redact(failed, settings.private_token()))
+		return _fail("The new version could not be installed; the current version is unchanged.")
+	staged_image = ""
 	if settings.channel() != "private":
 		var state: Dictionary = store.read_state()
 		var highest: Dictionary = _highest()
@@ -279,7 +351,7 @@ func _check_private(stamp: int) -> Dictionary:
 		return _network_fail(answer)
 	settings.record_check(stamp, settings.etag())
 	var chosen: Dictionary = UpdateFeed.choose_private(UpdateData.bytes(answer["body"]).get_string_from_utf8(),
-		installed_version, download.allow_loopback)
+		installed_version, download.allow_loopback, _os_name())
 	if not chosen["ok"]:
 		print("eawr-updater: " + UpdateRules.redact(str(chosen["error"]), settings.private_token()))
 		return _fail("The update list could not be read. Please try again.")

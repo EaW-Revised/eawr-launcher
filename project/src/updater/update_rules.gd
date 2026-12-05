@@ -11,13 +11,31 @@ const TOKEN_HOST: String = "api.github.com"
 ## Tags of the private channel, and the folder of an installed kit is its whole tag, so a kit can never share
 ## a folder name (and therefore a ".verified" marker) with a public version.
 const KIT_PREFIX: String = "kit-"
-## The update kits are the Windows player's: a Linux player updates by downloading the new AppImage.
+## Windows installs update kits (version folders); Linux replaces its AppImage file. A Linux player that is not
+## running from an AppImage (the plain zip) has nothing to replace and updates by downloading the new AppImage.
 const LINUX_UPDATES: String = "On Linux, update by downloading the new EAWR AppImage."
+const MANIFEST_ASSET: String = "update-manifest.json"
+const LINUX_MANIFEST_ASSET: String = "update-manifest-linux.json"
 
 
-## "" where this platform installs update kits, else the reason it does not.
+## "" where this platform installs updates, else the reason it does not.
 static func platform_blocker() -> String:
-	return "" if OS.get_name() == "Windows" else LINUX_UPDATES
+	return blocker_for(OS.get_name(), OS.get_environment("APPIMAGE"))
+
+
+static func blocker_for(os_name: String, appimage: String) -> String:
+	if os_name == "Windows":
+		return ""
+	return "" if is_linux_name(os_name) and not appimage.is_empty() else LINUX_UPDATES
+
+
+static func is_linux_name(os_name: String) -> bool:
+	return os_name == "Linux" or os_name == "LinuxBSD"
+
+
+## The release asset a launcher on this OS reads: Linux only ever reads its own sidecar, Windows its own manifest.
+static func manifest_asset(os_name: String = "") -> String:
+	return LINUX_MANIFEST_ASSET if is_linux_name(os_name if not os_name.is_empty() else OS.get_name()) else MANIFEST_ASSET
 
 
 ## A path inside a player folder: relative, forward slashes, no empty / "." / ".." segment, no drive,

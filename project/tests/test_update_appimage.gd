@@ -1,0 +1,138 @@
+extends TestCase
+## Linux AppImage self-update: platform asset selection, the Linux manifest, the verified swap with rollback and
+## the restart watchdog. The pure logic runs on every OS; the shell watchdog runs only where /bin/sh exists (Linux).
+
+const IMAGE_BYTES: String = "AppImage bytes of version two"
+
+
+func _header() -> Dictionary:
+	return {"schema": 1, "project": "eaw-revised", "tag": "v0.3.2", "version": "0.3.2", "channel": "stable",
+		"build_id": "a".repeat(40), "min_updater": 1, "platform": "linux-x64", "signature": "", "notes": "",
+		"archive": {"name": "eaw-revised-v0.3.2-x86_64.AppImage", "size": IMAGE_BYTES.length(), "sha256": IMAGE_BYTES.sha256_text()}}
+
+
+func _release(assets: Array) -> String:
+	var list: Array = []
+	for name: String in assets:
+		list.append({"name": name, "browser_download_url": "https://github.com/EaW-Revised/EaW-Revised/releases/download/v0.3.2/" + name})
+	return JSON.stringify([{"tag_name": "v0.3.2", "draft": false, "prerelease": false, "body": "", "assets": list}])
+
+
+func test_platform_blocker_follows_appimage() -> void:
+	check_equal(UpdateRules.blocker_for("Windows", ""), "", "Windows installs updates")
+	check_equal(UpdateRules.blocker_for("Linux", "/home/p/EAWR.AppImage"), "", "a running AppImage updates itself")
+	check_equal(UpdateRules.blocker_for("Linux", ""), UpdateRules.LINUX_UPDATES, "the plain zip has nothing to replace")
+	check_equal(UpdateRules.blocker_for("macOS", "/x.AppImage"), UpdateRules.LINUX_UPDATES, "other systems unchanged")
+
+
+func test_each_platform_reads_only_its_own_manifest() -> void:
+	var both: String = _release(["update-manifest.json", "update-manifest-linux.json", "x.zip", "x.AppImage"])
+	var windows: Dictionary = UpdateFeed.choose(both, "stable", "0.3.1", "", false, false, "Windows")
+	var linux: Dictionary = UpdateFeed.choose(both, "stable", "0.3.1", "", false, false, "Linux")
+	check(str(UpdateData.dict(windows["candidate"])["manifest_url"]).ends_with("/update-manifest.json"), "Windows keeps update-manifest.json")
+	check(str(UpdateData.dict(linux["candidate"])["manifest_url"]).ends_with("/update-manifest-linux.json"), "Linux reads the sidecar")
+	var windows_only: String = _release(["update-manifest.json", "x.zip"])
+	check(not UpdateData.flag(UpdateFeed.choose(windows_only, "stable", "0.3.1", "", false, false, "Linux")["ok"]), "no Linux sidecar: Linux does not fall back to the Windows manifest")
+	check(UpdateData.flag(UpdateFeed.choose(windows_only, "stable", "0.3.1", "", false, false, "Windows")["ok"]), "a release without the sidecar is unchanged for Windows")
+
+
+func test_private_kits_use_the_same_selection() -> void:
+	var kit: Array = [{"tag_name": "kit-0.3.6-kit.1", "draft": false, "published_at": "2026-12-05T00:00:00Z", "body": "", "assets": [
+		{"name": "update-manifest-linux.json", "url": "https://api.github.com/repos/o/r/releases/assets/1"}]}]
+	var linux: Dictionary = UpdateFeed.choose_private(JSON.stringify(kit), "0.3.5", false, "Linux")
+	check_equal(UpdateData.list(linux["kits"]).size(), 1, "Linux lists a kit that has the sidecar")
+	check_equal(UpdateData.list(UpdateFeed.choose_private(JSON.stringify(kit), "0.3.5", false, "Windows")["kits"]).size(), 0, "Windows ignores a kit without its manifest")
+
+
+func test_linux_manifest_parse_and_refusals() -> void:
+	var good: Dictionary = UpdateManifest.parse_image(JSON.stringify(_header()), "v0.3.2", "stable")
+	check(UpdateData.flag(good["ok"]), "valid sidecar: " + str(good["error"]))
+	check(UpdateData.flag(UpdateData.dict(good["manifest"])["image"]), "marked as an image manifest")
+	var cases: Array = [["platform", "windows-x64"], ["signature", "x"], ["tag", "v0.3.3"]]
+	for row: Array in cases:
+		var data: Dictionary = _header()
+		data[str(row[0])] = row[1]
+		check(not UpdateData.flag(UpdateManifest.parse_image(JSON.stringify(data), "v0.3.2", "stable")["ok"]), "refused: " + str(row[0]))
+	var zipped: Dictionary = _header()
+	UpdateData.dict(zipped["archive"])["name"] = "a.zip"
+	check(not UpdateData.flag(UpdateManifest.parse_image(JSON.stringify(zipped))["ok"]), "an image must be an .AppImage")
+	var listed: Dictionary = _header()
+	listed["files"] = []
+	check(not UpdateData.flag(UpdateManifest.parse_image(JSON.stringify(listed))["ok"]), "no file list")
+	check(not UpdateData.flag(UpdateManifest.parse(JSON.stringify(_header()))["ok"]), "the Windows parser refuses the sidecar")
+
+
+func _folder(name: String) -> Dictionary:
+	var base: String = UpdateFixture.temp_dir(name)
+	var image: String = base.path_join("EAWR.AppImage")
+	var file: FileAccess = FileAccess.open(image, FileAccess.WRITE)
+	file.store_string("old image")
+	file.close()
+	var staged: String = UpdateAppImage.part_path(image, "0.3.2")
+	file = FileAccess.open(staged, FileAccess.WRITE)
+	file.store_string(IMAGE_BYTES)
+	file.close()
+	return {"base": base, "image": image, "staged": staged}
+
+
+func test_swap_verifies_then_keeps_the_old_image() -> void:
+	var fixture: Dictionary = _folder("appimage-swap")
+	var image: String = str(fixture["image"])
+	var error: String = UpdateAppImage.swap(image, str(fixture["staged"]), IMAGE_BYTES.length(), IMAGE_BYTES.sha256_text())
+	check_equal(error, "", "swap succeeds")
+	check_equal(FileAccess.get_file_as_string(image), IMAGE_BYTES, "the new image is in place")
+	check_equal(FileAccess.get_file_as_string(UpdateAppImage.previous_path(image)), "old image", "the old image is kept")
+	check(UpdateAppImage.restore(image), "restore")
+	check_equal(FileAccess.get_file_as_string(image), "old image", "the old image is back")
+
+
+func test_bad_download_never_touches_the_old_image() -> void:
+	var fixture: Dictionary = _folder("appimage-bad")
+	var image: String = str(fixture["image"])
+	check(not UpdateAppImage.swap(image, str(fixture["staged"]), IMAGE_BYTES.length(), "0".repeat(64)).is_empty(), "wrong hash refused")
+	check(not UpdateAppImage.swap(image, str(fixture["staged"]), IMAGE_BYTES.length() + 1, IMAGE_BYTES.sha256_text()).is_empty(), "wrong size refused")
+	check(not UpdateAppImage.swap(image, str(fixture["base"]).path_join("missing"), 1, "0".repeat(64)).is_empty(), "missing file refused")
+	check(not UpdateAppImage.swap(image, "/elsewhere/" + str(fixture["staged"]).get_file(), 1, "0".repeat(64)).is_empty(), "a file in another folder is refused")
+	check_equal(FileAccess.get_file_as_string(image), "old image", "the old image is untouched")
+	check(not FileAccess.file_exists(UpdateAppImage.previous_path(image)), "no previous file created")
+
+
+func test_watchdog_arguments_keep_values_out_of_the_script() -> void:
+	var command: PackedStringArray = UpdateAppImage.watchdog_arguments(42, "/home/a b/EAWR.AppImage", "/home/u/updates", PackedStringArray(["--mods"]))
+	check_equal(command[0], "-c", "sh -c")
+	check_equal(command[1], UpdateAppImage.WATCHDOG, "the script text is constant")
+	check(not command[1].contains("a b"), "paths are positional parameters")
+	check_equal(command.slice(3), PackedStringArray(["42", "/home/a b/EAWR.AppImage", "/home/a b/EAWR.AppImage.previous", "/home/u/updates/appimage-confirm", "40", "--mods"]), "positional values")
+
+
+## Linux only: a new image that never confirms is rolled back; one that confirms drops the old image.
+func test_watchdog_rolls_back_and_confirms() -> void:
+	if OS.get_name() != "Linux" and OS.get_name() != "LinuxBSD":
+		return
+	var base: String = UpdateFixture.temp_dir("appimage-watchdog")
+	var image: String = base.path_join("with space").path_join("EAWR.AppImage")
+	DirAccess.make_dir_recursive_absolute(image.get_base_dir())
+	var previous: String = UpdateAppImage.previous_path(image)
+	var marker: String = base.path_join("started")
+	var confirm: String = base.path_join("confirm")
+	# Failure: the new image exits at once without confirming; the old image (which records a start) is restored.
+	_script(image, "#!/bin/sh\nexit 1\n")
+	_script(previous, "#!/bin/sh\necho old >> '%s'\n" % marker)
+	var output: Array = []
+	OS.execute("/bin/sh", PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "0", image, previous, confirm, "5"]), output)
+	OS.delay_msec(500)
+	check(not FileAccess.file_exists(previous), "rolled back: previous moved over the image")
+	check(FileAccess.file_exists(marker), "rolled back: the old image was started again")
+	# Success: the new image writes the confirmation; the old one is deleted.
+	_script(previous, "#!/bin/sh\nexit 0\n")
+	_script(image, "#!/bin/sh\necho ok > '%s'\nsleep 3\n" % confirm)
+	OS.execute("/bin/sh", PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "0", image, previous, confirm, "10"]), output)
+	check(not FileAccess.file_exists(previous), "confirmed: the old image is dropped")
+	check(FileAccess.file_exists(image), "confirmed: the new image stays")
+
+
+func _script(path: String, text: String) -> void:
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	FileAccess.set_unix_permissions(path, UpdateAppImage.EXECUTABLE_MODE)
