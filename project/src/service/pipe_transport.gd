@@ -87,6 +87,10 @@ func is_open() -> bool:
 
 
 func close() -> void:
+	# Signal the group before closing stdin can make its leader exit.
+	if OS.get_name() == "Linux" and _pid > 0 and OS.is_process_running(_pid):
+		OS.execute("/bin/kill", PackedStringArray(["-KILL", "--", "-%d" % _pid]))
+		OS.kill(_pid)
 	if _stdio != null:
 		_stdio.close()
 		_stdio = null
@@ -94,9 +98,6 @@ func close() -> void:
 		_stderr.close()
 		_stderr = null
 	if _pid > 0:
-		if OS.get_name() == "Linux" and OS.is_process_running(_pid):
-			OS.execute("/bin/kill", PackedStringArray(["-KILL", "--", "-%d" % _pid]))
-			OS.kill(_pid)
 		if OS.is_process_running(_pid):
 			_closing.append({"pid": _pid, "deadline": Time.get_ticks_msec() + EXIT_GRACE_MSEC})
 		_pid = -1
