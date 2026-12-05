@@ -45,6 +45,7 @@ func _ready() -> void:
 	var tokens: PackedStringArray = OS.get_cmdline_args()
 	tokens.append_array(OS.get_cmdline_user_args())
 	if tokens.has("--eawr-self-check"):
+		set_process(false)
 		var core: ManagerModel = ManagerModel.new(_client)
 		if core != null:
 			print("EAWR_SELF_CHECK_OK")

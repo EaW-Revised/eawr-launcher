@@ -90,5 +90,5 @@ static func run_shell(arguments: PackedStringArray) -> int:
 
 static func check_image(path: String, seconds: int) -> bool:
 	var output: Array = []
-	var code: int = OS.execute("timeout", PackedStringArray([str(seconds), path, "--headless", "--", "--eawr-self-check"]), output, true)
+	var code: int = OS.execute("timeout", PackedStringArray([str(seconds), path, "--eawr-self-check"]), output, true)
 	return code == 0 and not output.is_empty() and str(output[0]).contains("EAWR_SELF_CHECK_OK")
