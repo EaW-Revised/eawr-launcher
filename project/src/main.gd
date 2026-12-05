@@ -269,6 +269,8 @@ func _add_updates_panel(startup_checks_allowed: bool) -> void:
 
 ## "" when the version may be switched now, else the reason.
 func _update_blocker() -> String:
+	if _launcher != null and OS.get_name() == "Linux" and not _launcher.locked_profile().is_empty():
+		return "Close the game before installing the update."
 	if _launcher != null and (not _launcher.pending_profile.is_empty() or (_instances != null and _instances.count() > 0)):
 		return "Close the game before installing the update."
 	return ""
