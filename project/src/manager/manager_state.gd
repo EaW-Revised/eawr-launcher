@@ -307,7 +307,9 @@ func show_problem(message: String, copy_text: String = "") -> void:
 ## The service is gone: one red bar (v7 `prob`); Copy takes the error code and the log path.
 func show_service_down(error: String, log_path: String) -> void:
 	var log_file: String = log_path if not log_path.is_empty() else ProjectSettings.globalize_path("user://logs/godot.log")
-	show_problem(SERVICE_DOWN, "%s\n%s\nLog: %s" % [SERVICE_DOWN, error, log_file.replace("/", "\\")])
+	if OS.get_name() == "Windows":
+		log_file = log_file.replace("/", "\\")
+	show_problem(SERVICE_DOWN, "%s\n%s\nLog: %s" % [SERVICE_DOWN, error, log_file])
 
 func on_state_changed(_state: ModsServiceClient.State) -> void:
 	changed.emit()

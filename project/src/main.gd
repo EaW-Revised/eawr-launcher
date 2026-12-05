@@ -87,7 +87,7 @@ func _ready() -> void:
 		var workshop: WorkshopNamesView = WorkshopNamesView.new()
 		add_child(workshop)
 		workshop.bind(_model, _manager)
-	_add_updates_panel(not arguments.has("--eawr-mods-replay"))
+	_add_updates_panel(not arguments.has("--eawr-mods-replay") and UpdateRules.platform_blocker().is_empty())
 	_cleanup_dialog = ConfirmationDialog.new()
 	_cleanup_dialog.dialog_text = "Remove stopped instance folders? Their settings, logs, replays and caches are deleted. Shared saves and fonts are kept."
 	add_child(_cleanup_dialog)
@@ -269,6 +269,7 @@ func _add_updates_panel(startup_checks_allowed: bool) -> void:
 
 ## "" when the version may be switched now, else the reason.
 func _update_blocker() -> String:
+	if not UpdateRules.platform_blocker().is_empty(): return UpdateRules.platform_blocker()
 	if _launcher != null and OS.get_name() == "Linux" and not _launcher.locked_profile().is_empty():
 		return "Close the game before installing the update."
 	if _launcher != null and (not _launcher.pending_profile.is_empty() or (_instances != null and _instances.count() > 0)):
@@ -291,11 +292,11 @@ func _restart_into(version: String) -> void:
 	var helper: PackedStringArray = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_godot, new_arguments, old_arguments)
 	var started: bool = false
 	if _watchdog != null and _watchdog.configured():
-		# Restart through EAWR.exe so the new session gets native containment again.
+		# Restart through the native launcher so the new session gets native containment again.
 		var native_args: PackedStringArray = ["--mods", "--user-data", str(_launcher.options.get("--user-data", "")),
 			"--game-root", str(_launcher.options.get("--eawr-game-root", ""))]
-		helper = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_root.path_join("EAWR.exe"), native_args,
-			native_args, old_root.path_join("EAWR.exe"))
+		helper = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_root.path_join(GameLauncher.native_launcher_name()),
+			native_args, native_args, old_root.path_join(GameLauncher.native_launcher_name()))
 		started = _launcher.handoff_update(godot, UpdateApply.prepare_helper(store.root, helper))
 	else:
 		started = UpdateApply.start_helper(store.root, godot, helper) > 0

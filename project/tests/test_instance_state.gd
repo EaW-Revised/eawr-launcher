@@ -197,7 +197,9 @@ func test_extra_instance_reads_its_own_game_window_place() -> void:
 	check_equal(state.claimed_id(4242), 3, "the slot whose claim names the PID")
 	check_equal(state.claimed_id(5151), 0, "no claim yet")
 	var folder: String = state.game_folder(3)
-	check_equal(folder, root.path_join("instances/3/appdata/Godot/app_userdata/EAWR Viewer"), "the instance's own game folder")
+	var godot_folder: String = "Godot" if OS.get_name() == "Windows" else "godot"
+	check_equal(folder, root.path_join("instances/3/appdata").path_join(godot_folder).path_join("app_userdata/EAWR Viewer"),
+		"the instance's own game folder")
 	var monitors: Array[Rect2i] = [Rect2i(0, 0, 1920, 1080), Rect2i(1920, 0, 2560, 1440)]
 	check_equal(MainWindowGeometry.avoid_index(GameWindowPlace.monitor(folder), monitors, 0), 0,
 		"no window place there yet: a first run, on the primary")
