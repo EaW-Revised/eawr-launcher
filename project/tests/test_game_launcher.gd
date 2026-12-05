@@ -299,3 +299,8 @@ func test_linux_direct_game_is_closed_with_manager() -> void:
 	check_equal(launcher.direct_pid, 0, "closing forgets the owned group")
 	DirAccess.remove_absolute(child_file)
 	DirAccess.remove_absolute(script)
+
+
+func test_native_supervisor_names() -> void:
+	check_equal(GameLauncher.native_launcher_name("Windows"), "EAWR.exe", "Windows supervisor")
+	check_equal(GameLauncher.native_launcher_name("Linux"), "eawr", "Linux supervisor")

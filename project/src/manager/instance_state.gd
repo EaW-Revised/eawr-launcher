@@ -83,7 +83,7 @@ func claimed_id(pid: int) -> int:
 
 ## The game's own user-data folder of instance id >= 2: its game runs with APPDATA = instances/<n>/appdata.
 func game_folder(id: int) -> String:
-	return GameWindowPlace.folder_under_appdata(root.path_join("instances").path_join(str(id)).path_join("appdata"))
+	return GameWindowPlace.folder_under_appdata(root.path_join("instances").path_join(str(id)).path_join("appdata"), OS.get_name())
 
 func profile_pending(profile: String) -> bool:
 	for entry: Variant in pending.values():
