@@ -299,3 +299,36 @@ func test_linux_direct_game_is_closed_with_manager() -> void:
 	check_equal(launcher.direct_pid, 0, "closing forgets the owned group")
 	DirAccess.remove_absolute(child_file)
 	DirAccess.remove_absolute(script)
+
+
+func test_direct_close_is_available_only_for_an_owned_group_not_already_closing() -> void:
+	check(not GameLauncher.can_request_direct_close(0, false), "no owned group")
+	check(GameLauncher.can_request_direct_close(123, false), "owned group can be closed")
+	check(not GameLauncher.can_request_direct_close(123, true), "duplicate close is disabled")
+
+
+func test_linux_force_close_terminates_owned_group() -> void:
+	if OS.get_name() != "Linux":
+		return
+	var script: String = ProjectSettings.globalize_path("user://test-force-game.sh")
+	var file: FileAccess = FileAccess.open(script, FileAccess.WRITE)
+	file.store_string("#!/bin/sh\ntrap '' TERM\necho ready > \"$0.ready\"\nwhile :; do sleep 1; done\n")
+	file.close()
+	FileAccess.set_unix_permissions(script, 448)
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-godot": script, "--eawr-game-project": "unused"})
+	check(launcher.play({"id": "test", "launch": {"frame_rate_limit": 60}}, "/game"), "direct game started")
+	var pid: int = launcher.direct_pid
+	for attempt: int in 40:
+		if FileAccess.file_exists(script + ".ready"):
+			break
+		OS.delay_msec(50)
+	check(FileAccess.file_exists(script + ".ready"), "game is ready")
+	check(launcher.request_direct_game_close(), "TERM sent to the owned group")
+	for attempt: int in 120:
+		if not OS.is_process_running(pid):
+			break
+		OS.delay_msec(50)
+	check(not OS.is_process_running(pid), "TERM-resistant game group is killed after grace")
+	launcher.close_direct_game()
+	DirAccess.remove_absolute(script + ".ready")
+	DirAccess.remove_absolute(script)

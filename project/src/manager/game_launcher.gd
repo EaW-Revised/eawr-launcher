@@ -13,6 +13,7 @@ var pending_profile: String = ""
 var running_profile: String = ""
 ## The game process of the last direct start (no launch loop), else 0.
 var direct_pid: int = 0
+var direct_closing: bool = false
 func owns_state(path: String) -> bool:
 	var own: String = str(options.get("--eawr-launch-loop-stay-open", "")).replace("\\", "/").simplify_path()
 	var requested: String = path.replace("\\", "/").simplify_path()
@@ -33,6 +34,7 @@ func clear_stale_state() -> bool:
 func poll() -> void:
 	if OS.get_name() == "Linux" and direct_pid > 0 and not OS.is_process_running(direct_pid):
 		direct_pid = 0
+		direct_closing = false
 		running_profile = ""
 	_poll_state()
 
@@ -123,6 +125,7 @@ func play(profile: Dictionary, game_root: String) -> bool:
 	error_message = ""
 	should_quit = false
 	direct_pid = 0
+	direct_closing = false
 	var next_action: String = str(options.get("--eawr-launch-loop", ""))
 	if not next_action.is_empty():
 		poll()
@@ -140,7 +143,7 @@ func play(profile: Dictionary, game_root: String) -> bool:
 	_allow_game_foreground()
 	var pid: int
 	if OS.get_name() == "Linux":
-		var grouped: PackedStringArray = ["/bin/sh", "-c", '"$@"; /bin/kill -KILL -- -$$', "eawr-owned", executable]
+		var grouped: PackedStringArray = ["/bin/sh", "-c", 'trap \'sleep 3; /bin/kill -KILL -- -$$\' TERM; "$@" & wait $!; /bin/kill -KILL -- -$$', "eawr-owned", executable]
 		grouped.append_array(arguments)
 		pid = OS.create_process("/usr/bin/setsid", grouped, false)
 	else:
@@ -296,6 +299,17 @@ func handoff_update(executable: String, arguments: PackedStringArray) -> bool:
 
 
 ## End only the process group created for this manager's direct Linux launch.
+func request_direct_game_close() -> bool:
+	if OS.get_name() != "Linux" or not can_request_direct_close(direct_pid, direct_closing) or not OS.is_process_running(direct_pid):
+		return false
+	direct_closing = OS.execute("/bin/kill", PackedStringArray(["-TERM", "--", "-%d" % direct_pid])) == 0
+	return direct_closing
+
+
+static func can_request_direct_close(pid: int, closing: bool) -> bool:
+	return pid > 0 and not closing
+
+
 func close_direct_game() -> void:
 	if OS.get_name() != "Linux" or direct_pid <= 0:
 		return
@@ -303,4 +317,5 @@ func close_direct_game() -> void:
 		OS.execute("/bin/kill", PackedStringArray(["-KILL", "--", "-%d" % direct_pid]))
 		OS.kill(direct_pid) # also covers teardown before setsid has run
 	direct_pid = 0
+	direct_closing = false
 	running_profile = ""

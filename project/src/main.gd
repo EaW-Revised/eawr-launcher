@@ -72,15 +72,16 @@ func _ready() -> void:
 		_model.instances = _instances
 		_model.locks_requested.connect(_instances.locks_requested)
 		_model.locks_updated.connect(_instances.locks_received)
-		_running_panel = RunningPanel.new()
-		_running_panel.name = "RunningPanel"
-		_manager.add_child(_running_panel)
-		_running_panel.bind(_model, _watchdog)
 		_instance_note = AcceptDialog.new()
 		_instance_note.title = "More than one game"
 		_instance_note.dialog_text = "Each instance uses its own GPU memory, threads and disk cache."
 		add_child(_instance_note)
 		_instance_note.confirmed.connect(_play_after_note)
+	if not user_data.is_empty() or OS.get_name() == "Linux":
+		_running_panel = RunningPanel.new()
+		_running_panel.name = "RunningPanel"
+		_manager.add_child(_running_panel)
+		_running_panel.bind(_model, _watchdog, _launcher if OS.get_name() == "Linux" else null)
 	_manager.bind(_model)
 	# Transcript playback is always offline; real manager runs use the asynchronous title adapter.
 	if not arguments.has("--eawr-mods-replay"):

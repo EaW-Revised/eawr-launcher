@@ -11,10 +11,13 @@ var watchdog: SessionWatchdog
 var force_button: Button
 var warning: Label
 var row: HBoxContainer
+var linux_launcher: GameLauncher
 
-func bind(state: ManagerModel, session: SessionWatchdog = null) -> void:
+func bind(state: ManagerModel, session: SessionWatchdog = null, launcher: GameLauncher = null) -> void:
 	model = state
 	watchdog = session
+	if OS.get_name() == "Linux":
+		linux_launcher = launcher
 	add_child(HSeparator.new())
 	row = HBoxContainer.new()
 	row.name = "RunningRow"
@@ -44,7 +47,7 @@ func bind(state: ManagerModel, session: SessionWatchdog = null) -> void:
 	render()
 
 func _process(delta: float) -> void:
-	if model == null or ((model.instances == null or model.instances.rows.is_empty()) and (watchdog == null or not watchdog.configured())):
+	if model == null or ((model.instances == null or model.instances.rows.is_empty()) and (watchdog == null or not watchdog.configured()) and linux_launcher == null):
 		_elapsed = 0.0
 		return
 	_elapsed += delta
@@ -58,10 +61,13 @@ func render() -> void:
 	var hung: bool = watchdog != null and (watchdog.hung or watchdog.closing)
 	force_button.visible = true
 	force_button.disabled = not hung or watchdog.closing
+	if linux_launcher != null and linux_launcher.direct_pid > 0:
+		force_button.disabled = not GameLauncher.can_request_direct_close(linux_launcher.direct_pid, linux_launcher.direct_closing)
+		force_button.tooltip_text = "End the game started by this launcher and its helpers. Unsaved progress is lost."
 	warning.text = "Closing this session..." if watchdog != null and watchdog.closing else "A game window is not responding. Force close ends this session and its helpers."
 	warning.visible = hung
 	if model.instances == null or model.instances.rows.is_empty():
-		summary.text = "No games running."
+		summary.text = "Game running." if linux_launcher != null and linux_launcher.direct_pid > 0 else "No games running."
 		return
 	var lines: PackedStringArray = []
 	for row: Dictionary in model.instances.rows:
@@ -76,6 +82,11 @@ func render() -> void:
 
 
 func _force_close() -> void:
+	if linux_launcher != null and linux_launcher.direct_pid > 0:
+		if not linux_launcher.request_direct_game_close():
+			model.show_error("Could not request the game to close.")
+		render()
+		return
 	if watchdog != null and not watchdog.force_close():
 		model.show_error(watchdog.error_message)
 	render()
