@@ -32,7 +32,14 @@ func poll() -> void:
 	var json: JSON = JSON.new()
 	if json.parse(text) != OK or not json.data is Dictionary:
 		return
-	var status: Dictionary = json.data
+	accept_status(json.data as Dictionary)
+
+
+## Linux supervisor #9568 supplies the same authenticated status document as Windows.
+func accept_status(status: Dictionary) -> void:
+	hung = false
+	if not configured():
+		return
 	var version: Variant = status.get("version")
 	# The native supervisor raises "prompt" only for a hang that lasts; "hung" alone is a short stall that
 	# usually recovers. An older supervisor sends no "prompt", and then "hung" is all there is.
