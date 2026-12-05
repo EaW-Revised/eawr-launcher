@@ -42,6 +42,21 @@ var _session_handoff: bool = false
 @onready var _details_label: Label = %DetailsLabel
 @onready var _manager: ManagerScreen = %Manager
 func _ready() -> void:
+	var tokens: PackedStringArray = OS.get_cmdline_args()
+	tokens.append_array(OS.get_cmdline_user_args())
+	if tokens.has("--eawr-self-check"):
+		var core: ManagerModel = ManagerModel.new(_client)
+		if core != null:
+			print("EAWR_SELF_CHECK_OK")
+			get_tree().quit(0)
+		else:
+			get_tree().quit(1)
+		return
+	var image: String = UpdateAppImage.running_image()
+	if not image.is_empty():
+		var recovery: String = UpdateAppImage.recover(image)
+		if not recovery.is_empty():
+			push_error("eawr-updater: " + recovery)
 	WindowIcon.install()
 	get_window().title = AboutText.title()
 	get_window().title_changed.connect(_set_native_title)

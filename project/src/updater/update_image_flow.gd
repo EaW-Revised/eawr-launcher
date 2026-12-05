@@ -91,6 +91,13 @@ static func activate(client: UpdateClient, version: String) -> Dictionary:
 	var image: String = image_of(client)
 	if FileAccess.file_exists(UpdateAppImage.pending_path(image)) or FileAccess.file_exists(UpdateAppImage.previous_path(image)):
 		return client._fail("An earlier image update still needs recovery.")
+	var wrong: String = UpdateAppImage.verify(client.staged_image, UpdateData.integer(archive["size"]), str(archive["sha256"]))
+	if not wrong.is_empty():
+		return client._fail("The update could not be verified. Please try again.")
+	if UpdateRules.is_linux_name(OS.get_name()) and not UpdateAppImage.self_check(client.staged_image):
+		DirAccess.remove_absolute(client.staged_image)
+		client.staged_image = ""
+		return client._fail("Image did not start.")
 	var id: String = Crypto.new().generate_random_bytes(16).hex_encode()
 	var pending: Dictionary = {"id": id, "owner": OS.get_process_id(), "channel": str(client.manifest.get("channel", "")),
 		"version": version, "build_id": str(client.manifest.get("build_id", "")),

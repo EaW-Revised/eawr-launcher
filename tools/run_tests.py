@@ -295,6 +295,25 @@ def idle_rate_smoke(godot: str, results: Results, transcript: str) -> None:
 
 
 def smoke_tests(godot: str, results: Results) -> None:
+    code, output = run_godot(godot, PROJECT, ["--", "--eawr-self-check"])
+    results.add("smoke::self_check", code == 0 and "EAWR_SELF_CHECK_OK" in output and not script_errors(output), output)
+    if sys.platform.startswith("linux"):
+        with tempfile.TemporaryDirectory(prefix="eawr-recovery-") as directory:
+            image = Path(directory) / "launcher.AppImage"
+            image.write_text("new")
+            Path(str(image) + ".previous").write_text("old")
+            Path(str(image) + ".update-pending").write_text(json.dumps({"id": "test", "owner": 0, "phase": "ready"}))
+            prior = os.environ.get("APPIMAGE")
+            os.environ["APPIMAGE"] = str(image)
+            try:
+                code, output = run_godot(godot, PROJECT, ["--", "--quit-after-frames", "10"])
+            finally:
+                if prior is None:
+                    del os.environ["APPIMAGE"]
+                else:
+                    os.environ["APPIMAGE"] = prior
+            passed = code == 0 and image.read_text() == "old" and Path(str(image) + ".update-failed").exists()
+            results.add("smoke::recovery_without_service", passed, output)
     transcript = str(PROJECT / "tests" / "transcripts" / "hello_1_15.jsonl")
     idle_smoke(godot, results, transcript)
     idle_rate_smoke(godot, results, transcript)

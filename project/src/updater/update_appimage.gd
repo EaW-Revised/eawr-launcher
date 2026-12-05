@@ -10,6 +10,7 @@ extends RefCounted
 const CONFIRM_SECONDS: int = 40
 const EXECUTABLE_MODE: int = 493  # 0o755
 const HANDOFF_ENV: String = "EAWR_APPIMAGE_HANDOFF"
+const SELF_CHECK_SECONDS: int = 30
 
 ## Values are positional parameters; the confirmation includes the started manager's PID.
 const WATCHDOG: String = """old=$1; image=$2; previous=$3; confirm=$4; limit=$5; id=$6; pending=$7; active=$8; shift 8
@@ -75,6 +76,13 @@ static func verify(path: String, size: int, sha256: String) -> String:
 	if FileAccess.get_sha256(path).to_lower() != sha256.to_lower():
 		return "the downloaded image does not match its hash"
 	return ""
+
+
+## The marker and successful exit are both required; timeout also terminates a hung image.
+static func self_check(path: String) -> bool:
+	if FileAccess.set_unix_permissions(path, EXECUTABLE_MODE) != OK:
+		return false
+	return UpdateApply.check_image(path, SELF_CHECK_SECONDS)
 
 
 ## Swaps `staged` in for `image`, keeping the old file as previous_path(image). "" on success; any failure leaves

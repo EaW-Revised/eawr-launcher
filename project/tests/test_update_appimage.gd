@@ -193,6 +193,11 @@ func test_highest_and_kit_identity_follow_confirmed_image() -> void:
 	client.image_override = image
 	client.staged_image = str(fixture["staged"])
 	client.manifest = _header()
+	if UpdateRules.is_linux_name(OS.get_name()):
+		_script(client.staged_image, "#!/bin/sh\necho EAWR_SELF_CHECK_OK\n")
+		var archive: Dictionary = client.manifest["archive"]
+		archive["size"] = FileAccess.get_file_as_bytes(client.staged_image).size()
+		archive["sha256"] = FileAccess.get_sha256(client.staged_image)
 	check(UpdateData.flag(UpdateImageFlow.activate(client, "0.3.2")["ok"]), "image activated")
 	UpdateImageFlow.record_confirmed(client)
 	check_equal(str(UpdateData.dict(store.read_state().get("highest", {})).get("stable", "")), "0.3.1", "pending version is not recorded")
@@ -203,6 +208,27 @@ func test_highest_and_kit_identity_follow_confirmed_image() -> void:
 	UpdateImageFlow.record_confirmed(client)
 	check_equal(str(UpdateData.dict(store.read_state().get("highest", {})).get("stable", "")), "0.3.2", "confirmed version is recorded")
 	check(not client.on_kit(), "confirmed public image leaves the kit")
+	client.free()
+
+
+func test_exiting_image_is_rejected_before_swap() -> void:
+	if not UpdateRules.is_linux_name(OS.get_name()):
+		return
+	var fixture: Dictionary = _folder("appimage-self-check")
+	var staged: String = str(fixture["staged"])
+	_script(staged, "#!/bin/sh\nexit 0\n")
+	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(str(fixture["base"]).path_join("settings.json")), UpdateStore.new(str(fixture["base"]).path_join("updates")), UpdateDownload.new())
+	client.force_linux = true
+	client.image_override = str(fixture["image"])
+	client.staged_image = staged
+	client.manifest = _header()
+	var archive: Dictionary = client.manifest["archive"]
+	archive["size"] = FileAccess.get_file_as_bytes(staged).size()
+	archive["sha256"] = FileAccess.get_sha256(staged)
+	check(not UpdateData.flag(UpdateImageFlow.activate(client, "0.3.2")["ok"]), "unstarted image rejected")
+	check_equal(FileAccess.get_file_as_string(client.image_override), "old image", "old image untouched")
+	check(not FileAccess.file_exists(staged), "failed image removed")
+	client.download.free()
 	client.free()
 
 
