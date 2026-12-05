@@ -293,7 +293,6 @@ func _restart_into(version: String) -> void:
 	var started: bool = false
 	if UpdateImageFlow.active(_updates.client): started = UpdateImageFlow.restart(_updates.client, _launcher, _watchdog)
 	elif _watchdog != null and _watchdog.configured():
-		# Restart through the native launcher so the new session gets native containment again.
 		var native_args: PackedStringArray = ["--mods", "--user-data", str(_launcher.options.get("--user-data", "")),
 			"--game-root", str(_launcher.options.get("--eawr-game-root", ""))]
 		helper = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_root.path_join(GameLauncher.native_launcher_name()),
