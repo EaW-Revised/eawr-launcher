@@ -278,6 +278,12 @@ func test_linux_direct_game_is_closed_with_manager() -> void:
 	check(launcher.play({"id": "test", "launch": {"frame_rate_limit": 60}}, "/game"), "direct game started")
 	var pid: int = launcher.direct_pid
 	check(pid > 0, "direct game PID retained")
+	OS.delay_msec(100) # let the wrapper establish its process group
 	launcher.close_direct_game()
+	for attempt: int in 20:
+		if not OS.is_process_running(pid):
+			break
+		OS.delay_msec(50)
+	check(not OS.is_process_running(pid), "the owned game exits on close")
 	check_equal(launcher.direct_pid, 0, "closing forgets the owned group")
 	DirAccess.remove_absolute(script)
