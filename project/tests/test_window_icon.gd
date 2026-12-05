@@ -19,6 +19,10 @@ func test_icon_path_present_and_missing() -> void:
 
 
 func test_linux_icon_image_is_available() -> void:
-	var texture: Texture2D = load("res://revised-logo.png") as Texture2D
-	var image: Image = texture.get_image() if texture != null else null
+	var path: String = "user://window-icon-raw.png"
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(FileAccess.get_file_as_bytes("res://revised-logo.png"))
+	file.close()
+	var image: Image = WindowIcon.load_image(path)
 	check(image != null and not image.is_empty(), "the Linux icon source is a readable image")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
