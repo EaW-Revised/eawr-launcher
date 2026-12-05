@@ -97,8 +97,7 @@ func _ready() -> void:
 func set_installed(version: String, player_root: String, native_log: String = "") -> void:
 	if UpdateVersion.is_valid(version):
 		client.installed_version = version.trim_prefix("v")
-	UpdateAppImage.confirm_start(client.store.root)  # Linux AppImage: tells the restart watchdog this image started
-	# Confirms a managed folder, prunes old versions, repairs the original folder, or names the version to run instead.
+	UpdateAppImage.confirm_start(client.store.root)  # Linux AppImage: the restart watchdog sees this image started; else confirms a managed folder
 	var target: Dictionary = UpdateHandover.on_start(client, player_root, native_log)
 	if not target.is_empty():
 		_status.text = "Starting the updated version %s..." % str(target["version"])
