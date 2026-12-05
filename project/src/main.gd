@@ -41,8 +41,7 @@ var _session_handoff: bool = false
 @onready var _details_label: Label = %DetailsLabel
 @onready var _manager: ManagerScreen = %Manager
 func _ready() -> void:
-	if UpdateImageFlow.early_start(self, _client):
-		return
+	UpdateImageFlow.early_start()
 	WindowIcon.install()
 	get_window().title = AboutText.title()
 	get_window().title_changed.connect(_set_native_title)

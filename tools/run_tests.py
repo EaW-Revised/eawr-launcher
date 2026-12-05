@@ -295,7 +295,7 @@ def idle_rate_smoke(godot: str, results: Results, transcript: str) -> None:
 
 
 def smoke_tests(godot: str, results: Results) -> None:
-    code, output = run_godot(godot, PROJECT, ["--", "--eawr-self-check"])
+    code, output = run_godot(godot, PROJECT, ["--script", "res://src/updater/self_check.gd", "--", "--eawr-self-check"])
     results.add("smoke::self_check", code == 0 and "EAWR_SELF_CHECK_OK" in output and not script_errors(output), output)
     if sys.platform.startswith("linux"):
         with tempfile.TemporaryDirectory(prefix="eawr-recovery-") as directory:

@@ -3,28 +3,12 @@ extends RefCounted
 ## The Linux AppImage half of UpdateClient: download next to the running image and verify it completely, then swap.
 
 
-static func early_start(root: Control, service: ModsServiceClient) -> bool:
-	var tokens: PackedStringArray = OS.get_cmdline_args()
-	tokens.append_array(OS.get_cmdline_user_args())
-	if tokens.has("--eawr-self-check"):
-		root.set_process(false)
-		var core: ManagerModel = ManagerModel.new(service)
-		if core != null:
-			print("EAWR_SELF_CHECK_OK")
-		_finish_self_check.call_deferred(root, 0 if core != null else 1)
-		return true
+static func early_start() -> void:
 	var image: String = UpdateAppImage.running_image()
 	if not image.is_empty():
 		var recovery: String = UpdateAppImage.recover(image)
 		if not recovery.is_empty():
 			push_error("eawr-updater: " + recovery)
-	return false
-
-
-static func _finish_self_check(root: Control, code: int) -> void:
-	var tree: SceneTree = root.get_tree()
-	root.free()
-	tree.quit(code)
 
 ## True on a Linux launcher running from an AppImage: updates replace that file instead of installing a version folder.
 static func active(client: UpdateClient) -> bool:
