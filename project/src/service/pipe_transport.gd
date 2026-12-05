@@ -38,7 +38,7 @@ func open() -> bool:
 		return false
 	var started: Dictionary
 	if OS.get_name() == "Linux":
-		var grouped: PackedStringArray = [_path]
+		var grouped: PackedStringArray = ["/bin/sh", "-c", '"$@"; /bin/kill -KILL -- -$$', "eawr-owned", _path]
 		grouped.append_array(_arguments)
 		started = OS.execute_with_pipe("/usr/bin/setsid", grouped, false)
 	else:

@@ -140,7 +140,7 @@ func play(profile: Dictionary, game_root: String) -> bool:
 	_allow_game_foreground()
 	var pid: int
 	if OS.get_name() == "Linux":
-		var grouped: PackedStringArray = [executable]
+		var grouped: PackedStringArray = ["/bin/sh", "-c", '"$@"; /bin/kill -KILL -- -$$', "eawr-owned", executable]
 		grouped.append_array(arguments)
 		pid = OS.create_process("/usr/bin/setsid", grouped, false)
 	else:
