@@ -30,9 +30,12 @@ func poll() -> void:
 	if text.length() > 4096:
 		return
 	var json: JSON = JSON.new()
-	if json.parse(text) != OK or not json.data is Dictionary:
+	if json.parse(text) != OK:
 		return
-	accept_status(json.data as Dictionary)
+	var data: Variant = json.data
+	if not data is Dictionary:
+		return
+	accept_status(data)
 
 
 ## Linux supervisor #9568 supplies the same authenticated status document as Windows.
