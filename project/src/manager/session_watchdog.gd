@@ -35,7 +35,8 @@ func poll() -> void:
 	var data: Variant = json.data
 	if not data is Dictionary:
 		return
-	accept_status(data)
+	var status: Dictionary = data as Dictionary
+	accept_status(status)
 
 
 ## Linux supervisor #9568 supplies the same authenticated status document as Windows.
