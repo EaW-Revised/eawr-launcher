@@ -50,6 +50,12 @@ func _ready() -> void:
 	_watchdog = SessionWatchdog.new(arguments)
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
+	if OS.get_name() == "Linux":
+		var data: String = str(arguments.get("--user-data", ""))
+		if data.is_empty():
+			data = GameWindowPlace.game_folder()
+		_model.game_state_path = data.path_join("launcher/launcher.json")
+	_launcher.model = _model
 	MainWindowGeometry.restore(get_window(), _model.names)
 	var action: String = str(arguments.get("--eawr-launch-loop", ""))
 	var user_data: String = str(arguments.get("--user-data", ""))
@@ -194,7 +200,6 @@ func _update_idle() -> void:
 	var minimized: bool = window.mode == Window.MODE_MINIMIZED
 	if _idle.update(window.has_focus(), minimized, _game_active(), _client.pending_count() > 0):
 		print("eawr-mods: idle mode=%s" % ("unattended" if _idle.is_unattended() else "attended"))
-
 func _scan_instances() -> void:
 	var before: Array = [_instances.rows.duplicate(true), _instances.pending.duplicate(true), _instances.primary_pending]
 	for id: Variant in _instances.pending.keys():
@@ -204,7 +209,6 @@ func _scan_instances() -> void:
 	_instances.scan(_model.service_locks, _model.unreadable_instances)
 	if before != [_instances.rows, _instances.pending, _instances.primary_pending]:
 		_model.changed.emit()
-
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED:
 		_set_native_title.call_deferred()
@@ -213,7 +217,6 @@ func _notification(what: int) -> void:
 		# Ask the native loop before Godot teardown: a hung GPU call must not delay tree termination.
 		if _watchdog != null and not _session_handoff:
 			_watchdog.force_close()
-
 func _exit_tree() -> void:
 	if _watchdog != null and not _session_handoff:
 		_watchdog.force_close()
@@ -222,7 +225,8 @@ func _exit_tree() -> void:
 	if _presence != null:
 		_presence.release()
 	_client.shutdown()
-
+	if OS.get_name() == "Linux" and not _session_handoff and _launcher != null:
+		_launcher.close_direct_game()
 func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 	match new_state:
 		ModsServiceClient.State.CONNECTING:
@@ -238,7 +242,6 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 			_show("error", title, "%s: %s" % [_client.error_code, _client.error_message])
 			_model.show_service_down("%s: %s" % [_client.error_code, _client.error_message], UpdateHandover.native_log(_launcher.options))
 
-
 func _show_hello(result: Dictionary) -> void:
 	_updates.set_installed(str(result.get("game_release", "")), _player_root(), UpdateHandover.native_log(_launcher.options))
 	_header.show_hello(result)
@@ -251,7 +254,6 @@ func _show_hello(result: Dictionary) -> void:
 		_model.begin(str(_launcher.options.get("--eawr-game-root", "")))
 	else:
 		_model.show_error("This EAWR service does not support manager screens yet.")
-
 
 func _add_updates_panel(startup_checks_allowed: bool) -> void:
 	var root: String = ProjectSettings.globalize_path("user://updates")
@@ -268,14 +270,14 @@ func _add_updates_panel(startup_checks_allowed: bool) -> void:
 ## "" when the version may be switched now, else the reason.
 func _update_blocker() -> String:
 	if not UpdateRules.platform_blocker().is_empty(): return UpdateRules.platform_blocker()
+	if _launcher != null and OS.get_name() == "Linux" and not _launcher.locked_profile().is_empty():
+		return "Close the game before installing the update."
 	if _launcher != null and (not _launcher.pending_profile.is_empty() or (_instances != null and _instances.count() > 0)):
 		return "Close the game before installing the update."
 	return ""
 
-
 func _player_root() -> String:
 	return ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
-
 
 func _restart_into(version: String) -> void:
 	var store: UpdateStore = _updates.client.store
@@ -305,7 +307,6 @@ func _restart_into(version: String) -> void:
 	_client.shutdown()
 	get_tree().quit(0)
 
-
 func _play(profile: Dictionary, game_root: String) -> void:
 	if _model.refuse_download(): return
 	if _instances != null:
@@ -317,6 +318,9 @@ func _play(profile: Dictionary, game_root: String) -> void:
 			_model.show_error("Could not publish this manager window's presence. Try again before playing.")
 			return
 	if _mod_notice != null and _mod_notice.hold(profile, game_root): return  # issue 118: once per user profile; I understand calls _play again
+	if OS.get_name() == "Linux" and (not _launcher.locked_profile().is_empty() or (_instances != null and (_instances.count() > 0 or _presence.other_live()))):
+		_model.show_error("A game is already starting or running.")
+		return
 	if _instances != null and (_instances.count() > 0 or _presence.other_live()):
 		if _instances.count() > 0 and not _model.names.instance_note_seen():
 			_queued_profile = profile
@@ -340,7 +344,6 @@ func _play(profile: Dictionary, game_root: String) -> void:
 		_session_handoff = true
 		_client.shutdown()
 		get_tree().quit(0)
-
 func _play_after_note() -> void:
 	if _model.refuse_download(_queued_profile): # the queued profile's mods can change while the note is open
 		return
@@ -350,12 +353,11 @@ func _play_after_note() -> void:
 	_play_extra(_queued_profile, _queued_root)
 	_queued_profile = {}
 	_queued_root = ""
-
 func _play_extra(profile: Dictionary, game_root: String) -> void:
 	if _instances.count() >= _model.names.max_instances():
 		_model.show_error("The instance limit has been reached.")
 		return
-	var pid: int = _launcher.play_instance(str(profile.get("id", "")), _instances.root, game_root)
+	var pid: int = _launcher.play_instance(profile, _instances.root, game_root)
 	if pid <= 0:
 		_model.show_error(_launcher.error_message)
 		return
@@ -365,11 +367,9 @@ func _play_extra(profile: Dictionary, game_root: String) -> void:
 		_model.guide_next()
 	_model.changed.emit()
 
-
 func _clean_instances() -> void:
 	var count: int = InstanceCleanup.clean(_instances.root) if _instances != null else 0
 	_model.show_error("Cleaned %d stopped instance folder(s)." % count)
-
 
 func _clear_stale_state() -> void:
 	if _instances != null:
@@ -387,7 +387,6 @@ func _clear_stale_state() -> void:
 			_instances.scan(_model.service_locks, _model.unreadable_instances)
 			_model.refresh_locks()
 		_model.changed.emit()
-
 
 func _show(state_word: String, title: String, details: String) -> void:
 	_status_label.full_text = title

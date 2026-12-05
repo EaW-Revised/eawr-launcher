@@ -345,3 +345,8 @@ func _write(path: String, data: Dictionary) -> void:
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data))
 	file.close()
+
+
+func test_linux_limits_play_to_one_instance() -> void:
+	check_equal(ManagerState.instance_limit("Linux", 4), 1, "Linux does not offer extra instances")
+	check_equal(ManagerState.instance_limit("Windows", 4), 4, "Windows keeps its configured limit")
