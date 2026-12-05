@@ -222,9 +222,12 @@ func can_play() -> bool:
 func can_request_play() -> bool:
 	return _play_available() and (selected_launchable or order_check.unchecked)
 
+static func instance_limit(platform: String, configured: int) -> int:
+	return 1 if platform == "Linux" else configured
+
 func _play_available() -> bool:
 	return client.state == ModsServiceClient.State.READY and loaded and not busy \
-		and ((instances == null and game_profile.is_empty()) or (instances != null and not instances.primary_uncertain() and instances.count() < names.max_instances())) \
+		and ((instances == null and game_profile.is_empty()) or (instances != null and not instances.primary_uncertain() and instances.count() < instance_limit(OS.get_name(), names.max_instances()) and (OS.get_name() != "Linux" or game_profile.is_empty()))) \
 		and not selected.is_empty() and not game_root().is_empty() \
 		and selected_status == "ok" and download_note().is_empty() and not WorkshopCollectionProfile.incomplete(self)
 

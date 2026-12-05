@@ -2,6 +2,8 @@ class_name ManagerScreen
 extends VBoxContainer
 ## Layout is in manager.tscn; this script binds finished rows and profile editing actions.
 var model: ManagerModel
+var _game_folder: FileDialog
+var _choose_game: Button
 ## Profile statuses the service sends (`ok`, `missing`, `unknown`, ...) as picker rows say them; others lose "_" only.
 const PROFILE_STATUS: Dictionary = {"ok": "ready", "missing": "mod missing", "unknown": "not checked yet", "invalid": "cannot load"}
 var _files_started: bool = false
@@ -44,6 +46,17 @@ var menus: TopMenus = TopMenus.new()
 @onready var _unchecked: ConfirmationDialog = %UncheckedOrderDialog
 func bind(state: ManagerModel) -> void:
 	model = state
+	if OS.get_name() == "Linux":
+		_choose_game = Button.new()
+		_choose_game.text = "Choose game folder"
+		%Game.get_parent().add_child(_choose_game)
+		_game_folder = FileDialog.new()
+		_game_folder.access = FileDialog.ACCESS_FILESYSTEM
+		_game_folder.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+		_game_folder.title = "Choose Forces of Corruption folder"
+		add_child(_game_folder)
+		_choose_game.pressed.connect(func() -> void: _game_folder.popup_centered_ratio(0.75))
+		_game_folder.dir_selected.connect(model.choose_game_folder)
 	model.changed.connect(render)
 	# Labels ignore the mouse by default, which silences their tooltips (the full game line, the full profile name).
 	_game.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -129,6 +142,9 @@ func render() -> void:
 	if model == null:
 		return
 	_update_thread_warning()
+	if _choose_game != null:
+		_choose_game.visible = model.game_checked and model.game_root().is_empty()
+		_choose_game.disabled = model.busy
 	_game.text = "Forces of Corruption: " + ("found (%s)" % str(model.game.get("kind", "other"))
 		if not model.game_root().is_empty() else "not found")
 	if not model.game_checked:

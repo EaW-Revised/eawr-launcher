@@ -2,10 +2,8 @@ class_name ManagerModel
 extends ManagerRequests
 ## Presentation state over finished service rows. No discovery or dependency resolution here; the request
 ## plumbing and the order check before a save are in ManagerRequests.
-
 func scrub_order_message(text: String) -> String:
 	return PlayerWords.scrub(text, self)
-
 
 func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client = service
@@ -25,14 +23,18 @@ func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client.state_changed.connect(on_state_changed)
 
 
+var game_state_path: String = ""
+var _chosen_game_hint: String = ""
+
 func begin(hint: String = "") -> void:
+	if hint != _chosen_game_hint:
+		_chosen_game_hint = ""
 	banner = ""
 	busy = true
 	loaded = false
 	game_checked = false
 	discovery_complete = false
 	_send("game.find", {} if hint.is_empty() else {"hint": hint})
-
 
 func refresh() -> void:
 	if busy:
@@ -199,6 +201,10 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	match method:
 		"game.find":
 			game = result
+			if OS.get_name() == "Linux" and not _chosen_game_hint.is_empty() and not game_root().is_empty():
+				if not _save_game_root(game_root()):
+					_pending_error = "The game folder was found, but could not be saved."
+			_chosen_game_hint = ""
 			game_checked = true
 			records.clear()
 			discovery_warnings.clear()
@@ -369,3 +375,23 @@ func guide_next() -> void:
 		guide_profile_id = ""
 		first_run = false
 	changed.emit()
+
+
+func choose_game_folder(folder: String) -> void:
+	if busy or folder.is_empty():
+		return
+	_chosen_game_hint = folder
+	begin(folder)
+	changed.emit()
+
+
+func _save_game_root(root: String) -> bool:
+	if game_state_path.is_empty():
+		return false
+	var folder: String = game_state_path.get_base_dir()
+	if DirAccess.make_dir_recursive_absolute(folder) != OK:
+		return false
+	var state: Dictionary = UpdateJsonFile.read(game_state_path)
+	state["schema"] = "eawr-launcher/1"
+	state["game_root"] = root
+	return UpdateJsonFile.write(game_state_path, state)

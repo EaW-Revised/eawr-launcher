@@ -264,3 +264,20 @@ func test_skip_intros_argument_is_opt_in() -> void:
 	check(not launcher.arguments_for(profile, "game").has("--eawr-skip-intros"), "off by default")
 	profile["launch"]["skip_intros"] = true
 	check(launcher.arguments_for(profile, "game").has("--eawr-skip-intros"), "on sends the flag")
+
+
+func test_linux_direct_game_is_closed_with_manager() -> void:
+	if OS.get_name() != "Linux":
+		return
+	var script: String = ProjectSettings.globalize_path("user://test-game-process.sh")
+	var file: FileAccess = FileAccess.open(script, FileAccess.WRITE)
+	file.store_string("#!/bin/sh\nsleep 30 &\nwait\n")
+	file.close()
+	FileAccess.set_unix_permissions(script, 448)
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-godot": script, "--eawr-game-project": "unused"})
+	check(launcher.play({"id": "test", "launch": {"frame_rate_limit": 60}}, "/game"), "direct game started")
+	var pid: int = launcher.direct_pid
+	check(pid > 0, "direct game PID retained")
+	launcher.close_direct_game()
+	check_equal(launcher.direct_pid, 0, "closing forgets the owned group")
+	DirAccess.remove_absolute(script)

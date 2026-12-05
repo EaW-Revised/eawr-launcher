@@ -36,7 +36,13 @@ func open() -> bool:
 	if not FileAccess.file_exists(_path):
 		_error = "service executable not found"
 		return false
-	var started: Dictionary = OS.execute_with_pipe(_path, _arguments, false)
+	var started: Dictionary
+	if OS.get_name() == "Linux":
+		var grouped: PackedStringArray = [_path]
+		grouped.append_array(_arguments)
+		started = OS.execute_with_pipe("/usr/bin/setsid", grouped, false)
+	else:
+		started = OS.execute_with_pipe(_path, _arguments, false)
 	if started.is_empty():
 		_error = "could not start the service process"
 		return false
@@ -88,6 +94,9 @@ func close() -> void:
 		_stderr.close()
 		_stderr = null
 	if _pid > 0:
+		if OS.get_name() == "Linux" and OS.is_process_running(_pid):
+			OS.execute("/bin/kill", PackedStringArray(["-KILL", "--", "-%d" % _pid]))
+			OS.kill(_pid)
 		if OS.is_process_running(_pid):
 			_closing.append({"pid": _pid, "deadline": Time.get_ticks_msec() + EXIT_GRACE_MSEC})
 		_pid = -1

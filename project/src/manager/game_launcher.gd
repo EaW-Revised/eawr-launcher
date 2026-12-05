@@ -31,6 +31,9 @@ func clear_stale_state() -> bool:
 
 
 func poll() -> void:
+	if OS.get_name() == "Linux" and direct_pid > 0 and not OS.is_process_running(direct_pid):
+		direct_pid = 0
+		running_profile = ""
 	_poll_state()
 
 
@@ -135,11 +138,19 @@ func play(profile: Dictionary, game_root: String) -> bool:
 	if arguments.is_empty():
 		return false
 	_allow_game_foreground()
-	var pid: int = OS.create_process(executable, arguments, false)
+	var pid: int
+	if OS.get_name() == "Linux":
+		var grouped: PackedStringArray = [executable]
+		grouped.append_array(arguments)
+		pid = OS.create_process("/usr/bin/setsid", grouped, false)
+	else:
+		pid = OS.create_process(executable, arguments, false)
 	if pid < 0:
 		error_message = "The game could not be started. Check the runtime and game project."
 		return false
 	direct_pid = pid
+	if OS.get_name() == "Linux":
+		running_profile = str(profile.get("id", ""))
 	return true
 
 
@@ -282,3 +293,14 @@ func handoff_update(executable: String, arguments: PackedStringArray) -> bool:
 	if action.is_empty() or not locked_profile().is_empty() or arguments.is_empty():
 		return false
 	return UpdateJsonFile.write(action, {"action": "apply-update", "executable": executable, "arguments": Array(arguments)})
+
+
+## End only the process group created for this manager's direct Linux launch.
+func close_direct_game() -> void:
+	if OS.get_name() != "Linux" or direct_pid <= 0:
+		return
+	if OS.is_process_running(direct_pid):
+		OS.execute("/bin/kill", PackedStringArray(["-KILL", "--", "-%d" % direct_pid]))
+		OS.kill(direct_pid) # also covers teardown before setsid has run
+	direct_pid = 0
+	running_profile = ""

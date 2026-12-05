@@ -4,7 +4,7 @@ extends RefCounted
 
 
 static func text(model: ManagerModel, order_dirty: bool) -> String:
-	if model.instances != null and model.instances.count() >= model.names.max_instances():
+	if model.instances != null and model.instances.count() >= ManagerState.instance_limit(OS.get_name(), model.names.max_instances()):
 		return "Instance limit reached."
 	if model.instances != null and model.instances.primary_uncertain():
 		return "Instance 1 is not verified. If its game is closed, clear the stale state first."
