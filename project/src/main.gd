@@ -70,6 +70,7 @@ func _ready() -> void:
 		_presence = ManagerPresence.new(user_data)
 		_presence_ok = _presence.beat()
 		_model.instances = _instances
+		_model.linux_supervisor = not action.is_empty()
 		_model.locks_requested.connect(_instances.locks_requested)
 		_model.locks_updated.connect(_instances.locks_received)
 		_running_panel = RunningPanel.new()
@@ -317,7 +318,7 @@ func _play(profile: Dictionary, game_root: String) -> void:
 			_model.show_error("Could not publish this manager window's presence. Try again before playing.")
 			return
 	if _mod_notice != null and _mod_notice.hold(profile, game_root): return  # issue 118: once per user profile; I understand calls _play again
-	if OS.get_name() == "Linux" and (not _launcher.locked_profile().is_empty() or (_instances != null and (_instances.count() > 0 or _presence.other_live()))):
+	if OS.get_name() == "Linux" and str(_launcher.options.get("--eawr-launch-loop", "")).is_empty() and (not _launcher.locked_profile().is_empty() or (_instances != null and (_instances.count() > 0 or _presence.other_live()))):
 		_model.show_error("A game is already starting or running.")
 		return
 	if _instances != null and (_instances.count() > 0 or _presence.other_live()):
