@@ -243,7 +243,7 @@ func test_self_check_reports_missing_marker_timeout_and_redacts_paths() -> void:
 		return
 	var fixture: Dictionary = _folder("self-check-diagnostics")
 	var staged: String = str(fixture["staged"])
-	_script(staged, "#!/bin/sh\necho '/home/private/file' >&2\nexit 0\n")
+	_script(staged, "#!/bin/sh\necho '/synthetic/private/file' >&2\nexit 0\n")
 	var missing: Dictionary = UpdateApply.check_image(staged, 2)
 	check_equal(str(missing.get("reason", "")), "missing marker", "missing marker distinguished")
 	check_equal(str(missing.get("stderr", "")), "[path redacted]", "path is not recorded")
