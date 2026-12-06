@@ -1,6 +1,22 @@
 extends TestCase
 
 
+func test_heartbeat_is_authenticated_and_advances() -> void:
+	var folder: String = "user://test-watchdog-heartbeat"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var watchdog: SessionWatchdog = SessionWatchdog.new({"--eawr-watchdog": folder.path_join("watchdog.json"), "--eawr-watchdog-token": "current"})
+	check(watchdog.heartbeat(), "heartbeat published")
+	var first: Dictionary = UpdateJsonFile.read(folder.path_join("heartbeat.json"))
+	check_equal(int(str(first.get("version", 0)).to_float()), 1, "heartbeat version")
+	check_equal(str(first.get("token", "")), "current", "heartbeat token")
+	check_equal(int(str(first.get("sequence", 0)).to_float()), 1, "initial heartbeat sequence")
+	check(watchdog.heartbeat(), "next heartbeat published")
+	check_equal(int(str(UpdateJsonFile.read(folder.path_join("heartbeat.json")).get("sequence", 0)).to_float()), 2, "heartbeat advances")
+	DirAccess.remove_absolute(folder.path_join("heartbeat.json"))
+	DirAccess.remove_absolute(folder)
+	check(not SessionWatchdog.new().heartbeat(), "unconfigured session writes nothing")
+
+
 func test_watchdog_ignores_stale_malformed_and_oversized_status() -> void:
 	var path: String = "user://test-watchdog.json"
 	var watchdog: SessionWatchdog = SessionWatchdog.new({"--eawr-watchdog": path, "--eawr-watchdog-token": "current"})

@@ -7,6 +7,7 @@ var token: String = ""
 var hung: bool = false
 var closing: bool = false
 var error_message: String = ""
+var _heartbeat_sequence: int = 0
 
 
 func _init(options: Dictionary = {}) -> void:
@@ -16,6 +17,15 @@ func _init(options: Dictionary = {}) -> void:
 
 func configured() -> bool:
 	return not path.is_empty() and not token.is_empty()
+
+
+## The Linux supervisor samples progress on the manager's main loop.
+func heartbeat() -> bool:
+	if not configured():
+		return false
+	_heartbeat_sequence += 1
+	return UpdateJsonFile.write(path.get_base_dir().path_join("heartbeat.json"),
+		{"version": 1, "token": token, "sequence": _heartbeat_sequence})
 
 
 func poll() -> void:
