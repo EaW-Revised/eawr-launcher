@@ -20,6 +20,9 @@ func test_hello_round_trip_stderr_drain_and_shutdown() -> void:
 	check(_poll_until(client, ModsServiceClient.State.READY), "hello answered: %s %s" % [
 		client.error_code, client.error_message])
 	check_equal(str(client.hello_result.get("engine_build")), "0.0.0+stub", "hello result from the stub")
+	if OS.get_name() == "Linux":
+		OS.delay_msec(250)
+		check(transport.is_open(), "tracked process remains alive after hello")
 	check(transport.stderr_tail().size() > 0, "stderr was drained (256 KiB before the hello answer)")
 	var started: int = Time.get_ticks_msec()
 	transport.read_lines()
