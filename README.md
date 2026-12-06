@@ -4,6 +4,10 @@ The mod manager and launcher for Empire at War Revised (EAWR): profiles, load or
 record view and Workshop hand-off. It is a Godot 4.7.2 project with typed GDScript screens, and it runs on the
 same Godot runtime the game ships.
 
+## Linux AppImage recovery
+
+If an update cannot start and automatic recovery does not restore it, look beside your AppImage for a file with the same name followed by `.previous`. Close the launcher, move the current AppImage aside, then rename the `.previous` file to the original AppImage name and start it.
+
 ## Relation to the game repository
 
 The game repository owns everything whose answer must equal the engine's: mod discovery, chain resolution,

@@ -79,9 +79,9 @@ static func verify(path: String, size: int, sha256: String) -> String:
 
 
 ## The marker and successful exit are both required; timeout also terminates a hung image.
-static func self_check(path: String) -> bool:
+static func self_check(path: String) -> Dictionary:
 	if FileAccess.set_unix_permissions(path, EXECUTABLE_MODE) != OK:
-		return false
+		return {"ok": false, "reason": "could not make image executable", "stderr": ""}
 	return UpdateApply.check_image(path, SELF_CHECK_SECONDS)
 
 

@@ -216,8 +216,9 @@ func test_exiting_image_is_rejected_before_swap() -> void:
 		return
 	var fixture: Dictionary = _folder("appimage-self-check")
 	var staged: String = str(fixture["staged"])
-	_script(staged, "#!/bin/sh\nexit 0\n")
+	_script(staged, "#!/bin/sh\necho diagnostic >&2\nexit 7\n")
 	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(str(fixture["base"]).path_join("settings.json")), UpdateStore.new(str(fixture["base"]).path_join("updates")), UpdateDownload.new())
+	DirAccess.make_dir_recursive_absolute(client.store.root)
 	client.force_linux = true
 	client.image_override = str(fixture["image"])
 	client.staged_image = staged
@@ -225,11 +226,29 @@ func test_exiting_image_is_rejected_before_swap() -> void:
 	var archive: Dictionary = client.manifest["archive"]
 	archive["size"] = FileAccess.get_file_as_bytes(staged).size()
 	archive["sha256"] = FileAccess.get_sha256(staged)
-	check(not UpdateData.flag(UpdateImageFlow.activate(client, "0.3.2")["ok"]), "unstarted image rejected")
+	var failed: Dictionary = UpdateImageFlow.activate(client, "0.3.2")
+	check(not UpdateData.flag(failed["ok"]), "unstarted image rejected")
+	check(str(failed.get("error", "")).contains("exit code 7"), "panel reason is specific")
 	check_equal(FileAccess.get_file_as_string(client.image_override), "old image", "old image untouched")
 	check(not FileAccess.file_exists(staged), "failed image removed")
+	var journal: Dictionary = UpdateData.dict(client.store.read_state().get("journal", {}))
+	check_equal(str(journal.get("reason", "")), "exit code 7", "failure reason recorded")
+	check_equal(str(journal.get("stderr", "")), "diagnostic", "stderr recorded")
 	client.download.free()
 	client.free()
+
+
+func test_self_check_uses_a_disposable_user_directory() -> void:
+	if not UpdateRules.is_linux_name(OS.get_name()):
+		return
+	var fixture: Dictionary = _folder("self-check-sandbox")
+	var staged: String = str(fixture["staged"])
+	_script(staged, "#!/bin/sh\necho private > \"$XDG_DATA_HOME/eawr-sandbox-probe\"\necho EAWR_SELF_CHECK_OK\n")
+	var real_probe: String = OS.get_environment("XDG_DATA_HOME").path_join("eawr-sandbox-probe")
+	check(not FileAccess.file_exists(real_probe), "probe absent before self-check")
+	var result: Dictionary = UpdateAppImage.self_check(staged)
+	check(UpdateData.flag(result.get("ok", false)), "self-check succeeds")
+	check(not FileAccess.file_exists(real_probe), "self-check did not write in the original data directory")
 
 
 func _script(path: String, text: String) -> void:
