@@ -497,7 +497,7 @@ The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 a
 
 ## 0.2.1
 
-- Linux support in the Revised Launcher (native executable name, Linux data folders, Wayland and display scaling) by starlarkus. (owner OK 12-05, launcher #165)
+- Linux support in the Revised Launcher (native executable name, Linux data folders, Wayland and display scaling) by starlarkus (#165).
 - Pass resolved mod names to game launches (#166).
 - Support basic Linux manager operation (#168).
-- Add manual game recovery on Linux (#169).
+- Force close for a game that stops responding, on Linux (#169).
