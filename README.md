@@ -494,3 +494,10 @@ The new Revised logo in the window, the header and the first-run guide, and a Di
 ## 0.2.0
 
 The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 and 0.1.41 work (new look and logo, first-run guide, mod management with profiles, load order and Save/Revert, Report a bug, Share an idea and Discord buttons, faster start-up, the Revised Launcher name) released under one new version number. No code change from 0.1.41 and no service protocol version change (protocol 1, minimum minor 15).
+
+## 0.2.1
+
+- Linux support in the Revised Launcher (native executable name, Linux data folders, Wayland and display scaling) by starlarkus (#165).
+- Pass resolved mod names to game launches (#166).
+- Support basic Linux manager operation (#168).
+- Force close for a game that stops responding, on Linux (#169).
