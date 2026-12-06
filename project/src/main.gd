@@ -165,7 +165,6 @@ func _process(delta: float) -> void:
 	if _quit_after_frames >= 0 and _frames >= _quit_after_frames:
 		_client.shutdown()
 		get_tree().quit(0)
-
 ## Once a second: the pending or running profile (also after a manager restart, issue 20), stale warning, launch errors.
 func _refresh_game_state() -> void:
 	var locked: String = _launcher.locked_profile()
