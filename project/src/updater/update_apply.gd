@@ -106,6 +106,6 @@ tail -c 1024 "$tmp/err"
 	var tail: PackedStringArray = PackedStringArray()
 	for line: String in lines.slice(2):
 		if not line.strip_edges().is_empty():
-			tail.append("[path redacted]" if line.contains("/") or line.contains("\\") else line.left(200))
+			tail.append("[path redacted]" if line.contains("/") or line.contains("\\") or line.contains(":") else line.left(200))
 	return {"ok": code == 0 and lines.size() > 0 and lines[0] == "marker", "reason": reason,
 		"stderr": "\n".join(tail).right(512)}

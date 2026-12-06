@@ -107,7 +107,7 @@ static func activate(client: UpdateClient, version: String) -> Dictionary:
 		if not UpdateData.flag(checked.get("ok", false)):
 			var state: Dictionary = client.store.read_state()
 			state["journal"] = {"op": "image self-check", "reason": checked.get("reason", "failed"),
-				"stderr": checked.get("stderr", "")}
+				"stderr": UpdateRules.redact(str(checked.get("stderr", "")), client.settings.private_token())}
 			client.store.write_state(state)
 			DirAccess.remove_absolute(client.staged_image)
 			client.staged_image = ""
