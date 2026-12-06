@@ -31,10 +31,8 @@ var _cancelled_by_player: bool = false
 var _startup_checked: bool = false
 var _startup_notice: Label = Label.new()
 
-
 func _init(update_client: UpdateClient) -> void:
 	client = update_client
-
 
 func _ready() -> void:
 	add_child(client)
@@ -91,13 +89,16 @@ func _ready() -> void:
 	_show_startup_notice()
 	_refresh()
 
-
 ## Called with the game release the service reports. A managed folder that reached this point is confirmed;
 ## a portable launcher hands over to the selected managed version when that is newer (UpdateHandover).
 func set_installed(version: String, player_root: String, native_log: String = "") -> void:
 	if UpdateVersion.is_valid(version):
 		client.installed_version = version.trim_prefix("v")
-	# Confirms a managed folder, prunes old versions, repairs the original folder, or names the version to run instead.
+	var recovery: String = UpdateImageFlow.on_start(client)
+	if not recovery.is_empty():
+		push_error("eawr-updater: " + recovery)
+		_status.text = "The previous AppImage could not be recovered. " + recovery
+		return
 	var target: Dictionary = UpdateHandover.on_start(client, player_root, native_log)
 	if not target.is_empty():
 		_status.text = "Starting the updated version %s..." % str(target["version"])
@@ -111,7 +112,6 @@ func set_installed(version: String, player_root: String, native_log: String = ""
 
 func show_message(text: String) -> void:
 	_status.text = text
-
 
 func _refresh() -> void:
 	var on: bool = client.settings.enabled()

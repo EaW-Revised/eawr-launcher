@@ -36,11 +36,11 @@ var _queued_root: String = ""
 var _idle: IdleGovernor = IdleGovernor.new()
 var _watchdog: SessionWatchdog = null
 var _session_handoff: bool = false
-
 @onready var _status_label: MiddleLabel = %StatusLabel
 @onready var _details_label: Label = %DetailsLabel
 @onready var _manager: ManagerScreen = %Manager
 func _ready() -> void:
+	UpdateImageFlow.early_start()
 	WindowIcon.install()
 	get_window().title = AboutText.title()
 	get_window().title_changed.connect(_set_native_title)
@@ -292,8 +292,8 @@ func _restart_into(version: String) -> void:
 	var new_godot: String = UpdateApply.remap_arguments(PackedStringArray([godot]), old_root, new_root)[0]
 	var helper: PackedStringArray = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_godot, new_arguments, old_arguments)
 	var started: bool = false
-	if _watchdog != null and _watchdog.configured():
-		# Restart through the native launcher so the new session gets native containment again.
+	if UpdateImageFlow.active(_updates.client): started = UpdateImageFlow.restart(_updates.client, _launcher, _watchdog)
+	elif _watchdog != null and _watchdog.configured():
 		var native_args: PackedStringArray = ["--mods", "--user-data", str(_launcher.options.get("--user-data", "")),
 			"--game-root", str(_launcher.options.get("--eawr-game-root", ""))]
 		helper = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_root.path_join(GameLauncher.native_launcher_name(OS.get_name())),
@@ -302,11 +302,12 @@ func _restart_into(version: String) -> void:
 	else:
 		started = UpdateApply.start_helper(store.root, godot, helper) > 0
 	if not started:
-		_updates.show_message("The update could not be started; nothing was changed.")
+		_updates.show_message(UpdateImageFlow.restart_failure_message(_updates.client))
 		return
 	_session_handoff = true
 	_client.shutdown()
 	get_tree().quit(0)
+
 
 func _play(profile: Dictionary, game_root: String) -> void:
 	if _model.refuse_download(): return

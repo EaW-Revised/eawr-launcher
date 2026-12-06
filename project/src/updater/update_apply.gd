@@ -75,3 +75,37 @@ static func migrate_shortcut(executable: String) -> bool:
 		return true
 	var output: Array = []
 	return OS.execute(executable, PackedStringArray(["--migrate-shortcut"]), output) == 0
+
+
+## Linux AppImage restart: starts the sh watchdog (UpdateAppImage.watchdog_arguments) detached. The process id, or -1.
+static func start_shell(arguments: PackedStringArray) -> int:
+	return OS.create_process("/bin/sh", arguments, false)
+
+
+## Runs /bin/sh to completion (the watchdog tests). The exit code.
+static func run_shell(arguments: PackedStringArray) -> int:
+	var output: Array = []
+	return OS.execute("/bin/sh", arguments, output)
+
+
+static func check_image(path: String, seconds: int) -> Dictionary:
+	# A private temporary HOME and data directory also isolate native and engine startup logs.
+	var script: String = """tmp=$(mktemp -d) || exit 125
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+HOME="$tmp" XDG_DATA_HOME="$tmp" XDG_CONFIG_HOME="$tmp" XDG_CACHE_HOME="$tmp" APPDATA="$tmp" timeout "$2" "$1" --eawr-self-check >"$tmp/out" 2>"$tmp/err"
+code=$?
+if grep -q EAWR_SELF_CHECK_OK "$tmp/out"; then echo marker; else echo missing; fi
+echo "$code"
+tail -c 1024 "$tmp/err"
+"""
+	var output: Array = []
+	var shell_code: int = OS.execute("/bin/sh", PackedStringArray(["-c", script, "check", path, str(seconds)]), output)
+	var lines: PackedStringArray = str(output[0] if not output.is_empty() else "").split("\n")
+	var code: int = int(lines[1]) if shell_code == 0 and lines.size() > 1 else 125
+	var reason: String = "timeout" if code == 124 else ("exit code %d" % code if code != 0 else "missing marker")
+	var tail: PackedStringArray = PackedStringArray()
+	for line: String in lines.slice(2):
+		if not line.strip_edges().is_empty():
+			tail.append("[path redacted]" if line.contains("/") or line.contains("\\") or line.contains(":") else line.left(200))
+	return {"ok": code == 0 and lines.size() > 0 and lines[0] == "marker", "reason": reason,
+		"stderr": "\n".join(tail).right(512)}

@@ -25,6 +25,10 @@ var kits: Array[Dictionary] = []
 var running_folder: String = ""
 ## Tests point the private listing at the local fake server; otherwise it is built from the saved repository.
 var private_listing_override: String = ""
+var force_linux: bool = false
+var image_override: String = ""
+var staged_image: String = ""
+var image_recovery_error: bool = false
 
 ## Check now with automatic checks off lets this session check, download and install on request.
 var manual_while_off: bool = false
@@ -110,7 +114,7 @@ func _check_listing(stamp: int) -> Dictionary:
 	settings.record_check(stamp, str(UpdateData.dict(answer["headers"]).get("etag", settings.etag())))
 	var highest: String = str(_highest().get(settings.channel(), ""))
 	var chosen: Dictionary = UpdateFeed.choose(text, settings.channel(), installed_version, highest, download.allow_loopback,
-		not highest.is_empty() and store.is_verified(highest))
+		not highest.is_empty() and store.is_verified(highest), UpdateImageFlow.os_name(self))
 	if not chosen["ok"]:
 		print("eawr-updater: " + UpdateRules.redact(str(chosen["error"]), settings.private_token()))
 		return _fail("The update list could not be read. Please try again.")
@@ -132,7 +136,7 @@ func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 		_record_backoff(answer, stamp)
 		return _network_fail(answer)
 	var body: String = UpdateData.bytes(answer["body"]).get_string_from_utf8()
-	var parsed: Dictionary = UpdateManifest.parse(body, str(release["tag"]), settings.channel())
+	var parsed: Dictionary = UpdateImageFlow.parse(self, body, str(release["tag"]))
 	if not parsed["ok"]:
 		print("eawr-updater: " + UpdateRules.redact(str(parsed["error"]), settings.private_token()))
 		return _fail("The update information could not be read. Please try again.")
@@ -160,6 +164,7 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 	var version: String = folder_name()
 	if confirmed and not reason.is_empty():
 		_confirmed = version
+	if UpdateImageFlow.active(self): return await UpdateImageFlow.fetch(self, version)
 	DirAccess.make_dir_recursive_absolute(store.staging_dir())
 	DirAccess.make_dir_recursive_absolute(store.versions_dir())
 	if store.is_verified(version):
@@ -218,6 +223,7 @@ func activate(confirmed: bool = false) -> Dictionary:
 	var version: String = folder_name()
 	if confirmed and not reason.is_empty():
 		_confirmed = version
+	if UpdateImageFlow.active(self): return UpdateImageFlow.activate(self, version)
 	if not store.activate(version, str(manifest["build_id"])):
 		return _fail("The new version could not be selected; the current version is unchanged.")
 	if settings.channel() != "private":
@@ -237,7 +243,8 @@ func folder_name() -> String:
 ## True while the selected or running version is a private kit.
 func on_kit() -> bool:
 	return UpdateRules.is_kit_name(str(store.read_pointer("current.json").get("version", ""))) \
-		or UpdateRules.is_kit_name(running_folder)
+		or UpdateRules.is_kit_name(running_folder) \
+		or (UpdateImageFlow.active(self) and str(UpdateJsonFile.read(UpdateAppImage.active_path(UpdateImageFlow.image_of(self))).get("channel", "")) == "private")
 
 
 ## Why the candidate needs an explicit yes (a kit older than the installed version, or a public build replacing a
@@ -279,7 +286,7 @@ func _check_private(stamp: int) -> Dictionary:
 		return _network_fail(answer)
 	settings.record_check(stamp, settings.etag())
 	var chosen: Dictionary = UpdateFeed.choose_private(UpdateData.bytes(answer["body"]).get_string_from_utf8(),
-		installed_version, download.allow_loopback)
+		installed_version, download.allow_loopback, UpdateImageFlow.os_name(self))
 	if not chosen["ok"]:
 		print("eawr-updater: " + UpdateRules.redact(str(chosen["error"]), settings.private_token()))
 		return _fail("The update list could not be read. Please try again.")
@@ -357,7 +364,7 @@ func _network_fail(answer: Dictionary) -> Dictionary:
 	if str(answer.get("error", "")).begins_with("The saved download"):
 		return _fail(str(answer["error"]))
 	var retry: String = str(UpdateData.dict(answer["headers"]).get("retry-after", ""))
-	var wait: int = _bounded_header(retry, UpdateSettings.MAX_BACKOFF_SECONDS)
+	var wait: int = UpdateData.bounded_header(retry, UpdateSettings.MAX_BACKOFF_SECONDS)
 	var extra: String = " Try again in %d s." % wait if wait > 0 else ""
 	print("eawr-updater: " + UpdateRules.redact(str(answer.get("error", "")), settings.private_token()))
 	return _fail("Could not reach the update server." + extra)
@@ -369,25 +376,14 @@ func _record_backoff(answer: Dictionary, stamp: int) -> void:
 	var headers: Dictionary = UpdateData.dict(answer["headers"])
 	var retry: String = str(headers.get("retry-after", ""))
 	var reset: String = str(headers.get("x-ratelimit-reset", ""))
-	var delay: int = _bounded_header(retry, UpdateSettings.MAX_BACKOFF_SECONDS)
-	var reset_stamp: int = _bounded_header(reset, stamp + UpdateSettings.MAX_BACKOFF_SECONDS)
+	var delay: int = UpdateData.bounded_header(retry, UpdateSettings.MAX_BACKOFF_SECONDS)
+	var reset_stamp: int = UpdateData.bounded_header(reset, stamp + UpdateSettings.MAX_BACKOFF_SECONDS)
 	if reset_stamp > stamp:
 		delay = maxi(delay, reset_stamp - stamp)
 	if delay == 0:
 		delay = UpdateSettings.MAX_BACKOFF_SECONDS
 	settings.defer_checks_until(stamp + delay, stamp)
 
-
-## Validate all digits while saturating before conversion, including values beyond a signed integer.
-static func _bounded_header(value: String, maximum: int) -> int:
-	var digits: String = value.strip_edges().trim_prefix("+")
-	var bounded: int = 0
-	for index: int in digits.length():
-		var digit: int = digits.unicode_at(index) - 48
-		if digit < 0 or digit > 9:
-			return 0
-		bounded = mini(maximum, bounded * 10 + digit)
-	return bounded
 
 func _fail(message: String) -> Dictionary:
 	var clean: String = UpdateRules.redact(message, settings.private_token())

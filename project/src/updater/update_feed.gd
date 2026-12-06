@@ -2,7 +2,7 @@ class_name UpdateFeed
 extends RefCounted
 ## Picks the update candidate from a GitHub "list releases" answer.
 
-const MANIFEST_ASSET: String = "update-manifest.json"
+const MANIFEST_ASSET: String = UpdateRules.MANIFEST_ASSET
 const MAX_BYTES: int = 2097152
 const MAX_KITS: int = 20
 
@@ -14,7 +14,7 @@ const MAX_KITS: int = 20
 ## One exception (issue #96): the running launcher is older than that highest version and the version is already
 ## installed (`highest_ready`): it is offered, so "Install and restart" switches this launcher to it.
 static func choose(listing_text: String, channel: String, installed: String, highest: String = "",
-		allow_loopback: bool = false, highest_ready: bool = false) -> Dictionary:
+		allow_loopback: bool = false, highest_ready: bool = false, os_name: String = "") -> Dictionary:
 	if listing_text.to_utf8_buffer().size() > MAX_BYTES:
 		return _result(false, "release list is too large")
 	var json: JSON = JSON.new()
@@ -40,10 +40,10 @@ static func choose(listing_text: String, channel: String, installed: String, hig
 	var is_installed_highest: bool = highest_ready and not highest.is_empty() and UpdateVersion.compare(tag, highest) == 0 		and UpdateVersion.compare(tag, installed) > 0
 	if UpdateVersion.compare(tag, floor_version) <= 0 and not is_installed_highest:
 		return _result(true, "")
-	return _candidate(best, tag, allow_loopback)
+	return _candidate(best, tag, allow_loopback, UpdateRules.manifest_asset(os_name))
 
 
-static func _candidate(release: Dictionary, tag: String, allow_loopback: bool) -> Dictionary:
+static func _candidate(release: Dictionary, tag: String, allow_loopback: bool, manifest_asset: String) -> Dictionary:
 	var assets: Dictionary = {}
 	var manifest_count: int = 0
 	var list_value: Variant = release.get("assets", [])
@@ -59,13 +59,13 @@ static func _candidate(release: Dictionary, tag: String, allow_loopback: bool) -
 		if not UpdateRules.url_allowed(url, allow_loopback):
 			return _result(false, "release asset %s has a URL that is not allowed" % name.left(60))
 		assets[name] = url
-		if name == MANIFEST_ASSET:
+		if name == manifest_asset:
 			manifest_count += 1
 	if manifest_count != 1:
 		return _result(false, "release %s has no update manifest: download it manually" % tag)
 	var candidate: Dictionary = {
 		"tag": tag, "version": tag.trim_prefix("v"), "prerelease": release.get("prerelease") == true,
-		"notes": str(release.get("body", "")).left(20000), "manifest_url": assets[MANIFEST_ASSET], "assets": assets,
+		"notes": str(release.get("body", "")).left(20000), "manifest_url": assets[manifest_asset], "assets": assets,
 	}
 	var answer: Dictionary = _result(true, "")
 	answer["update"] = true
@@ -79,7 +79,7 @@ static func _candidate(release: Dictionary, tag: String, allow_loopback: bool) -
 ## {"ok", "error", "kits": Array of candidate dictionaries}. A candidate has tag, version, folder (the tag), notes,
 ## manifest_url, assets {name: API url}, private = true. Asset URLs are the API's `url` (they need the token), never
 ## browser_download_url (which does not work for a private repository).
-static func choose_private(listing_text: String, installed: String, allow_loopback: bool = false) -> Dictionary:
+static func choose_private(listing_text: String, installed: String, allow_loopback: bool = false, os_name: String = "") -> Dictionary:
 	if listing_text.to_utf8_buffer().size() > MAX_BYTES:
 		return _kits(false, "release list is too large", [])
 	var json: JSON = JSON.new()
@@ -98,14 +98,14 @@ static func choose_private(listing_text: String, installed: String, allow_loopba
 		if not UpdateVersion.is_valid(version) or version.begins_with("v") or not UpdateRules.is_safe_name(tag):
 			continue
 		seen[tag] = true
-		var kit: Dictionary = _kit(release, tag, version, installed, allow_loopback)
+		var kit: Dictionary = _kit(release, tag, version, installed, allow_loopback, UpdateRules.manifest_asset(os_name))
 		if not kit.is_empty():
 			kits.append(kit)
 	kits.sort_custom(_newer_kit)
 	return _kits(true, "", kits.slice(0, MAX_KITS))
 
 
-static func _kit(release: Dictionary, tag: String, version: String, installed: String, allow_loopback: bool) -> Dictionary:
+static func _kit(release: Dictionary, tag: String, version: String, installed: String, allow_loopback: bool, manifest_asset: String) -> Dictionary:
 	var assets: Dictionary = {}
 	var list_value: Variant = release.get("assets", [])
 	for entry: Variant in list_value if list_value is Array else []:
@@ -117,12 +117,12 @@ static func _kit(release: Dictionary, tag: String, version: String, installed: S
 		if name.is_empty() or assets.has(name) or not UpdateRules.url_allowed(url, allow_loopback):
 			return {}
 		assets[name] = url
-	if not assets.has(MANIFEST_ASSET):
+	if not assets.has(manifest_asset):
 		return {}
 	return {
 		"tag": tag, "version": version, "folder": tag, "private": true, "prerelease": false,
 		"published": str(release.get("published_at", "")), "notes": str(release.get("body", "")).left(20000),
-		"manifest_url": assets[MANIFEST_ASSET], "assets": assets,
+		"manifest_url": assets[manifest_asset], "assets": assets,
 		"older": UpdateVersion.compare(version, installed) < 0,
 	}
 
