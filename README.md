@@ -501,3 +501,7 @@ The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 a
 - Pass resolved mod names to game launches (#166).
 - Support basic Linux manager operation (#168).
 - Force close for a game that stops responding, on Linux (#169).
+
+## 0.2.2
+
+- Linux: the mod manager stays connected to its service (#177).
