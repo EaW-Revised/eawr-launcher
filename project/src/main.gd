@@ -47,6 +47,8 @@ func _ready() -> void:
 	_set_native_title.call_deferred()
 	var arguments: Dictionary = LauncherArguments.from_command_line()
 	_watchdog = SessionWatchdog.new(arguments)
+	if OS.get_name() == "Linux":
+		_watchdog.heartbeat()
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
 	if OS.get_name() == "Linux":
@@ -132,6 +134,8 @@ func _process(delta: float) -> void:
 	_launch_poll_time += delta
 	if _launcher != null and _model != null and _launch_poll_time >= 1.0:
 		_launch_poll_time = 0.0
+		if OS.get_name() == "Linux" and _watchdog != null:
+			_watchdog.heartbeat()
 		_launcher.poll()
 		if _presence != null:
 			_presence_ok = _presence.beat()
