@@ -32,6 +32,7 @@ var game_profile: String = ""
 var can_clear_game_state: bool = false
 var state_warning: String = ""
 var instances: InstanceState = null
+var linux_supervisor: bool = false
 ## Flow bookkeeping of the model (kept here so the model file stays under the line cap).
 var _creation_queue: Array[Dictionary] = []
 var _play_after_save: bool = false
@@ -222,12 +223,12 @@ func can_play() -> bool:
 func can_request_play() -> bool:
 	return _play_available() and (selected_launchable or order_check.unchecked)
 
-static func instance_limit(platform: String, configured: int) -> int:
-	return 1 if platform == "Linux" else configured
+static func instance_limit(platform: String, configured: int, supervisor: bool = false) -> int:
+	return 1 if platform == "Linux" and not supervisor else configured
 
 func _play_available() -> bool:
 	return client.state == ModsServiceClient.State.READY and loaded and not busy \
-		and ((instances == null and game_profile.is_empty()) or (instances != null and not instances.primary_uncertain() and instances.count() < instance_limit(OS.get_name(), names.max_instances()) and (OS.get_name() != "Linux" or game_profile.is_empty()))) \
+		and ((instances == null and game_profile.is_empty()) or (instances != null and not instances.primary_uncertain() and instances.count() < instance_limit(OS.get_name(), names.max_instances(), linux_supervisor) and (OS.get_name() != "Linux" or linux_supervisor or game_profile.is_empty()))) \
 		and not selected.is_empty() and not game_root().is_empty() \
 		and selected_status == "ok" and download_note().is_empty() and not WorkshopCollectionProfile.incomplete(self)
 

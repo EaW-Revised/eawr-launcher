@@ -7,7 +7,6 @@ extends Control
 ##   --user-data <folder>       forward this exact user-data folder to the service
 ##   --quit-after-frames <n>     quit with exit code 0 after n frames (headless smoke test)
 ##   --quit-after-seconds <n>    quit with exit code 0 after n seconds, printing one idle-stats line for the run
-
 var _client: ModsServiceClient = ModsServiceClient.new()
 var _quit_after_frames: int = -1
 var _play_hook: ReplayPlayHook = null
@@ -70,6 +69,7 @@ func _ready() -> void:
 		_presence = ManagerPresence.new(user_data)
 		_presence_ok = _presence.beat()
 		_model.instances = _instances
+		_model.linux_supervisor = not action.is_empty()
 		_model.locks_requested.connect(_instances.locks_requested)
 		_model.locks_updated.connect(_instances.locks_received)
 		_instance_note = AcceptDialog.new()
@@ -296,8 +296,8 @@ func _restart_into(version: String) -> void:
 		# Restart through the native launcher so the new session gets native containment again.
 		var native_args: PackedStringArray = ["--mods", "--user-data", str(_launcher.options.get("--user-data", "")),
 			"--game-root", str(_launcher.options.get("--eawr-game-root", ""))]
-		helper = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_root.path_join(GameLauncher.native_launcher_name()),
-			native_args, native_args, old_root.path_join(GameLauncher.native_launcher_name()))
+		helper = UpdateApply.helper_arguments(store.root, OS.get_process_id(), new_root.path_join(GameLauncher.native_launcher_name(OS.get_name())),
+			native_args, native_args, old_root.path_join(GameLauncher.native_launcher_name(OS.get_name())))
 		started = _launcher.handoff_update(godot, UpdateApply.prepare_helper(store.root, helper))
 	else:
 		started = UpdateApply.start_helper(store.root, godot, helper) > 0
@@ -319,7 +319,7 @@ func _play(profile: Dictionary, game_root: String) -> void:
 			_model.show_error("Could not publish this manager window's presence. Try again before playing.")
 			return
 	if _mod_notice != null and _mod_notice.hold(profile, game_root): return  # issue 118: once per user profile; I understand calls _play again
-	if OS.get_name() == "Linux" and (not _launcher.locked_profile().is_empty() or (_instances != null and (_instances.count() > 0 or _presence.other_live()))):
+	if OS.get_name() == "Linux" and str(_launcher.options.get("--eawr-launch-loop", "")).is_empty() and (not _launcher.locked_profile().is_empty() or (_instances != null and (_instances.count() > 0 or _presence.other_live()))):
 		_model.show_error("A game is already starting or running.")
 		return
 	if _instances != null and (_instances.count() > 0 or _presence.other_live()):

@@ -351,3 +351,8 @@ func test_process_identity_rejects_reuse_exit_and_wrong_group() -> void:
 	stat["state"] = "S"
 	stat["pgid"] = "124"
 	check(not GameLauncher.identity_matches(123, "987", stat), "wrong process group rejected")
+
+
+func test_native_supervisor_names() -> void:
+	check_equal(GameLauncher.native_launcher_name("Windows"), "EAWR.exe", "Windows supervisor")
+	check_equal(GameLauncher.native_launcher_name("Linux"), "eawr", "Linux supervisor")

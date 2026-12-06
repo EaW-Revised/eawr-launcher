@@ -197,9 +197,8 @@ func test_extra_instance_reads_its_own_game_window_place() -> void:
 	check_equal(state.claimed_id(4242), 3, "the slot whose claim names the PID")
 	check_equal(state.claimed_id(5151), 0, "no claim yet")
 	var folder: String = state.game_folder(3)
-	var godot_folder: String = "Godot" if OS.get_name() == "Windows" else "godot"
-	check_equal(folder, root.path_join("instances/3/appdata").path_join(godot_folder).path_join("app_userdata/EAWR Viewer"),
-		"the instance's own game folder")
+	var godot_dir: String = "godot" if OS.get_name() == "Linux" else "Godot"
+	check_equal(folder, root.path_join("instances/3/appdata").path_join(godot_dir).path_join("app_userdata/EAWR Viewer"), "the instance's own game folder")
 	var monitors: Array[Rect2i] = [Rect2i(0, 0, 1920, 1080), Rect2i(1920, 0, 2560, 1440)]
 	check_equal(MainWindowGeometry.avoid_index(GameWindowPlace.monitor(folder), monitors, 0), 0,
 		"no window place there yet: a first run, on the primary")
@@ -213,8 +212,8 @@ position=2400,200
 	check_equal(MainWindowGeometry.avoid_index(GameWindowPlace.monitor(folder), monitors, 0), 1,
 		"its own last monitor, not instance 1's")
 	DirAccess.remove_absolute(folder.path_join(GameWindowPlace.FILE))
-	var parts: PackedStringArray = ["instances/3/appdata/Godot/app_userdata/EAWR Viewer", "instances/3/appdata/Godot/app_userdata",
-		"instances/3/appdata/Godot", "instances/3/appdata"]
+	var parts: PackedStringArray = ["instances/3/appdata/" + godot_dir + "/app_userdata/EAWR Viewer", "instances/3/appdata/" + godot_dir + "/app_userdata",
+		"instances/3/appdata/" + godot_dir, "instances/3/appdata"]
 	for part: String in parts:
 		DirAccess.remove_absolute(root.path_join(part))
 	DirAccess.remove_absolute(slot.path_join(".claim"))
@@ -348,5 +347,17 @@ func _write(path: String, data: Dictionary) -> void:
 
 
 func test_linux_limits_play_to_one_instance() -> void:
-	check_equal(ManagerState.instance_limit("Linux", 4), 1, "Linux does not offer extra instances")
+	check_equal(ManagerState.instance_limit("Linux", 4), 1, "direct Linux launch stays limited")
+	check_equal(ManagerState.instance_limit("Linux", 4, true), 4, "Linux supervisor allows configured instances")
 	check_equal(ManagerState.instance_limit("Windows", 4), 4, "Windows keeps its configured limit")
+
+
+func test_platform_instance_viewer_paths() -> void:
+	check_equal(GameWindowPlace.folder_under_appdata("data", "Windows"), "data/Godot/app_userdata/EAWR Viewer", "Windows layout")
+	check_equal(GameWindowPlace.folder_under_appdata("data", "Linux"), "data/godot/app_userdata/EAWR Viewer", "Linux XDG layout")
+
+
+func test_linux_instance_folder_uses_xdg_layout() -> void:
+	if OS.get_name() != "Linux":
+		return
+	check_equal(InstanceState.new("data").game_folder(2), "data/instances/2/appdata/godot/app_userdata/EAWR Viewer", "Linux redirected game data")

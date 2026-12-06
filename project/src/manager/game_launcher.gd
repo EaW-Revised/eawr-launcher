@@ -90,11 +90,6 @@ func _init(arguments: Dictionary = {}) -> void:
 		_prune_names(action.get_base_dir())
 
 
-## The player kit's native launcher beside the service: EAWR.exe on Windows, eawr on Linux.
-static func native_launcher_name() -> String:
-	return "EAWR.exe" if OS.get_name() == "Windows" else "eawr"
-
-
 func _allow_game_foreground() -> void:
 	# The native launch loop waits for our request while this manager owns focus.
 	# Windows ASFW_ANY lets that loop pass permission to the new game PID.
@@ -206,12 +201,16 @@ func _write_action(path: String, profile: Dictionary) -> bool:
 	return true
 
 
+static func native_launcher_name(platform: String) -> String:
+	return "eawr" if platform == "Linux" else "EAWR.exe"
+
+
 func play_instance(profile: Dictionary, user_data: String, game_root: String) -> int:
 	var service: String = str(options.get("--eawr-mods-service", ""))
 	if service.is_empty() or user_data.is_empty():
 		error_message = "Cannot locate EAWR to start another instance."
 		return -1
-	var executable: String = service.get_base_dir().path_join(native_launcher_name())
+	var executable: String = service.get_base_dir().path_join(native_launcher_name(OS.get_name()))
 	_allow_game_foreground()
 	var args: PackedStringArray = instance_arguments(str(profile.get("id", "")), user_data, game_root)
 	var action: String = str(options.get("--eawr-launch-loop", ""))
