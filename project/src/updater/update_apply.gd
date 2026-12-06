@@ -79,19 +79,38 @@ static func migrate_shortcut(executable: String) -> bool:
 
 ## Linux AppImage restart: starts the sh watchdog (UpdateAppImage.watchdog_arguments) detached. The process id, or -1.
 static func start_shell(arguments: PackedStringArray) -> int:
-	return OS.create_process("/bin/sh", arguments, false)
+	var prepared: PackedStringArray = prepare_shell(arguments)
+	return OS.create_process("/bin/sh", prepared, false) if not prepared.is_empty() else -1
 
 
 ## Runs /bin/sh to completion (the watchdog tests). The exit code.
 static func run_shell(arguments: PackedStringArray) -> int:
 	var output: Array = []
-	return OS.execute("/bin/sh", arguments, output)
+	var prepared: PackedStringArray = prepare_shell(arguments)
+	return OS.execute("/bin/sh", prepared, output) if not prepared.is_empty() else -1
 
 
-static func check_image(path: String, seconds: int) -> Dictionary:
+## The engine's process launcher expands shell variables in inline arguments on Linux. A script file keeps
+## the shell program intact; it removes itself after the shell has opened it.
+static func prepare_shell(arguments: PackedStringArray) -> PackedStringArray:
+	if arguments.size() < 3 or arguments[0] != "-c":
+		return arguments
+	var path: String = ProjectSettings.globalize_path("user://update-shell-%s.sh" % Crypto.new().generate_random_bytes(16).hex_encode())
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return PackedStringArray()
+	file.store_string("rm -f -- \"$0\"\n" + arguments[1])
+	file.close()
+	var prepared: PackedStringArray = PackedStringArray([path])
+	prepared.append_array(arguments.slice(3))
+	return prepared
+
+
+static func check_image(path: String, seconds: int, extracted: bool = false) -> Dictionary:
 	# A private temporary HOME and data directory also isolate native and engine startup logs.
 	var script: String = """tmp=$(mktemp -d) || exit 125
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+if [ "$3" = 1 ]; then export APPIMAGE_EXTRACT_AND_RUN=1; fi
 HOME="$tmp" XDG_DATA_HOME="$tmp" XDG_CONFIG_HOME="$tmp" XDG_CACHE_HOME="$tmp" APPDATA="$tmp" timeout "$2" "$1" --eawr-self-check >"$tmp/out" 2>"$tmp/err"
 code=$?
 if grep -q EAWR_SELF_CHECK_OK "$tmp/out"; then echo marker; else echo missing; fi
@@ -99,7 +118,8 @@ echo "$code"
 tail -c 1024 "$tmp/err"
 """
 	var output: Array = []
-	var shell_code: int = OS.execute("/bin/sh", PackedStringArray(["-c", script, "check", path, str(seconds)]), output)
+	var command: PackedStringArray = prepare_shell(PackedStringArray(["-c", script, "check", path, str(seconds), "1" if extracted else "0"]))
+	var shell_code: int = OS.execute("/bin/sh", command, output) if not command.is_empty() else -1
 	var lines: PackedStringArray = str(output[0] if not output.is_empty() else "").split("\n")
 	var code: int = int(lines[1]) if shell_code == 0 and lines.size() > 1 else 125
 	var reason: String = "timeout" if code == 124 else ("exit code %d" % code if code != 0 else "missing marker")

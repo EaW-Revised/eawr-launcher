@@ -125,7 +125,7 @@ func _refresh() -> void:
 		_access.visible = false
 	_fill_kits(private)
 	# A kit lives in a folder named by its whole tag, so ask the client for the folder, never the bare version.
-	var staged: bool = ready and client.store.is_verified(client.folder_name())
+	var staged: bool = ready and UpdatePanelHelpers.is_staged(client)
 	var live: bool = on or client.manual_while_off
 	_fetch.visible = live and ready and not staged
 	_install.visible = live and ready and staged
@@ -285,7 +285,7 @@ func _update_now() -> void:
 	_retry = _update_now
 	failure = ""
 	await _fetch_confirmed(false)
-	if not client.manifest.is_empty() and client.store.is_verified(client.folder_name()) and failure.is_empty():
+	if not client.manifest.is_empty() and UpdatePanelHelpers.is_staged(client) and failure.is_empty():
 		_install_confirmed(false)
 
 

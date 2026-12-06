@@ -3,6 +3,12 @@ extends RefCounted
 ## Small helpers of the updates panel, kept apart so the panel stays under the file length cap.
 
 
+static func is_staged(client: UpdateClient) -> bool:
+	if UpdateImageFlow.active(client):
+		return not client.staged_image.is_empty()
+	return client.store.is_verified(client.folder_name())
+
+
 ## The private channel's kit list: one entry per kit the last check listed, the shown candidate selected.
 static func fill_kits(picker: OptionButton, client: UpdateClient, private: bool, busy: bool) -> void:
 	picker.clear()
