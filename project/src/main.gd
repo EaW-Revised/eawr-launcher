@@ -166,7 +166,6 @@ func _process(delta: float) -> void:
 		_client.shutdown()
 		get_tree().quit(0)
 
-
 ## Once a second: the pending or running profile (also after a manager restart, issue 20), stale warning, launch errors.
 func _refresh_game_state() -> void:
 	var locked: String = _launcher.locked_profile()
@@ -185,7 +184,6 @@ func _refresh_game_state() -> void:
 func _input(_event: InputEvent) -> void:
 	_idle.note_input(Time.get_ticks_msec())
 
-
 ## What the per-minute idle-stats line reports (issue 64).
 func _idle_state() -> Dictionary:
 	var window: Window = get_window()
@@ -193,11 +191,9 @@ func _idle_state() -> Dictionary:
 		"mode": "unattended" if _idle.is_unattended() else "attended", "requests": _client.pending_methods(),
 		"focused": window.has_focus(), "minimized": window.mode == Window.MODE_MINIMIZED}
 
-
 ## A game is starting or running (this window's own, or another instance).
 func _game_active() -> bool:
 	return _launcher != null and (not _launcher.locked_profile().is_empty() or (_instances != null and _instances.count() > 0))
-
 
 ## Re-chooses the loop rate: slow while a game runs and this window is unfocused or minimized, else normal.
 func _update_idle() -> void:
