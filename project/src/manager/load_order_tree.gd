@@ -18,6 +18,14 @@ const SAVED_NAMES: PackedStringArray = ["#", "On", "Icon", "Mod", "Source"]
 var locked: bool = false
 
 
+func restore_scroll(position: Vector2) -> void:
+	for child: Node in get_children(true):
+		if child is HScrollBar:
+			(child as HScrollBar).value = position.x
+		elif child is VScrollBar:
+			(child as VScrollBar).value = position.y
+
+
 func _ready() -> void:
 	columns = TITLES.size()
 	for column: int in columns:

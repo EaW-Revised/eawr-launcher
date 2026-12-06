@@ -12,6 +12,8 @@ var _profile: Dictionary = {}
 var _selected: int = -1
 var _selected_separator: String = ""
 var _rendering: bool = false
+var _tree_event: bool = false
+var _render_queued: bool = false
 var _selected_keys: PackedStringArray = PackedStringArray()
 var rows_view: OrderListRows = OrderListRows.new()
 var extras: OrderListTools
@@ -38,11 +40,11 @@ func bind(state: ManagerModel) -> void:
 	extras = OrderListTools.new(self)
 	var widths: PackedInt32Array = PackedInt32Array([40, 32, 32, 180, 110])
 	columns_memory = ColumnMemory.attach(_tree, model.names, "layers", LoadOrderTree.SAVED_NAMES, LoadOrderTree.COL_NAME, widths)
-	_tree.item_edited.connect(_toggle_enabled)
-	_tree.item_selected.connect(_selection_changed)
-	_tree.multi_selected.connect(func(_item: TreeItem, _column: int, _selected_now: bool) -> void: _selection_changed())
-	_tree.move_requested.connect(move_layer)
-	_tree.step_requested.connect(step)
+	_tree.item_edited.connect(func() -> void: tree_action(_toggle_enabled))
+	_tree.item_selected.connect(func() -> void: tree_action(_selection_changed))
+	_tree.multi_selected.connect(func(_item: TreeItem, _column: int, _selected_now: bool) -> void: tree_action(_selection_changed))
+	_tree.move_requested.connect(func(source: int, destination: int) -> void: tree_action(move_layer.bind(source, destination)))
+	_tree.step_requested.connect(func(direction: int) -> void: tree_action(step.bind(direction)))
 	_button("MoveUp").pressed.connect(func() -> void: step(-1))
 	_button("MoveDown").pressed.connect(func() -> void: step(1))
 	_button("RemoveLayer").pressed.connect(remove_selected)
@@ -62,6 +64,11 @@ func bind(state: ManagerModel) -> void:
 	render()
 
 func render() -> void:
+	if _tree_event:
+		if not _render_queued:
+			_render_queued = true
+			_flush_render.call_deferred()
+		return
 	if model == null:
 		return
 	if _profile != model.selected:
@@ -80,8 +87,10 @@ func render() -> void:
 	var signature: Dictionary = _row_inputs()
 	var rebuild: bool = signature != _rows_signature
 	if rebuild:
+		var scroll: Vector2 = _tree.get_scroll()
 		_rows_signature = signature.duplicate(true)
 		rows_view.render(self)
+		_tree.restore_scroll(scroll)
 	_note.text = OrderStatusLine.text(model, draft, dirty)
 	_note.tooltip_text = OrderStatusLine.tooltip(model, draft, dirty)
 	_note.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -102,6 +111,16 @@ func render() -> void:
 		extras.render()
 	_rendering = false
 	_selection_changed()
+
+func tree_action(action: Callable) -> void:
+	var was_tree_event: bool = _tree_event
+	_tree_event = true
+	action.call()
+	_tree_event = was_tree_event
+
+func _flush_render() -> void:
+	_render_queued = false
+	render()
 
 func _row_inputs() -> Dictionary:
 	var names: Dictionary = {}
@@ -172,7 +191,6 @@ func remove_selected() -> void:
 	_selected = mini(_selected, layers.size() - 1)
 	_edit()
 
-
 func add_separator() -> void:
 	if _tree.locked or _label.text.strip_edges().is_empty():
 		return
@@ -180,7 +198,6 @@ func add_separator() -> void:
 	separators.append({"id": ManagerListState.new_separator_id(), "before": maxi(0, _selected), "label": _label.text.strip_edges()})
 	draft["separators"] = separators
 	_edit()
-
 
 func remove_separator() -> void:
 	var row: TreeItem = _tree.current_row()
@@ -196,7 +213,6 @@ func remove_separator() -> void:
 	draft["separators"] = separators
 	_edit()
 
-
 func _edit() -> void:
 	draft["order_source"] = "player"
 	# Acceptance is tied to the exact submitted order, never to an edited draft.
@@ -204,7 +220,6 @@ func _edit() -> void:
 	dirty = true
 	render()
 	draft_changed.emit()
-
 
 func _selection_changed() -> void:
 	if _rendering:
@@ -230,13 +245,11 @@ func _selection_changed() -> void:
 	_button("RenameLayer").disabled = key.is_empty()
 	_button("ResetLayerName").disabled = key.is_empty() or not model.names.has_rename(key)
 
-
 func selected_key() -> String:
 	var layers: Array[Dictionary] = ManagerModel.rows(draft.get("layers"))
 	if _selected < 0 or _selected >= layers.size():
 		return ""
 	return str(layers[_selected].get("key", ""))
-
 
 func begin_rename() -> void:
 	var key: String = selected_key()
@@ -248,18 +261,15 @@ func begin_rename() -> void:
 	_name_input.grab_focus()
 	_name_input.select_all()
 
-
 func confirm_rename() -> void:
 	var key: String = selected_key()
 	if not key.is_empty():
 		model.rename_layer(key, _name_input.text)
 
-
 func reset_name() -> void:
 	var key: String = selected_key()
 	if not key.is_empty():
 		model.reset_layer_name(key)
-
 
 func workshop_url() -> String:
 	var row: TreeItem = _tree.current_row()
@@ -270,7 +280,6 @@ func workshop_url() -> String:
 	var id: String = LayerNames.workshop_id(key)
 	return "steam://url/CommunityFilePage/" + id if not id.is_empty() else ""
 
-
 func open_workshop() -> void:
 	var url: String = workshop_url()
 	if not url.is_empty():
@@ -278,10 +287,8 @@ func open_workshop() -> void:
 		if error != OK:
 			model.show_error("Steam could not open the Workshop page (%s)." % error)
 
-
 func _info(key: String) -> Dictionary:
 	return ManagerState.object(rows_view.by_key.get(key))
-
 
 func _row(root: TreeItem, text: String, why: String, state: String) -> TreeItem:
 	var row: TreeItem = _tree.create_item(root)
@@ -290,10 +297,8 @@ func _row(root: TreeItem, text: String, why: String, state: String) -> TreeItem:
 	LoadOrderTree.keep_highlight_on_name(row)
 	return row
 
-
 func _button(node_name: String) -> Button:
 	return get_node("%" + node_name) as Button
-
 
 func revert_order() -> void:
 	_pending_save = {}
@@ -305,7 +310,6 @@ func revert_order() -> void:
 	model.select_profile(str(model.selected.get("id", "")))
 	draft_changed.emit()
 
-
 func selected_indices() -> PackedInt32Array:
 	var result: PackedInt32Array = PackedInt32Array()
 	var row: TreeItem = _tree.get_next_selected(null)
@@ -316,7 +320,6 @@ func selected_indices() -> PackedInt32Array:
 	result.sort()
 	return result
 
-
 func move_selected(destination: int) -> void:
 	if _tree.locked:
 		return
@@ -324,10 +327,8 @@ func move_selected(destination: int) -> void:
 	_selected = clampi(destination, 0, ManagerState.rows(draft.get("layers")).size() - 1)
 	_edit()
 
-
 func _toggle_enabled() -> void:
 	_toggle_row(_tree.get_edited())
-
 
 func _toggle_row(row: TreeItem) -> void:
 	if not _tree.locked and row != null and row.get_metadata(0) is String and row.get_metadata(0) == "builtin:revised":
@@ -346,7 +347,6 @@ func _toggle_row(row: TreeItem) -> void:
 	draft["layers"] = layers
 	_edit()
 
-
 func save_order() -> void:
 	if model.busy or not dirty:
 		return
@@ -357,7 +357,6 @@ func save_order() -> void:
 	# All separator metadata belongs to the manager sidecar.
 	submitted["separators"] = []
 	model.save_order(submitted)
-
 
 func saved_response(_id: int, method: String, result: Dictionary) -> void:
 	if _id == _builtin_request and method == "settings.set_builtin_layer":
@@ -388,7 +387,6 @@ func saved_response(_id: int, method: String, result: Dictionary) -> void:
 		render()
 		draft_changed.emit()
 	_pending_save = {}
-
 
 func _builtin_failed(id: int, method: String, code: String, message: String, _data: Dictionary) -> void:
 	if id == _builtin_request and method == "settings.set_builtin_layer":

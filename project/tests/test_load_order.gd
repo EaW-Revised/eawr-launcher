@@ -72,14 +72,17 @@ func test_move_keys_controller_and_display_only_separators() -> void:
 	key.keycode = KEY_UP
 	tree._gui_input(key)
 	check_equal(ManagerModel.rows(editor.draft["layers"])[0]["key"], "mods:Parent", "Alt+Up moves selected layer")
+	await tree.get_tree().process_frame
 	var shoulder: InputEventJoypadButton = InputEventJoypadButton.new()
 	shoulder.pressed = true
 	shoulder.button_index = JOY_BUTTON_RIGHT_SHOULDER
 	tree._gui_input(shoulder)
 	check_equal(ManagerModel.rows(editor.draft["layers"])[1]["key"], "mods:Parent", "controller moves selected layer")
+	await tree.get_tree().process_frame
 	# Drag routes to the same operation; fixed bases carry no editable index.
 	tree.move_requested.emit(1, 0)
 	check_equal(ManagerModel.rows(editor.draft["layers"])[0]["key"], "mods:Parent", "drag signal preserves explicit order")
+	await tree.get_tree().process_frame
 	var before: Array[Dictionary] = ManagerModel.rows(editor.draft["layers"]).duplicate(true)
 	var label: LineEdit = screen.get_node("%SeparatorLabel") as LineEdit
 	label.text = "My group"

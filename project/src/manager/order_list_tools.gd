@@ -44,7 +44,7 @@ func _init(owner_editor: LoadOrderEditor) -> void:
 	for title: String in ["Rename display name", "Open mod folder", "Open Workshop page", "Remove from profile", "Collapse / expand separator"]:
 		menu.add_item(title)
 	menu.id_pressed.connect(_context_action)
-	editor._tree.item_activated.connect(func() -> void: _context_action(4))
+	editor._tree.item_activated.connect(func() -> void: editor.tree_action(_context_action.bind(4)))
 	editor._tree.item_mouse_selected.connect(func(position: Vector2, button: int) -> void:
 		if button == MOUSE_BUTTON_RIGHT:
 			popup(position))
