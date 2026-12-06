@@ -14,6 +14,8 @@ const SELF_CHECK_SECONDS: int = 30
 
 ## Values are positional parameters; the confirmation includes the started manager's PID.
 const WATCHDOG: String = """old=$1; image=$2; previous=$3; confirm=$4; limit=$5; id=$6; pending=$7; active=$8; shift 8
+extracted=$1; shift
+if [ "$extracted" = 1 ]; then export APPIMAGE_EXTRACT_AND_RUN=1; fi
 printf '%s' "$$" > "$pending.watchdog" || exit 1
 i=0
 while kill -0 "$old" 2>/dev/null && [ "$i" -lt 30 ]; do sleep 1; i=$((i+1)); done
@@ -54,6 +56,14 @@ static func running_image() -> String:
 	return OS.get_environment("APPIMAGE") if UpdateRules.is_linux_name(OS.get_name()) else ""
 
 
+static func extraction_requested(environment: String, appdir: String) -> bool:
+	return not environment.is_empty() or appdir.get_file().begins_with("appimage_extracted_")
+
+
+static func extracted_run() -> bool:
+	return extraction_requested(OS.get_environment("APPIMAGE_EXTRACT_AND_RUN"), OS.get_environment("APPDIR"))
+
+
 static func part_path(image: String, version: String) -> String:
 	return image.get_base_dir().path_join(".%s.%s.part" % [image.get_file(), version])
 
@@ -82,7 +92,7 @@ static func verify(path: String, size: int, sha256: String) -> String:
 static func self_check(path: String) -> Dictionary:
 	if FileAccess.set_unix_permissions(path, EXECUTABLE_MODE) != OK:
 		return {"ok": false, "reason": "could not make image executable", "stderr": ""}
-	return UpdateApply.check_image(path, SELF_CHECK_SECONDS)
+	return UpdateApply.check_image(path, SELF_CHECK_SECONDS, extracted_run())
 
 
 ## Swaps `staged` in for `image`, keeping the old file as previous_path(image). "" on success; any failure leaves
@@ -138,7 +148,7 @@ static func recover(image: String) -> String:
 	var owner: int = UpdateData.integer(pending.get("owner", 0))
 	var watcher_file: String = pending_path(image) + ".watchdog"
 	var watcher: int = int(FileAccess.get_file_as_string(watcher_file)) if FileAccess.file_exists(watcher_file) else 0
-	if (owner > 0 and OS.is_process_running(owner)) or (watcher > 0 and OS.is_process_running(watcher)):
+	if process_exists(owner) or process_exists(watcher):
 		return ""
 	if FileAccess.file_exists(previous_path(image)):
 		if str(pending.get("phase", "ready")) == "preparing":
@@ -151,6 +161,14 @@ static func recover(image: String) -> String:
 	DirAccess.remove_absolute(pending_path(image) + ".watchdog")
 	DirAccess.remove_absolute(confirm_path(image, str(pending.get("id", ""))))
 	return ""
+
+
+static func process_exists(pid: int) -> bool:
+	if pid <= 0:
+		return false
+	if UpdateRules.is_linux_name(OS.get_name()):
+		return DirAccess.dir_exists_absolute("/proc/%d" % pid)
+	return OS.is_process_running(pid)
 
 
 static func pending_path(image: String) -> String:
@@ -183,8 +201,8 @@ static func confirm_start(_updates_root: String) -> void:
 
 ## Arguments of "/bin/sh" that run WATCHDOG (values are positional parameters, never part of the script text).
 static func watchdog_arguments(old_pid: int, image: String, id: String, new_arguments: PackedStringArray,
-		seconds: int = CONFIRM_SECONDS) -> PackedStringArray:
+		seconds: int = CONFIRM_SECONDS, extracted: bool = false) -> PackedStringArray:
 	var result: PackedStringArray = PackedStringArray(["-c", WATCHDOG, "eawr-update", str(old_pid), image,
-		previous_path(image), confirm_path(image, id), str(seconds), id, pending_path(image), active_path(image)])
+		previous_path(image), confirm_path(image, id), str(seconds), id, pending_path(image), active_path(image), "1" if extracted else "0"])
 	result.append_array(new_arguments)
 	return result

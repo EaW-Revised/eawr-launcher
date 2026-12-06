@@ -139,8 +139,10 @@ static func restart(client: UpdateClient, launcher: GameLauncher, watchdog: Sess
 			"--game-root", str(launcher.options.get("--eawr-game-root", ""))]
 	var image: String = image_of(client)
 	var pending: Dictionary = UpdateJsonFile.read(UpdateAppImage.pending_path(image))
-	var command: PackedStringArray = UpdateAppImage.watchdog_arguments(OS.get_process_id(), image, str(pending.get("id", "")), arguments)
-	if (launcher.handoff_update("/bin/sh", command) if native else UpdateApply.start_shell(command) > 0):
+	var command: PackedStringArray = UpdateAppImage.watchdog_arguments(OS.get_process_id(), image, str(pending.get("id", "")), arguments, UpdateAppImage.CONFIRM_SECONDS, UpdateAppImage.extracted_run())
+	if native:
+		command = UpdateApply.prepare_shell(command)
+	if not command.is_empty() and (launcher.handoff_update("/bin/sh", command) if native else UpdateApply.start_shell(command) > 0):
 		return true
 	if not UpdateAppImage.restore(image):
 		client.image_recovery_error = true

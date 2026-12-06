@@ -5,6 +5,26 @@ extends TestCase
 const IMAGE_BYTES: String = "AppImage bytes of version two"
 
 
+func test_stage_panel_platforms() -> void:
+	var base: String = UpdateFixture.temp_dir("panel-staging")
+	var store: UpdateStore = UpdateStore.new(base.path_join("updates"))
+	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(base.path_join("settings.json")), store, UpdateDownload.new())
+	client.add_child(client.download)
+	client.manifest = {"version": "0.3.2"}
+	client.candidate = {"version": "0.3.2", "folder": "0.3.2"}
+	DirAccess.make_dir_recursive_absolute(store.version_dir("0.3.2"))
+	store.mark_verified("0.3.2", "m")
+	check(UpdatePanelHelpers.is_staged(client), "Windows uses its verified folder")
+	client.force_linux = true
+	check(not UpdatePanelHelpers.is_staged(client), "Linux ignores a verified Windows folder")
+	client.staged_image = base.path_join("download.part")
+	check(UpdatePanelHelpers.is_staged(client), "Linux uses the staged image")
+	client.force_linux = false
+	DirAccess.remove_absolute(store.version_dir("0.3.2").path_join(UpdateStore.VERIFIED))
+	check(not UpdatePanelHelpers.is_staged(client), "Windows ignores the Linux staged image")
+	client.free()
+
+
 func _header() -> Dictionary:
 	return {"schema": 1, "project": "eaw-revised", "tag": "v0.3.2", "version": "0.3.2", "channel": "stable",
 		"build_id": "a".repeat(40), "min_updater": 1, "platform": "linux-x64", "signature": "", "notes": "",
@@ -23,6 +43,9 @@ func test_platform_blocker_follows_appimage() -> void:
 	check_equal(UpdateRules.blocker_for("Linux", "/data/p/EAWR.AppImage"), "", "a running AppImage updates itself")
 	check_equal(UpdateRules.blocker_for("Linux", ""), UpdateRules.LINUX_UPDATES, "the plain zip has nothing to replace")
 	check_equal(UpdateRules.blocker_for("macOS", "/x.AppImage"), UpdateRules.LINUX_UPDATES, "other systems unchanged")
+	check(UpdateAppImage.extraction_requested("1", ""), "environment requests extraction")
+	check(UpdateAppImage.extraction_requested("", "/tmp/appimage_extracted_abc"), "runtime extracted by command-line flag")
+	check(not UpdateAppImage.extraction_requested("", "/tmp/.mount_EAWR"), "mounted AppImage uses the normal path")
 
 
 func test_each_platform_reads_only_its_own_manifest() -> void:
@@ -102,7 +125,7 @@ func test_watchdog_arguments_keep_values_out_of_the_script() -> void:
 	check_equal(command[0], "-c", "sh -c")
 	check_equal(command[1], UpdateAppImage.WATCHDOG, "the script text is constant")
 	check(not command[1].contains("a b"), "paths are positional parameters")
-	check_equal(command.slice(3), PackedStringArray(["42", "/data/a b/EAWR.AppImage", "/data/a b/EAWR.AppImage.previous", "/data/a b/EAWR.AppImage.confirm-1234", "40", "1234", "/data/a b/EAWR.AppImage.update-pending", "/data/a b/EAWR.AppImage.update-active", "--mods"]), "positional values")
+	check_equal(command.slice(3), PackedStringArray(["42", "/data/a b/EAWR.AppImage", "/data/a b/EAWR.AppImage.previous", "/data/a b/EAWR.AppImage.confirm-1234", "40", "1234", "/data/a b/EAWR.AppImage.update-pending", "/data/a b/EAWR.AppImage.update-active", "0", "--mods"]), "positional values")
 
 
 ## Linux only: a new image that never confirms is rolled back; one that confirms drops the old image.
@@ -121,7 +144,7 @@ func test_watchdog_rolls_back_and_confirms() -> void:
 	_script(image, "#!/bin/sh\nexit 1\n")
 	_script(previous, "#!/bin/sh\necho old >> '%s'\n" % marker)
 	UpdateJsonFile.write(pending, {"id": "1234"})
-	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "99999999", image, previous, confirm, "5", "1234", pending, active]))
+	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "99999999", image, previous, confirm, "5", "1234", pending, active, "0"]))
 	OS.delay_msec(500)
 	check(not FileAccess.file_exists(previous), "rolled back: previous moved over the image")
 	check(FileAccess.file_exists(marker), "rolled back: the old image was started again")
@@ -129,10 +152,16 @@ func test_watchdog_rolls_back_and_confirms() -> void:
 	_script(previous, "#!/bin/sh\nexit 0\n")
 	_script(image, "#!/bin/sh\necho $$ > '%s'\nsleep 3\n" % confirm)
 	UpdateJsonFile.write(pending, {"id": "1234", "channel": "private"})
-	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "99999999", image, previous, confirm, "10", "1234", pending, active]))
+	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "99999999", image, previous, confirm, "10", "1234", pending, active, "0"]))
 	check(not FileAccess.file_exists(previous), "confirmed: the old image is dropped")
 	check(FileAccess.file_exists(image), "confirmed: the new image stays")
 	check_equal(str(UpdateJsonFile.read(active).get("channel", "")), "private", "confirmed identity is persisted")
+	# Extraction mode is passed to the replacement independently of the watchdog's environment.
+	_script(previous, "#!/bin/sh\nexit 0\n")
+	_script(image, "#!/bin/sh\n[ \"$APPIMAGE_EXTRACT_AND_RUN\" = 1 ] || exit 8\necho $$ > '%s'\nsleep 3\n" % confirm)
+	UpdateJsonFile.write(pending, {"id": "1234", "channel": "preview"})
+	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "99999999", image, previous, confirm, "10", "1234", pending, active, "1"]))
+	check_equal(str(UpdateJsonFile.read(active).get("channel", "")), "preview", "extracted replacement confirms")
 	# A stale marker and an unrelated process ID cannot confirm this handoff.
 	_script(previous, "#!/bin/sh\nexit 0\n")
 	_script(image, "#!/bin/sh\nsleep 3\nexit 1\n")
@@ -142,8 +171,8 @@ func test_watchdog_rolls_back_and_confirms() -> void:
 	var other: int = UpdateApply.start_shell(PackedStringArray(["-c", "sleep 1; echo $$ > \"$1\"", "other-manager", confirm]))
 	check(other > 0, "second process started")
 	UpdateJsonFile.write(pending, {"id": "another", "channel": "stable"})
-	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "99999999", image, previous, confirm, "4", "another", pending, active]))
-	check_equal(str(UpdateJsonFile.read(active).get("channel", "")), "private", "unrelated confirmation leaves prior identity")
+	UpdateApply.run_shell(PackedStringArray(["-c", UpdateAppImage.WATCHDOG, "eawr-update", "99999999", image, previous, confirm, "4", "another", pending, active, "0"]))
+	check_equal(str(UpdateJsonFile.read(active).get("channel", "")), "preview", "unrelated confirmation leaves prior identity")
 
 
 func test_interrupted_swap_recovers_and_preserves_identity() -> void:
@@ -263,6 +292,19 @@ func test_self_check_uses_a_disposable_user_directory() -> void:
 	var result: Dictionary = UpdateAppImage.self_check(staged)
 	check(UpdateData.flag(result.get("ok", false)), "self-check succeeds")
 	check(not FileAccess.file_exists(real_probe), "self-check did not write in the original data directory")
+
+
+func test_extraction_mode_reaches_self_check() -> void:
+	if not UpdateRules.is_linux_name(OS.get_name()):
+		return
+	var staged: String = str(_folder("self-check-extract")["staged"])
+	_script(staged, "#!/bin/sh\n[ \"$APPIMAGE_EXTRACT_AND_RUN\" = 1 ] || exit 8\necho EAWR_SELF_CHECK_OK\n")
+	var prior: String = OS.get_environment("APPIMAGE_EXTRACT_AND_RUN")
+	OS.unset_environment("APPIMAGE_EXTRACT_AND_RUN")
+	check(not UpdateData.flag(UpdateApply.check_image(staged, 2, false)["ok"]), "normal launch does not request extraction")
+	check(UpdateData.flag(UpdateApply.check_image(staged, 2, true)["ok"]), "extracted launch requests extraction")
+	if not prior.is_empty():
+		OS.set_environment("APPIMAGE_EXTRACT_AND_RUN", prior)
 
 
 func _script(path: String, text: String) -> void:
