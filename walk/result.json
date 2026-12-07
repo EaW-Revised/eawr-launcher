@@ -1,0 +1,21 @@
+{
+  "channel_after": "preview",
+  "channel_before": "preview",
+  "current": {
+    "build_id": "build-abc",
+    "note": "",
+    "version": "0.3.2"
+  },
+  "highest": {
+    "preview": "0.3.2"
+  },
+  "installed": "0.3.2-preview.1",
+  "installed_versions": [
+    "0.3.2"
+  ],
+  "offered": "0.3.2",
+  "offered_channel": "stable",
+  "restart_requested": "0.3.2",
+  "status": "Version 0.3.2 is ready to install.",
+  "strip_text": "Update available: 0.3.2 (Preview channel)"
+}

@@ -1,0 +1,8 @@
+16:39:33 ok: startup check over after 499 ms
+16:39:33 png 00-preview-channel-on-prerelease 0
+16:39:33 ok: stable update offered after 123 ms
+16:39:33 png 01-stable-update-offered-on-preview 0
+16:39:33 click Update now at (985.0, 101.5) visible=true disabled=false
+16:39:34 ok: download and install finished after 54 ms
+16:39:34 png 02-stable-installed-channel-still-preview 0
+16:39:34 result {"channel_after":"preview","channel_before":"preview","current":{"build_id":"build-abc","note":"","version":"0.3.2"},"highest":{"preview":"0.3.2"},"installed":"0.3.2-preview.1","installed_versions":["0.3.2"],"offered":"0.3.2","offered_channel":"stable","restart_requested":"0.3.2","status":"Version 0.3.2 is ready to install.","strip_text":"Update available: 0.3.2 (Preview channel)"}
