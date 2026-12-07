@@ -56,6 +56,12 @@ func _run() -> void:
 		_finish(1)
 		return
 	var client: UpdateClient = panel.client
+	# The launcher's own startup check may still be running against the real list: let it end, then forget its result.
+	await _wait_until(func() -> bool: return not panel._busy, "startup check over", 20.0)
+	client.candidate = {}
+	client.manifest = {}
+	client.settings.set_available_version("")
+	client.settings.record_check(0, "")
 	# The real launcher reads the GitHub list; the walk points the same client at the local fake of that list.
 	client.listing_url = "http://127.0.0.1:%s/repos/EaW-Revised/EaW-Revised/releases?per_page=30" % port
 	client.download.allow_loopback = true
