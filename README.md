@@ -513,3 +513,7 @@ The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 a
 ## 0.2.4
 
 - Linux: the launcher updates itself in place, like on Windows (#172).
+
+## 0.2.5
+
+- Preview channel: you also get newer stable releases and stay on Preview; a later preview moves you back to it, never a downgrade (#184).
