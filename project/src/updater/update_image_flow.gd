@@ -55,8 +55,17 @@ static func record_confirmed(client: UpdateClient) -> void:
 		return
 	var state: Dictionary = client.store.read_state()
 	var highest: Dictionary = client._highest()
-	if not highest.has(channel) or UpdateVersion.compare(version, str(highest[channel])) > 0:
-		highest[channel] = version
+	var changed: bool = false
+	# A stable image taken on the Preview channel counts for Preview too (the setting stays "preview").
+	var recorded: Array[String] = [channel]
+	var chosen: String = client.settings.channel()
+	if chosen != channel and UpdateRules.channel_accepts(chosen, channel):
+		recorded.append(chosen)
+	for name: String in recorded:
+		if not highest.has(name) or UpdateVersion.compare(version, str(highest[name])) > 0:
+			highest[name] = version
+			changed = true
+	if changed:
 		state["highest"] = highest
 		client.store.write_state(state)
 

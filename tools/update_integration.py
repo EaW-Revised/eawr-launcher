@@ -163,6 +163,10 @@ SCENARIOS: dict[str, Scenario] = {
         "the stable channel must not offer a pre-release")),
     "preview_channel_offers_preview": ("preview_only", "full", "preview", lambda r, q: _expect(
         ok(r, "fetch") and installed(r), "the preview channel installs a pre-release")),
+    "preview_channel_takes_newer_stable": ("ok", "full", "preview", lambda r, q: _expect(
+        ok(r, "fetch") and ok(r, "activate") and installed(r) and r["channel"] == "preview"
+        and r["state"]["highest"].get("preview") == "0.3.2",
+        "a preview-channel install takes the newer stable release, stays on the preview channel and records it")),
     "cancel_while_verifying_installs_nothing": ("ok", "cancel_stage", "stable", lambda r, q: _expect(
         not ok(r, "fetch") and "cancelled" in r["fetch"]["error"] and untouched(r) and "activate" not in r
         and r["version_dirs"] == [],

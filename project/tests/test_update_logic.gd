@@ -161,6 +161,48 @@ func test_feed_channels_and_order() -> void:
 	check(not UpdateData.flag(UpdateFeed.choose(_listing(entries), "stable", "0.3.0", "0.3.2")["update"]), "watermark blocks an offer that is not newer")
 
 
+func test_preview_channel_takes_a_newer_stable() -> void:
+	# Owner rule 12-07: the order is 0.3.13-preview.N < 0.3.13 < 0.3.14-preview.1, preview users get the stable build
+	# when it is newer than what they run, and the setting stays "preview".
+	check_equal(UpdateVersion.compare("0.3.13-preview.3", "0.3.13"), -1, "preview.N is below its release")
+	check_equal(UpdateVersion.compare("0.3.13", "0.3.14-preview.1"), -1, "a release is below the next preview")
+	var stable_news: Array = [UpdateFixture.listing("v0.3.13-preview.2", true), UpdateFixture.listing("v0.3.13")]
+	var offer: Dictionary = UpdateFeed.choose(_listing(stable_news), "preview", "0.3.13-preview.2")
+	check(UpdateData.flag(offer["update"]), "preview user on preview.2 is offered the stable 0.3.13")
+	check_equal(UpdateData.dict(offer["candidate"])["tag"], "v0.3.13", "the stable release is the candidate")
+	var stable_manifest: Dictionary = _good_manifest()
+	stable_manifest["tag"] = "v0.3.13"
+	stable_manifest["version"] = "0.3.13"
+	var accepted: Dictionary = UpdateManifest.parse(JSON.stringify(stable_manifest), "v0.3.13", "preview")
+	check(UpdateData.flag(accepted["ok"]), "the preview channel accepts a stable manifest: " + str(accepted["error"]))
+	var preview_manifest: Dictionary = stable_manifest.duplicate(true)
+	preview_manifest["tag"] = "v0.3.13-preview.2"
+	preview_manifest["version"] = "0.3.13-preview.2"
+	preview_manifest["channel"] = "preview"
+	check(UpdateData.flag(UpdateManifest.parse(JSON.stringify(preview_manifest), "v0.3.13-preview.2", "preview")["ok"]), "preview manifest on preview")
+	check(not UpdateData.flag(UpdateManifest.parse(JSON.stringify(preview_manifest), "v0.3.13-preview.2", "stable")["ok"]), "the stable channel still refuses a preview manifest")
+	check(not UpdateData.flag(UpdateManifest.parse(JSON.stringify(stable_manifest), "v0.3.13", "private")["ok"]), "private never takes a public manifest")
+	for pair: Array in [["stable", "stable", true], ["stable", "preview", false], ["preview", "stable", true], ["preview", "preview", true],
+			["preview", "private", false], ["private", "private", true], ["private", "stable", false], ["private", "preview", false]]:
+		check_equal(UpdateRules.channel_accepts(str(pair[0]), str(pair[1])), pair[2], "channel %s takes manifest %s" % [pair[0], pair[1]])
+
+
+func test_preview_user_on_stable_is_never_downgraded_and_moves_back_to_preview() -> void:
+	# After the stable 0.3.13 is installed on the preview channel (highest[preview] = 0.3.13):
+	var old_preview: Array = [UpdateFixture.listing("v0.3.13-preview.3", true), UpdateFixture.listing("v0.3.13")]
+	check(not UpdateData.flag(UpdateFeed.choose(_listing(old_preview), "preview", "0.3.13", "0.3.13")["update"]), "a lower preview of the same version is no offer")
+	check(not UpdateData.flag(UpdateFeed.choose(_listing(old_preview), "preview", "0.3.13", "")["update"]), "also without a watermark")
+	var older_stable: Array = [UpdateFixture.listing("v0.3.12"), UpdateFixture.listing("v0.3.13-preview.3", true)]
+	check(not UpdateData.flag(UpdateFeed.choose(_listing(older_stable), "preview", "0.3.14-preview.1", "0.3.14-preview.1")["update"]), "an older stable is never offered")
+	var later: Array = old_preview + [UpdateFixture.listing("v0.3.14-preview.1", true)]
+	var back: Dictionary = UpdateFeed.choose(_listing(later), "preview", "0.3.13", "0.3.13")
+	check(UpdateData.flag(back["update"]), "a newer preview is offered again")
+	check_equal(UpdateData.dict(back["candidate"])["tag"], "v0.3.14-preview.1", "the next preview moves the player back to preview builds")
+	var stable_user: Dictionary = UpdateFeed.choose(_listing(later), "stable", "0.3.12")
+	check_equal(UpdateData.dict(stable_user["candidate"])["tag"], "v0.3.13", "a stable user still gets only the stable build")
+
+
+
 func test_feed_skips_drafts_and_bad_tags() -> void:
 	var draft: Dictionary = UpdateFixture.listing("v9.9.9")
 	draft["draft"] = true
