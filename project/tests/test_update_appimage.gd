@@ -237,6 +237,12 @@ func test_highest_and_kit_identity_follow_confirmed_image() -> void:
 	UpdateImageFlow.record_confirmed(client)
 	check_equal(str(UpdateData.dict(store.read_state().get("highest", {})).get("stable", "")), "0.3.2", "confirmed version is recorded")
 	check(not client.on_kit(), "confirmed public image leaves the kit")
+	client.settings.set_channel("preview")
+	UpdateJsonFile.write(UpdateAppImage.active_path(image), {"channel": "stable", "version": "0.3.3"})
+	UpdateImageFlow.record_confirmed(client)
+	var recorded: Dictionary = UpdateData.dict(store.read_state().get("highest", {}))
+	check_equal(str(recorded.get("preview", "")), "0.3.3", "a stable image taken on Preview counts for Preview")
+	check_equal(str(recorded.get("stable", "")), "0.3.3", "and for Stable")
 	client.free()
 
 

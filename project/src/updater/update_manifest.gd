@@ -86,7 +86,7 @@ static func _check_header(data: Dictionary, expected_tag: String, expected_chann
 		return "manifest channel is unknown"
 	if not expected_tag.is_empty() and expected_tag != tag:
 		return "manifest tag does not match the release"
-	if not expected_channel.is_empty() and expected_channel != str(data["channel"]):
+	if not expected_channel.is_empty() and not UpdateRules.channel_accepts(expected_channel, str(data["channel"])):
 		return "manifest channel does not match the release"
 	if not (data.get("min_updater") is float and UpdateData.integer(data["min_updater"]) >= 1):
 		return "manifest min_updater is missing"

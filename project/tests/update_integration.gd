@@ -150,6 +150,7 @@ func _run(server: String, flow: String, channel: String) -> void:
 	_result["staging"] = Array(DirAccess.get_files_at(store.staging_dir()))
 	_result["version_dirs"] = Array(DirAccess.get_directories_at(store.versions_dir()))
 	_result["state"] = store.read_state()
+	_result["channel"] = settings.channel()
 
 
 ## One private-channel scenario. Besides what the client reports it records every status line and scans the whole

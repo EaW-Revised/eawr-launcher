@@ -38,6 +38,16 @@ static func manifest_asset(os_name: String = "") -> String:
 	return LINUX_MANIFEST_ASSET if is_linux_name(os_name if not os_name.is_empty() else OS.get_name()) else MANIFEST_ASSET
 
 
+## Whether a release whose manifest names `manifest_channel` may be installed by a launcher whose setting is
+## `setting`. Owner rule 12-07: Preview takes the newer of the preview and stable releases (the setting stays
+## "preview"), Stable takes only stable, Private only its own kits. Ordering is UpdateVersion's:
+## 0.3.13-preview.N < 0.3.13 < 0.3.14-preview.1, and the feed never offers anything not newer than installed.
+static func channel_accepts(setting: String, manifest_channel: String) -> bool:
+	if setting == "preview":
+		return manifest_channel == "preview" or manifest_channel == "stable"
+	return setting == manifest_channel
+
+
 ## A path inside a player folder: relative, forward slashes, no empty / "." / ".." segment, no drive,
 ## no stream marker, no control characters or Windows-forbidden characters.
 static func is_safe_relative(path: String) -> bool:
