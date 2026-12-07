@@ -47,6 +47,12 @@ needed to find a stable). Published releases are visible without a token; drafts
 - **Channels**: `stable` = releases with `prerelease == false`; `preview` = both (the newest of either). Default `stable`.
   Setting `updates/channel`. Draft releases are never listed. Order candidates by parsed semantic version of the tag
   (`v0.3.1` -> 0.3.1; suffix `-preview.N` sorts before the plain release), never by API order.
+  Owner rule 12-07: a Preview player is also offered a newer **stable** release (`0.3.13-preview.N` < `0.3.13` <
+  `0.3.14-preview.1`); the setting stays `preview`, so a later preview that is newer than the installed stable is offered
+  again. Never a downgrade: only versions above the installed one and the channel's highest accepted version are offered.
+  The manifest's `channel` must match the release, but Preview accepts `stable` and `preview` manifests (Stable only
+  `stable`, Private only `private`; `UpdateRules.channel_accepts`). Manifests and schema 1 are unchanged: launchers up to
+  0.2.4 still refuse a stable manifest on Preview until they have taken a release that carries this launcher.
 - A candidate must offer exactly one asset named `update-manifest.json` and exactly one Windows player zip that the manifest
   names. Anything else: "no update available" with a diagnostic, never a guess.
 - Release notes (the release body) are shown as plain text; no HTML or links are executed.
