@@ -72,9 +72,14 @@ func _run() -> void:
 	_result["installed"] = INSTALLED
 	_result["channel_before"] = client.settings.channel()
 	await _save("00-preview-channel-on-prerelease")
-	var check_button: Button = strip.find_child("CheckButton", true, false) as Button
-	var update_button: Button = strip.find_child("UpdateButton", true, false) as Button
-	await _click_button(check_button)
+	var update_value: Node = strip.find_child("UpdateButton", true, false)
+	if not update_value is Button:
+		_note("NO Update now button")
+		_finish(1)
+		return
+	var update_button: Button = update_value
+	# With automatic checks on the strip has no Check now button: this is the startup check.
+	panel.check_now()
 	await _wait_until(func() -> bool: return update_button.visible and not panel._busy, "stable update offered")
 	_result["strip_text"] = strip._label.get_parsed_text()
 	_result["offered"] = str(client.manifest.get("version", ""))
