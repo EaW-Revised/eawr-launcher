@@ -22,6 +22,7 @@ static func install(window: Window, game_active: Callable) -> void:
 	window.size_changed.connect(trace.note.bind("size"))
 	window.focus_entered.connect(trace.note.bind("focus-in"))
 	window.focus_exited.connect(trace.note.bind("focus-out"))
+	trace.note("start")
 
 
 func note(why: String) -> void:
