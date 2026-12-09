@@ -31,3 +31,12 @@ func test_only_user_data_is_added_to_service_arguments() -> void:
 	var options: Dictionary = LauncherArguments.parse(PackedStringArray([
 		"--user-data", "first", "--user-data", "last", "--eawr-game-root", "game", "--quit-after-frames", "5"]))
 	check_equal(LauncherArguments.service_arguments(options), PackedStringArray(["--user-data", "last"]), "last explicit folder wins; manager/game flags stay local")
+
+
+func test_user_data_comes_from_the_launch_loop_file_when_not_given() -> void:
+	var action: Callable = func(path: String) -> String: return LauncherArguments.user_data({"--eawr-launch-loop": path})
+	check_equal(action.call("some/data/launcher/next-action.json"), "some/data", "the folder over the loop file's")
+	check_equal(action.call("some/data/instances/3/launcher/next-action.json"), "some/data", "an additional instance")
+	check_equal(action.call("some/data/instances/9/launcher/next-action.json"), "some/data/instances/9", "no instance number")
+	check_equal(LauncherArguments.user_data({"--user-data": "given", "--eawr-launch-loop": "some/data/launcher/a.json"}), "given", "explicit wins")
+	check_equal(LauncherArguments.user_data({}), "", "neither")

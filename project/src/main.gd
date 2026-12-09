@@ -12,6 +12,7 @@ var _quit_after_frames: int = -1
 var _play_hook: ReplayPlayHook = null
 var _quit_after_msec: int = -1
 var _diagnostics: IdleDiagnostics = null
+var _trace: WindowTrace = null
 var _frames: int = 0
 var _launch_poll_time: float = 1.0
 ## Seconds (of launcher polls) between `profile.locks` requests.
@@ -58,13 +59,9 @@ func _ready() -> void:
 		_model.game_state_path = data.path_join("launcher/launcher.json")
 	_launcher.model = _model
 	MainWindowGeometry.restore(get_window(), _model.names)
+	_trace = WindowTrace.install(get_window(), _game_active)
 	var action: String = str(arguments.get("--eawr-launch-loop", ""))
-	var user_data: String = str(arguments.get("--user-data", ""))
-	if user_data.is_empty() and not action.is_empty():
-		user_data = action.get_base_dir().get_base_dir()
-		var instance_name: String = user_data.get_file()
-		if user_data.get_base_dir().get_file() == "instances" and instance_name.is_valid_int() and int(instance_name) >= 2 and int(instance_name) <= 8:
-			user_data = user_data.get_base_dir().get_base_dir()
+	var user_data: String = LauncherArguments.user_data(arguments)
 	if not user_data.is_empty():
 		arguments["--user-data"] = user_data
 		_instances = InstanceState.new(user_data)
@@ -154,12 +151,14 @@ func _process(delta: float) -> void:
 	_idle.note_requests(_client.pending_count() > 0)
 	var now_msec: int = Time.get_ticks_msec()
 	_idle.note_time(now_msec)
+	_trace.tick(now_msec)
 	if _diagnostics.due(now_msec):
-		print(_diagnostics.sample(now_msec, Engine.get_process_frames(), Engine.get_frames_drawn(), _idle_state()))
+		_print_idle_stats(now_msec)
+		_trace.moved()
 	_frames += 1
 	if _play_hook.due(_frames): _play(_play_hook.profile(), _play_hook.root)
 	if _quit_after_msec >= 0 and now_msec >= _quit_after_msec:
-		print(_diagnostics.sample(now_msec, Engine.get_process_frames(), Engine.get_frames_drawn(), _idle_state()))
+		_print_idle_stats(now_msec)
 		_client.shutdown()
 		get_tree().quit(0)
 	if _quit_after_frames >= 0 and _frames >= _quit_after_frames:
@@ -183,12 +182,10 @@ func _refresh_game_state() -> void:
 func _input(_event: InputEvent) -> void:
 	_idle.note_input(Time.get_ticks_msec())
 
-## What the per-minute idle-stats line reports (issue 64).
-func _idle_state() -> Dictionary:
-	var window: Window = get_window()
-	return {"low_processor": OS.low_processor_usage_mode, "sleep_usec": OS.low_processor_usage_mode_sleep_usec,
-		"mode": "unattended" if _idle.is_unattended() else "attended", "requests": _client.pending_methods(),
-		"focused": window.has_focus(), "minimized": window.mode == Window.MODE_MINIMIZED}
+## The per-minute idle-stats line (issue 64).
+func _print_idle_stats(now_msec: int) -> void:
+	var state: Dictionary = IdleDiagnostics.state_of(get_window(), _idle, _client.pending_methods())
+	print(_diagnostics.sample(now_msec, Engine.get_process_frames(), Engine.get_frames_drawn(), state))
 
 ## A game is starting or running (this window's own, or another instance).
 func _game_active() -> bool:
@@ -306,7 +303,6 @@ func _restart_into(version: String) -> void:
 	_session_handoff = true
 	_client.shutdown()
 	get_tree().quit(0)
-
 
 func _play(profile: Dictionary, game_root: String) -> void:
 	if _model.refuse_download(): return

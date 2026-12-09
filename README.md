@@ -60,6 +60,15 @@ size or position). The manager never moves itself to another monitor: a saved pl
 only a first run (or a saved place whose monitor is gone) with two or more monitors opens on another monitor than
 the game's (the primary one stands in until the game has run, or when its monitor is gone). At Play the manager
 window is left alone: it keeps its size, position, monitor and state (never moved, resized, minimized or hidden).
+A stored manager rectangle that is the game's own window (the same top-left corner as the game's saved window
+position and a size its windowed size explains) is not a place the player gave
+the manager: it is not restored, and a manager window that has that rectangle is not stored. A maximized manager
+still opens maximized, and the game's rectangle is dropped from its stored value. Without the game's windowed size
+nothing matches, and on Linux a game position of 0,0 matches nothing (Wayland has no window positions). Both game
+files are read only for this and for the monitor line; the manager never writes them. When the manager window changes
+size (once the size has settled) or focus, when it was moved (checked once a minute) and in the once-a-minute idle
+line, the manager window's rectangle is written to its Godot log
+(`eawr-mods: window ... rect=x,y,WxH ... game=true|false`), so a window that is ever moved by something else leaves a trace.
 An additional instance's game keeps its own window place in that instance's folder, and Play for it reads that one.
 
 In the Windows player package, closing the manager ends its session's games, mods service and helpers.
