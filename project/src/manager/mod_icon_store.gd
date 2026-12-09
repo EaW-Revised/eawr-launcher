@@ -23,6 +23,8 @@ var _large: Dictionary = {}
 var _source: Dictionary = {}
 var _dimensions: Dictionary = {}
 var _known: Dictionary = {}
+## Keys asked for whose result has not come back yet; Refresh never re-asks those.
+var _inflight: Dictionary = {}
 var _jobs: Array[Dictionary] = []
 var _done: Array[Dictionary] = []
 var _mutex: Mutex = Mutex.new()
@@ -45,6 +47,7 @@ func request(key: String, root: String, modinfo_icon: String = "") -> void:
 	_known[key] = signature
 	if root.is_empty():
 		return
+	_inflight[key] = true
 	_mutex.lock()
 	_jobs.append({"key": key, "root": root, "icon": modinfo_icon})
 	_mutex.unlock()
@@ -59,10 +62,20 @@ func request_files(key: String, files: PackedStringArray) -> void:
 	_known[key] = signature
 	if files.is_empty():
 		return
+	_inflight[key] = true
 	_mutex.lock()
 	_jobs.append({"key": key, "files": files})
 	_mutex.unlock()
 	_wake.post()
+
+
+## Refresh: forget every finished lookup that ended without a picture (an initials tile), so the next request for that
+## mod looks again; files may have arrived or changed since. Mods that have a picture, and lookups still running, stay
+## known, so a normal Refresh reads nothing more from disk for them.
+func forget_pictureless() -> void:
+	for key: String in _known.keys():
+		if not has_picture(key) and not _inflight.has(key):
+			_known.erase(key)
 
 
 ## The one worker thread starts when the store enters the tree and is joined when it leaves. Jobs
@@ -164,7 +177,8 @@ func _file_dimensions(path: String) -> Vector2i:
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if file == null or file.get_length() > ModIconFiles.MAX_BYTES:
 		return Vector2i.ZERO
-	return ModIconFiles.dimensions(file.get_buffer(file.get_length()), ModIconFiles.kind_of(path))
+	var bytes: PackedByteArray = file.get_buffer(file.get_length())
+	return ModIconFiles.dimensions(bytes, ModIconFiles.sniff(bytes))
 
 
 ## Cache files live under user:// only; anywhere else nothing is written.
@@ -243,6 +257,7 @@ func _deliver() -> void:
 
 func apply(result: Dictionary) -> void:
 	var key: String = str(result.get("key", ""))
+	_inflight.erase(key)
 	var small: Image = result.get("small")
 	var large: Image = result.get("large")
 	if small == null and large == null:

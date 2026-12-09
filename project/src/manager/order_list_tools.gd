@@ -122,6 +122,13 @@ func _build_picture_header() -> void:
 	details.get_parent().move_child(header, 0)
 
 
+## The manager's Refresh: rediscover the mods, and let those that only show an initials tile look for a picture again.
+func refresh_all() -> void:
+	if not editor.model.busy:
+		icons.forget_pictureless()
+	editor.model.refresh()
+
+
 ## Header of the Details tab: the picture (or initials tile), the name and where the picture came from.
 func refresh_picture() -> void:
 	var key: String = selected_key()

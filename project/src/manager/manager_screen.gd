@@ -77,7 +77,7 @@ func bind(state: ManagerModel) -> void:
 	(_first.get_node("%GuidePlay") as Button).pressed.connect(func() -> void: _button("Play").pressed.emit())
 	(_first.get_node("%GuideReview") as Button).pressed.connect(model.guide_next)
 	(_first.get_node("%GuideRetry") as Button).pressed.connect(_order.save_order)
-	_button("Refresh").pressed.connect(func() -> void: _guard(model.refresh))
+	_button("Refresh").pressed.connect(func() -> void: _guard(_order.extras.refresh_all))
 	_button("CopyBanner").pressed.connect(copy_banner)
 	_button("WarningDetails").pressed.connect(func() -> void: ManagerBanner.show_warning_details(_button("WarningDetails"), %WarningDetailsDialog as AcceptDialog))
 	_picker.item_selected.connect(func(index: int) -> void: _profiles.item_selected.emit(index))
