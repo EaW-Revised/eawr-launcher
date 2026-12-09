@@ -154,8 +154,90 @@ func test_the_games_corner_alone_with_a_different_size_is_the_launchers_own_plac
 	check(not MainWindowGeometry.looks_like_game(Rect2i(1227, 31, 3000, 1360), game), "bigger than the game asks")
 	check(not MainWindowGeometry.looks_like_game(Rect2i(1227, 31, 2558, 1360), {}), "no game information")
 	check(not MainWindowGeometry.looks_like_game(Rect2i(1227, 31, 2558, 1360), {"position": null, "size": Vector2i()}), "the game never ran")
-	check(MainWindowGeometry.looks_like_game(Rect2i(1227, 31, 900, 600), {"position": Vector2i(1227, 31), "size": Vector2i()}),
-		"a game with a place but no size: the corner decides")
+	check(not MainWindowGeometry.looks_like_game(Rect2i(1227, 31, 900, 600), {"position": Vector2i(1227, 31), "size": Vector2i()}),
+		"a game with a place but no size: the corner alone never matches")
+
+
+func test_wayland_zero_corner_keeps_a_launcher_sized_like_the_game() -> void:
+	# Wayland has no window positions: the game stores 0,0 and the manager reads 0,0, so only the size is left.
+	var folder: String = _game_folder()
+	_write_game(folder, Vector2i(), Vector2i(1920, 1080))
+	var names: LayerNames = _store()
+	MainWindowGeometry.remember(names, Rect2i(0, 0, 1800, 1000), false)
+	var env: Dictionary = _env()
+	env["platform"] = "Linux"
+	var window: Window = Window.new()
+	MainWindowGeometry.restore(window, names, folder, env)
+	check_equal(window.size, Vector2i(1800, 1000), "the launcher's own size is restored")
+	window.size = Vector2i(1700, 960)
+	MainWindowGeometry.save(window, names, folder, env)
+	check_equal([_own(names).get("w"), _own(names).get("h")], [1700.0, 960.0], "and its new size is stored")
+	check_equal(GameWindowPlace.place(folder, "Linux").get("position"), null, "Linux: 0,0 is no position")
+	check_equal(GameWindowPlace.place(folder, "Windows").get("position"), Vector2i(), "Windows: 0,0 is a position")
+	_write_game(folder, Vector2i(40, 60), Vector2i(1920, 1080))
+	check_equal(GameWindowPlace.place(folder, "Linux").get("position"), Vector2i(40, 60), "Linux X11: a real position stays")
+	window.free()
+	after_each_cleanup()
+
+
+func test_without_the_games_size_a_small_launcher_at_its_corner_is_kept() -> void:
+	# First no settings file at all, then one without the size keys.
+	var settings_texts: Array[String] = ["", "eawr-settings 1\nvideo.windowed=1\n"]
+	for settings: String in settings_texts:
+		var folder: String = _game_folder()
+		_write_game(folder, Vector2i(260, 120), Vector2i(2560, 1440))
+		if settings.is_empty():
+			DirAccess.remove_absolute(folder.path_join(GameWindowPlace.SETTINGS_FILE))
+		else:
+			_write(folder.path_join(GameWindowPlace.SETTINGS_FILE), settings)
+		var names: LayerNames = _store()
+		MainWindowGeometry.remember(names, Rect2i(260, 120, 1000, 700), false)
+		var window: Window = Window.new()
+		MainWindowGeometry.restore(window, names, folder, _env())
+		check_equal([window.position, window.size], [Vector2i(260, 120), Vector2i(1000, 700)], "restored: " + settings.c_escape())
+		window.size = Vector2i(1100, 720)
+		MainWindowGeometry.save(window, names, folder, _env())
+		check_equal(_own(names).get("w"), 1100.0, "stored: " + settings.c_escape())
+		window.free()
+	after_each_cleanup()
+
+
+func test_a_maximized_launcher_with_the_games_rectangle_reopens_maximized() -> void:
+	var folder: String = _game_folder()
+	var names: LayerNames = _store()
+	names.set_ui_value(MainWindowGeometry.KEY, {"x": 1227, "y": 31, "w": 2558, "h": 1360, "max": true})
+	_write_game(folder, Vector2i(1227, 31), Vector2i(2560, 1440))
+	var window: Window = Window.new()
+	MainWindowGeometry.restore(window, names, folder, _env())
+	check_equal(window.mode, Window.MODE_MAXIMIZED, "still maximized")
+	check_equal(window.size, Vector2i(1200, 800), "over the launcher's own default size, not the game's")
+	check_equal(_own(names), {"max": true}, "the game's rectangle is dropped, the max flag kept")
+	# The game moves on; the launcher closes maximized and reopens.
+	_write_game(folder, Vector2i(40, 60), Vector2i(1900, 1000))
+	MainWindowGeometry.save(window, names, folder, _env())
+	var reopened: Window = Window.new()
+	MainWindowGeometry.restore(reopened, LayerNames.new(names._path), folder, _env())
+	check_equal(reopened.mode, Window.MODE_MAXIMIZED, "reopened maximized")
+	check_equal(reopened.size, Vector2i(1200, 800), "and the game's old rectangle does not come back")
+	window.free()
+	reopened.free()
+	after_each_cleanup()
+
+
+func test_a_drag_writes_one_size_line_and_a_move_one_move_line() -> void:
+	var window: Window = Window.new()
+	var trace: WindowTrace = WindowTrace.install(window, func() -> bool: return false)
+	for step: int in 5:
+		window.size = Vector2i(1200 + step, 800)
+		trace.resized(1000 + step * 100)
+		check_equal(trace.tick(1000 + step * 100 + 99), "", "no line while the size keeps changing")
+	check(trace.tick(1400 + WindowTrace.SETTLE_MSEC).begins_with("eawr-mods: window size rect=0,0,1204x800 "), "one line once settled")
+	check_equal(trace.tick(5000), "", "and only one")
+	check_equal(trace.moved(), "", "nothing moved")
+	window.position = Vector2i(300, 200)
+	check(trace.moved().begins_with("eawr-mods: window move rect=300,200,1204x800 "), "a pure move is logged")
+	check_equal(trace.moved(), "", "once")
+	window.free()
 
 
 func test_game_place_files_are_read_as_the_game_writes_them() -> void:

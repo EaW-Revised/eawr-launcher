@@ -85,12 +85,15 @@ static func parse_size(text: String) -> Vector2i:
 
 
 ## What the game last stored about its own window, read only: {"position": Vector2i or null, "size": Vector2i}.
-## An empty `folder` means the game's own user-data folder.
-static func place(folder: String = "") -> Dictionary:
+## An empty `folder` means the game's own user-data folder. On Linux a stored 0,0 is no position: Wayland has none,
+## so the game and the manager both read 0,0 there and that corner says nothing.
+static func place(folder: String = "", platform: String = OS.get_name()) -> Dictionary:
 	var base: String = folder if not folder.is_empty() else game_folder()
 	var position: Variant = null
 	if FileAccess.file_exists(base.path_join(FILE)):
 		position = parse_position(FileAccess.get_file_as_string(base.path_join(FILE)))
+	if platform == "Linux" and position is Vector2i and position == Vector2i.ZERO:
+		position = null
 	var size: Vector2i = Vector2i()
 	if FileAccess.file_exists(base.path_join(SETTINGS_FILE)):
 		size = parse_size(FileAccess.get_file_as_string(base.path_join(SETTINGS_FILE)))

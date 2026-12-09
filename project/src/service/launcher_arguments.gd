@@ -24,6 +24,20 @@ static func parse(tokens: PackedStringArray) -> Dictionary:
 	return parsed
 
 
+## The player's user-data folder: --user-data, else the one the launch-loop file lies in
+## (<folder>/launcher/<file>, where an additional instance's <folder>/instances/<2..8> gives <folder>). "" without both.
+static func user_data(options: Dictionary) -> String:
+	var folder: String = str(options.get("--user-data", ""))
+	var action: String = str(options.get("--eawr-launch-loop", ""))
+	if not folder.is_empty() or action.is_empty():
+		return folder
+	folder = action.get_base_dir().get_base_dir()
+	var instance_name: String = folder.get_file()
+	if folder.get_base_dir().get_file() == "instances" and instance_name.is_valid_int() and int(instance_name) >= 2 and int(instance_name) <= 8:
+		folder = folder.get_base_dir().get_base_dir()
+	return folder
+
+
 static func service_arguments(options: Dictionary) -> PackedStringArray:
 	var user_data: String = str(options.get("--user-data", ""))
 	return PackedStringArray(["--user-data", user_data]) if not user_data.is_empty() else PackedStringArray()

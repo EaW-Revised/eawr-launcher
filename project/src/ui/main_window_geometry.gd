@@ -41,26 +41,27 @@ static func plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: 
 ## size the game's windowed size (fitted to its screen) explains. Two independent windows never share the exact
 ## corner, so a stored manager rectangle like that was taken from the game's window (owner 12-09: the launcher
 ## opened at 1227,31 2558x1360, the game's place), and it is never restored or stored as the manager's own place.
-## `game` is GameWindowPlace.place(): {"position": Vector2i or null, "size": Vector2i}; without it nothing matches.
+## `game` is GameWindowPlace.place(): {"position": Vector2i or null, "size": Vector2i}. Without both a position and a
+## size nothing matches: the corner alone never refuses a manager rectangle.
 static func looks_like_game(rect: Rect2i, game: Dictionary) -> bool:
 	var position: Variant = game.get("position")
 	if not position is Vector2i or rect.position != position:
 		return false
 	var size: Variant = game.get("size")
 	if not size is Vector2i or size == Vector2i():
-		return true
+		return false
 	var asked: Vector2i = size
 	return rect.size.x <= asked.x + GAME_SIZE_SLACK and rect.size.y <= asked.y + GAME_SIZE_SLACK \
 		and rect.size.x * 4 >= asked.x * 3 and rect.size.y * 4 >= asked.y * 3
 
 
-## The stored value, or null when it is the game's window rectangle (see looks_like_game).
+## The stored value; when its rectangle is the game's window (see looks_like_game), only its max flag is left.
 static func _without_game_rect(saved: Variant, game: Dictionary) -> Variant:
 	var rect: Variant = _saved_rect(saved)
 	if rect is Rect2i:
 		var wanted: Rect2i = rect
 		if looks_like_game(wanted, game):
-			return null
+			return {"max": ManagerState.object(saved).get("max") == true}
 	return saved
 
 
@@ -83,7 +84,8 @@ static func _own_plan(saved: Variant, scale: float, screens: Array[Rect2i], prim
 				"maximized": table.get("max", false) == true}
 		return _centered(wanted.size, home, false)
 	var factor: float = maxf(scale, 1.0)
-	return _centered(Vector2i(roundi(DEFAULT_SIZE.x * factor), roundi(DEFAULT_SIZE.y * factor)), home, false)
+	return _centered(Vector2i(roundi(DEFAULT_SIZE.x * factor), roundi(DEFAULT_SIZE.y * factor)), home,
+		ManagerState.object(saved).get("max") == true)
 
 
 ## With two or more screens, a rectangle placed afresh that sits mostly on screen `avoid` (the monitor the game last
@@ -170,9 +172,14 @@ static func restore(window: Window, store: LayerNames, game_folder: String = "",
 	var monitors: Array[Rect2i] = _rects(env["monitors"])
 	var primary: int = env["primary"]
 	var saved: Variant = store.ui_value(KEY) if store != null else null
+	var game: Dictionary = _game_place(game_folder, env)
+	# Saving a maximized window keeps the earlier rectangle, so the game's one is dropped from the file here.
+	var kept: Variant = _without_game_rect(saved, game)
+	if kept != saved and ManagerState.object(kept).get("max") == true:
+		store.set_ui_value(KEY, kept)
 	var avoid: int = avoid_index(GameWindowPlace.monitor(game_folder), monitors, primary)
 	var scale: float = env["scale"]
-	var result: Dictionary = plan(saved, scale, screens, primary, avoid, GameWindowPlace.place(game_folder))
+	var result: Dictionary = plan(saved, scale, screens, primary, avoid, game)
 	var size: Vector2i = result["size"]
 	var position: Vector2i = result["position"]
 	window.mode = Window.MODE_WINDOWED
@@ -203,9 +210,15 @@ static func save(window: Window, store: LayerNames, game_folder: String = "", en
 		if clamped == null:
 			return
 		rect = clamped
-		if looks_like_game(rect, GameWindowPlace.place(game_folder)):
+		if looks_like_game(rect, _game_place(game_folder, env)):
 			return
 	remember(store, rect, maximized)
+
+
+## GameWindowPlace.place for the desktop in `env` (its "platform" is only set by tests).
+static func _game_place(game_folder: String, env: Dictionary) -> Dictionary:
+	var platform: String = env.get("platform", OS.get_name())
+	return GameWindowPlace.place(game_folder, platform)
 
 
 ## The rectangle to store for a normal (windowed) manager window: clamped to the work area of the screen showing
