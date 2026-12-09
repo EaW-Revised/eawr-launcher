@@ -254,9 +254,9 @@ static func _s2c(msg: Dictionary) -> Dictionary:
 	return {"dir": "s2c", "msg": msg}
 
 
-func test_current_launcher_requires_protocol_1_15() -> void:
+func test_current_launcher_requires_protocol_1_17() -> void:
 	var client: ModsServiceClient = ModsServiceClient.new()
-	var entries: Array[Dictionary] = [_c2s({"id": 1, "method": "hello", "params": {"client": "eawr-launcher", "client_version": "ignored", "protocol": {"major": 1, "min_minor": 15}}}), _s2c({"id": 1, "result": _hello_result(1, 14)})]
+	var entries: Array[Dictionary] = [_c2s({"id": 1, "method": "hello", "params": {"client": "eawr-launcher", "client_version": "ignored", "protocol": {"major": 1, "min_minor": 17}}}), _s2c({"id": 1, "result": _hello_result(1, 16)})]
 	check(client.start(_replay(entries)), "hello starts")
 	client.poll()
 	check_equal(client.state, ModsServiceClient.State.INCOMPATIBLE, "older service is refused")

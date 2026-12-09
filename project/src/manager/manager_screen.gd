@@ -38,6 +38,7 @@ var menus: TopMenus = TopMenus.new()
 @onready var _use_my_fps: CheckBox = %UseMyFPS
 @onready var _no_fog: CheckBox = %NoFog
 @onready var _skip_intros: CheckBox = %SkipIntros
+@onready var _render: RenderRow = RenderRow.new(%RenderRow as Control, %RenderDriver as OptionButton, %RenderLast as Label)
 @onready var _dialog: ConfirmationDialog = %ProfileDialog
 @onready var _name: LineEdit = %NameInput
 @onready var _leaf: MiddleOptionButton = %Leaf
@@ -208,6 +209,7 @@ func render() -> void:
 	_use_my_fps.disabled = launch_locked
 	_no_fog.disabled = launch_locked
 	_skip_intros.disabled = launch_locked
+	_render.show_for(model.selected, launch_locked)
 	_fps.editable = not launch_locked and not _use_my_fps.button_pressed
 	if model.load_check.active and not _checking:
 		(%Details as TabContainer).current_tab = 1
@@ -267,6 +269,7 @@ func _render_profiles() -> void:
 		_use_my_fps.set_pressed_no_signal(launch.get("frame_rate_limit") == null)
 		_no_fog.set_pressed_no_signal(LaunchFlags.enabled(launch, "no_fog"))
 		_skip_intros.set_pressed_no_signal(LaunchFlags.enabled(launch, "skip_intros"))
+		_render.select(launch)
 		if launch.get("frame_rate_limit") != null:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
 func _update_thread_warning() -> void:
@@ -316,13 +319,13 @@ func _confirm_edit() -> void:
 		"Rename": model.rename_profile(name_text)
 
 func _save_launch(play: bool) -> void:
-	model.save_launch(int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed, _skip_intros.button_pressed)
+	model.save_launch(int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed, _skip_intros.button_pressed, _render.value())
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
 	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "GuideRetry", "GuideReview", "GuidePlay", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
-		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
+		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "RenderDriver", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "AddFolder", "ManualFolderChoice", "ForgetFolder"]
 	for control_name: String in names:

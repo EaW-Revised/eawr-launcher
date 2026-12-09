@@ -314,7 +314,7 @@ def smoke_tests(godot: str, results: Results) -> None:
                     os.environ["APPIMAGE"] = prior
             passed = code == 0 and image.read_text() == "old" and Path(str(image) + ".update-failed").exists()
             results.add("smoke::recovery_without_service", passed, output)
-    transcript = str(PROJECT / "tests" / "transcripts" / "hello_1_15.jsonl")
+    transcript = str(PROJECT / "tests" / "transcripts" / "hello_1_17.jsonl")
     idle_smoke(godot, results, transcript)
     idle_rate_smoke(godot, results, transcript)
     smoke(godot, results, "no_service", PROJECT, [], "service not found")
