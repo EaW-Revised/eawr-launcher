@@ -27,6 +27,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_host_guard  # noqa: E402  (tools/ is not a package when run as a script)
+
 ROOT = Path(__file__).resolve().parent.parent
 PROJECT = ROOT / "project"
 
@@ -239,6 +242,10 @@ def _godot_check(godot: str, scripts: list[str], findings: list[str], environmen
 
 
 def main() -> int:
+    refused = test_host_guard.refusal("lint")
+    if refused:
+        print(refused, file=sys.stderr)
+        return 2
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--godot", default=os.environ.get("EAWR_GODOT", ""),
                         help="console Godot 4.7.2 executable (default: env EAWR_GODOT)")
