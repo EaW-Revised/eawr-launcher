@@ -181,10 +181,15 @@ static func load_image(path: String, side: int = 0) -> Image:
 	return decode(bytes, kind, side)
 
 
-static func decode(bytes: PackedByteArray, kind: String, side: int = 0) -> Image:
+## Decodes by what the bytes ARE, not by what the file is called (AOTR's logo.ico is a BMP renamed to .ico). `kind` is
+## only the name's claim and is ignored; unknown content gives null. Every cap still applies to the sniffed format.
+static func decode(bytes: PackedByteArray, _kind: String = "", side: int = 0) -> Image:
 	if bytes.size() > MAX_BYTES:
 		return null
+	var kind: String = sniff(bytes)
 	var image: Image = null
+	if kind == "":
+		return null
 	if kind == "gif":
 		# First frame only; the reader carries its own caps (file size, side, pixels).
 		return GifReader.decode(bytes)
@@ -197,7 +202,7 @@ static func decode(bytes: PackedByteArray, kind: String, side: int = 0) -> Image
 		var error: int = ERR_FILE_UNRECOGNIZED
 		match kind:
 			"png": error = image.load_png_from_buffer(bytes)
-			"jpg", "jpeg": error = image.load_jpg_from_buffer(bytes)
+			"jpg": error = image.load_jpg_from_buffer(bytes)
 			"webp": error = image.load_webp_from_buffer(bytes)
 			"bmp": error = image.load_bmp_from_buffer(bytes)
 		if error != OK:
@@ -205,6 +210,23 @@ static func decode(bytes: PackedByteArray, kind: String, side: int = 0) -> Image
 	if image == null or image.is_empty() or image.get_width() > MAX_SIDE or image.get_height() > MAX_SIDE:
 		return null
 	return image
+
+
+## The picture format the first bytes announce ("png", "jpg", "bmp", "ico", "gif", "webp"), or "" for anything else.
+static func sniff(bytes: PackedByteArray) -> String:
+	if bytes.size() >= 4 and bytes[0] == 0x89 and bytes[1] == 0x50 and bytes[2] == 0x4E and bytes[3] == 0x47:
+		return "png"
+	if bytes.size() >= 3 and bytes[0] == 0xFF and bytes[1] == 0xD8 and bytes[2] == 0xFF:
+		return "jpg"
+	if bytes.size() >= 2 and bytes[0] == 0x42 and bytes[1] == 0x4D:
+		return "bmp"
+	if bytes.size() >= 4 and bytes[0] == 0 and bytes[1] == 0 and bytes[2] == 1 and bytes[3] == 0:
+		return "ico"
+	if bytes.size() >= 4 and bytes[0] == 0x47 and bytes[1] == 0x49 and bytes[2] == 0x46 and bytes[3] == 0x38:
+		return "gif"
+	if bytes.size() >= 12 and bytes.slice(0, 4) == "RIFF".to_ascii_buffer() and bytes.slice(8, 12) == "WEBP".to_ascii_buffer():
+		return "webp"
+	return ""
 
 
 ## True only when the header declares a size from 1 to `limit` on both sides. An unknown or
