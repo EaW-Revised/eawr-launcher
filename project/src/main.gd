@@ -58,6 +58,7 @@ func _ready() -> void:
 		_model.game_state_path = data.path_join("launcher/launcher.json")
 	_launcher.model = _model
 	MainWindowGeometry.restore(get_window(), _model.names)
+	WindowTrace.install(get_window(), _game_active)
 	var action: String = str(arguments.get("--eawr-launch-loop", ""))
 	var user_data: String = str(arguments.get("--user-data", ""))
 	if user_data.is_empty() and not action.is_empty():
@@ -188,7 +189,7 @@ func _idle_state() -> Dictionary:
 	var window: Window = get_window()
 	return {"low_processor": OS.low_processor_usage_mode, "sleep_usec": OS.low_processor_usage_mode_sleep_usec,
 		"mode": "unattended" if _idle.is_unattended() else "attended", "requests": _client.pending_methods(),
-		"focused": window.has_focus(), "minimized": window.mode == Window.MODE_MINIMIZED}
+		"focused": window.has_focus(), "minimized": window.mode == Window.MODE_MINIMIZED, "rect": WindowTrace.rect_text(window.position, window.size)}
 
 ## A game is starting or running (this window's own, or another instance).
 func _game_active() -> bool:
@@ -306,7 +307,6 @@ func _restart_into(version: String) -> void:
 	_session_handoff = true
 	_client.shutdown()
 	get_tree().quit(0)
-
 
 func _play(profile: Dictionary, game_root: String) -> void:
 	if _model.refuse_download(): return

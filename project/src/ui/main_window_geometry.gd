@@ -16,6 +16,9 @@ const DEFAULT_SIZE: Vector2i = Vector2i(1200, 800)
 const MIN_SIZE: Vector2i = Vector2i(900, 480)
 ## A restored rectangle has to show at least this much of itself on some screen, else it is placed afresh.
 const MIN_VISIBLE: Vector2i = Vector2i(120, 80)
+## A stored rectangle with the game's window corner and a size within this many pixels of what the game asks for (its
+## own frame and work-area fitting take a few pixels and a title bar off the asked size) is the game's window.
+const GAME_SIZE_SLACK: int = 16
 
 
 ## Returns {"position": Vector2i, "size": Vector2i, "maximized": bool}. screens are the usable rectangles in
@@ -23,14 +26,42 @@ const MIN_VISIBLE: Vector2i = Vector2i(120, 80)
 ## missing value means first run). A saved rectangle still visible on a screen is the player's own place and stays
 ## there, also on the game's monitor; only a window placed afresh (first run, or its monitor gone) keeps off screen
 ## `avoid` (the monitor the game last used).
-static func plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int, avoid: int = -1) -> Dictionary:
-	var own: Dictionary = _own_plan(saved, scale, screens, primary)
-	var rect: Variant = _saved_rect(saved)
+static func plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int, avoid: int = -1, game: Dictionary = {}) -> Dictionary:
+	var kept: Variant = _without_game_rect(saved, game)
+	var own: Dictionary = _own_plan(kept, scale, screens, primary)
+	var rect: Variant = _saved_rect(kept)
 	if rect is Rect2i:
 		var wanted: Rect2i = rect
 		if _best_screen(wanted, screens).has_area():
 			return own
 	return away_from(own, screens, primary, avoid)
+
+
+## True when `rect` is the game's own window: the same top-left corner as the game's last saved window position and a
+## size the game's windowed size (fitted to its screen) explains. Two independent windows never share the exact
+## corner, so a stored manager rectangle like that was taken from the game's window (owner 12-09: the launcher
+## opened at 1227,31 2558x1360, the game's place), and it is never restored or stored as the manager's own place.
+## `game` is GameWindowPlace.place(): {"position": Vector2i or null, "size": Vector2i}; without it nothing matches.
+static func looks_like_game(rect: Rect2i, game: Dictionary) -> bool:
+	var position: Variant = game.get("position")
+	if not position is Vector2i or rect.position != position:
+		return false
+	var size: Variant = game.get("size")
+	if not size is Vector2i or size == Vector2i():
+		return true
+	var asked: Vector2i = size
+	return rect.size.x <= asked.x + GAME_SIZE_SLACK and rect.size.y <= asked.y + GAME_SIZE_SLACK \
+		and rect.size.x * 4 >= asked.x * 3 and rect.size.y * 4 >= asked.y * 3
+
+
+## The stored value, or null when it is the game's window rectangle (see looks_like_game).
+static func _without_game_rect(saved: Variant, game: Dictionary) -> Variant:
+	var rect: Variant = _saved_rect(saved)
+	if rect is Rect2i:
+		var wanted: Rect2i = rect
+		if looks_like_game(wanted, game):
+			return null
+	return saved
 
 
 ## The scale the controls are drawn at on Linux: the desktop's scale where the engine reports one (Wayland, where the
@@ -89,6 +120,16 @@ static func avoid_index(game_monitor: Rect2i, monitors: Array[Rect2i], primary: 
 	return clampi(primary, 0, monitors.size() - 1)
 
 
+static func _rects(list: Variant) -> Array[Rect2i]:
+	var rects: Array[Rect2i] = []
+	if list is Array:
+		var source: Array = list
+		for item: Variant in source:
+			if item is Rect2i:
+				rects.append(item)
+	return rects
+
+
 static func _monitors() -> Array[Rect2i]:
 	var monitors: Array[Rect2i] = []
 	for index: int in DisplayServer.get_screen_count():
@@ -96,26 +137,42 @@ static func _monitors() -> Array[Rect2i]:
 	return monitors
 
 
-## Applies the saved geometry to window where the player left it; a window placed afresh keeps off the monitor the
-## game last used (game_folder is the game's user-data folder, read for that monitor only). A headless run keeps
-## what the engine gave it.
-static func restore(window: Window, store: LayerNames, game_folder: String = "") -> void:
-	window.min_size = MIN_SIZE
-	if DisplayServer.get_name() == "headless":
-		return
-	var screens: Array[Rect2i] = []
+## The desktop as the planners need it: usable and whole rectangles of every screen, the primary index and the DPI
+## scale of the primary screen (plus the Wayland UI scale on Linux). Tests pass their own table instead.
+static func live_environment() -> Dictionary:
+	var usable: Array[Rect2i] = []
 	for index: int in DisplayServer.get_screen_count():
-		screens.append(DisplayServer.screen_get_usable_rect(index))
+		usable.append(DisplayServer.screen_get_usable_rect(index))
 	var primary: int = DisplayServer.get_primary_screen()
+	var table: Dictionary = {"usable": usable, "monitors": _monitors(), "primary": primary,
+		"scale": DisplayServer.screen_get_dpi(primary) / 96.0 if primary >= 0 else 1.0}
 	if OS.has_feature("linuxbsd"):
 		# Wayland reports a fractional scale only for the main window's screen; a screen index is rounded up.
-		var ui: float = ui_scale(DisplayServer.screen_get_scale(DisplayServer.SCREEN_OF_MAIN_WINDOW))
+		table["ui_scale"] = ui_scale(DisplayServer.screen_get_scale(DisplayServer.SCREEN_OF_MAIN_WINDOW))
+	return table
+
+
+## Applies the saved geometry to window where the player left it; a window placed afresh keeps off the monitor the
+## game last used (game_folder is the game's user-data folder, read only: for that monitor, and to recognise a stored
+## rectangle that is the game's own window). A headless run keeps what the engine gave it, unless `env` (see
+## live_environment) is given, which is how the tests run the real restore.
+static func restore(window: Window, store: LayerNames, game_folder: String = "", env: Dictionary = {}) -> void:
+	window.min_size = MIN_SIZE
+	if env.is_empty():
+		if DisplayServer.get_name() == "headless":
+			return
+		env = live_environment()
+	if env.has("ui_scale"):
+		var ui: float = env["ui_scale"]
 		window.content_scale_factor = ui
 		window.min_size = Vector2i(roundi(MIN_SIZE.x * ui), roundi(MIN_SIZE.y * ui))
-	var scale: float = DisplayServer.screen_get_dpi(primary) / 96.0 if primary >= 0 else 1.0
+	var screens: Array[Rect2i] = _rects(env["usable"])
+	var monitors: Array[Rect2i] = _rects(env["monitors"])
+	var primary: int = env["primary"]
 	var saved: Variant = store.ui_value(KEY) if store != null else null
-	var avoid: int = avoid_index(GameWindowPlace.monitor(game_folder), _monitors(), primary)
-	var result: Dictionary = plan(saved, scale, screens, primary, avoid)
+	var avoid: int = avoid_index(GameWindowPlace.monitor(game_folder), monitors, primary)
+	var scale: float = env["scale"]
+	var result: Dictionary = plan(saved, scale, screens, primary, avoid, GameWindowPlace.place(game_folder))
 	var size: Vector2i = result["size"]
 	var position: Vector2i = result["position"]
 	window.mode = Window.MODE_WINDOWED
@@ -126,10 +183,15 @@ static func restore(window: Window, store: LayerNames, game_folder: String = "")
 
 
 ## Stores the window's rectangle. A minimized window keeps the earlier value; a maximized one stores its
-## restore rectangle through the earlier value and the max flag.
-static func save(window: Window, store: LayerNames) -> void:
-	if store == null or DisplayServer.get_name() == "headless" or window.mode == Window.MODE_MINIMIZED:
+## restore rectangle through the earlier value and the max flag. A rectangle that is the game's own window
+## (looks_like_game) is not the manager's place and is never stored.
+static func save(window: Window, store: LayerNames, game_folder: String = "", env: Dictionary = {}) -> void:
+	if store == null or window.mode == Window.MODE_MINIMIZED:
 		return
+	if env.is_empty():
+		if DisplayServer.get_name() == "headless":
+			return
+		env = live_environment()
 	# Hardening (#8852): a full-screen window is never the manager's own place, and a stored rectangle is first
 	# clamped to the work area of the screen showing it.
 	if window.mode == Window.MODE_FULLSCREEN or window.mode == Window.MODE_EXCLUSIVE_FULLSCREEN:
@@ -137,13 +199,12 @@ static func save(window: Window, store: LayerNames) -> void:
 	var maximized: bool = window.mode == Window.MODE_MAXIMIZED
 	var rect: Rect2i = Rect2i(window.position, window.size)
 	if not maximized:
-		var screens: Array[Rect2i] = []
-		for index: int in DisplayServer.get_screen_count():
-			screens.append(DisplayServer.screen_get_usable_rect(index))
-		var clamped: Variant = storable(rect, screens)
+		var clamped: Variant = storable(rect, _rects(env["usable"]))
 		if clamped == null:
 			return
 		rect = clamped
+		if looks_like_game(rect, GameWindowPlace.place(game_folder)):
+			return
 	remember(store, rect, maximized)
 
 

@@ -60,6 +60,12 @@ size or position). The manager never moves itself to another monitor: a saved pl
 only a first run (or a saved place whose monitor is gone) with two or more monitors opens on another monitor than
 the game's (the primary one stands in until the game has run, or when its monitor is gone). At Play the manager
 window is left alone: it keeps its size, position, monitor and state (never moved, resized, minimized or hidden).
+A stored manager rectangle that is the game's own window (the same top-left corner as the game's saved window
+position and a size its windowed size explains, as the owner's file showed on 12-09) is not a place the player gave
+the manager: it is not restored, and a manager window that has that rectangle is not stored. Both game files are read
+only for this and for the monitor line; the manager never writes them. Each time the manager window changes size or
+focus, and once a minute in the idle line, the manager window's rectangle is written to its Godot log
+(`eawr-mods: window ... rect=x,y,WxH ... game=true|false`), so a window that is ever moved by something else leaves a trace.
 An additional instance's game keeps its own window place in that instance's folder, and Play for it reads that one.
 
 In the Windows player package, closing the manager ends its session's games, mods service and helpers.

@@ -3,10 +3,13 @@ extends RefCounted
 ## Which monitor the game last used, read from the game's own window-place file (#8382).
 ##
 ## The game writes `eawr-window.cfg` in its user-data folder when it exits: the whole monitor rectangle it was on
-## and its window position. The manager reads the MONITOR line only, so it can open on another monitor and never
-## on top of the game; it never reads the game's size or position and never writes this file.
+## and its window position. The manager uses the MONITOR line to open on another monitor, never on top of the game.
+## It never takes the game's place for itself and never writes either of the game's files; the position and the
+## requested size are read only to recognise a stored manager rectangle that is really the game's window
+## (MainWindowGeometry.looks_like_game, owner 12-09: the launcher opened at the game's place and size).
 
 const FILE: String = "eawr-window.cfg"
+const SETTINGS_FILE: String = "eawr-settings.cfg"
 ## The game's Godot project name (config/name of the viewer project): its user:// folder is named after it.
 const GAME_PROJECT: String = "EAWR Viewer"
 
@@ -51,3 +54,44 @@ static func parse(text: String) -> Rect2i:
 			return Rect2i()
 		return Rect2i(parts[0].to_int(), parts[1].to_int(), width, height)
 	return Rect2i()
+
+
+## The game's last window position (the `position=` line) or null when it has none.
+static func parse_position(text: String) -> Variant:
+	var lines: PackedStringArray = text.replace("\r", "").split("\n")
+	if lines.is_empty() or lines[0] != "eawr-window 1":
+		return null
+	for line: String in lines:
+		if not line.begins_with("position="):
+			continue
+		var parts: PackedStringArray = line.substr(9).split(",")
+		if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
+			return null
+		return Vector2i(parts[0].to_int(), parts[1].to_int())
+	return null
+
+
+## The windowed size the game asks for (`video.window_width` / `video.window_height` of its settings file), or an
+## empty Vector2i when either is missing.
+static func parse_size(text: String) -> Vector2i:
+	var width: int = 0
+	var height: int = 0
+	for line: String in text.replace("\r", "").split("\n"):
+		if line.begins_with("video.window_width=") and line.substr(19).is_valid_int():
+			width = line.substr(19).to_int()
+		elif line.begins_with("video.window_height=") and line.substr(20).is_valid_int():
+			height = line.substr(20).to_int()
+	return Vector2i(width, height) if width > 0 and height > 0 else Vector2i()
+
+
+## What the game last stored about its own window, read only: {"position": Vector2i or null, "size": Vector2i}.
+## An empty `folder` means the game's own user-data folder.
+static func place(folder: String = "") -> Dictionary:
+	var base: String = folder if not folder.is_empty() else game_folder()
+	var position: Variant = null
+	if FileAccess.file_exists(base.path_join(FILE)):
+		position = parse_position(FileAccess.get_file_as_string(base.path_join(FILE)))
+	var size: Vector2i = Vector2i()
+	if FileAccess.file_exists(base.path_join(SETTINGS_FILE)):
+		size = parse_size(FileAccess.get_file_as_string(base.path_join(SETTINGS_FILE)))
+	return {"position": position, "size": size}
