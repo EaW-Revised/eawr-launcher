@@ -105,8 +105,10 @@ func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
 		error_message = "The service returned incomplete launch settings for this profile."
 		return PackedStringArray()
 	# No --render-thread: the game project's own thread model (Separate, the only one it runs) applies.
-	var arguments: PackedStringArray = ["--path", str(options.get("--eawr-game-project", "")), "--", "--eawr-front-end",
-		"--eawr-game-root", game_root]
+	var arguments: PackedStringArray = ["--path", str(options.get("--eawr-game-project", ""))]
+	if LaunchFlags.render_driver(launch) == LaunchFlags.D3D12:
+		arguments.append_array(["--rendering-driver", LaunchFlags.D3D12])  # an engine argument: before "--", never after it
+	arguments.append_array(["--", "--eawr-front-end", "--eawr-game-root", game_root])
 	if LaunchFlags.enabled(launch, "no_fog"):
 		arguments.append("--eawr-no-fog")  # "Fog of war: off": single player only, the game refuses it in multiplayer
 	if LaunchFlags.enabled(launch, "skip_intros"):

@@ -6,8 +6,10 @@ extends RefCounted
 ## The profile's launch settings. Optional flags are written only when on.
 ## Mode and Render thread are gone (owner 2026-11-30: outdated): the launcher never sends them, and the service fills its
 ## own defaults (front-end, Separate: the only render thread the game runs).
-static func build(fps: Variant, no_fog: bool, skip_intros: bool = false) -> Dictionary:
+static func build(fps: Variant, no_fog: bool, skip_intros: bool = false, render_driver: String = "") -> Dictionary:
 	var launch: Dictionary = {"frame_rate_limit": fps}
+	if render_driver == D3D12:
+		launch["render_driver"] = D3D12
 	if no_fog:
 		launch["no_fog"] = true
 	if skip_intros:
@@ -37,6 +39,16 @@ static func outgoing(method: String, params: Dictionary) -> Dictionary:
 	if method != "profile.save" or not (params.get("profile") is Dictionary):
 		return params
 	return params.merged({"profile": without_retired(ManagerState.object(params.get("profile")))}, true)
+
+
+## The rendering engine a profile asks for: the value of launch.render_driver. Absent = the game's default (Vulkan).
+const D3D12: String = "d3d12"
+
+
+## "d3d12" only when the profile says exactly that and `os_name` is Windows (macOS and Linux have no Direct3D 12);
+## anything else (absent, unknown, other platform) is "" = the game's default.
+static func render_driver(values: Dictionary, os_name: String = OS.get_name()) -> String:
+	return D3D12 if os_name == "Windows" and values.get("render_driver") == D3D12 else ""
 
 
 ## True only for a real boolean true (a string or a number never turns a flag on).

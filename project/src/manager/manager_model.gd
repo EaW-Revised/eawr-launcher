@@ -136,7 +136,7 @@ func delete_profile() -> void:
 	changed.emit()
 
 
-func save_launch(fps: int, play: bool = false, use_my_setting: bool = false, no_fog: bool = false, skip_intros: bool = false) -> void:
+func save_launch(fps: int, play: bool = false, use_my_setting: bool = false, no_fog: bool = false, skip_intros: bool = false, render_driver: String = "") -> void:
 	if play and instances == null and not game_profile.is_empty():
 		show_error("A game is already starting or running.")
 		return
@@ -157,7 +157,7 @@ func save_launch(fps: int, play: bool = false, use_my_setting: bool = false, no_
 		if banner.is_empty():
 			show_error("This profile cannot play until the game and all its mods are available.")
 		return
-	var copy: Dictionary = selected.duplicate(true).merged({"launch": LaunchFlags.build(null if use_my_setting else fps, no_fog, skip_intros)}, true)
+	var copy: Dictionary = selected.duplicate(true).merged({"launch": LaunchFlags.build(null if use_my_setting else fps, no_fog, skip_intros, render_driver)}, true)
 	_play_after_save = false
 	if play and order_check.unchecked and names.check_mods_before_playing():
 		unchecked_play_requested.emit(copy)

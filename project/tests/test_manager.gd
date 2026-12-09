@@ -357,6 +357,20 @@ func test_skip_intros_reaches_the_saved_launch() -> void:
 	_finish(model)
 
 
+func test_render_driver_reaches_the_saved_launch() -> void:
+	var profile: Dictionary = _profile()
+	profile["launch"] = {"mode": "front-end", "render_thread": "separate", "frame_rate_limit": 72, "render_driver": "d3d12"}
+	var plan: Array[Dictionary] = []
+	_add(plan, "chain.resolve", _resolve_params(), 4)
+	_add(plan, "profile.save", {"profile": profile}, 5)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan, true)
+	model.save_launch(72, false, false, false, false, "d3d12")
+	_pump(model)
+	check(not model.banner.contains("EAWR-MODS-SVC"), "profile save includes render_driver")
+	_finish(model)
+
+
 func test_game_root_state_preserves_other_launcher_fields() -> void:
 	var model: ManagerModel = ManagerModel.new(ModsServiceClient.new(1))
 	var folder: String = ProjectSettings.globalize_path("user://game-root-state-test")
