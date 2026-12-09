@@ -31,11 +31,20 @@ func sample(now_msec: int, iterations: int, drawn: int, state: Dictionary) -> St
 	return line
 
 
-## `state`: low_processor (bool), sleep_usec (int), mode (String), requests (PackedStringArray), focused, minimized.
+## The line's state for the manager `window`, its loop governor and the open requests.
+static func state_of(window: Window, idle: IdleGovernor, requests: PackedStringArray) -> Dictionary:
+	return {"low_processor": OS.low_processor_usage_mode, "sleep_usec": OS.low_processor_usage_mode_sleep_usec,
+		"mode": "unattended" if idle.is_unattended() else "attended", "requests": requests,
+		"focused": window.has_focus(), "minimized": window.mode == Window.MODE_MINIMIZED,
+		"rect": WindowTrace.rect_text(window.position, window.size)}
+
+
+## `state`: low_processor (bool), sleep_usec (int), mode (String), requests (PackedStringArray), focused, minimized,
+## and the window rectangle as text (rect, optional: the line then ends with window=x,y,WxH).
 static func format(seconds: float, iterations: int, drawn: int, state: Dictionary) -> String:
 	var requests: PackedStringArray = state.get("requests", PackedStringArray())
 	var sleep_usec: int = state.get("sleep_usec", 0)
 	return "eawr-mods: idle-stats seconds=%.1f iterations_per_s=%.1f drawn_per_s=%.2f low_processor=%s sleep_ms=%d mode=%s requests=%d [%s] focused=%s minimized=%s" % [
 		seconds, iterations / seconds, drawn / seconds, str(state.get("low_processor", false)).to_lower(),
 		sleep_usec / 1000, str(state.get("mode", "")), requests.size(), ",".join(requests),
-		str(state.get("focused", false)).to_lower(), str(state.get("minimized", false)).to_lower()]
+		str(state.get("focused", false)).to_lower(), str(state.get("minimized", false)).to_lower()] + (" window=" + str(state["rect"]) if state.has("rect") else "")
