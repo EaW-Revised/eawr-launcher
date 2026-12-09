@@ -526,3 +526,9 @@ The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 a
 ## 0.2.5
 
 - Preview channel: you also get newer stable releases and stay on Preview; a later preview moves you back to it, never a downgrade (#184).
+
+## 0.2.6
+
+- Rendering engine per profile on Windows: Default (Vulkan) or Direct3D 12, with the API the last start used (#187). Needs service protocol 1.17.
+- The manager no longer takes the game's window as its own place, and writes its window rectangle to its log (#188).
+- Mod pictures are read by their content, so a BMP named .ico shows; Refresh retries mods that only show initials (#189).
