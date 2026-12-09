@@ -41,6 +41,7 @@ TIMEOUT_SECONDS = 300
 sys.path.insert(0, str(ROOT / "tools"))
 import release  # noqa: E402
 import update_integration  # noqa: E402
+import test_host_guard  # noqa: E402
 
 
 class Results:
@@ -332,6 +333,10 @@ def smoke_tests(godot: str, results: Results) -> None:
 
 
 def main() -> int:
+    refused = test_host_guard.refusal("run_tests")
+    if refused:
+        print(refused, file=sys.stderr)
+        return 2
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--godot", default=os.environ.get("EAWR_GODOT", ""),
                         help="console Godot 4.7.2 executable (default: env EAWR_GODOT)")
