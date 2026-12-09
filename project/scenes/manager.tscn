@@ -463,7 +463,7 @@ layout_mode = 2
 [node name="RenderLabel" type="Label" parent="ProfilesAndPlay/Details/Launch/RenderRow"]
 layout_mode = 2
 text = "Rendering engine"
-tooltip_text = "Default is Vulkan. Direct3D 12 is for PCs where it runs better. If it cannot start, the line below says what was used instead."
+tooltip_text = "Default is Vulkan. Direct3D 12 is an option for Windows PCs; the first start with it can be slower while the graphics cache is built. If it cannot start, the line below says what was used instead."
 
 [node name="RenderDriver" type="OptionButton" parent="ProfilesAndPlay/Details/Launch/RenderRow"]
 unique_name_in_owner = true
