@@ -115,7 +115,7 @@ handing off. Front end is the supported launch mode for this milestone. Render t
 The engine applies the profile's FPS override through `video.frame_rate_limit`: 0 means unlimited, -1 means
 display refresh, and Use my setting keeps the player's in-game setting. "Fog of war: off" is a per-profile launch option saved as `launch.no_fog` (written only when on) that the
 game turns into `--eawr-no-fog`: every unit and the whole galaxy are drawn for the local player. It is a convenience,
-not how the original game plays, and the game refuses it in multiplayer. It needs a game build whose service knows `launch.no_fog`. New/Create send only id, name and resolved layers; the service returns
+not how the original game plays, and the game refuses it in multiplayer. It needs a game build whose service knows `launch.no_fog`. "Rendering engine" (Windows only) is a per-profile launch option saved as `launch.render_driver` (written only for Direct3D 12) that the game turns into the engine argument `--rendering-driver d3d12`, before `--`; Default is the game's own Vulkan. Direct3D 12 needs Windows 10 or newer and a graphics card with Direct3D feature level 12_0. The first Direct3D 12 start is slower than a Vulkan start while the graphics cache is built (later starts are not). Under it the manager shows the API the game's last start used, read from the engine banner in the game's `godot.log`. It needs a game build whose service knows `launch.render_driver` (protocol 1.17). New/Create send only id, name and resolved layers; the service returns
 the complete profile with its format and launch defaults.
 
 Launcher 0.1.2 requires at least service protocol 1.1; a 1.0 service shows "needs a newer EAWR".

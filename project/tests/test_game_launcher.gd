@@ -266,6 +266,24 @@ func test_skip_intros_argument_is_opt_in() -> void:
 	check(launcher.arguments_for(profile, "game").has("--eawr-skip-intros"), "on sends the flag")
 
 
+func test_render_driver_is_an_engine_argument_before_the_separator() -> void:
+	var launcher: GameLauncher = GameLauncher.new({"--eawr-game-project": "game"})
+	var profile: Dictionary = {"launch": {"frame_rate_limit": 60}}
+	check(not launcher.arguments_for(profile, "game").has("--rendering-driver"), "default sends no engine argument")
+	profile["launch"]["render_driver"] = "vulkan"
+	check(not launcher.arguments_for(profile, "game").has("--rendering-driver"), "an unknown value is ignored")
+	profile["launch"]["render_driver"] = "d3d12"
+	var arguments: PackedStringArray = launcher.arguments_for(profile, "game")
+	if OS.get_name() != "Windows":
+		check(not arguments.has("--rendering-driver"), "never off Windows")
+		return
+	var flag: int = arguments.find("--rendering-driver")
+	check(flag >= 0 and arguments[flag + 1] == "d3d12", "Direct3D 12 names the engine driver")
+	check(flag < arguments.find("--"), "the engine argument is before the separator")
+	check(arguments.find("--path") < flag, "the project path stays first")
+	check(arguments.find("--eawr-front-end") > arguments.find("--"), "the game's own arguments stay after the separator")
+
+
 func test_linux_direct_game_is_closed_with_manager() -> void:
 	if OS.get_name() != "Linux":
 		return
