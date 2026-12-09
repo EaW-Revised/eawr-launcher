@@ -84,8 +84,8 @@ static func _own_plan(saved: Variant, scale: float, screens: Array[Rect2i], prim
 				"maximized": table.get("max", false) == true}
 		return _centered(wanted.size, home, false)
 	var factor: float = maxf(scale, 1.0)
-	return _centered(Vector2i(roundi(DEFAULT_SIZE.x * factor), roundi(DEFAULT_SIZE.y * factor)), home,
-		ManagerState.object(saved).get("max") == true)
+	var maximized: bool = ManagerState.object(saved).get("max") == true
+	return _centered(Vector2i(roundi(DEFAULT_SIZE.x * factor), roundi(DEFAULT_SIZE.y * factor)), home, maximized)
 
 
 ## With two or more screens, a rectangle placed afresh that sits mostly on screen `avoid` (the monitor the game last
