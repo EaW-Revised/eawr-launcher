@@ -1,8 +1,9 @@
 class_name UpdateHandover
 extends RefCounted
 ## Every start path ends in the installed version the updater selected (issue #96). A start from a PORTABLE folder
-## (the folder the player unzipped, not under versions/) runs this check: when the selected version is newer than
-## the folder's own, the launcher restarts into it.
+## (the folder the player unzipped, not under versions/) runs this check: when the version selected in that folder's
+## own updates/ is newer than the folder's release, the launcher restarts into it. On the Stable channel a preview is
+## never started (game#10141).
 ## No loop: a hand-over target lives under versions/, and a managed folder never asks (UpdateStore.running_version).
 ## A new version that never confirmed its first start is tried at most twice, so a broken version cannot trap the
 ## player; the folder's own launcher keeps working then.
@@ -13,11 +14,18 @@ const MAX_UNCONFIRMED_TRIES: int = 2
 
 ## {"version", "build_id", "note"} to run instead of this portable folder, or {} to stay. `installed` is the game
 ## release of the running folder. The pointer is resolved current, else previous, else the newest verified folder.
-static func target(store: UpdateStore, installed: String) -> Dictionary:
+## With the Stable channel a selected preview is passed over for the newest installed stable; the pointer stays, so
+## the Preview channel returns to it. Private kit names are not versions and are never passed over.
+static func target(store: UpdateStore, installed: String, channel: String = "stable") -> Dictionary:
 	var selected: Dictionary = store.resolve()
 	if selected.is_empty():
 		return {}
 	var version: String = str(selected["version"])
+	if channel == "stable" and UpdateVersion.is_prerelease(version):
+		selected = store.installed_stable(version)
+		if selected.is_empty():
+			return {}
+		version = str(selected["version"])
 	# A folder that is as new or newer stays. Names that are not versions (a private kit's tag) cannot be compared:
 	# the selection stands.
 	if UpdateVersion.is_valid(version) and UpdateVersion.is_valid(installed) and UpdateVersion.compare(version, installed) <= 0:
@@ -44,11 +52,17 @@ static func on_start(client: UpdateClient, player_root: String, log_path: String
 	var store: UpdateStore = client.store
 	var running: String = store.running_version(player_root)
 	client.running_folder = running
+	# A folder that cannot be written runs itself, and the old shared store stays: it may hold the player's only update.
+	if not client.blocker.is_empty():
+		return {}
+	UpdateLegacy.run(client.legacy_root, store.root, player_root, log_path)
 	if running.is_empty():
 		store.cleanup()
-		return target(store, client.installed_version)
+		return target(store, client.installed_version, client.settings.channel())
 	var fresh: bool = store.pending_confirm() == running
 	store.confirm(running)
 	store.cleanup(PackedStringArray([running]))
-	UpdateOriginalHeal.run(store, player_root, log_path, fresh)
+	# Only a version still living in the old shared store has folders to heal (their stub reads that store).
+	if UpdateHome.same_folder(store.root, client.legacy_root):
+		UpdateOriginalHeal.run(store, player_root, log_path, fresh)
 	return {}

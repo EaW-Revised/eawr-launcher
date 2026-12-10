@@ -253,8 +253,7 @@ func _show_hello(result: Dictionary) -> void:
 		_model.show_error("This EAWR service does not support manager screens yet.")
 
 func _add_updates_panel(startup_checks_allowed: bool) -> void:
-	var root: String = ProjectSettings.globalize_path("user://updates")
-	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(), UpdateStore.new(root), UpdateDownload.new())
+	var client: UpdateClient = UpdateHome.client(_player_root())
 	_updates = UpdatesPanel.new(client)
 	_updates.startup_checks_allowed = startup_checks_allowed
 	_updates.activation_blocker = _update_blocker

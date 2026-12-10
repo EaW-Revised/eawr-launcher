@@ -261,6 +261,8 @@ func test_the_first_start_through_the_handover_runs_the_heal() -> void:
 	var download: UpdateDownload = UpdateDownload.new()
 	var client: UpdateClient = UpdateClient.new(settings, store, download)
 	client.add_child(download)
+	# This install still lives in the pre-0.2.7 shared store: only there is a folder healed.
+	client.legacy_root = store.root
 	UpdateOriginalHeal.shortcut_override = func(_target: String) -> bool: return true
 	check_equal(UpdateHandover.on_start(client, store.version_dir("0.3.11"), str(world["log"])).size(), 0, "a managed folder stays")
 	UpdateOriginalHeal.shortcut_override = Callable()

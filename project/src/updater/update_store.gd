@@ -80,6 +80,28 @@ func resolve() -> Dictionary:
 	return {"version": newest, "build_id": "", "note": "The version pointer was missing; running version %s." % newest}
 
 
+## The newest installed stable up to `ceiling`, or {}. A stable above it is a download still waiting for Install.
+func installed_stable(ceiling: String) -> Dictionary:
+	var best: String = ""
+	for name: String in installed_versions():
+		if UpdateVersion.is_valid(name) and not UpdateVersion.is_prerelease(name) and UpdateVersion.compare(name, ceiling) <= 0 \
+				and (best.is_empty() or UpdateVersion.compare(name, best) > 0):
+			best = name
+	return {} if best.is_empty() else {"version": best, "build_id": "", "note": ""}
+
+
+## The ETag of this store's own cached release list (never another kit's, or a 304 would serve a stale list).
+func listing_etag() -> String:
+	return str(read_state().get("listing_etag", ""))
+
+
+func set_listing_etag(value: String) -> void:
+	var state: Dictionary = read_state()
+	if str(state.get("listing_etag", "")) != value:
+		state["listing_etag"] = value
+		write_state(state)
+
+
 ## Makes `version` current and the old current the previous one. Fails (nothing changed) unless verified.
 func activate(version: String, build_id: String) -> bool:
 	if not is_verified(version):
