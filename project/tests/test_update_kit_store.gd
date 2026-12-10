@@ -96,13 +96,15 @@ func test_installed_versions_follow_the_kits_channel() -> void:
 	var inside: UpdateClient = _kit(work, "kit", "0.3.15")
 	UpdateHandover.on_start(inside, inside.store.version_dir("0.3.15"))
 	check_equal(inside.settings.channel(), "preview", "and that version still follows the kit's channel")
-	var private: UpdateClient = _kit(work, "private-kit", "0.3.16-kit.1")
-	_start(private)
-	check_equal(private.settings.channel(), "preview", "a private build without saved access is a pre-release")
+	# A private test kit reports the plain game version: saved access alone never selects Private.
+	var private: UpdateClient = _kit(work, "private-kit", "0.3.16")
 	private.settings.set_private_access("owner/name", "t".repeat(30))
-	check_equal(private.settings.channel(), "private", "with access it defaults to Private")
+	_start(private)
+	check_equal(private.settings.channel(), "stable", "Private is only ever a choice")
+	check(private.settings.set_channel("private"), "chosen")
+	check_equal(private.settings.channel(), "private", "and then followed")
 	check(private.settings.clear_private_access(), "access removed")
-	check_equal(private.settings.channel(), "preview", "and without it again to Preview")
+	check_equal(private.settings.channel(), "stable", "back on Stable")
 
 
 func test_the_stable_channel_never_starts_a_preview() -> void:
@@ -292,6 +294,33 @@ func test_a_folder_that_is_not_ours_keeps_the_pointers() -> void:
 	check(not DirAccess.dir_exists_absolute(shared.path_join("versions").path_join(PREVIEW)), "version gone")
 	check(FileAccess.file_exists(shared.path_join("versions/mine/notes.txt")), "the other folder stays")
 	check(FileAccess.file_exists(shared.path_join("current.json")), "and with it the pointer files")
+
+
+func test_the_cleanup_deletes_only_folders_the_updater_made() -> void:
+	var world: Dictionary = _old_store("migrate-leftovers")
+	var versions: String = str(world["shared"]).path_join("versions")
+	for name: String in ["backup.new", "0.3.16.new", "kit-0.3.16-kit.1.new"]:
+		_write(versions.path_join(name).path_join("notes.txt"), "x")
+	UpdateLegacy.run(str(world["shared"]), str(world["kit"]).path_join("updates"), str(world["kit"]), "0.3.15")
+	check(FileAccess.file_exists(versions.path_join("backup.new/notes.txt")), "a folder the updater never made stays")
+	for gone: String in ["0.3.16.new", "kit-0.3.16-kit.1.new", PREVIEW]:
+		check(not DirAccess.dir_exists_absolute(versions.path_join(gone)), gone + " removed")
+
+
+func test_the_cleanup_never_follows_a_linked_versions_folder() -> void:
+	var work: String = UpdateFixture.temp_dir("migrate-linked")
+	var outside: UpdateStore = UpdateStore.new(work.path_join("elsewhere"))
+	_install(outside, "0.3.14")
+	var shared: String = work.path_join("shared/updates")
+	_write(shared.path_join("current.json"), "{}")
+	if not LinkMaker.make(shared.path_join("versions"), outside.versions_dir()):
+		print("SKIP test_the_cleanup_never_follows_a_linked_versions_folder: this platform cannot make a directory link")
+		return
+	var result: Dictionary = UpdateLegacy.run(shared, work.path_join("kit/updates"), work.path_join("kit"), "0.3.15")
+	check_equal(result.get("kept"), "link", "the store is left as it is")
+	check(FileAccess.file_exists(outside.version_dir("0.3.14").path_join("EAWR.exe")), "nothing behind the link is deleted")
+	check(outside.is_verified("0.3.14"), "its marker too")
+	check(FileAccess.file_exists(shared.path_join("current.json")), "and the pointer stays")
 
 
 func test_the_old_store_stays_while_something_from_it_runs() -> void:

@@ -29,19 +29,23 @@ static func migrate(client: UpdateClient, player_root: String, log_path: String 
 
 
 ## {} when this launcher may not judge the store (none on this OS, it lives in it, or its release is unknown),
-## {"busy": true} when something from it still runs, {"kept": version} when it holds a newer one, else
-## {"freed": bytes, "restored": folders}.
+## {"busy": true} when something from it still runs, {"kept": version} when it holds a newer one ({"kept": "link"} when
+## its versions/ is a link or junction), else {"freed": bytes, "restored": folders}.
 static func run(shared: String, store_root: String, player_root: String, release: String, log_path: String = "") -> Dictionary:
 	if shared.is_empty() or UpdateHome.within(store_root, shared) or UpdateHome.within(player_root, shared) \
 			or release == "0.0.0" or not UpdateVersion.is_valid(release):
 		return {}
 	var old: UpdateStore = UpdateStore.new(shared)
+	var versions: String = old.versions_dir()
+	var present: bool = DirAccess.dir_exists_absolute(versions)
+	# What lies behind a link is not this updater's to delete.
+	if present and UpdateStore.is_link(versions):
+		print("eawr-updater: older shared update store kept: its versions folder is a link")
+		return {"kept": "link"}
 	var newer: String = _newer_than(old, release)
 	if not newer.is_empty():
 		print("eawr-updater: older shared update store kept: it holds %s, newer than this kit" % newer)
 		return {"kept": newer}
-	var versions: String = old.versions_dir()
-	var present: bool = DirAccess.dir_exists_absolute(versions)
 	if not present and not _has_items(shared):
 		return {"freed": 0, "restored": PackedStringArray()}
 	var state: Dictionary = old.read_state()
@@ -82,10 +86,10 @@ static func _newer_than(old: UpdateStore, release: String) -> String:
 	return ""
 
 
-## Removes one version folder of the updater (verified, or a ".new" leftover) and returns its bytes; 0 for a folder
-## that is not ours, -1 when it could not be removed.
+## Removes one version folder of the updater (UpdateStore.owns) and returns its bytes; 0 for a folder that is not
+## ours, -1 when it could not be removed.
 static func _remove_version(old: UpdateStore, name: String) -> int:
-	if not old.is_verified(name) and not name.ends_with(".new"):
+	if not old.owns(name):
 		return 0
 	var folder: String = old.versions_dir().path_join(name)
 	if UpdateStore.is_link(folder):

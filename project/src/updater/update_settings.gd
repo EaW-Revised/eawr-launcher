@@ -34,14 +34,11 @@ func note_release(release: String, from_kit_folder: bool) -> void:
 		kit.write_state(state)
 
 
-## The channel of a kit the player has not chosen one for: a pre-release kit follows Preview (a private test kit
-## Private, when access is saved), any other Stable.
+## The channel of a kit the player has not chosen one for: a pre-release kit follows Preview, any other Stable. Private
+## is only ever a choice: a private test kit reports the plain game version.
 func _default_channel() -> String:
 	var release: String = str(kit.read_state().get("kit_release", _release))
-	var suffix: String = str(UpdateVersion.parse(release).get("pre", ""))
-	if suffix.begins_with("kit") and private_ready():
-		return "private"
-	return "stable" if suffix.is_empty() else "preview"
+	return "preview" if UpdateVersion.is_prerelease(release) else "stable"
 
 
 func enabled() -> bool:

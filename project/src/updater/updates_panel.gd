@@ -50,7 +50,7 @@ func _ready() -> void:
 	_channel.add_item("Stable")
 	_channel.add_item("Preview")
 	_channel.add_item("Private")
-	_channel.tooltip_text = "Stable: tested releases. Preview: newer builds that are tried first."
+	_channel.tooltip_text = "Stable: tested releases. Preview: newer builds that are tried first." if client.blocker.is_empty() else client.blocker
 	_channel.item_selected.connect(_on_channel)
 	row.add_child(_channel)
 	_kit.item_selected.connect(_on_kit)
@@ -129,7 +129,7 @@ func _refresh() -> void:
 	var live: bool = (on or client.manual_while_off) and client.blocker.is_empty()
 	_fetch.visible = live and ready and not staged
 	_install.visible = live and ready and staged
-	_channel.disabled = _busy
+	_channel.disabled = _busy or not client.blocker.is_empty()  # a choice could not be saved there
 	_startup_notice.visible = on and not _startup_notice.text.is_empty()
 	for button: Button in [_check, _fetch, _install]:
 		button.disabled = _busy or not client.blocker.is_empty()
