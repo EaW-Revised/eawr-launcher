@@ -1,8 +1,9 @@
 class_name LoadOrderTree
 extends Tree
-## Only editable profile rows participate in drag and keyboard/controller moves.
+## Mods and separator headings take part in drag and keyboard/controller moves; the fixed base rows only mark the end.
 
-signal move_requested(source: int, destination: int)
+## `moved` is {"source": layer index} or {"separator": id}; `anchor` is the metadata of the row the line is drawn at.
+signal drop_requested(moved: Dictionary, anchor: Variant, below: bool)
 signal step_requested(direction: int)
 
 ## Columns: # | enabled | icon | name | source. Only the name cell takes the selection highlight, so the icon
@@ -16,6 +17,8 @@ const TITLES: Array[String] = ["#", "", "", "Mod", "Source"]
 const SAVED_NAMES: PackedStringArray = ["#", "On", "Icon", "Mod", "Source"]
 
 var locked: bool = false
+## Asked for every hovered place: (moved, anchor, below) -> bool.
+var drop_check: Callable = Callable()
 
 
 func restore_scroll(position: Vector2) -> void:
@@ -95,36 +98,43 @@ func _gui_input(event: InputEvent) -> void:
 
 func _get_drag_data(position: Vector2) -> Variant:
 	var row: TreeItem = get_item_at_position(position)
-	if locked or row == null or not row.get_metadata(0) is int:
+	if locked or row == null or not (row.get_metadata(0) is int or row.get_metadata(0) is Dictionary):
 		return null
 	var preview: Label = Label.new()
-	preview.text = row.get_text(COL_NAME)
 	set_drag_preview(preview)
-	drop_mode_flags = Tree.DROP_MODE_INBETWEEN
-	return {"tree": get_instance_id(), "source": row.get_metadata(0)}
+	var data: Dictionary = {"tree": get_instance_id()}
+	if row.get_metadata(0) is int:
+		preview.text = row.get_text(COL_NAME)
+		data["source"] = row.get_metadata(0)
+	else:
+		preview.text = row.get_text(0)
+		data["separator"] = ManagerState.object(row.get_metadata(0)).get("separator")
+	return data
 
 
 func _can_drop_data(position: Vector2, data: Variant) -> bool:
-	var row: TreeItem = get_item_at_position(position)
-	if locked or not data is Dictionary or row == null:
+	if locked or not data is Dictionary or ManagerState.object(data).get("tree") != get_instance_id():
 		return false
-	var payload: Dictionary = data
-	return payload.get("tree") == get_instance_id() and row.get_metadata(0) is int
+	drop_mode_flags = Tree.DROP_MODE_INBETWEEN
+	var row: TreeItem = get_item_at_position(position)
+	if row == null:
+		return false
+	var below: bool = get_drop_section_at_position(position) > 0
+	# A fixed row takes a drop only on the top edge of the first one: that is the end of the load order.
+	if _fixed(row) and (below or (row.get_prev() != null and _fixed(row.get_prev()))):
+		return false
+	return not drop_check.is_valid() or drop_check.call(ManagerState.object(data), row.get_metadata(0), below) == true
 
 
 func _drop_data(position: Vector2, data: Variant) -> void:
 	if not _can_drop_data(position, data):
 		return
-	var payload: Dictionary = data
 	var row: TreeItem = get_item_at_position(position)
-	var source: int = int(str(payload["source"]))
-	var target: int = int(str(row.get_metadata(0)))
-	move_requested.emit(source, drop_index(source, target, get_drop_section_at_position(position) > 0))
+	drop_requested.emit(ManagerState.object(data), row.get_metadata(0), get_drop_section_at_position(position) > 0)
 
 
-static func drop_index(source: int, target: int, below: bool) -> int:
-	var destination: int = target + (1 if below else 0)
-	return destination - 1 if source < destination else destination
+static func _fixed(row: TreeItem) -> bool:
+	return not (row.get_metadata(0) is int or row.get_metadata(0) is Dictionary)
 
 
 func current_row() -> TreeItem:

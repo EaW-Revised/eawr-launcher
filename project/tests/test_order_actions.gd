@@ -303,11 +303,13 @@ func test_drag_drop_index_math_for_both_directions_and_row_halves() -> void:
 		var source: int = int(str(example["source"]))
 		var target: int = int(str(example["target"]))
 		var below: bool = example["below"]
-		var destination: int = LoadOrderTree.drop_index(source, target, below)
-		var order: Array[String] = ["A", "B", "C", "D"]
-		var item: String = order[source]
-		order.remove_at(source)
-		order.insert(destination, item)
+		var entries: Array[Dictionary] = OrderGroups.items(4, [])
+		var block: PackedInt32Array = PackedInt32Array([source])
+		var position: int = OrderGroups.drop_position(entries, block, target, below, {})
+		var layers: Array[Dictionary] = [{"key": "A"}, {"key": "B"}, {"key": "C"}, {"key": "D"}]
+		var order: Array[String] = []
+		for layer: Dictionary in ManagerState.rows(OrderGroups.build(layers, ModlistFormat.move(entries, block, position))["layers"]):
+			order.append(str(layer["key"]))
 		check_equal(Array(order), example["order"], "drag destination preserves priority order")
 
 

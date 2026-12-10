@@ -17,6 +17,7 @@ var _render_queued: bool = false
 var _selected_keys: PackedStringArray = PackedStringArray()
 var rows_view: OrderListRows = OrderListRows.new()
 var extras: OrderListTools
+var moves: OrderMoves = OrderMoves.new(self)
 var list_state: ManagerListState = ManagerListState.new()
 var _pending_save: Dictionary = {}
 var _available: Array[Dictionary] = []
@@ -43,7 +44,8 @@ func bind(state: ManagerModel) -> void:
 	_tree.item_edited.connect(func() -> void: tree_action(_toggle_enabled))
 	_tree.item_selected.connect(func() -> void: tree_action(_selection_changed))
 	_tree.multi_selected.connect(func(_item: TreeItem, _column: int, _selected_now: bool) -> void: tree_action(_selection_changed))
-	_tree.move_requested.connect(func(source: int, destination: int) -> void: tree_action(move_layer.bind(source, destination)))
+	_tree.drop_check = moves.can_drop
+	_tree.drop_requested.connect(func(moved: Dictionary, anchor: Variant, below: bool) -> void: tree_action(moves.drop.bind(moved, anchor, below)))
 	_tree.step_requested.connect(func(direction: int) -> void: tree_action(step.bind(direction)))
 	_button("MoveUp").pressed.connect(func() -> void: step(-1))
 	_button("MoveDown").pressed.connect(func() -> void: step(1))
@@ -138,30 +140,9 @@ func _row_inputs() -> Dictionary:
 		"warnings": model.order_check.warnings, "diagnostics": model.order_check.diagnostics,
 		"check_status": model.load_check.status()}
 
-func move_layer(source: int, destination: int) -> void:
-	var layers: Array[Dictionary] = ManagerModel.rows(draft.get("layers"))
-	if _tree.locked or source < 0 or source >= layers.size() or destination < 0 or destination >= layers.size() or source == destination:
-		return
-	if selected_indices().size() > 1:
-		move_selected(destination + (1 if source < destination else 0))
-		return
-	_selected_keys.clear()
-	var layer: Dictionary = layers[source]
-	layers.remove_at(source)
-	layers.insert(destination, layer)
-	draft["layers"] = layers
-	_selected = destination
-	_edit()
-
+## One place up (-1) or down (1) for the selected mods or the selected group.
 func step(direction: int) -> void:
-	var indices: PackedInt32Array = selected_indices()
-	if indices.size() <= 1:
-		move_layer(_selected, _selected + direction)
-		return
-	var boundary: int = indices[0] - 1 if direction < 0 else indices[-1] + 2
-	if boundary < 0 or boundary > ManagerModel.rows(draft.get("layers")).size():
-		return
-	move_selected(boundary)
+	moves.step(direction)
 
 func is_locked() -> bool: # the model is busy, the profile is locked, or nothing is loaded
 	return _tree.locked
@@ -180,6 +161,9 @@ func add_layer(record: Dictionary) -> void:
 	_edit()
 
 func remove_selected() -> void:
+	if not _selected_separator.is_empty():
+		remove_separator()
+		return
 	var layers: Array[Dictionary] = ManagerModel.rows(draft.get("layers"))
 	if _tree.locked or _selected < 0 or _selected >= layers.size():
 		return
@@ -211,6 +195,7 @@ func remove_separator() -> void:
 			extras.collapsed.erase(str(metadata["separator"]))
 	draft["collapsed"] = extras.collapsed.duplicate()
 	draft["separators"] = separators
+	_selected_separator = ""
 	_edit()
 
 func _edit() -> void:
@@ -234,9 +219,9 @@ func _selection_changed() -> void:
 	_selected_separator = str(ManagerState.object(row.get_metadata(0)).get("separator", "")) if row != null else ""
 	if row != null and row.get_metadata(0) is int:
 		_selected = int(str(row.get_metadata(0)))
-	_button("MoveUp").disabled = _tree.locked or _selected <= 0
-	_button("MoveDown").disabled = _tree.locked or _selected < 0 or _selected >= ManagerModel.rows(draft.get("layers")).size() - 1
-	_button("RemoveLayer").disabled = _tree.locked or _selected < 0
+	_button("MoveUp").disabled = _tree.locked or not moves.can_step(-1)
+	_button("MoveDown").disabled = _tree.locked or not moves.can_step(1)
+	_button("RemoveLayer").disabled = _tree.locked or (_selected < 0 and _selected_separator.is_empty())
 	_button("RemoveSeparator").disabled = _tree.locked or row == null or not row.get_metadata(0) is Dictionary
 	_button("OpenWorkshop").disabled = workshop_url().is_empty()
 	if extras != null:
@@ -319,13 +304,6 @@ func selected_indices() -> PackedInt32Array:
 		row = _tree.get_next_selected(row)
 	result.sort()
 	return result
-
-func move_selected(destination: int) -> void:
-	if _tree.locked:
-		return
-	draft["layers"] = ModlistFormat.move(ManagerState.rows(draft.get("layers")), selected_indices(), destination)
-	_selected = clampi(destination, 0, ManagerState.rows(draft.get("layers")).size() - 1)
-	_edit()
 
 func _toggle_enabled() -> void:
 	_toggle_row(_tree.get_edited())

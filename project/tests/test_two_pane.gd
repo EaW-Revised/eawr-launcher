@@ -38,7 +38,6 @@ func test_multi_move_preserves_relative_order() -> void:
 	var layers: Array[Dictionary] = [{"key": "A"}, {"key": "B"}, {"key": "C"}, {"key": "D"}]
 	check_equal(ModlistFormat.move(layers, PackedInt32Array([0, 2]), 4), [{"key": "B"}, {"key": "D"}, {"key": "A"}, {"key": "C"}], "drag selected block to end")
 	check_equal(ModlistFormat.move(layers, PackedInt32Array([1, 3]), 0), [{"key": "B"}, {"key": "D"}, {"key": "A"}, {"key": "C"}], "drag selected block to beginning")
-	check_equal(LoadOrderTree.drop_index(0, 3, true), 3, "drag below last maps to final slot")
 
 
 func test_profile_is_authority_over_sidecar_active_state_and_order() -> void:
