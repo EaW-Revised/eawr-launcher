@@ -132,7 +132,7 @@ it, and the first implementation extracts everything.)
                                 channel, release, last check, known update and dismissed version
     listing.json                cached release list
     staging/                    *.part, *.part.json
-    versions/<version>/         complete verified player folders
+    versions/<version>/         complete verified player folders (".confirmed" once one has come up)
     helper/                     copy of the helper script (section 6.3)
   user data stays where it is today (Godot user:// and the game's user-data), NOT under versions/
 ```
@@ -144,17 +144,20 @@ installed). The other update settings (the on/off switch, check at start, proxy,
 folder, one per Windows user.
 
 - **Channel per kit**: the choice in the UI is stored in that kit's `state.json` and changes that kit only; the per-user
-  value older launchers wrote is ignored. Without a choice a kit follows its own release: a pre-release is **Preview** (a
-  private test kit **Private**, when access is saved), any other **Stable**. The release is recorded by each start of the
-  kit folder, so a version installed under it follows the same default. The last check, the known update and the
+  value older launchers wrote is ignored. Without a choice a kit follows its own release: a pre-release is **Preview**,
+  any other **Stable** (a private test kit reports the plain game version, so **Private** is always a choice). The
+  release is recorded by each start of the kit folder, so a version installed under it follows the same default. The last check, the known update and the
   dismissed version are per kit too. The AppImage keeps all of these per user.
 - **Folder that cannot be written** (for example under Program Files): no checks and no hand-over; the update strip and
   the About panel say "Updates need a folder you can write to; move the game folder, for example to Documents, to get
-  updates." The game works as usual. There is no fallback to the user data folder.
+  updates." The channel list is disabled there, because a choice could not be saved. The game works as usual. There is no
+  fallback to the user data folder.
 - **The old shared store** (`UpdateLegacy`, Windows): each kit looks at it once (`shared_store_checked` in its
-  `state.json`), from outside it. **If it holds a version newer than the kit's release** (a private test kit compares by
+  `state.json`), from outside it. A `versions/` that is a link or junction is never entered: the whole store stays.
+  **If it holds a version newer than the kit's release** (a private test kit compares by
   the version in its tag; a name that cannot be compared counts as newer) the whole store is left as it is and one line
-  is logged. Otherwise its installed versions and extraction leftovers are removed, and when that empties `versions/`
+  is logged. Otherwise its installed versions and extraction leftovers are removed (only folders the updater made: a
+  verified one, or `<version>.new` / `kit-<version>.new`), and when that empties `versions/`
   also `versions/`, `staging/`, `helper/`, `current.json`, `previous.json` and `state.json`; the bytes freed are logged
   and nothing else in user data is touched. Folders the issue #96 heal changed (the remembered one, and every folder in
   the native launcher log) get their start scene back from the heal's backup. While a program from the store runs (an
@@ -177,7 +180,8 @@ folder, and **switching = replacing one small pointer file**.
    copy the old `current.json` to `previous.json` the same way.
 2. A journal entry in `state.json` (`{"op":"switch","from","to","phase"}`) is written before and cleared after. On every start
    the updater reads `current.json`; if it is missing, unreadable, or points at a folder without `.verified`, it uses
-   `previous.json`, then the newest verified folder, and shows "the update did not complete; you are on version X".
+   `previous.json`, then the newest verified folder that has come up before, and shows "the update did not complete; you
+   are on version X".
    A half-written pointer is impossible to select: reading validates JSON, version name and `.verified`.
 3. Nothing is deleted during the switch. After the new version has started and the player confirms it works (or after one
    clean start), cleanup removes versions older than N-1, only inside `updates/versions/`, only folders the updater created,
@@ -214,15 +218,18 @@ The native entry points (`Revised Launcher.exe`, the shortcut, `EAWR.exe --mods`
 live in and never read `updates/`. So the pointer is honoured in the launcher itself:
 
 - **Portable folder** (the unzipped player folder, not under `versions/`): at the start `UpdateHandover.on_start` resolves
-  `current.json`, else `previous.json`, else the newest verified folder of this folder's own `updates/`
+  `current.json`, else `previous.json`, else the newest folder of this folder's own `updates/` that has come up before
   (`UpdateStore.resolve`). When that version is
   newer than the folder's own game release, the launcher restarts into it through the normal helper. The target lives under
-  `versions/`, and a managed folder never hands over, so there is no loop. A version that never confirmed its first start
-  is tried at most twice, then the folder's own launcher runs. A corrupt pointer or a missing `.verified` marker falls back
+  `versions/`, and a managed folder never hands over, so there is no loop. A start that reaches the main screen marks its
+  version `.confirmed`. A version without that mark, however it was chosen, is handed over to at most twice (Install
+  begins again),
+  then the folder's own launcher runs. A corrupt pointer or a missing `.verified` marker falls back
   as above; nothing verified means the folder runs itself. A folder that is as new or newer than the selection stays.
-- **Channel** (game#10141): on **Stable** a preview is never started. When the selection is a preview, the newest installed
-  stable below it is used if it is newer than the folder, else the folder itself; a newer stable that is only downloaded
-  still waits for **Install**. The pointer is not changed, so **Preview** returns to the preview. Nothing is downgraded.
+- **Channel** (game#10141): on **Stable** a preview is never started. When the selection is a preview, the newest
+  `.confirmed` stable below it is used if it is newer than the folder, else the folder itself; a stable that is only
+  downloaded or has never come up is not used, and still waits for **Install**.
+  The pointer is not changed, so **Preview** returns to the preview. Nothing is downgraded.
   Private kit names are not versions and behave as before.
 - **Already split installs** (an older launcher in the original folder, which never reads the pointer), only while the
   version still lives in the old shared store: the FIRST start of the selected version (the start that confirms it) heals
