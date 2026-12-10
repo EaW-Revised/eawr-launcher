@@ -230,7 +230,7 @@ func test_open_mod_folder_is_disabled_with_a_reason_for_a_missing_mod() -> void:
 
 
 func test_a_running_game_leaves_the_menu_entries_that_change_nothing() -> void:
-	# The entries that open or show things stay on and work; the ones that edit the profile stay off.
+	# The entries that only open things stay on and work; the ones that write the profile stay off.
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
@@ -264,10 +264,10 @@ func test_a_running_game_leaves_the_menu_entries_that_change_nothing() -> void:
 	tree.deselect_all()
 	heading.select(0)
 	editor.extras.popup(Vector2.ZERO)
-	check(not menu.is_item_disabled(4), "Collapse / expand separator is on")
+	check(menu.is_item_disabled(4), "Collapse / expand separator is off: it saves the list state of the running profile")
 	menu.hide()
 	menu.id_pressed.emit(4)
-	check(editor.extras.collapsed.values().has(true), "the group collapses")
+	check(not editor.extras.collapsed.values().has(true), "the group does not collapse")
 	screen.free()
 	_finish(model)
 

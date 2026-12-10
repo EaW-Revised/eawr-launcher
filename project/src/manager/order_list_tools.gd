@@ -3,9 +3,9 @@ extends RefCounted
 ## Presentation-only list tools; no dependency decisions or writes to installed mods.
 
 const NO_FOLDER: String = "This mod is not installed: there is no folder to open"
-## Context menu entries that edit the order or a name: off while it is locked (its game is starting or running, or
-## the manager is busy). The others only open or show things and stay on.
-const EDIT_ACTIONS: Array[int] = [0, 3]
+## Context menu entries that write the profile (rename, remove, collapse/expand saves the list state): off while it is
+## locked (its game is starting or running, or the manager is busy). The others only open things and stay on.
+const EDIT_ACTIONS: Array[int] = [0, 3, 4]
 
 var editor: LoadOrderEditor
 var details: TextEdit
@@ -172,7 +172,7 @@ func popup(position: Vector2) -> void:
 	menu.set_item_disabled(1, menu.is_item_disabled(1) or no_folder)
 	menu.set_item_tooltip(1, NO_FOLDER if no_folder else "")
 	var row: TreeItem = editor._tree.current_row()
-	menu.set_item_disabled(4, row == null or not row.get_metadata(0) is Dictionary)
+	menu.set_item_disabled(4, editor.is_locked() or row == null or not row.get_metadata(0) is Dictionary)
 	menu.position = Vector2i(editor._tree.global_position + position)
 	menu.popup()
 
