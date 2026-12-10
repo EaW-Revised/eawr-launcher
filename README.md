@@ -541,3 +541,5 @@ The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 a
 - The old shared store in your user data folder is removed by a copy that is at least as new as everything in it; a store with a newer version is left alone. Settings, profiles and saves stay.
 - A preview download counts too: if you start a newer preview copy first, it removes an older stable version that was installed in the old shared store, and a game folder that the old updater had changed to start that version then starts its own original release again.
 - A game folder that cannot be written (for example under Program Files) gets a note instead of updates: move it, for example to Documents.
+- Open mod folder and Workshop page stay available while the game runs.
+- The first start opens a wider window (1560x840, at least 1280x600) so nothing wraps; a narrow window you saved earlier is widened.
