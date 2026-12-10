@@ -104,11 +104,11 @@ func set_installed(version: String, player_root: String, native_log: String = ""
 		_status.text = "Starting the updated version %s..." % str(target["version"])
 		restart_requested.emit(str(target["version"]))
 		return
+	_refresh()  # the kit's release is known now, and with it the channel shown
 	if startup_checks_allowed and not _startup_checked and not _busy and client.settings.enabled() \
 			and client.settings.check_on_start() and client.installed_version != "0.0.0":
 		_startup_checked = true
 		_run_check(false)
-
 
 func show_message(text: String) -> void:
 	_status.text = text

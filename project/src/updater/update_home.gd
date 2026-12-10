@@ -17,6 +17,8 @@ static func shared_root() -> String:
 static func client(player_root: String, os_name: String = OS.get_name(), image: String = UpdateAppImage.running_image()) -> UpdateClient:
 	var root: String = shared_root() if not image.is_empty() else store_root(player_root)
 	var made: UpdateClient = UpdateClient.new(UpdateSettings.new(), UpdateStore.new(root), UpdateDownload.new())
+	if image.is_empty():
+		made.settings.kit = made.store
 	if os_name == "Windows":
 		made.legacy_root = shared_root()
 		if not writable(root):

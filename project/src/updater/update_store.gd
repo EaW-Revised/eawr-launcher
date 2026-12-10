@@ -182,6 +182,8 @@ func read_state() -> Dictionary:
 
 
 func write_state(state: Dictionary) -> bool:
+	if not root.is_empty():
+		DirAccess.make_dir_recursive_absolute(root)
 	return UpdateJsonFile.write(root.path_join("state.json"), state)
 
 

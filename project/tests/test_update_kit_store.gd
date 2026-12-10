@@ -38,11 +38,13 @@ func _install(store: UpdateStore, version: String) -> void:
 	store.mark_verified(version, "m")
 
 
-## A client over the store of the kit at `kit`; kits share one settings file, as they share one user data folder.
+## A client over the store of the kit at `kit`, set up as UpdateHome does. Kits share one settings file, as they share
+## one user data folder.
 func _kit(work: String, kit: String, installed: String, versions: PackedStringArray = [], download: UpdateDownload = null) -> UpdateClient:
 	var settings: UpdateSettings = UpdateSettings.new(work.path_join("settings.json"))
 	DirAccess.make_dir_recursive_absolute(work.path_join(kit))
 	var store: UpdateStore = UpdateStore.new(UpdateHome.store_root(work.path_join(kit)))
+	settings.kit = store
 	for version: String in versions:
 		_install(store, version)
 		store.activate(version, "b")
@@ -60,28 +62,54 @@ func _start(client: UpdateClient) -> String:
 	return str(UpdateHandover.on_start(client, kit).get("version", ""))
 
 
-func test_a_stable_and_a_preview_kit_do_not_affect_each_other() -> void:
+func test_a_stable_and_a_preview_kit_follow_their_own_channel() -> void:
 	var work: String = UpdateFixture.temp_dir("two-kits")
+	# What 0.2.6 left in the user's file: ignored by both kits.
+	UpdateJsonFile.write(work.path_join("settings.json"), {"updates": {"channel": "preview", "available_version": "9.0.0"}})
 	var stable: UpdateClient = _kit(work, "stable-kit", "0.3.14.1")
 	var preview: UpdateClient = _kit(work, "preview-kit", PREVIEW, ["0.3.15-preview.2"])
-	preview.settings.set_channel("preview")
-	check_equal(_start(preview), "0.3.15-preview.2", "the preview kit runs its own update")
-	check_equal(_start(stable), "", "the stable kit never sees it, even on the Preview channel")
+	check_equal(_start(stable), "", "the stable kit never sees the other kit's update")
+	check_equal(_start(preview), "0.3.15-preview.2", "the preview kit runs its own, with no setting to flip")
+	check_equal(stable.settings.channel(), "stable", "a release kit defaults to Stable")
+	check_equal(preview.settings.channel(), "preview", "a pre-release kit defaults to Preview")
+	check_equal(stable.settings.available_version(), "", "no known update is taken from the user's file")
+	preview.settings.set_available_version("0.3.15-preview.3")
+	preview.settings.record_check(500, "")
+	check_equal(stable.settings.available_version(), "", "nor from the other kit")
+	check_equal(stable.settings.last_check(), 0, "and the other kit's check does not postpone this one's")
+	stable.settings.set_channel("preview")
+	preview.settings.set_channel("stable")
+	check_equal(stable.settings.channel(), "preview", "the choice is this kit's")
+	check_equal(preview.settings.channel(), "stable", "and the other keeps its own")
+	check_equal(_start(preview), "", "which this kit's hand-over follows")
 	stable.settings.set_channel("stable")
-	check_equal(_start(stable), "", "nor on Stable")
 	_install(stable.store, "0.3.14.2")
 	stable.store.activate("0.3.14.2", "b")
 	stable.store.confirm("0.3.14.2")
 	check_equal(_start(stable), "0.3.14.2", "the stable kit runs its own update")
-	preview.settings.set_channel("preview")
-	check_equal(_start(preview), "0.3.15-preview.2", "the preview kit's selection is unchanged")
+
+
+func test_installed_versions_follow_the_kits_channel() -> void:
+	var work: String = UpdateFixture.temp_dir("channel-default")
+	var client: UpdateClient = _kit(work, "kit", PREVIEW, ["0.3.15"])
+	check_equal(_start(client), "0.3.15", "a preview kit takes the newer stable it installed")
+	var inside: UpdateClient = _kit(work, "kit", "0.3.15")
+	UpdateHandover.on_start(inside, inside.store.version_dir("0.3.15"))
+	check_equal(inside.settings.channel(), "preview", "and that version still follows the kit's channel")
+	var private: UpdateClient = _kit(work, "private-kit", "0.3.16-kit.1")
+	_start(private)
+	check_equal(private.settings.channel(), "preview", "a private build without saved access is a pre-release")
+	private.settings.set_private_access("owner/name", "t".repeat(30))
+	check_equal(private.settings.channel(), "private", "with access it defaults to Private")
+	check(private.settings.clear_private_access(), "access removed")
+	check_equal(private.settings.channel(), "preview", "and without it again to Preview")
 
 
 func test_the_stable_channel_never_starts_a_preview() -> void:
 	var work: String = UpdateFixture.temp_dir("channel-switch")
 	var client: UpdateClient = _kit(work, "kit", "0.3.14.1", [PREVIEW])
-	check_equal(client.settings.channel(), "stable", "default channel")
 	check_equal(_start(client), "", "game#10141: portable 0.3.14.1 with current %s stays on Stable" % PREVIEW)
+	check_equal(client.settings.channel(), "stable", "default channel")
 	client.settings.set_channel("preview")
 	check_equal(_start(client), PREVIEW, "Preview hands over")
 	client.settings.set_channel("stable")
@@ -122,6 +150,7 @@ func test_where_the_store_lives() -> void:
 	_clients.append(image)
 	check_equal(image.store.root, UpdateHome.shared_root(), "the AppImage keeps its state in the user data folder")
 	check_equal(image.legacy_root, "", "and removes nothing")
+	check(image.settings.kit == null, "and keeps its channel per user, as before")
 
 
 func test_a_folder_that_cannot_be_written_says_so_and_changes_nothing() -> void:
@@ -199,12 +228,17 @@ func _old_store(name: String) -> Dictionary:
 	return {"shared": shared, "remembered": remembered, "logged": logged, "log": log_path, "kit": base.path_join("kit")}
 
 
+## A kit of `release` next to the old store of `world`.
+func _newcomer(world: Dictionary, release: String, name: String = "kit") -> UpdateClient:
+	var client: UpdateClient = _kit(str(world["kit"]).get_base_dir(), name, release)
+	client.legacy_root = world["shared"]
+	return client
+
+
 func test_the_old_shared_store_is_removed_and_healed_folders_restored() -> void:
 	var world: Dictionary = _old_store("migrate")
 	var shared: String = world["shared"]
-	var client: UpdateClient = _kit(str(world["kit"]).get_base_dir(), "kit", "0.3.14.1")
-	client.legacy_root = shared
-	client.settings.set_channel("preview")
+	var client: UpdateClient = _newcomer(world, "0.3.15")
 	check_equal(UpdateHandover.on_start(client, str(world["kit"]), str(world["log"])).size(), 0,
 		"nothing is taken from the old store")
 	for gone: String in ["versions", "versions.removing", "staging", "helper"]:
@@ -216,28 +250,65 @@ func test_the_old_shared_store_is_removed_and_healed_folders_restored() -> void:
 	for folder: String in [str(world["remembered"]), str(world["logged"])]:
 		check_equal(FileAccess.get_file_as_string(folder.path_join("launcher/project.godot")), HEALED_PROJECT,
 			"start scene restored in " + folder.get_file())
-	check(client.settings.shared_store_removed(), "recorded as done")
-	# An older launcher still on the PC installs into the old place again: that is left to it.
+	check_equal(client.store.read_state().get(UpdateLegacy.CHECKED), true, "recorded in the kit")
+	# An older launcher still on the PC installs into the old place again: this kit has had its look.
 	_write(shared.path_join("current.json"), "{}")
 	UpdateHandover.on_start(client, str(world["kit"]), str(world["log"]))
-	check(FileAccess.file_exists(shared.path_join("current.json")), "the removal happens once")
+	check(FileAccess.file_exists(shared.path_join("current.json")), "once per kit")
+	var other: UpdateClient = _newcomer(world, "0.3.15", "second-kit")
+	_start(other)
+	check(not FileAccess.file_exists(shared.path_join("current.json")), "another kit takes its own look")
+
+
+func test_a_newer_version_in_the_old_store_is_kept() -> void:
+	var world: Dictionary = _old_store("migrate-newer")
+	var shared: String = world["shared"]
+	var client: UpdateClient = _newcomer(world, "0.3.14.1")
+	UpdateHandover.on_start(client, str(world["kit"]), str(world["log"]))
+	for version: String in ["0.3.14.1", PREVIEW]:
+		check(FileAccess.file_exists(shared.path_join("versions").path_join(version).path_join(".verified")), version + " kept")
+	for file_name: String in ["current.json", "previous.json", "state.json", "staging/x.part"]:
+		check(FileAccess.file_exists(shared.path_join(file_name)), file_name + " kept")
+	check_contains(FileAccess.get_file_as_string(str(world["remembered"]).path_join("launcher/project.godot")),
+		"handover_stub.tscn", "the healed folder keeps its way to it")
+	check_equal(client.store.read_state().get(UpdateLegacy.CHECKED), true, "once per kit")
+	check_equal(UpdateLegacy.run(shared, client.store.root, str(world["kit"]), "0.3.14.1").get("kept"), PREVIEW,
+		"named in the result")
+	var old: UpdateStore = UpdateStore.new(shared)
+	_install(old, "kit-0.3.16-kit.1")
+	check_equal(UpdateLegacy.run(shared, client.store.root, str(world["kit"]), "0.3.15").get("kept"), "kit-0.3.16-kit.1",
+		"a newer private test kit counts too")
+	check_equal(UpdateLegacy.run(shared, client.store.root, str(world["kit"]), "0.0.0").size(), 0,
+		"an unknown release judges nothing")
+	check(FileAccess.file_exists(shared.path_join("current.json")), "still there")
+
+
+func test_a_folder_that_is_not_ours_keeps_the_pointers() -> void:
+	var world: Dictionary = _old_store("migrate-foreign")
+	var shared: String = world["shared"]
+	_write(shared.path_join("versions/mine/notes.txt"), "x")
+	var result: Dictionary = UpdateLegacy.run(shared, str(world["kit"]).path_join("updates"), str(world["kit"]), "0.3.15")
+	check(UpdateData.integer(result.get("freed", 0)) > 0, "the updater's versions are removed")
+	check(not DirAccess.dir_exists_absolute(shared.path_join("versions").path_join(PREVIEW)), "version gone")
+	check(FileAccess.file_exists(shared.path_join("versions/mine/notes.txt")), "the other folder stays")
+	check(FileAccess.file_exists(shared.path_join("current.json")), "and with it the pointer files")
 
 
 func test_the_old_store_stays_while_something_from_it_runs() -> void:
 	var world: Dictionary = _old_store("migrate-busy")
 	var shared: String = world["shared"]
-	var own: String = str(world["kit"]).path_join("updates")
+	var client: UpdateClient = _newcomer(world, "0.3.15")
 	UpdateLegacy.in_use_override = func(_folder: String) -> bool: return true
-	var result: Dictionary = UpdateLegacy.run(shared, own, str(world["kit"]), str(world["log"]))
+	UpdateHandover.on_start(client, str(world["kit"]), str(world["log"]))
 	UpdateLegacy.in_use_override = Callable()
-	check_equal(result.get("busy"), true, "reported busy")
+	check(not client.store.read_state().has(UpdateLegacy.CHECKED), "not done while busy")
 	check(DirAccess.dir_exists_absolute(shared.path_join("versions").path_join(PREVIEW)), "versions kept")
 	check(FileAccess.file_exists(shared.path_join("state.json")), "state kept")
 	check_contains(FileAccess.get_file_as_string(str(world["remembered"]).path_join("launcher/project.godot")),
 		"handover_stub.tscn", "the healed folder keeps its way to the running version")
-	var later: Dictionary = UpdateLegacy.run(shared, own, str(world["kit"]), str(world["log"]))
-	check_equal(later.get("busy"), false, "removed at a later start")
-	check(UpdateData.integer(later.get("freed", 0)) > 0, "the freed bytes are counted")
+	UpdateHandover.on_start(client, str(world["kit"]), str(world["log"]))
+	check_equal(client.store.read_state().get(UpdateLegacy.CHECKED), true, "done at a later start")
+	check(not FileAccess.file_exists(shared.path_join("state.json")), "removed then")
 
 
 func test_a_version_living_in_the_old_store_removes_nothing() -> void:
@@ -245,7 +316,8 @@ func test_a_version_living_in_the_old_store_removes_nothing() -> void:
 	var shared: String = world["shared"]
 	var running: String = shared.path_join("versions").path_join(PREVIEW)
 	check_equal(UpdateHome.store_root(running), shared, "its store is the one it is in")
-	check_equal(UpdateLegacy.run(shared, UpdateHome.store_root(running), running, str(world["log"])).size(), 0, "left alone")
+	check_equal(UpdateLegacy.run(shared, UpdateHome.store_root(running), running, "0.3.15", str(world["log"])).size(), 0,
+		"left alone")
 	check(FileAccess.file_exists(shared.path_join("current.json")), "pointer kept")
 
 

@@ -1,51 +1,105 @@
 class_name UpdateLegacy
 extends RefCounted
 ## Removes the one update store that launchers up to 0.2.6 kept in the user data folder and every kit on the PC shared
-## (game#10141). The first start from outside it removes it, once nothing from it is running, and gives the folders the
-## issue #96 heal pointed at it their own start scene back. Nothing else in user data is touched. It happens once: what
-## an older launcher puts there afterwards is that launcher's own.
+## (game#10141). Each kit looks once, from outside that store: when the store holds nothing newer than the kit's release
+## and nothing from it is running, it is removed, and the folders the issue #96 heal pointed at it get their own start
+## scene back. A store with a newer version stays as it is. Nothing else in user data is touched.
 
-const REMOVING: String = "versions.removing"
-const ITEMS: PackedStringArray = [REMOVING, "staging", "helper", "current.json", "previous.json", "state.json"]
+## The key of a kit's state.json that records the look.
+const CHECKED: String = "shared_store_checked"
+const ITEMS: PackedStringArray = ["staging", "helper", "current.json", "previous.json", "state.json"]
 
 ## Test seam: replaces the running-program check.
 static var in_use_override: Callable = Callable()
 
 
-## The one-time step of a start: runs until it has succeeded, and is then recorded in the settings.
+## The step of a start: tried until the store could be judged, then recorded in this kit's state.
 static func migrate(client: UpdateClient, player_root: String, log_path: String = "") -> void:
-	if client.settings.shared_store_removed():
+	var state: Dictionary = client.store.read_state()
+	if client.legacy_root.is_empty() or state.get(CHECKED) == true:
 		return
-	if run(client.legacy_root, client.store.root, player_root, log_path).get("busy") == false:
-		client.settings.set_shared_store_removed()
+	# The kit's own release, also when the version it handed over to is the one running.
+	var release: String = str(state.get("kit_release", client.installed_version))
+	var result: Dictionary = run(client.legacy_root, client.store.root, player_root, release, log_path)
+	if result.is_empty() or result.get("busy") == true:
+		return
+	state = client.store.read_state()
+	state[CHECKED] = true
+	client.store.write_state(state)
 
 
-## {} when this launcher may not touch the store (none on this OS, or it lives in it), {"busy": true} when something
-## from it still runs, else {"busy": false, "freed": bytes, "restored": folders}.
-static func run(shared: String, store_root: String, player_root: String, log_path: String = "") -> Dictionary:
-	if shared.is_empty() or UpdateHome.within(store_root, shared) or UpdateHome.within(player_root, shared):
+## {} when this launcher may not judge the store (none on this OS, it lives in it, or its release is unknown),
+## {"busy": true} when something from it still runs, {"kept": version} when it holds a newer one, else
+## {"freed": bytes, "restored": folders}.
+static func run(shared: String, store_root: String, player_root: String, release: String, log_path: String = "") -> Dictionary:
+	if shared.is_empty() or UpdateHome.within(store_root, shared) or UpdateHome.within(player_root, shared) \
+			or release == "0.0.0" or not UpdateVersion.is_valid(release):
 		return {}
-	var versions: String = shared.path_join("versions")
-	if not DirAccess.dir_exists_absolute(versions) and not _has_items(shared):
-		return {"busy": false, "freed": 0, "restored": PackedStringArray()}
-	var state: Dictionary = UpdateJsonFile.read(shared.path_join("state.json"))
-	if DirAccess.dir_exists_absolute(versions):
-		var removing: String = shared.path_join(REMOVING)
-		if DirAccess.dir_exists_absolute(removing):
-			UpdateStore.remove_tree(removing)
-		# The rename is the gate: it fails while Windows holds the folder, and a half-removed version is never selectable.
-		if _in_use(versions) or DirAccess.rename_absolute(versions, removing) != OK:
-			print("eawr-updater: the old shared update store is in use; it is removed at a later start")
-			return {"busy": true}
+	var old: UpdateStore = UpdateStore.new(shared)
+	var newer: String = _newer_than(old, release)
+	if not newer.is_empty():
+		print("eawr-updater: older shared update store kept: it holds %s, newer than this kit" % newer)
+		return {"kept": newer}
+	var versions: String = old.versions_dir()
+	var present: bool = DirAccess.dir_exists_absolute(versions)
+	if not present and not _has_items(shared):
+		return {"freed": 0, "restored": PackedStringArray()}
+	var state: Dictionary = old.read_state()
+	var freed: int = 0
+	if present:
+		if _in_use(versions):
+			return _busy()
+		for name: String in UpdateStore.entries(versions, true):
+			var bytes: int = _remove_version(old, name)
+			if bytes < 0:
+				return _busy()
+			freed += bytes
 	var restored: PackedStringArray = PackedStringArray()
 	for folder: String in _original_folders(state, log_path, player_root, shared):
 		if UpdateOriginalHeal.restore(folder):
 			restored.append(folder)
-	var freed: int = 0
-	for name: String in ITEMS:
-		freed += _remove(shared.path_join(name))
+	# The pointers and the rest go only with an emptied versions/: a folder that is not ours keeps them.
+	if UpdateStore.entries(versions, true).is_empty() and UpdateStore.entries(versions, false).is_empty():
+		freed += _remove(versions)
+		for name: String in ITEMS:
+			freed += _remove(shared.path_join(name))
 	print("eawr-updater: removed the old shared update store, freed %d bytes; restored %d folder(s)" % [freed, restored.size()])
-	return {"busy": false, "freed": freed, "restored": restored}
+	return {"freed": freed, "restored": restored}
+
+
+static func _busy() -> Dictionary:
+	print("eawr-updater: the old shared update store is in use; it is removed at a later start")
+	return {"busy": true}
+
+
+## An installed version newer than `release`, or "". A private kit compares by the version in its tag; a name that
+## cannot be compared counts as newer.
+static func _newer_than(old: UpdateStore, release: String) -> String:
+	for name: String in old.installed_versions():
+		var version: String = name.trim_suffix(".new").trim_prefix(UpdateRules.KIT_PREFIX)
+		if not UpdateVersion.is_valid(version) or UpdateVersion.compare(version, release) > 0:
+			return name
+	return ""
+
+
+## Removes one version folder of the updater (verified, or a ".new" leftover) and returns its bytes; 0 for a folder
+## that is not ours, -1 when it could not be removed.
+static func _remove_version(old: UpdateStore, name: String) -> int:
+	if not old.is_verified(name) and not name.ends_with(".new"):
+		return 0
+	var folder: String = old.versions_dir().path_join(name)
+	if UpdateStore.is_link(folder):
+		return 0 if UpdateStore.remove_tree(folder) else -1
+	if not name.ends_with(".new"):
+		# The rename fails while Windows holds the folder; without its marker a half-removed one is never selected.
+		var doomed: String = folder + ".new"
+		UpdateStore.remove_tree(doomed)
+		if DirAccess.rename_absolute(folder, doomed) != OK:
+			return -1
+		folder = doomed
+		DirAccess.remove_absolute(folder.path_join(UpdateStore.VERIFIED))
+	var size: int = UpdateStore.tree_size(folder)
+	return size if UpdateStore.remove_tree(folder) else -1
 
 
 static func _has_items(shared: String) -> bool:
