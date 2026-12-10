@@ -535,7 +535,8 @@ The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 a
 
 ## 0.2.7
 
-- Updates now stay in the game folder you unzipped (its `updates` folder), so a stable and a preview copy on one PC no longer start each other. The old shared store in your user data folder is removed; settings, profiles and saves stay.
-- A copy updated from inside an older launcher lives in that old store: it keeps working until you start a newer copy from its own folder, which removes the old store and the versions in it.
+- Updates now stay in the game folder you unzipped (its `updates` folder), so a stable and a preview copy on one PC no longer start each other.
+- Each copy has its own update channel: a preview download starts on Preview, any other on Stable. Changing it changes that copy only; choose it again if you had changed it before.
 - On the Stable channel the launcher never starts a preview version.
+- The old shared store in your user data folder is removed by a copy that is at least as new as everything in it; a store with a newer version is left alone. Settings, profiles and saves stay.
 - A game folder that cannot be written (for example under Program Files) gets a note instead of updates: move it, for example to Documents.

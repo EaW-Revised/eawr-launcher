@@ -128,7 +128,8 @@ it, and the first implementation extracts everything.)
   updates/                      made by this kit, used by this kit only
     current.json                {"version", "build_id"}      <- the pointer
     previous.json               same shape, N-1
-    state.json                  journal, highest accepted version per channel, ETag of listing.json
+    state.json                  journal, highest accepted version per channel, ETag of listing.json, and this kit's
+                                channel, release, last check, known update and dismissed version
     listing.json                cached release list
     staging/                    *.part, *.part.json
     versions/<version>/         complete verified player folders
@@ -139,21 +140,28 @@ it, and the first implementation extracts everything.)
 The store is `updates/` in the folder the launcher runs from (`UpdateHome.store_root`); a version installed there
 (`updates/versions/<v>/`, with its `.verified` marker) uses that same store. Two kits on one PC therefore never see each
 other (game#10141: up to 0.2.6 one store in `user://updates` was shared, so a stable kit started whatever another kit had
-installed). Settings stay in the user data folder and are still one per Windows user, the channel included.
+installed). The other update settings (the on/off switch, check at start, proxy, private access) stay in the user data
+folder, one per Windows user.
 
+- **Channel per kit**: the choice in the UI is stored in that kit's `state.json` and changes that kit only; the per-user
+  value older launchers wrote is ignored. Without a choice a kit follows its own release: a pre-release is **Preview** (a
+  private test kit **Private**, when access is saved), any other **Stable**. The release is recorded by each start of the
+  kit folder, so a version installed under it follows the same default. The last check, the known update and the
+  dismissed version are per kit too. The AppImage keeps all of these per user.
 - **Folder that cannot be written** (for example under Program Files): no checks and no hand-over; the update strip and
   the About panel say "Updates need a folder you can write to; move the game folder, for example to Documents, to get
   updates." The game works as usual. There is no fallback to the user data folder.
-- **The old shared store** (`UpdateLegacy`, Windows): the first start from outside it removes its `versions/`, `staging/`,
-  `helper/`, `current.json`, `previous.json` and `state.json` and logs the bytes freed; nothing else in user data is
-  touched. This happens once (`updates.shared_store_removed`), so what an older launcher installs there later is left to
-  it. While a program from it runs (an executable or library cannot be opened for writing, or `versions/` cannot be
-  renamed) nothing changes and a later start tries again. A kit folder that cannot be written leaves it alone too, because
-  it may hold the player's only update. Folders the issue #96 heal changed (the remembered one, and every folder in the
-  native launcher log) get their start scene back from the heal's backup.
+- **The old shared store** (`UpdateLegacy`, Windows): each kit looks at it once (`shared_store_checked` in its
+  `state.json`), from outside it. **If it holds a version newer than the kit's release** (a private test kit compares by
+  the version in its tag; a name that cannot be compared counts as newer) the whole store is left as it is and one line
+  is logged. Otherwise its installed versions and extraction leftovers are removed, and when that empties `versions/`
+  also `versions/`, `staging/`, `helper/`, `current.json`, `previous.json` and `state.json`; the bytes freed are logged
+  and nothing else in user data is touched. Folders the issue #96 heal changed (the remembered one, and every folder in
+  the native launcher log) get their start scene back from the heal's backup. While a program from the store runs (an
+  executable or library cannot be opened for writing, or a version folder cannot be renamed) a later start tries again.
+  A kit folder that cannot be written never touches it.
 - **An install updated by 0.2.6 or older** is itself inside the old store when it first runs 0.2.7. It keeps working
-  there (and heals as in 6.3a) until the player starts a 0.2.7 or newer kit from its own folder; that start removes the
-  old store, including that installed version.
+  there (and heals as in 6.3a). Only a kit at least as new as everything in that store removes it.
 - **Linux AppImage**: unchanged; the image is replaced in place and keeps `<name>.previous`.
 
 ### 6.1 Why not rename directories
@@ -306,8 +314,9 @@ rotation, sequence watermark).
 ## 10. Settings and UI
 
 Settings in the shared `launcher-settings.json` (`user://`), all under an `updates` object: `enabled` (default `true` only when absent),
-`channel` (`stable`|`preview`, default `stable`), `check_on_start` (default `true` once enabled), `proxy` (default empty),
-`last_check`, `etag`, `retry_until`, `startup_notice_seen`, `highest_version` per channel. With `enabled` false the Updates tab shows one line and a switch; nothing
+`check_on_start` (default `true` once enabled), `proxy` (default empty), `etag`, `retry_until`, `startup_notice_seen`.
+Per kit, in its `updates/state.json` (section 6): `channel` (`stable`|`preview`|`private`, default from the kit's
+release), `last_check`, `available_version`, `dismissed_version`, `highest` per channel. With `enabled` false the Updates tab shows one line and a switch; nothing
 else runs. When enabled: **Check now**, current/candidate version and build id, notes, **Download**, progress with Cancel,
 **Install and restart**. There is no manual go-back button (owner, game#8883); N-1 and the helper recovery stay. Texts are plain; status uses text, keyboard and controller focus follow layout.
 
