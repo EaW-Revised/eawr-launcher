@@ -229,6 +229,49 @@ func test_open_mod_folder_is_disabled_with_a_reason_for_a_missing_mod() -> void:
 	_finish(model)
 
 
+func test_a_running_game_leaves_the_menu_entries_that_change_nothing() -> void:
+	# The entries that open or show things stay on and work; the ones that edit the profile stay off.
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var opened: Array[String] = []
+	editor.shell_open = func(path: String) -> int:
+		opened.append(path)
+		return OK
+	(editor.get_node("%SeparatorLabel") as LineEdit).text = "Group"
+	editor.add_separator()
+	editor.add_layer({"key": "workshop:456", "root": "<fixture>/workshop"})
+	model.game_profile = str(model.selected.get("id", ""))
+	screen.render()
+	check(editor.is_locked(), "the running profile is locked")
+	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers")).duplicate(true)
+	var menu: PopupMenu = editor.extras.menu
+	editor.extras.popup(Vector2.ZERO)
+	check(menu.is_item_disabled(0), "Rename display name is off")
+	check(not menu.is_item_disabled(1), "Open mod folder is on")
+	check(not menu.is_item_disabled(2), "Open Workshop page is on")
+	check(menu.is_item_disabled(3), "Remove from profile is off")
+	menu.hide()
+	for id: int in 4:
+		menu.id_pressed.emit(id)
+	check_equal(opened, ["<fixture>/workshop", "steam://url/CommunityFilePage/456"], "folder and Workshop page open")
+	check(not (screen.get_node("%LayerNameDialog") as ConfirmationDialog).visible, "no rename dialog")
+	check_equal(ManagerState.rows(editor.draft.get("layers")), layers, "the order is unchanged")
+	var tree: LoadOrderTree = editor.get_node("%Layers") as LoadOrderTree
+	var heading: TreeItem = tree.get_root().get_first_child()
+	while heading != null and not heading.get_metadata(0) is Dictionary:
+		heading = heading.get_next()
+	tree.deselect_all()
+	heading.select(0)
+	editor.extras.popup(Vector2.ZERO)
+	check(not menu.is_item_disabled(4), "Collapse / expand separator is on")
+	menu.hide()
+	menu.id_pressed.emit(4)
+	check(editor.extras.collapsed.values().has(true), "the group collapses")
+	screen.free()
+	_finish(model)
+
+
 func test_workshop_rejects_bad_ids_without_opening_shell() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
