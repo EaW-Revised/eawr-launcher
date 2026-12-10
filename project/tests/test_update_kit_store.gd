@@ -23,6 +23,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		for client: UpdateClient in _clients:
 			if is_instance_valid(client):
+				if client.download.get_parent() == null:  # _ready adopts it, and a client outside the tree never gets one
+					client.download.free()
 				client.free()
 
 
