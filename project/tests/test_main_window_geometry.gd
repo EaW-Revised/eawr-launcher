@@ -1,5 +1,5 @@
 extends TestCase
-## The manager window keeps its own size: default 1200x800 on a first run, its own settings key, clamped to
+## The manager window keeps its own size: default 1560x840 on a first run, its own settings key, clamped to
 ## the visible screen area, and no influence from the game's window setting in either direction.
 
 const SCREEN: Rect2i = Rect2i(0, 0, 1920, 1040)
@@ -20,20 +20,20 @@ func _drop(names: LayerNames) -> void:
 
 func test_first_run_opens_at_the_default_size_centered() -> void:
 	var result: Dictionary = MainWindowGeometry.plan(null, 1.0, _screens(), 0)
-	check_equal(result["size"], Vector2i(1200, 800), "default size")
-	check_equal(result["position"], Vector2i(360, 120), "centered on the primary screen")
+	check_equal(result["size"], Vector2i(1560, 840), "default size")
+	check_equal(result["position"], Vector2i(180, 100), "centered on the primary screen")
 	check_equal(result["maximized"], false, "not maximized")
 
 
 func test_first_run_scales_with_dpi_and_never_below_one() -> void:
 	var scaled: Dictionary = MainWindowGeometry.plan(null, 1.5, _screens(), 0)
-	check_equal(scaled["size"], Vector2i(1800, 1200).min(SCREEN.size), "scaled default, fitted to the screen")
+	check_equal(scaled["size"], Vector2i(2340, 1260).min(SCREEN.size), "scaled default, fitted to the screen")
 	var small: Dictionary = MainWindowGeometry.plan(null, 0.5, _screens(), 0)
-	check_equal(small["size"], Vector2i(1200, 800), "a low reported DPI does not shrink the default")
+	check_equal(small["size"], Vector2i(1560, 840), "a low reported DPI does not shrink the default")
 	var wide: Array[Rect2i] = [Rect2i(0, 0, 3840, 2100)]
 	var big: Dictionary = MainWindowGeometry.plan(null, 1.5, wide, 0)
-	check_equal(big["size"], Vector2i(1800, 1200), "1200x800 logical at 150%")
-	check_equal(big["position"], Vector2i(1020, 450), "centered")
+	check_equal(big["size"], Vector2i(2340, 1260), "1560x840 logical at 150%")
+	check_equal(big["position"], Vector2i(750, 420), "centered")
 
 
 func test_controls_follow_the_desktop_scale_and_never_shrink() -> void:
@@ -45,7 +45,7 @@ func test_controls_follow_the_desktop_scale_and_never_shrink() -> void:
 func test_first_run_uses_the_primary_screen() -> void:
 	var screens: Array[Rect2i] = [SCREEN, SECOND]
 	var result: Dictionary = MainWindowGeometry.plan(null, 1.0, screens, 1)
-	check_equal(result["position"], Vector2i(1920 + 680, 300), "centered on the primary (second) screen")
+	check_equal(result["position"], Vector2i(1920 + 500, 280), "centered on the primary (second) screen")
 
 
 func test_malformed_saved_values_mean_first_run() -> void:
@@ -56,35 +56,35 @@ func test_malformed_saved_values_mean_first_run() -> void:
 
 
 func test_saved_rectangle_is_restored_and_clamped() -> void:
-	var saved: Dictionary = {"x": 100.0, "y": 50.0, "w": 900.0, "h": 600.0, "max": false}
+	var saved: Dictionary = {"x": 100.0, "y": 50.0, "w": 1300.0, "h": 600.0, "max": false}
 	var result: Dictionary = MainWindowGeometry.plan(saved, 2.0, _screens(), 0)
-	check_equal(result["size"], Vector2i(900, 600), "saved size wins and is not scaled again")
+	check_equal(result["size"], Vector2i(1300, 600), "saved size wins and is not scaled again")
 	check_equal(result["position"], Vector2i(100, 50), "saved position")
 	var too_big: Dictionary = MainWindowGeometry.plan({"x": 0, "y": 0, "w": 5000, "h": 4000}, 1.0, _screens(), 0)
 	check_equal(too_big["size"], SCREEN.size, "larger than the screen: shrunk to it")
 	var tiny: Dictionary = MainWindowGeometry.plan({"x": 0, "y": 0, "w": 10, "h": 10}, 1.0, _screens(), 0)
 	check_equal(tiny["size"], MainWindowGeometry.MIN_SIZE, "never below the minimum")
 	var edge: Dictionary = MainWindowGeometry.plan({"x": 1500, "y": 900, "w": 800, "h": 500}, 1.0, _screens(), 0)
-	check_equal(edge["position"], Vector2i(1020, 540), "pulled back inside the screen after widening to the minimum")
+	check_equal(edge["position"], Vector2i(660, 540), "pulled back inside the screen after widening to the minimum")
 
 
 func test_off_screen_position_is_replaced_by_the_centered_default_position() -> void:
 	# The monitor it was on is gone: only the primary screen is left.
-	var result: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 300, "w": 1000, "h": 700}, 1.0, _screens(), 0)
-	check_equal(result["size"], Vector2i(1000, 700), "size kept")
-	check_equal(result["position"], Vector2i(460, 170), "centered on the primary screen")
-	var barely: Dictionary = MainWindowGeometry.plan({"x": 1900, "y": 300, "w": 1000, "h": 700}, 1.0, _screens(), 0)
-	check_equal(barely["position"], Vector2i(460, 170), "20 px visible is not visible")
+	var result: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 300, "w": 1300, "h": 700}, 1.0, _screens(), 0)
+	check_equal(result["size"], Vector2i(1300, 700), "size kept")
+	check_equal(result["position"], Vector2i(310, 170), "centered on the primary screen")
+	var barely: Dictionary = MainWindowGeometry.plan({"x": 1900, "y": 300, "w": 1300, "h": 700}, 1.0, _screens(), 0)
+	check_equal(barely["position"], Vector2i(310, 170), "20 px visible is not visible")
 
 
 func test_multi_monitor_keeps_the_window_on_its_screen() -> void:
 	var screens: Array[Rect2i] = [SCREEN, SECOND]
-	var saved: Dictionary = {"x": 2500, "y": 100, "w": 1200, "h": 800}
+	var saved: Dictionary = {"x": 2500, "y": 100, "w": 1300, "h": 800}
 	var result: Dictionary = MainWindowGeometry.plan(saved, 1.0, screens, 0)
 	check_equal(result["position"], Vector2i(2500, 100), "stays on the second monitor")
-	var straddle: Dictionary = MainWindowGeometry.plan({"x": 1700, "y": 100, "w": 1200, "h": 800}, 1.0, screens, 0)
+	var straddle: Dictionary = MainWindowGeometry.plan({"x": 1700, "y": 100, "w": 1300, "h": 800}, 1.0, screens, 0)
 	check_equal(straddle["position"], Vector2i(1920, 100), "moved fully onto the screen showing most of it")
-	check_equal(straddle["size"], Vector2i(1200, 800), "size untouched")
+	check_equal(straddle["size"], Vector2i(1300, 800), "size untouched")
 	var smaller: Array[Rect2i] = [Rect2i(0, 0, 1280, 720)]
 	var shrunk: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 100, "w": 1800, "h": 1200}, 1.0, smaller, 0)
 	check_equal(shrunk["size"], Vector2i(1280, 720), "resolution dropped: fitted to the screen")
@@ -94,13 +94,13 @@ func test_multi_monitor_keeps_the_window_on_its_screen() -> void:
 func test_no_screens_reported_still_gives_a_usable_window() -> void:
 	var none: Array[Rect2i] = []
 	var result: Dictionary = MainWindowGeometry.plan(null, 1.0, none, 0)
-	check_equal(result["size"], Vector2i(1200, 800), "default size")
+	check_equal(result["size"], Vector2i(1560, 840), "default size")
 
 
 func test_maximized_flag_round_trips() -> void:
-	var result: Dictionary = MainWindowGeometry.plan({"x": 10, "y": 10, "w": 900, "h": 600, "max": true}, 1.0, _screens(), 0)
+	var result: Dictionary = MainWindowGeometry.plan({"x": 10, "y": 10, "w": 1300, "h": 600, "max": true}, 1.0, _screens(), 0)
 	check_equal(result["maximized"], true, "maximized again")
-	check_equal(result["size"], Vector2i(900, 600), "restore rectangle kept")
+	check_equal(result["size"], Vector2i(1300, 600), "restore rectangle kept")
 
 
 func test_remember_uses_its_own_key_and_leaves_other_settings_alone() -> void:
@@ -108,17 +108,17 @@ func test_remember_uses_its_own_key_and_leaves_other_settings_alone() -> void:
 	names.set_ui_value("split:records", 300)
 	names.set_ui_value(RecordsPopOut.KEY, {"x": 1, "y": 2, "w": 1000, "h": 640})
 	check(MainWindowGeometry.KEY != RecordsPopOut.KEY, "not the pop-out's key")
-	MainWindowGeometry.remember(names, Rect2i(40, 60, 1000, 700), false)
-	check_equal(ManagerState.object(names.ui_value(MainWindowGeometry.KEY)).get("w"), 1000.0, "stored under its own key")
+	MainWindowGeometry.remember(names, Rect2i(40, 60, 1300, 700), false)
+	check_equal(ManagerState.object(names.ui_value(MainWindowGeometry.KEY)).get("w"), 1300.0, "stored under its own key")
 	check_equal(names.ui_value("split:records"), 300.0, "other keys untouched")
 	check_equal(ManagerState.object(names.ui_value(RecordsPopOut.KEY)).get("w"), 1000.0, "pop-out untouched")
 	MainWindowGeometry.remember(names, Rect2i(0, 0, 1, 1), true)
 	var kept: Dictionary = ManagerState.object(names.ui_value(MainWindowGeometry.KEY))
 	check_equal(kept.get("max"), true, "maximized flag stored")
-	check_equal(kept.get("w"), 1000.0, "maximizing keeps the restore rectangle")
+	check_equal(kept.get("w"), 1300.0, "maximizing keeps the restore rectangle")
 	var reopened: LayerNames = LayerNames.new(names._path)
 	var plan: Dictionary = MainWindowGeometry.plan(reopened.ui_value(MainWindowGeometry.KEY), 1.0, _screens(), 0)
-	check_equal(plan["size"], Vector2i(1000, 700), "survives a restart")
+	check_equal(plan["size"], Vector2i(1300, 700), "survives a restart")
 	_drop(names)
 
 
@@ -131,7 +131,7 @@ func test_start_size_ignores_any_game_window_setting() -> void:
 	file.close()
 	var names: LayerNames = LayerNames.new(path)
 	var result: Dictionary = MainWindowGeometry.plan(names.ui_value(MainWindowGeometry.KEY), 1.0, _screens(), 0)
-	check_equal(result["size"], Vector2i(1200, 800), "first run is the default, not the game's size")
+	check_equal(result["size"], Vector2i(1560, 840), "first run is the default, not the game's size")
 	# And the other direction: saving the launcher's size writes nothing a game setting could pick up.
 	MainWindowGeometry.remember(names, Rect2i(0, 0, 900, 600), false)
 	var text: String = FileAccess.get_file_as_string(path)
@@ -144,18 +144,18 @@ func test_start_size_ignores_any_game_window_setting() -> void:
 func test_two_monitors_first_run_opens_off_the_game_monitor() -> void:
 	# #8382: a manager placed afresh with 2+ monitors does not open on the monitor the game last used.
 	var screens: Array[Rect2i] = [SCREEN, SECOND]
-	var elsewhere: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 100, "w": 900, "h": 600}, 1.0, screens, 0, 0)
+	var elsewhere: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 100, "w": 1300, "h": 600}, 1.0, screens, 0, 0)
 	check_equal(elsewhere["position"], Vector2i(2500, 100), "already on another monitor: its own place is kept")
 	var first_run: Dictionary = MainWindowGeometry.plan(null, 1.0, screens, 0, 0)
 	var first_position: Vector2i = first_run["position"]
 	check_equal(first_position.x >= 1920, true, "first run with the game on the primary: the other monitor")
 	var primary_other: Dictionary = MainWindowGeometry.plan(null, 1.0, screens, 0, 1)
-	check_equal(primary_other["position"], Vector2i(360, 120), "game on the second monitor: the primary one, centred")
-	var no_game: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 900, "h": 600}, 1.0, screens, 0)
+	check_equal(primary_other["position"], Vector2i(180, 100), "game on the second monitor: the primary one, centred")
+	var no_game: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 1300, "h": 600}, 1.0, screens, 0)
 	check_equal(no_game["position"], Vector2i(100, 50), "no game information: nothing moves")
 	# Its own monitor is gone (saved on a third monitor left of the primary): placed afresh, so off the game's.
-	var gone_own: Dictionary = MainWindowGeometry.plan({"x": -1500, "y": 50, "w": 900, "h": 600}, 1.0, screens, 0, 0)
-	check_equal(gone_own["size"], Vector2i(900, 600), "size kept")
+	var gone_own: Dictionary = MainWindowGeometry.plan({"x": -1500, "y": 50, "w": 1300, "h": 600}, 1.0, screens, 0, 0)
+	check_equal(gone_own["size"], Vector2i(1300, 600), "size kept")
 	var gone_position: Vector2i = gone_own["position"]
 	check_equal(gone_position.x >= 1920, true, "and opens on the monitor the game does not use")
 
@@ -164,24 +164,24 @@ func test_two_monitors_restore_the_saved_place_also_on_the_game_monitor() -> voi
 	# Owner, kit2 (0.1.34): the manager jumped to the other screen. A place the player gave it is kept at the next
 	# start, also on the monitor the game last used.
 	var screens: Array[Rect2i] = [SCREEN, SECOND]
-	var saved: Dictionary = {"x": 100, "y": 50, "w": 900, "h": 600}
+	var saved: Dictionary = {"x": 100, "y": 50, "w": 1300, "h": 600}
 	for avoid: int in [-1, 0, 1]:
 		var result: Dictionary = MainWindowGeometry.plan(saved, 1.0, screens, 0, avoid)
 		check_equal(result["position"], Vector2i(100, 50), "own place kept, game on screen %d" % avoid)
-		check_equal(result["size"], Vector2i(900, 600), "own size kept, game on screen %d" % avoid)
-	var on_second: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 100, "w": 900, "h": 600}, 1.0, screens, 0, 1)
+		check_equal(result["size"], Vector2i(1300, 600), "own size kept, game on screen %d" % avoid)
+	var on_second: Dictionary = MainWindowGeometry.plan({"x": 2500, "y": 100, "w": 1300, "h": 600}, 1.0, screens, 0, 1)
 	check_equal(on_second["position"], Vector2i(2500, 100), "the game's monitor is the second one: kept there too")
-	var maximized: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 900, "h": 600, "max": true}, 1.0, screens, 0, 0)
-	check_equal(maximized, {"position": Vector2i(100, 50), "size": Vector2i(900, 600), "maximized": true},
+	var maximized: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 1300, "h": 600, "max": true}, 1.0, screens, 0, 0)
+	check_equal(maximized, {"position": Vector2i(100, 50), "size": Vector2i(1300, 600), "maximized": true},
 		"maximized on the game's monitor: maximized there again")
 
 
 func test_one_monitor_never_moves_the_window_for_the_game() -> void:
-	var saved: Dictionary = {"x": 100, "y": 50, "w": 900, "h": 600}
+	var saved: Dictionary = {"x": 100, "y": 50, "w": 1300, "h": 600}
 	check_equal(MainWindowGeometry.plan(saved, 1.0, _screens(), 0, 0), MainWindowGeometry.plan(saved, 1.0, _screens(), 0),
 		"a single monitor ignores the game's monitor")
 	var empty: Array[Rect2i] = []
-	check_equal(MainWindowGeometry.plan(null, 1.0, empty, 0, 0)["size"], Vector2i(1200, 800), "no screens stays safe")
+	check_equal(MainWindowGeometry.plan(null, 1.0, empty, 0, 0)["size"], Vector2i(1560, 840), "no screens stays safe")
 
 
 func test_game_monitor_is_found_among_the_monitors() -> void:
@@ -222,7 +222,7 @@ func test_a_gone_game_monitor_keeps_the_manager_off_the_primary() -> void:
 	var start: Dictionary = MainWindowGeometry.plan(null, 1.0, screens, 0, MainWindowGeometry.avoid_index(gone, monitors, 0))
 	var start_position: Vector2i = start["position"]
 	check(start_position.x >= 1920, "a first start leaves the primary for the other monitor")
-	var kept: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 900, "h": 600}, 1.0, screens, 0,
+	var kept: Dictionary = MainWindowGeometry.plan({"x": 100, "y": 50, "w": 1300, "h": 600}, 1.0, screens, 0,
 		MainWindowGeometry.avoid_index(gone, monitors, 0))
 	check_equal(kept["position"], Vector2i(100, 50), "a saved place on the primary is kept")
 
@@ -248,6 +248,57 @@ func test_play_leaves_the_manager_window_alone() -> void:
 	check(not geometry.contains("MODE_MINIMIZED = ") and not geometry.contains("mode = Window.MODE_MINIMIZED"), "geometry never minimizes")
 	check(not geometry.contains("func make_room") and not geometry.contains("func room_plan"), "no Play room API left")
 	check(not FileAccess.file_exists("res://src/ui/play_room.gd"), "PlayRoom is gone")
+
+
+## game#10209: a desktop as live_environment() reports it, with one screen and a title bar over the window.
+func _desktop(usable: Vector2i, scale: float = 1.0) -> Dictionary:
+	var screens: Array[Rect2i] = [Rect2i(Vector2i(), usable)]
+	var monitors: Array[Rect2i] = [Rect2i(Vector2i(), usable + Vector2i(0, 40))]
+	return {"usable": screens, "monitors": monitors, "primary": 0, "scale": scale, "title": 31}
+
+
+## The real restore on a window; `saved` null is a first run. The game folder does not exist.
+func _restored(saved: Variant, env: Dictionary) -> Dictionary:
+	var names: LayerNames = _store()
+	if saved != null:
+		names.set_ui_value(MainWindowGeometry.KEY, saved)
+	var window: Window = Window.new()
+	MainWindowGeometry.restore(window, names, "user://test-no-game", env)
+	var result: Dictionary = {"position": window.position, "size": window.size, "min": window.min_size}
+	window.free()
+	_drop(names)
+	return result
+
+
+func test_first_run_window_is_wide_and_stays_on_the_screen_with_its_title_bar() -> void:
+	var full: Dictionary = _restored(null, _desktop(Vector2i(1920, 1040)))
+	check_equal(full["size"], Vector2i(1560, 840), "1920x1080: the default")
+	check_equal(full["position"], Vector2i(180, 115), "centred below the title bar")
+	var scaled: Dictionary = _restored(null, _desktop(Vector2i(1920, 1040), 1.25))
+	check_equal(scaled["size"], Vector2i(1920, 1009), "125%: fitted to the work area, title bar included")
+	check_equal(scaled["position"], Vector2i(0, 31), "the title bar is on the screen")
+	var laptop: Dictionary = _restored(null, _desktop(Vector2i(1366, 728)))
+	check_equal(laptop["size"], Vector2i(1366, 697), "1366x768: the whole work area under the title bar")
+	check_equal(laptop["position"], Vector2i(0, 31), "nothing off the screen")
+	check_equal(laptop["min"], Vector2i(1260, 480), "and the minimum still fits there")
+
+
+func test_a_saved_narrow_window_is_widened_to_the_minimum() -> void:
+	# The reporter's window.
+	var saved: Dictionary = {"x": 200, "y": 100, "w": 1008, "h": 826, "max": false}
+	var widened: Dictionary = _restored(saved, _desktop(Vector2i(2560, 1400)))
+	check_equal(widened["size"], Vector2i(1260, 826), "widened, height kept")
+	check_equal(widened["position"], Vector2i(200, 100), "where the player left it")
+	check_equal(widened["min"], Vector2i(1260, 480), "the player cannot make it narrower again")
+	var right: Dictionary = _restored({"x": 900, "y": 100, "w": 1008, "h": 700}, _desktop(Vector2i(1920, 1040)))
+	check_equal(right["position"], Vector2i(660, 100), "pulled back inside the screen")
+	var tiny: Dictionary = _restored(saved, _desktop(Vector2i(1024, 728)))
+	check_equal(tiny["size"], Vector2i(1024, 697), "a screen narrower than the minimum: fitted to it")
+	check_equal(tiny["min"], Vector2i(1024, 480), "and the minimum does not push the window off it")
+	var linux: Dictionary = _desktop(Vector2i(2560, 1400))
+	linux["ui_scale"] = 1.5
+	var hidpi: Dictionary = _restored(saved, linux)
+	check_equal(hidpi["size"], Vector2i(1890, 826), "controls drawn at 1.5x need 1.5x the minimum")
 
 
 func test_storable_clamps_to_the_work_area_and_skips_full_screen_look_alikes() -> void:
