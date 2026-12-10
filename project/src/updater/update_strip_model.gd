@@ -28,9 +28,13 @@ const LABELS: Dictionary = {
 
 ## `snapshot`: enabled (bool), phase ("idle" | "checking" | "downloading" | "installing"), failure (String),
 ## progress (0..1, or -1 when unknown), version (the update known now, "" = none), channel, last_check (unix, 0 = never),
-## offset_minutes (local time zone), can_install (the update is loaded, so Update now can start).
+## offset_minutes (local time zone), can_install (the update is loaded, so Update now can start), blocker (why this
+## folder cannot update, "" = it can).
 ## Returns {"kind", "text", "actions": Array[String], "progress": float, "visible": bool}.
 static func describe(snapshot: Dictionary) -> Dictionary:
+	var blocker: String = str(snapshot.get("blocker", ""))
+	if not blocker.is_empty():
+		return _make(KIND_OFF, blocker, [], -1.0)
 	var enabled: bool = snapshot.get("enabled", true) == true
 	var phase: String = str(snapshot.get("phase", "idle"))
 	var failure: String = str(snapshot.get("failure", ""))

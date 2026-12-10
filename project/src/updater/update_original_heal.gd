@@ -61,20 +61,25 @@ static var store_override: Callable = Callable()
 static var shortcut_override: Callable = Callable()
 
 
+## The folders of the native launcher log's "starting <folder>/godot/<engine>" lines, in log order.
+static func logged_folders(log_path: String) -> PackedStringArray:
+	var starts: PackedStringArray = PackedStringArray()
+	if not FileAccess.file_exists(log_path):
+		return starts
+	var expression: RegEx = RegEx.create_from_string(START_PATTERN)
+	for line: String in FileAccess.get_file_as_string(log_path).split("\n"):
+		var hit: RegExMatch = expression.search(line)
+		if hit != null:
+			var folder: String = hit.get_string(1).replace("\\", "/")
+			starts.append(folder.get_base_dir() if folder.get_file().to_lower() == "godot" else folder)
+	return starts
+
+
 ## The player folder of the start line directly before THIS session's own start line (the last line of the log); ""
 ## when that line is not a player folder, or this session's own line is not a managed one. Older lines are never used:
 ## a managed-to-managed update has a managed line there and heals nothing.
 static func last_original(log_path: String, versions_dir: String) -> String:
-	var starts: PackedStringArray = PackedStringArray()
-	var expression: RegEx = RegEx.create_from_string(START_PATTERN)
-	for line: String in FileAccess.get_file_as_string(log_path).split("\n"):
-		var hit: RegExMatch = expression.search(line)
-		if hit == null:
-			continue
-		var folder: String = hit.get_string(1).replace("\\", "/")
-		if folder.get_file().to_lower() == "godot":
-			folder = folder.get_base_dir()
-		starts.append(folder)
+	var starts: PackedStringArray = logged_folders(log_path)
 	var managed: String = versions_dir.replace("\\", "/").trim_suffix("/").to_lower() + "/"
 	if starts.size() < 2 or not starts[starts.size() - 1].to_lower().begins_with(managed):
 		return ""
@@ -85,13 +90,7 @@ static func last_original(log_path: String, versions_dir: String) -> String:
 ## For an older already-managed install, follow only the contiguous managed suffix back to its nearest original.
 ## The original must already carry our handover and backup; never skip an unrelated intervening folder.
 static func previous_healed_original(log_path: String, versions_dir: String) -> String:
-	var starts: PackedStringArray = PackedStringArray()
-	var expression: RegEx = RegEx.create_from_string(START_PATTERN)
-	for line: String in FileAccess.get_file_as_string(log_path).split("\n"):
-		var hit: RegExMatch = expression.search(line)
-		if hit != null:
-			var folder: String = hit.get_string(1).replace("\\", "/")
-			starts.append(folder.get_base_dir() if folder.get_file().to_lower() == "godot" else folder)
+	var starts: PackedStringArray = logged_folders(log_path)
 	var managed: String = versions_dir.replace("\\", "/").trim_suffix("/").to_lower() + "/"
 	if starts.size() < 3 or not starts[starts.size() - 1].to_lower().begins_with(managed) \
 			or not starts[starts.size() - 2].to_lower().begins_with(managed):
@@ -101,6 +100,19 @@ static func previous_healed_original(log_path: String, versions_dir: String) -> 
 		if not candidate.to_lower().begins_with(managed):
 			return candidate if _needs_migration(candidate) else ""
 	return ""
+
+
+## Gives a healed folder its own start scene back, from the backup the heal kept. False when the folder is not a
+## healed one or the write failed.
+static func restore(folder: String) -> bool:
+	var launcher: String = folder.path_join("launcher")
+	var project: String = launcher.path_join("project.godot")
+	var backup: String = launcher.path_join(BACKUP)
+	if not FileAccess.file_exists(backup) or not FileAccess.file_exists(project) \
+			or not FileAccess.get_file_as_string(project).contains(STUB_LINE):
+		return false
+	var original: String = FileAccess.get_file_as_string(backup)
+	return original.contains(MAIN_LINE) and _write(project, original)
 
 
 ## A remembered or recovered folder must still be a healed install with its old entry point.

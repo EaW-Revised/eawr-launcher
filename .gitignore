@@ -3,6 +3,8 @@
 *.tmp
 # Release output and local receipts
 out/
+# The update store a launcher run from this checkout makes
+/updates/
 # Python
 __pycache__/
 *.pyc

@@ -3,6 +3,9 @@ extends RefCounted
 ## Presentation-only list tools; no dependency decisions or writes to installed mods.
 
 const NO_FOLDER: String = "This mod is not installed: there is no folder to open"
+## Context menu entries that write the profile (rename, remove, collapse/expand saves the list state): off while it is
+## locked (its game is starting or running, or the manager is busy). The others only open things and stay on.
+const EDIT_ACTIONS: Array[int] = [0, 3, 4]
 
 var editor: LoadOrderEditor
 var details: TextEdit
@@ -162,7 +165,7 @@ func chain_layers(key: String) -> int:
 
 func popup(position: Vector2) -> void:
 	for index: int in 4:
-		menu.set_item_disabled(index, editor.is_locked() or editor._selected < 0)
+		menu.set_item_disabled(index, editor._selected < 0 or (EDIT_ACTIONS.has(index) and editor.is_locked()))
 	menu.set_item_disabled(2, editor.workshop_url().is_empty())
 	# #68: a missing mod has no folder; the entry is off and says why (its Workshop page stays the way to get it).
 	var no_folder: bool = editor._selected >= 0 and selected_root().is_empty()
@@ -175,7 +178,7 @@ func popup(position: Vector2) -> void:
 
 
 func _context_action(id: int) -> void:
-	if editor.is_locked():
+	if EDIT_ACTIONS.has(id) and editor.is_locked():
 		return
 	match id:
 		0: editor.begin_rename()

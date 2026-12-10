@@ -2,16 +2,43 @@ class_name UpdateSettings
 extends RefCounted
 ## The "updates" object of launcher-settings.json (shared with the other launcher settings, which it keeps).
 ## Checks default on; an explicit player opt-out is preserved. Off means no update network requests.
+## With `kit` set (game#10141) the PER_KIT values live in that kit's state.json instead, so every kit on a PC follows
+## its own channel and its own check results; the per-user values of those keys are ignored.
 
 const SETTINGS_PATH: String = "user://launcher-settings.json"
 const CHECK_INTERVAL_SECONDS: int = 43200
 const MAX_BACKOFF_SECONDS: int = 3600
+const PER_KIT: PackedStringArray = ["channel", "last_check", "available_version", "dismissed_version"]
+
+## This install's own store (UpdateHome); null keeps everything per user (the Linux AppImage).
+var kit: UpdateStore = null
 
 var _path: String
+var _release: String = ""
 
 
 func _init(settings_path: String = SETTINGS_PATH) -> void:
 	_path = settings_path
+
+
+## The release this launcher runs. A start of the kit folder records it for the versions installed under it.
+func note_release(release: String, from_kit_folder: bool) -> void:
+	if kit == null or release == "0.0.0" or not UpdateVersion.is_valid(release):
+		return
+	_release = release
+	if not from_kit_folder:
+		return
+	var state: Dictionary = kit.read_state()
+	if str(state.get("kit_release", "")) != release:
+		state["kit_release"] = release
+		kit.write_state(state)
+
+
+## The channel of a kit the player has not chosen one for: a pre-release kit follows Preview, any other Stable. Private
+## is only ever a choice: a private test kit reports the plain game version.
+func _default_channel() -> String:
+	var release: String = str(kit.read_state().get("kit_release", _release))
+	return "preview" if UpdateVersion.is_prerelease(release) else "stable"
 
 
 func enabled() -> bool:
@@ -22,12 +49,15 @@ func set_enabled(value: bool) -> bool:
 	return _store("enabled", value)
 
 
-## "stable" (default), "preview", or "private" (only while a repository and a token are both saved).
+## "stable", "preview", or "private" (only while a repository and a token are both saved). Without a choice: stable,
+## or for a kit what its release says.
 func channel() -> String:
 	var saved: Variant = _updates().get("channel")
 	if saved == "private" and private_ready():
 		return "private"
-	return "preview" if saved == "preview" else "stable"
+	if saved == "preview" or saved == "stable":
+		return str(saved)
+	return "stable" if kit == null else _default_channel()
 
 
 ## Refuses "private" (returns false, nothing stored) until a repository and a token are saved.
@@ -70,14 +100,14 @@ func set_private_access(repo: String, token: String) -> bool:
 
 ## Forgets the repository and the token and leaves the private channel.
 func clear_private_access() -> bool:
+	var was_private: bool = _updates().get("channel") == "private"
 	var document: Dictionary = _document()
 	var updates: Dictionary = _updates_of(document)
 	updates.erase("private_repo")
 	updates.erase("private_token")
-	if updates.get("channel") == "private":
-		updates["channel"] = "stable"
 	document["updates"] = updates
-	return _write(document)
+	var written: bool = _write(document)
+	return (not was_private or _store("channel", "stable")) and written
 
 
 ## Check once when the launcher starts (only while enabled). Default on.
@@ -118,12 +148,7 @@ func etag() -> String:
 
 
 func record_check(now: int, etag_value: String) -> bool:
-	var document: Dictionary = _document()
-	var updates: Dictionary = _updates_of(document)
-	updates["last_check"] = now
-	updates["etag"] = etag_value
-	document["updates"] = updates
-	return _write(document)
+	return _store("last_check", now) and _store("etag", etag_value)
 
 
 ## The newest version a check found and has not been installed yet ("" = none). Lets a startup check skip the
@@ -173,6 +198,10 @@ func take_startup_notice() -> bool:
 
 
 func _store(key: String, value: Variant) -> bool:
+	if kit != null and PER_KIT.has(key):
+		var state: Dictionary = kit.read_state()
+		state[key] = value
+		return kit.write_state(state)
 	var document: Dictionary = _document()
 	var updates: Dictionary = _updates_of(document)
 	updates[key] = value
@@ -180,8 +209,17 @@ func _store(key: String, value: Variant) -> bool:
 	return _write(document)
 
 
+## What the readers see: the user's file, with the kit's own values in place of the per-kit keys.
 func _updates() -> Dictionary:
-	return _updates_of(_document())
+	var updates: Dictionary = _updates_of(_document())
+	if kit == null:
+		return updates
+	var state: Dictionary = kit.read_state()
+	for key: String in PER_KIT:
+		updates.erase(key)
+		if state.has(key):
+			updates[key] = state[key]
+	return updates
 
 
 static func _updates_of(document: Dictionary) -> Dictionary:
