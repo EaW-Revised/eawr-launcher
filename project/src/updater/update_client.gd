@@ -23,6 +23,8 @@ var manifest: Dictionary = {}
 ## Private channel: the kits the last check listed (newest first), and the folder name the running launcher lives in.
 var kits: Array[Dictionary] = []
 var running_folder: String = ""
+var blocker: String = ""  ## Why this install cannot update ("" = it can). UpdateHome.
+var legacy_root: String = ""  ## The pre-0.2.7 shared store ("" = none on this OS).
 ## Tests point the private listing at the local fake server; otherwise it is built from the saved repository.
 var private_listing_override: String = ""
 var force_linux: bool = false
@@ -52,6 +54,7 @@ func _allowed() -> bool:
 
 ## Looks for a newer release of the chosen channel. `manual` skips the 12 hour spacing of automatic checks.
 func check(manual: bool, now: int = 0) -> Dictionary:
+	if not blocker.is_empty(): return _fail(blocker)
 	if not _allowed():
 		return _fail("Updates are off.")
 	var stamp: int = now if now > 0 else int(Time.get_unix_time_from_system())
@@ -98,8 +101,8 @@ func _check_listing(stamp: int) -> Dictionary:
 		return await _check_private(stamp)
 	_say("Checking for updates...")
 	var headers: PackedStringArray = PackedStringArray()
-	if not settings.etag().is_empty() and FileAccess.file_exists(_listing_cache()):
-		headers.append("If-None-Match: " + settings.etag())
+	if not store.listing_etag().is_empty() and FileAccess.file_exists(_listing_cache()):
+		headers.append("If-None-Match: " + store.listing_etag())
 	var answer: Dictionary = await download.get_bytes(listing_url, headers, UpdateFeed.MAX_BYTES)
 	if not _allowed():
 		return {"ok": true, "error": "", "update": false, "skipped": true}
@@ -111,7 +114,8 @@ func _check_listing(stamp: int) -> Dictionary:
 		return _network_fail(answer)
 	else:
 		text = UpdateData.bytes(answer["body"]).get_string_from_utf8()
-	settings.record_check(stamp, str(UpdateData.dict(answer["headers"]).get("etag", settings.etag())))
+	var etag: String = str(UpdateData.dict(answer["headers"]).get("etag", store.listing_etag()))
+	settings.record_check(stamp, etag)
 	var highest: String = str(_highest().get(settings.channel(), ""))
 	var chosen: Dictionary = UpdateFeed.choose(text, settings.channel(), installed_version, highest, download.allow_loopback,
 		not highest.is_empty() and store.is_verified(highest), UpdateImageFlow.os_name(self))
@@ -120,6 +124,7 @@ func _check_listing(stamp: int) -> Dictionary:
 		return _fail("The update list could not be read. Please try again.")
 	if UpdateData.integer(answer["status"]) != 304:
 		_write_text(_listing_cache(), text)
+	store.set_listing_etag(etag)
 	if not chosen["update"]:
 		settings.set_available_version("")
 		_say("You have the latest version.")
@@ -343,7 +348,6 @@ func _check_space() -> Dictionary:
 func _highest() -> Dictionary:
 	var value: Variant = store.read_state().get("highest")
 	return value if value is Dictionary else {}
-
 
 func _listing_cache() -> String:
 	return store.root.path_join("listing.json")

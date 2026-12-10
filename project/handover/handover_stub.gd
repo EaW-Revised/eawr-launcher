@@ -13,6 +13,7 @@ extends Node
 
 const FALLBACK_SCENE: String = "res://main.tscn"
 const VERIFIED: String = ".verified"
+const CONFIRMED: String = ".confirmed"
 const HELPER: String = "res://handover/apply_update_helper.gd"
 const MAX_UNCONFIRMED_TRIES: int = 2
 
@@ -77,12 +78,17 @@ func _target_version() -> String:
 	return ""
 
 
-## A version that never confirmed its first start is tried at most twice (the launcher's own rule), counted in
-## state.json like UpdateStore.note_handoff; a confirmed version has no limit.
+## A version that never confirmed its first start is tried at most twice (the launcher's own rule); a confirmed version
+## has no limit. This store may also be written by older launchers, which leave no marker: with nothing on probation,
+## what they installed has come up. The count is the plain number "handoff_tries" in state.json, which the healed
+## folder's own 0.2.6 launcher adds to as well (anything else it would overwrite), so the two stop together;
+## UpdateStore sets it to 0 on Install and on a confirmed start.
 func _may_try(version: String) -> bool:
+	if FileAccess.file_exists(_updates_root().path_join("versions").path_join(version).path_join(CONFIRMED)):
+		return true
 	var state_path: String = _updates_root().path_join("state.json")
 	var state: Dictionary = _read(state_path)
-	if str(state.get("pending_confirm", "")) != version:
+	if str(state.get("pending_confirm", "")).is_empty():
 		return true
 	var prior: Variant = state.get("handoff_tries", 0)
 	var tries: int = 1
@@ -109,7 +115,7 @@ func _hand_over(version: String, arguments: Dictionary) -> bool:
 		return false
 	var old_root: String = _player_root()
 	var new_root: String = _updates_root().path_join("versions").path_join(version)
-	if new_root == old_root or not FileAccess.file_exists(new_root.path_join("EAWR.exe")):
+	if new_root == old_root or not FileAccess.file_exists(new_root.path_join("EAWR.exe")) or not _may_try(version):
 		return false
 	var helper: String = _updates_root().path_join("helper").path_join("apply_update_helper.gd")
 	DirAccess.make_dir_recursive_absolute(helper.get_base_dir())

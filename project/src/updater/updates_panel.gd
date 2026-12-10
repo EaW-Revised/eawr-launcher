@@ -50,7 +50,7 @@ func _ready() -> void:
 	_channel.add_item("Stable")
 	_channel.add_item("Preview")
 	_channel.add_item("Private")
-	_channel.tooltip_text = "Stable: tested releases. Preview: newer builds that are tried first."
+	_channel.tooltip_text = "Stable: tested releases. Preview: newer builds that are tried first." if client.blocker.is_empty() else client.blocker
 	_channel.item_selected.connect(_on_channel)
 	row.add_child(_channel)
 	_kit.item_selected.connect(_on_kit)
@@ -90,7 +90,7 @@ func _ready() -> void:
 	_refresh()
 
 ## Called with the game release the service reports. A managed folder that reached this point is confirmed;
-## a portable launcher hands over to the selected managed version when that is newer (UpdateHandover).
+## a portable launcher hands over to its own selected version when that is newer (UpdateHandover).
 func set_installed(version: String, player_root: String, native_log: String = "") -> void:
 	if UpdateVersion.is_valid(version):
 		client.installed_version = version.trim_prefix("v")
@@ -104,11 +104,11 @@ func set_installed(version: String, player_root: String, native_log: String = ""
 		_status.text = "Starting the updated version %s..." % str(target["version"])
 		restart_requested.emit(str(target["version"]))
 		return
+	_refresh()  # the kit's release is known now, and with it the channel shown
 	if startup_checks_allowed and not _startup_checked and not _busy and client.settings.enabled() \
 			and client.settings.check_on_start() and client.installed_version != "0.0.0":
 		_startup_checked = true
 		_run_check(false)
-
 
 func show_message(text: String) -> void:
 	_status.text = text
@@ -126,15 +126,15 @@ func _refresh() -> void:
 	_fill_kits(private)
 	# A kit lives in a folder named by its whole tag, so ask the client for the folder, never the bare version.
 	var staged: bool = ready and UpdatePanelHelpers.is_staged(client)
-	var live: bool = on or client.manual_while_off
+	var live: bool = (on or client.manual_while_off) and client.blocker.is_empty()
 	_fetch.visible = live and ready and not staged
 	_install.visible = live and ready and staged
-	_channel.disabled = _busy
+	_channel.disabled = _busy or not client.blocker.is_empty()  # a choice could not be saved there
 	_startup_notice.visible = on and not _startup_notice.text.is_empty()
 	for button: Button in [_check, _fetch, _install]:
-		button.disabled = _busy
+		button.disabled = _busy or not client.blocker.is_empty()
 	if not live:
-		_status.text = "Updates are off."
+		_status.text = "Updates are off." if client.blocker.is_empty() else client.blocker
 	if not on:
 		if client.manifest.is_empty():
 			# No notes loaded: a failed manual check's line stands in their place.
@@ -164,7 +164,7 @@ func _on_switch(pressed: bool) -> void:
 
 
 func _show_startup_notice() -> void:
-	if client.settings.take_startup_notice():
+	if client.blocker.is_empty() and client.settings.take_startup_notice():
 		_startup_notice.text = "The launcher checks GitHub for new versions at startup. Turn off 'Check for updates' above to stop these checks. Downloads and installation only start when you click their buttons."
 
 
@@ -248,7 +248,7 @@ func _show_notes() -> void:
 
 
 func _run_check(manual: bool) -> void:
-	if _busy:
+	if _busy or not client.blocker.is_empty():
 		return
 	if not UpdateVersion.is_valid(client.installed_version) or client.installed_version == "0.0.0":
 		_status.text = "The installed version is not known yet."
