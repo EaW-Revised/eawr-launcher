@@ -216,7 +216,11 @@ func test_the_old_shared_store_is_removed_and_healed_folders_restored() -> void:
 	for folder: String in [str(world["remembered"]), str(world["logged"])]:
 		check_equal(FileAccess.get_file_as_string(folder.path_join("launcher/project.godot")), HEALED_PROJECT,
 			"start scene restored in " + folder.get_file())
-	check_equal(UpdateLegacy.run(shared, client.store.root, str(world["kit"]), str(world["log"])).size(), 0, "done once")
+	check(client.settings.shared_store_removed(), "recorded as done")
+	# An older launcher still on the PC installs into the old place again: that is left to it.
+	_write(shared.path_join("current.json"), "{}")
+	UpdateHandover.on_start(client, str(world["kit"]), str(world["log"]))
+	check(FileAccess.file_exists(shared.path_join("current.json")), "the removal happens once")
 
 
 func test_the_old_store_stays_while_something_from_it_runs() -> void:

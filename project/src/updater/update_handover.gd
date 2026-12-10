@@ -55,7 +55,7 @@ static func on_start(client: UpdateClient, player_root: String, log_path: String
 	# A folder that cannot be written runs itself, and the old shared store stays: it may hold the player's only update.
 	if not client.blocker.is_empty():
 		return {}
-	UpdateLegacy.run(client.legacy_root, store.root, player_root, log_path)
+	UpdateLegacy.migrate(client, player_root, log_path)
 	if running.is_empty():
 		store.cleanup()
 		return target(store, client.installed_version, client.settings.channel())

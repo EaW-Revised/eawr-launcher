@@ -532,3 +532,10 @@ The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 a
 - Rendering engine per profile on Windows: Default (Vulkan) or Direct3D 12, with the API the last start used (#187). Needs service protocol 1.17.
 - The manager no longer takes the game's window as its own place, and writes its window rectangle to its log (#188).
 - Mod pictures are read by their content, so a BMP named .ico shows; Refresh retries mods that only show initials (#189).
+
+## 0.2.7
+
+- Updates now stay in the game folder you unzipped (its `updates` folder), so a stable and a preview copy on one PC no longer start each other. The old shared store in your user data folder is removed; settings, profiles and saves stay.
+- A copy updated from inside an older launcher lives in that old store: it keeps working until you start a newer copy from its own folder, which removes the old store and the versions in it.
+- On the Stable channel the launcher never starts a preview version.
+- A game folder that cannot be written (for example under Program Files) gets a note instead of updates: move it, for example to Documents.

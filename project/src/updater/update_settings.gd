@@ -98,6 +98,15 @@ func set_dismissed_version(value: String) -> bool:
 	return _store("dismissed_version", value)
 
 
+## The pre-0.2.7 shared update store was removed (UpdateLegacy does it once).
+func shared_store_removed() -> bool:
+	return _updates().get("shared_store_removed") == true
+
+
+func set_shared_store_removed() -> bool:
+	return _store("shared_store_removed", true)
+
+
 ## "host:port" or empty.
 func proxy() -> String:
 	var value: Variant = _updates().get("proxy")

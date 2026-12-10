@@ -230,13 +230,23 @@ func _owned(name: String) -> bool:
 	return name.ends_with(".new") and UpdateVersion.is_valid(name.trim_suffix(".new"))
 
 
+## Folder or file names in `path`, hidden ones too: a tree with one left in it cannot be removed (on Windows
+## desktop.ini and the like, elsewhere every ".verified").
+static func entries(path: String, folders: bool) -> PackedStringArray:
+	var folder: DirAccess = DirAccess.open(path)
+	if folder == null:
+		return PackedStringArray()
+	folder.include_hidden = true
+	return folder.get_directories() if folders else folder.get_files()
+
+
 static func tree_size(path: String) -> int:
 	var total: int = 0
-	for sub: String in DirAccess.get_directories_at(path):
+	for sub: String in entries(path, true):
 		if is_link(path.path_join(sub)):
 			continue
 		total += tree_size(path.path_join(sub))
-	for file_name: String in DirAccess.get_files_at(path):
+	for file_name: String in entries(path, false):
 		var file: FileAccess = FileAccess.open(path.path_join(file_name), FileAccess.READ)
 		if file != null:
 			total += file.get_length()
@@ -259,9 +269,9 @@ static func remove_tree(path: String) -> bool:
 		return DirAccess.remove_absolute(path) == OK
 	if not DirAccess.dir_exists_absolute(path):
 		return true
-	for sub: String in DirAccess.get_directories_at(path):
+	for sub: String in entries(path, true):
 		remove_tree(path.path_join(sub))
-	for file_name: String in DirAccess.get_files_at(path):
+	for file_name: String in entries(path, false):
 		DirAccess.remove_absolute(path.path_join(file_name))
 	return DirAccess.remove_absolute(path) == OK
 

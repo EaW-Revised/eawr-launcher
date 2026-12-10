@@ -1,8 +1,9 @@
 class_name UpdateLegacy
 extends RefCounted
 ## Removes the one update store that launchers up to 0.2.6 kept in the user data folder and every kit on the PC shared
-## (game#10141). A start from outside it removes it once nothing from it is running, and gives the folders the issue
-## #96 heal pointed at it their own start scene back. Nothing else in user data is touched.
+## (game#10141). The first start from outside it removes it, once nothing from it is running, and gives the folders the
+## issue #96 heal pointed at it their own start scene back. Nothing else in user data is touched. It happens once: what
+## an older launcher puts there afterwards is that launcher's own.
 
 const REMOVING: String = "versions.removing"
 const ITEMS: PackedStringArray = [REMOVING, "staging", "helper", "current.json", "previous.json", "state.json"]
@@ -11,14 +12,22 @@ const ITEMS: PackedStringArray = [REMOVING, "staging", "helper", "current.json",
 static var in_use_override: Callable = Callable()
 
 
-## {} when there is nothing to do, {"busy": true} when something from the old store still runs (retried at the next
-## start), else {"busy": false, "freed": bytes, "restored": folders}.
+## The one-time step of a start: runs until it has succeeded, and is then recorded in the settings.
+static func migrate(client: UpdateClient, player_root: String, log_path: String = "") -> void:
+	if client.settings.shared_store_removed():
+		return
+	if run(client.legacy_root, client.store.root, player_root, log_path).get("busy") == false:
+		client.settings.set_shared_store_removed()
+
+
+## {} when this launcher may not touch the store (none on this OS, or it lives in it), {"busy": true} when something
+## from it still runs, else {"busy": false, "freed": bytes, "restored": folders}.
 static func run(shared: String, store_root: String, player_root: String, log_path: String = "") -> Dictionary:
 	if shared.is_empty() or UpdateHome.within(store_root, shared) or UpdateHome.within(player_root, shared):
 		return {}
 	var versions: String = shared.path_join("versions")
 	if not DirAccess.dir_exists_absolute(versions) and not _has_items(shared):
-		return {}
+		return {"busy": false, "freed": 0, "restored": PackedStringArray()}
 	var state: Dictionary = UpdateJsonFile.read(shared.path_join("state.json"))
 	if DirAccess.dir_exists_absolute(versions):
 		var removing: String = shared.path_join(REMOVING)
@@ -52,10 +61,10 @@ static func _in_use(folder: String) -> bool:
 	if in_use_override.is_valid():
 		var answer: Variant = in_use_override.call(folder)
 		return answer is bool and answer
-	for sub: String in DirAccess.get_directories_at(folder):
+	for sub: String in UpdateStore.entries(folder, true):
 		if not UpdateStore.is_link(folder.path_join(sub)) and _in_use(folder.path_join(sub)):
 			return true
-	for file_name: String in DirAccess.get_files_at(folder):
+	for file_name: String in UpdateStore.entries(folder, false):
 		if file_name.get_extension().to_lower() in ["exe", "dll"]:
 			var file: FileAccess = FileAccess.open(folder.path_join(file_name), FileAccess.READ_WRITE)
 			if file == null:
