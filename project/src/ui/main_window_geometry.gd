@@ -14,9 +14,9 @@ extends RefCounted
 const KEY: String = "window:main"
 const DEFAULT_SIZE: Vector2i = Vector2i(1560, 840)
 ## Narrowest width at which the top bar (with "Play another instance"), the order buttons with Save and Revert, and
-## all Details tabs each stay on one row (game#10209); under 1280 so that a 1280 wide screen still holds it. The
+## all Details tabs each stay on one row (game#10209); no more than 1280 so that a 1280 wide screen still holds it. The
 ## height holds the status lines a running game adds (the banner, warnings) without cutting the header.
-const MIN_SIZE: Vector2i = Vector2i(1260, 600)
+const MIN_SIZE: Vector2i = Vector2i(1280, 600)
 ## A restored rectangle has to show at least this much of itself on some screen, else it is placed afresh.
 const MIN_VISIBLE: Vector2i = Vector2i(120, 80)
 ## A stored rectangle with the game's window corner and a size within this many pixels of what the game asks for (its
