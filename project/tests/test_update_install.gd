@@ -76,8 +76,9 @@ func _store_with(name: String, versions: PackedStringArray) -> UpdateStore:
 
 func test_activate_and_confirm() -> void:
 	var store: UpdateStore = _store_with("store-a", ["0.3.1", "0.3.2"])
-	var fallback: String = UpdateData.text(store.resolve().get("version"))
-	check(fallback == "0.3.2", "with no pointer the newest verified folder is used")
+	check_equal(store.resolve().size(), 0, "with no pointer a folder that never came up is not used")
+	store.confirm("0.3.1")
+	check_equal(store.resolve()["version"], "0.3.1", "with no pointer the newest folder that came up is used")
 	check(store.activate("0.3.1", "b1"), "first activation")
 	check(store.activate("0.3.2", "b2"), "second activation")
 	check_equal(store.resolve()["version"], "0.3.2", "current is the newest")
@@ -213,11 +214,14 @@ func test_running_version_and_handoff_count() -> void:
 	var store: UpdateStore = _store_with("store-e", ["0.3.2"])
 	check_equal(store.running_version(store.version_dir("0.3.2")), "0.3.2", "a managed folder is recognised")
 	check_equal(store.running_version(store.root.path_join("elsewhere")), "", "a portable folder is not managed")
-	check_equal(store.note_handoff(), 1, "first hand-off")
-	check_equal(store.note_handoff(), 2, "second hand-off")
+	check_equal(store.note_handoff("0.3.2"), 1, "first hand-off")
+	check_equal(store.note_handoff("0.3.2"), 2, "second hand-off")
+	check_equal(store.note_handoff("0.3.3"), 1, "counted per version")
 	store.activate("0.3.2", "b")
+	check_equal(store.note_handoff("0.3.2"), 1, "Install starts the count again")
 	store.confirm("0.3.2")
-	check_equal(store.note_handoff(), 1, "confirmation resets the count")
+	check_equal(store.note_handoff("0.3.2"), 1, "confirmation resets the count")
+	check(store.is_confirmed("0.3.2"), "and marks the folder as one that works")
 
 
 func test_restart_arguments_move_into_the_new_version() -> void:

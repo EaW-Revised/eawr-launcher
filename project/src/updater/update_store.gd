@@ -1,14 +1,16 @@
 class_name UpdateStore
 extends RefCounted
 ## The on-disk layout of installed versions and the pointer that selects one:
-##   <root>/versions/<version>/    complete, verified player folders (each holds a ".verified" marker)
+##   <root>/versions/<version>/    complete, verified player folders (each holds a ".verified" marker, and ".confirmed"
+##                                 once its launcher has reached the main screen)
 ##   <root>/current.json           the selected version; <root>/previous.json is N-1
-##   <root>/state.json             journal, pending-confirm flag, highest accepted version per channel
+##   <root>/state.json             journal, pending-confirm flag, hand-over tries, highest accepted version per channel
 ##   <root>/staging/               downloads and extraction in progress
 ## Switching is replacing one small file; no directory is ever renamed over another, and nothing is
 ## deleted by a switch. Every read validates the pointer, so a torn or hostile file selects nothing.
 
 const VERIFIED: String = ".verified"
+const CONFIRMED: String = ".confirmed"
 ## Above this total the log says so; the two kept versions are never removed to get under it.
 const DISK_CAP_BYTES: int = 6 * 1024 * 1024 * 1024
 
@@ -61,7 +63,13 @@ func read_pointer(file_name: String) -> Dictionary:
 	return {"version": version, "build_id": str(document.get("build_id", ""))}
 
 
-## The version to run: current, else previous, else the newest verified folder. "note" says when it fell back.
+## This installed folder has come up at least once (a fresh extraction of the same version starts over).
+func is_confirmed(version: String) -> bool:
+	return is_verified(version) and FileAccess.file_exists(version_dir(version).path_join(CONFIRMED))
+
+
+## The version to run: current, else previous, else the newest folder that has come up before (a version that is only
+## downloaded waits for Install). "note" says when it fell back.
 func resolve() -> Dictionary:
 	var current: Dictionary = read_pointer("current.json")
 	if not current.is_empty():
@@ -73,18 +81,19 @@ func resolve() -> Dictionary:
 		return previous
 	var newest: String = ""
 	for name: String in installed_versions():
-		if newest.is_empty() or UpdateVersion.compare(name, newest) > 0:
+		if is_confirmed(name) and (newest.is_empty() or UpdateVersion.compare(name, newest) > 0):
 			newest = name
 	if newest.is_empty():
 		return {}
 	return {"version": newest, "build_id": "", "note": "The version pointer was missing; running version %s." % newest}
 
 
-## The newest installed stable up to `ceiling`, or {}. A stable above it is a download still waiting for Install.
+## The newest stable up to `ceiling` that has come up before, or {}. A stable that is only downloaded, or never
+## started, is not one to fall back to; one above `ceiling` waits for Install.
 func installed_stable(ceiling: String) -> Dictionary:
 	var best: String = ""
 	for name: String in installed_versions():
-		if UpdateVersion.is_valid(name) and not UpdateVersion.is_prerelease(name) and UpdateVersion.compare(name, ceiling) <= 0 \
+		if is_confirmed(name) and UpdateVersion.is_valid(name) and not UpdateVersion.is_prerelease(name) and UpdateVersion.compare(name, ceiling) <= 0 \
 				and (best.is_empty() or UpdateVersion.compare(name, best) > 0):
 			best = name
 	return {} if best.is_empty() else {"version": best, "build_id": "", "note": ""}
@@ -119,16 +128,25 @@ func activate(version: String, build_id: String) -> bool:
 		return false
 	state["journal"] = {}
 	state["pending_confirm"] = version
+	_forget_tries(state, version)
 	return write_state(state)
 
 
-## The new version reached its main screen: it is no longer on probation.
+## The new version reached its main screen: it is marked as one that works and is no longer on probation.
 func confirm(version: String) -> void:
+	if is_verified(version) and not is_confirmed(version):
+		UpdateJsonFile.write(version_dir(version).path_join(CONFIRMED), {})
 	var state: Dictionary = read_state()
 	if str(state.get("pending_confirm", "")) == version:
 		state["pending_confirm"] = ""
-		state["handoff_tries"] = 0
+		_forget_tries(state, version)
 		write_state(state)
+
+
+static func _forget_tries(state: Dictionary, version: String) -> void:
+	var tries: Dictionary = UpdateData.dict(state.get("handoff_tries"))
+	tries.erase(version)
+	state["handoff_tries"] = tries
 
 
 ## The managed version a player folder is, or "" when the folder is not under versions/ (a portable install).
@@ -164,11 +182,14 @@ func set_original_folder(folder: String) -> void:
 		write_state(state)
 
 
-## Counts hand-offs to a managed version that have not been confirmed yet; returns the new count.
-func note_handoff() -> int:
+## Counts the hand-offs to a version that has never come up; returns the new count. Install and a confirmed start
+## begin again.
+func note_handoff(version: String) -> int:
 	var state: Dictionary = read_state()
-	var tries: int = UpdateData.integer(state.get("handoff_tries", 0)) + 1
-	state["handoff_tries"] = tries
+	var all: Dictionary = UpdateData.dict(state.get("handoff_tries"))
+	var tries: int = UpdateData.integer(all.get(version, 0)) + 1
+	all[version] = tries
+	state["handoff_tries"] = all
 	write_state(state)
 	return tries
 
@@ -209,7 +230,7 @@ func cleanup(keep: PackedStringArray = PackedStringArray()) -> PackedStringArray
 	if current_version.is_empty():
 		return removed
 	for name: String in DirAccess.get_directories_at(versions_dir()):
-		if keepers.has(name) or not _owned(name):
+		if keepers.has(name) or not owns(name):
 			continue
 		if is_verified(name) and UpdateVersion.compare(name, current_version) > 0:
 			continue
@@ -223,13 +244,14 @@ func cleanup(keep: PackedStringArray = PackedStringArray()) -> PackedStringArray
 	return removed
 
 
-## A folder the updater made: a verified version folder, or the leftover of an interrupted extraction.
-func _owned(name: String) -> bool:
+## A folder the updater made: a verified version folder, or the "<version>.new" / "kit-<version>.new" leftover of an
+## interrupted extraction.
+func owns(name: String) -> bool:
 	if not UpdateRules.is_safe_name(name):
 		return false
 	if is_verified(name):
 		return true
-	return name.ends_with(".new") and UpdateVersion.is_valid(name.trim_suffix(".new"))
+	return name.ends_with(".new") and UpdateVersion.is_valid(name.trim_suffix(".new").trim_prefix(UpdateRules.KIT_PREFIX))
 
 
 ## Folder or file names in `path`, hidden ones too: a tree with one left in it cannot be removed (on Windows

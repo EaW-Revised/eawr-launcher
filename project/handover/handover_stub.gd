@@ -13,6 +13,7 @@ extends Node
 
 const FALLBACK_SCENE: String = "res://main.tscn"
 const VERIFIED: String = ".verified"
+const CONFIRMED: String = ".confirmed"
 const HELPER: String = "res://handover/apply_update_helper.gd"
 const MAX_UNCONFIRMED_TRIES: int = 2
 
@@ -78,18 +79,24 @@ func _target_version() -> String:
 
 
 ## A version that never confirmed its first start is tried at most twice (the launcher's own rule), counted in
-## state.json like UpdateStore.note_handoff; a confirmed version has no limit.
+## state.json like UpdateStore.note_handoff; a confirmed version has no limit. This store may also be written by older
+## launchers, which leave no marker: with nothing on probation, what they installed has come up.
 func _may_try(version: String) -> bool:
+	if FileAccess.file_exists(_updates_root().path_join("versions").path_join(version).path_join(CONFIRMED)):
+		return true
 	var state_path: String = _updates_root().path_join("state.json")
 	var state: Dictionary = _read(state_path)
-	if str(state.get("pending_confirm", "")) != version:
+	if str(state.get("pending_confirm", "")).is_empty():
 		return true
-	var prior: Variant = state.get("handoff_tries", 0)
+	var saved: Variant = state.get("handoff_tries")
+	var all: Dictionary = saved if saved is Dictionary else {}
+	var prior: Variant = all.get(version, 0)
 	var tries: int = 1
 	if prior is int or prior is float:
 		var count: float = prior
 		tries = int(count) + 1
-	state["handoff_tries"] = tries
+	all[version] = tries
+	state["handoff_tries"] = all
 	var file: FileAccess = FileAccess.open(state_path, FileAccess.WRITE)
 	if file != null:
 		file.store_string(JSON.stringify(state, "\t"))
@@ -109,7 +116,7 @@ func _hand_over(version: String, arguments: Dictionary) -> bool:
 		return false
 	var old_root: String = _player_root()
 	var new_root: String = _updates_root().path_join("versions").path_join(version)
-	if new_root == old_root or not FileAccess.file_exists(new_root.path_join("EAWR.exe")):
+	if new_root == old_root or not FileAccess.file_exists(new_root.path_join("EAWR.exe")) or not _may_try(version):
 		return false
 	var helper: String = _updates_root().path_join("helper").path_join("apply_update_helper.gd")
 	DirAccess.make_dir_recursive_absolute(helper.get_base_dir())

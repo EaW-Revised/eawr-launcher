@@ -5,17 +5,17 @@ extends RefCounted
 ## own updates/ is newer than the folder's release, the launcher restarts into it. On the Stable channel a preview is
 ## never started (game#10141).
 ## No loop: a hand-over target lives under versions/, and a managed folder never asks (UpdateStore.running_version).
-## A new version that never confirmed its first start is tried at most twice, so a broken version cannot trap the
-## player; the folder's own launcher keeps working then.
+## A version that has never confirmed a start is tried at most twice, however it was chosen, so a broken version
+## cannot trap the player; the folder's own launcher keeps working then.
 
 ## How many times an unconfirmed version may be handed over to.
 const MAX_UNCONFIRMED_TRIES: int = 2
 
 
 ## {"version", "build_id", "note"} to run instead of this portable folder, or {} to stay. `installed` is the game
-## release of the running folder. The pointer is resolved current, else previous, else the newest verified folder.
-## With the Stable channel a selected preview is passed over for the newest installed stable; the pointer stays, so
-## the Preview channel returns to it. Private kit names are not versions and are never passed over.
+## release of the running folder. The pointer is resolved current, else previous, else the newest folder that has come
+## up before. With the Stable channel a selected preview is passed over for the newest stable that has come up before;
+## the pointer stays, so the Preview channel returns to it. Private kit names are not versions and are never passed over.
 static func target(store: UpdateStore, installed: String, channel: String = "stable") -> Dictionary:
 	var selected: Dictionary = store.resolve()
 	if selected.is_empty():
@@ -30,7 +30,7 @@ static func target(store: UpdateStore, installed: String, channel: String = "sta
 	# the selection stands.
 	if UpdateVersion.is_valid(version) and UpdateVersion.is_valid(installed) and UpdateVersion.compare(version, installed) <= 0:
 		return {}
-	if store.pending_confirm() == version and store.note_handoff() > MAX_UNCONFIRMED_TRIES:
+	if not store.is_confirmed(version) and store.note_handoff(version) > MAX_UNCONFIRMED_TRIES:
 		return {}
 	return selected
 
