@@ -172,7 +172,11 @@ func popup(position: Vector2) -> void:
 	menu.set_item_disabled(1, menu.is_item_disabled(1) or no_folder)
 	menu.set_item_tooltip(1, NO_FOLDER if no_folder else "")
 	var row: TreeItem = editor._tree.current_row()
-	menu.set_item_disabled(4, editor.is_locked() or row == null or not row.get_metadata(0) is Dictionary)
+	var heading: bool = row != null and row.get_metadata(0) is Dictionary
+	menu.set_item_text(3, "Remove separator" if heading else "Remove from profile")
+	if heading:
+		menu.set_item_disabled(3, editor.is_locked())
+	menu.set_item_disabled(4, editor.is_locked() or not heading)
 	menu.position = Vector2i(editor._tree.global_position + position)
 	menu.popup()
 
