@@ -65,7 +65,7 @@ func test_saved_rectangle_is_restored_and_clamped() -> void:
 	var tiny: Dictionary = MainWindowGeometry.plan({"x": 0, "y": 0, "w": 10, "h": 10}, 1.0, _screens(), 0)
 	check_equal(tiny["size"], MainWindowGeometry.MIN_SIZE, "never below the minimum")
 	var edge: Dictionary = MainWindowGeometry.plan({"x": 1500, "y": 900, "w": 800, "h": 500}, 1.0, _screens(), 0)
-	check_equal(edge["position"], Vector2i(660, 540), "pulled back inside the screen after widening to the minimum")
+	check_equal(edge["position"], Vector2i(660, 440), "pulled back inside the screen after widening to the minimum")
 
 
 func test_off_screen_position_is_replaced_by_the_centered_default_position() -> void:
@@ -280,7 +280,7 @@ func test_first_run_window_is_wide_and_stays_on_the_screen_with_its_title_bar() 
 	var laptop: Dictionary = _restored(null, _desktop(Vector2i(1366, 728)))
 	check_equal(laptop["size"], Vector2i(1366, 697), "1366x768: the whole work area under the title bar")
 	check_equal(laptop["position"], Vector2i(0, 31), "nothing off the screen")
-	check_equal(laptop["min"], Vector2i(1260, 480), "and the minimum still fits there")
+	check_equal(laptop["min"], Vector2i(1260, 600), "and the minimum still fits there")
 
 
 func test_a_saved_narrow_window_is_widened_to_the_minimum() -> void:
@@ -289,16 +289,16 @@ func test_a_saved_narrow_window_is_widened_to_the_minimum() -> void:
 	var widened: Dictionary = _restored(saved, _desktop(Vector2i(2560, 1400)))
 	check_equal(widened["size"], Vector2i(1260, 826), "widened, height kept")
 	check_equal(widened["position"], Vector2i(200, 100), "where the player left it")
-	check_equal(widened["min"], Vector2i(1260, 480), "the player cannot make it narrower again")
+	check_equal(widened["min"], Vector2i(1260, 600), "the player cannot make it narrower again")
 	var right: Dictionary = _restored({"x": 900, "y": 100, "w": 1008, "h": 700}, _desktop(Vector2i(1920, 1040)))
 	check_equal(right["position"], Vector2i(660, 100), "pulled back inside the screen")
 	var tiny: Dictionary = _restored(saved, _desktop(Vector2i(1024, 728)))
 	check_equal(tiny["size"], Vector2i(1024, 697), "a screen narrower than the minimum: fitted to it")
-	check_equal(tiny["min"], Vector2i(1024, 480), "and the minimum does not push the window off it")
+	check_equal(tiny["min"], Vector2i(1024, 600), "and the minimum does not push the window off it")
 	var linux: Dictionary = _desktop(Vector2i(2560, 1400))
 	linux["ui_scale"] = 1.5
 	var hidpi: Dictionary = _restored(saved, linux)
-	check_equal(hidpi["size"], Vector2i(1890, 826), "controls drawn at 1.5x need 1.5x the minimum")
+	check_equal(hidpi["size"], Vector2i(1890, 900), "controls drawn at 1.5x need 1.5x the minimum")
 
 
 func test_storable_clamps_to_the_work_area_and_skips_full_screen_look_alikes() -> void:
