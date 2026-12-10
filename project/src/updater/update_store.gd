@@ -143,10 +143,13 @@ func confirm(version: String) -> void:
 		write_state(state)
 
 
+## "handoff_tries" is the plain number that older launchers and the healed-folder stub count in; the per-version counts
+## have their own key, which they leave alone.
 static func _forget_tries(state: Dictionary, version: String) -> void:
-	var tries: Dictionary = UpdateData.dict(state.get("handoff_tries"))
+	var tries: Dictionary = UpdateData.dict(state.get("version_tries"))
 	tries.erase(version)
-	state["handoff_tries"] = tries
+	state["version_tries"] = tries
+	state["handoff_tries"] = 0
 
 
 ## The managed version a player folder is, or "" when the folder is not under versions/ (a portable install).
@@ -186,10 +189,10 @@ func set_original_folder(folder: String) -> void:
 ## begin again.
 func note_handoff(version: String) -> int:
 	var state: Dictionary = read_state()
-	var all: Dictionary = UpdateData.dict(state.get("handoff_tries"))
+	var all: Dictionary = UpdateData.dict(state.get("version_tries"))
 	var tries: int = UpdateData.integer(all.get(version, 0)) + 1
 	all[version] = tries
-	state["handoff_tries"] = all
+	state["version_tries"] = all
 	write_state(state)
 	return tries
 

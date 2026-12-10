@@ -99,6 +99,46 @@ func test_the_stub_hands_over_to_an_unconfirmed_version_twice() -> void:
 	stub.free()
 
 
+## What the healed folder's own 0.2.6 launcher does to the shared state.json when the stub has opened it: it counts the
+## version on probation in "handoff_tries" as a number (anything else reads as 0, and is overwritten) and starts it at
+## most twice. True when it would start it.
+func _old_launcher_starts(store: UpdateStore, version: String) -> bool:
+	var state: Dictionary = store.read_state()
+	if str(state.get("pending_confirm", "")) != version:
+		return true
+	var tries: int = UpdateData.integer(state.get("handoff_tries", 0)) + 1
+	state["handoff_tries"] = tries
+	store.write_state(state)
+	return tries <= 2
+
+
+## In a healed folder a version that never comes up gets two starts, then the stub and the old launcher both stay.
+func test_the_stub_and_an_old_launcher_give_up_together() -> void:
+	var base: String = UpdateFixture.temp_dir("stub-and-old")
+	var store: UpdateStore = UpdateStore.new(base.path_join("EAWR Mods/updates"))
+	_install(store, "0.3.15")
+	store.activate("0.3.15", "b")
+	var script: GDScript = load("res://handover/handover_stub.gd")
+	var stub: Node = script.new()
+	stub.set("updates_root", store.root)
+	stub.set("player_root", base.path_join("original"))
+	stub.set("helper_source", "res://src/updater/apply_update_helper.gd")
+	var action: String = base.path_join("userdata/launcher/next-action.json")
+	DirAccess.make_dir_recursive_absolute(action.get_base_dir())
+	var arguments: Dictionary = {"--eawr-launch-loop": action}
+	var started: Array[String] = []
+	for start: int in 6:
+		if UpdateData.flag(stub.call("_hand_over", "0.3.15", arguments)):
+			started.append("stub")
+		else:
+			started.append("old" if _old_launcher_starts(store, "0.3.15") else "")
+	check_equal(started, ["stub", "stub", "", "", "", ""] as Array[String], "two starts, then both stay")
+	_install(store, "0.3.16")
+	store.activate("0.3.16", "b")
+	check(UpdateData.flag(stub.call("_hand_over", "0.3.16", arguments)), "Install of a later version starts the count again")
+	stub.free()
+
+
 func test_a_folder_that_cannot_be_written_offers_no_channel_choice() -> void:
 	var work: String = UpdateFixture.temp_dir("channel-read-only")
 	var file: FileAccess = FileAccess.open(work.path_join("not-a-folder"), FileAccess.WRITE)

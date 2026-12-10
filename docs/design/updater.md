@@ -224,7 +224,9 @@ live in and never read `updates/`. So the pointer is honoured in the launcher it
   `versions/`, and a managed folder never hands over, so there is no loop. A start that reaches the main screen marks its
   version `.confirmed`. A version without that mark, however it was chosen, is handed over to at most twice (Install
   begins again),
-  then the folder's own launcher runs. A corrupt pointer or a missing `.verified` marker falls back
+  then the folder's own launcher runs. The launcher counts per version (`version_tries` in `state.json`); a healed
+  folder's stub counts in the plain number `handoff_tries`, which that folder's own 0.2.6 launcher shares, so the two
+  stop together. A corrupt pointer or a missing `.verified` marker falls back
   as above; nothing verified means the folder runs itself. A folder that is as new or newer than the selection stays.
 - **Channel** (game#10141): on **Stable** a preview is never started. When the selection is a preview, the newest
   `.confirmed` stable below it is used if it is newer than the folder, else the folder itself; a stable that is only
