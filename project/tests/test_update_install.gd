@@ -259,6 +259,25 @@ func test_prune_never_follows_a_link_out_of_a_version_folder() -> void:
 	check_equal(FileAccess.get_file_as_string(outside.path_join("mods.txt")), "player data", "its files are untouched")
 
 
+func test_prune_never_follows_a_linked_versions_folder() -> void:
+	var outside: UpdateStore = _store_with("store-linked-target", ["0.2.0", "0.3.1", "0.3.2"])
+	var marker: FileAccess = FileAccess.open(outside.version_dir("0.2.0").path_join("mods.txt"), FileAccess.WRITE)
+	marker.store_string("player data")
+	marker.close()
+	var store: UpdateStore = UpdateStore.new(UpdateFixture.temp_dir("store-linked-versions"))
+	DirAccess.make_dir_recursive_absolute(store.root)
+	if not LinkMaker.make(store.versions_dir(), outside.versions_dir()):
+		print("SKIP test_prune_never_follows_a_linked_versions_folder: this platform cannot make a directory link")
+		return
+	check(UpdateStore.is_link(store.versions_dir()), "the linked versions folder is recognised as a link")
+	store.activate("0.3.1", "b1")
+	store.activate("0.3.2", "b2")
+	store.confirm("0.3.2")
+	check_equal(store.cleanup().size(), 0, "nothing is pruned through a linked versions folder")
+	check(DirAccess.dir_exists_absolute(outside.version_dir("0.2.0")), "the old version folder in the link target stays")
+	check_equal(FileAccess.get_file_as_string(outside.version_dir("0.2.0").path_join("mods.txt")), "player data", "its files are untouched")
+
+
 func test_remove_version_tree_refuses_paths_outside_versions() -> void:
 	var store: UpdateStore = _store_with("store-outside", ["0.3.1"])
 	var other: String = store.root.path_join("elsewhere")

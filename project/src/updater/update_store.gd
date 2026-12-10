@@ -222,6 +222,9 @@ func cleanup(keep: PackedStringArray = PackedStringArray()) -> PackedStringArray
 	# off meanwhile. That is the safe direction, so it is left as is.
 	if not pending_confirm().is_empty():
 		return removed
+	# A versions/ that is itself a link or junction points at folders the updater did not make: never prune through it.
+	if is_link(versions_dir()):
+		return removed
 	var keepers: PackedStringArray = keep.duplicate()
 	var current_version: String = ""
 	for file_name: String in ["current.json", "previous.json"]:
