@@ -349,7 +349,6 @@ func _highest() -> Dictionary:
 	var value: Variant = store.read_state().get("highest")
 	return value if value is Dictionary else {}
 
-
 func _listing_cache() -> String:
 	return store.root.path_join("listing.json")
 
