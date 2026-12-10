@@ -98,15 +98,15 @@ func test_the_games_own_window_move_does_not_move_the_launcher() -> void:
 	# launcher keeps the rectangle it stored.
 	var folder: String = _game_folder()
 	var names: LayerNames = _store()
-	MainWindowGeometry.remember(names, Rect2i(300, 200, 1100, 700), false)
-	var places: Array[Rect2i] = [Rect2i(310, 210, 1100, 700), Rect2i(0, 0, 1900, 1000), Rect2i(2000, 100, 2560, 1440)]
+	MainWindowGeometry.remember(names, Rect2i(300, 200, 1300, 700), false)
+	var places: Array[Rect2i] = [Rect2i(310, 210, 1300, 700), Rect2i(0, 0, 1900, 1000), Rect2i(2000, 100, 2560, 1440)]
 	for game: Rect2i in places:
 		_write_game(folder, game.position, game.size)
 		var window: Window = Window.new()
 		MainWindowGeometry.restore(window, names, folder, _env())
 		MainWindowGeometry.save(window, names, folder, _env())
 		var kept: Dictionary = _own(names)
-		check_equal([kept.get("x"), kept.get("y"), kept.get("w"), kept.get("h")], [300.0, 200.0, 1100.0, 700.0],
+		check_equal([kept.get("x"), kept.get("y"), kept.get("w"), kept.get("h")], [300.0, 200.0, 1300.0, 700.0],
 			"the launcher's rectangle after the game moved to %s" % str(game.position))
 		window.free()
 	after_each_cleanup()
@@ -121,11 +121,23 @@ func test_a_stored_rectangle_that_is_the_games_window_is_not_restored() -> void:
 	_write_game(folder, Vector2i(1227, 31), Vector2i(2560, 1440))
 	var window: Window = Window.new()
 	MainWindowGeometry.restore(window, names, folder, _env())
-	check_equal(window.size, Vector2i(1200, 800), "the launcher starts at its own default size, not the game's")
+	check_equal(window.size, Vector2i(1560, 840), "the launcher starts at its own default size, not the game's")
 	check(window.position.x >= 5120, "and on the monitor the game does not use")
 	MainWindowGeometry.save(window, names, folder, _env())
-	check_equal(_own(names).get("w"), 1200.0, "closing replaces the bad value with the launcher's own width")
-	check_equal(_own(names).get("h"), 800.0, "closing replaces the bad value with the launcher's own height")
+	check_equal(_own(names).get("w"), 1560.0, "closing replaces the bad value with the launcher's own width")
+	check_equal(_own(names).get("h"), 840.0, "closing replaces the bad value with the launcher's own height")
+	window.free()
+	after_each_cleanup()
+
+
+func test_a_stored_game_window_smaller_than_the_minimum_is_still_recognised() -> void:
+	var folder: String = _game_folder()
+	var names: LayerNames = _store()
+	names.set_ui_value(MainWindowGeometry.KEY, {"x": 1227, "y": 31, "w": 1022, "h": 760, "max": false})
+	_write_game(folder, Vector2i(1227, 31), Vector2i(1024, 768))
+	var window: Window = Window.new()
+	MainWindowGeometry.restore(window, names, folder, _env())
+	check_equal(window.size, Vector2i(1560, 840), "the default, not the game's rectangle widened to the minimum")
 	window.free()
 	after_each_cleanup()
 
@@ -191,13 +203,13 @@ func test_without_the_games_size_a_small_launcher_at_its_corner_is_kept() -> voi
 		else:
 			_write(folder.path_join(GameWindowPlace.SETTINGS_FILE), settings)
 		var names: LayerNames = _store()
-		MainWindowGeometry.remember(names, Rect2i(260, 120, 1000, 700), false)
+		MainWindowGeometry.remember(names, Rect2i(260, 120, 1300, 700), false)
 		var window: Window = Window.new()
 		MainWindowGeometry.restore(window, names, folder, _env())
-		check_equal([window.position, window.size], [Vector2i(260, 120), Vector2i(1000, 700)], "restored: " + settings.c_escape())
-		window.size = Vector2i(1100, 720)
+		check_equal([window.position, window.size], [Vector2i(260, 120), Vector2i(1300, 700)], "restored: " + settings.c_escape())
+		window.size = Vector2i(1400, 720)
 		MainWindowGeometry.save(window, names, folder, _env())
-		check_equal(_own(names).get("w"), 1100.0, "stored: " + settings.c_escape())
+		check_equal(_own(names).get("w"), 1400.0, "stored: " + settings.c_escape())
 		window.free()
 	after_each_cleanup()
 
@@ -210,7 +222,7 @@ func test_a_maximized_launcher_with_the_games_rectangle_reopens_maximized() -> v
 	var window: Window = Window.new()
 	MainWindowGeometry.restore(window, names, folder, _env())
 	check_equal(window.mode, Window.MODE_MAXIMIZED, "still maximized")
-	check_equal(window.size, Vector2i(1200, 800), "over the launcher's own default size, not the game's")
+	check_equal(window.size, Vector2i(1560, 840), "over the launcher's own default size, not the game's")
 	check_equal(_own(names), {"max": true}, "the game's rectangle is dropped, the max flag kept")
 	# The game moves on; the launcher closes maximized and reopens.
 	_write_game(folder, Vector2i(40, 60), Vector2i(1900, 1000))
@@ -218,7 +230,7 @@ func test_a_maximized_launcher_with_the_games_rectangle_reopens_maximized() -> v
 	var reopened: Window = Window.new()
 	MainWindowGeometry.restore(reopened, LayerNames.new(names._path), folder, _env())
 	check_equal(reopened.mode, Window.MODE_MAXIMIZED, "reopened maximized")
-	check_equal(reopened.size, Vector2i(1200, 800), "and the game's old rectangle does not come back")
+	check_equal(reopened.size, Vector2i(1560, 840), "and the game's old rectangle does not come back")
 	window.free()
 	reopened.free()
 	after_each_cleanup()

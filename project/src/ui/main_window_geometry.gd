@@ -12,8 +12,11 @@ extends RefCounted
 ## it is never moved, resized, minimized or hidden (owner rule, #8555), and it never moves itself to another monitor.
 
 const KEY: String = "window:main"
-const DEFAULT_SIZE: Vector2i = Vector2i(1200, 800)
-const MIN_SIZE: Vector2i = Vector2i(900, 480)
+const DEFAULT_SIZE: Vector2i = Vector2i(1560, 840)
+## Narrowest width at which the top bar (with "Play another instance"), the order buttons with Save and Revert, and
+## all Details tabs each stay on one row (game#10209); no more than 1280 so that a 1280 wide screen still holds it. The
+## height holds the status lines a running game adds (the banner, warnings) without cutting the header.
+const MIN_SIZE: Vector2i = Vector2i(1280, 600)
 ## A restored rectangle has to show at least this much of itself on some screen, else it is placed afresh.
 const MIN_VISIBLE: Vector2i = Vector2i(120, 80)
 ## A stored rectangle with the game's window corner and a size within this many pixels of what the game asks for (its
@@ -25,13 +28,16 @@ const GAME_SIZE_SLACK: int = 16
 ## pixels; primary indexes the one a first run centres on. saved is the stored value (anything: a malformed or
 ## missing value means first run). A saved rectangle still visible on a screen is the player's own place and stays
 ## there, also on the game's monitor; only a window placed afresh (first run, or its monitor gone) keeps off screen
-## `avoid` (the monitor the game last used).
-static func plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int, avoid: int = -1, game: Dictionary = {}) -> Dictionary:
+## `avoid` (the monitor the game last used). A saved rectangle smaller than `minimum` is widened to it, as far as
+## the screen allows.
+static func plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int, avoid: int = -1, game: Dictionary = {},
+		minimum: Vector2i = MIN_SIZE) -> Dictionary:
 	var kept: Variant = _without_game_rect(saved, game)
-	var own: Dictionary = _own_plan(kept, scale, screens, primary)
+	var own: Dictionary = _own_plan(kept, scale, screens, primary, minimum)
 	var rect: Variant = _saved_rect(kept)
 	if rect is Rect2i:
-		var wanted: Rect2i = rect
+		var found: Rect2i = rect
+		var wanted: Rect2i = _widened(found, minimum)
 		if _best_screen(wanted, screens).has_area():
 			return own
 	return away_from(own, screens, primary, avoid)
@@ -72,11 +78,12 @@ static func ui_scale(reported: float) -> float:
 
 
 ## The manager's own rectangle, ignoring the game completely.
-static func _own_plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int) -> Dictionary:
+static func _own_plan(saved: Variant, scale: float, screens: Array[Rect2i], primary: int, minimum: Vector2i) -> Dictionary:
 	var home: Rect2i = screens[clampi(primary, 0, screens.size() - 1)] if not screens.is_empty() else Rect2i(0, 0, 1920, 1080)
 	var rect: Variant = _saved_rect(saved)
 	if rect != null:
-		var wanted: Rect2i = rect
+		var found: Rect2i = rect
+		var wanted: Rect2i = _widened(found, minimum)
 		var target: Rect2i = _best_screen(wanted, screens)
 		if target.has_area():
 			var table: Dictionary = saved
@@ -140,14 +147,16 @@ static func _monitors() -> Array[Rect2i]:
 
 
 ## The desktop as the planners need it: usable and whole rectangles of every screen, the primary index and the DPI
-## scale of the primary screen (plus the Wayland UI scale on Linux). Tests pass their own table instead.
+## scale of the primary screen (plus the Wayland UI scale on Linux), and the height of the window's title bar. Tests
+## pass their own table instead.
 static func live_environment() -> Dictionary:
 	var usable: Array[Rect2i] = []
 	for index: int in DisplayServer.get_screen_count():
 		usable.append(DisplayServer.screen_get_usable_rect(index))
 	var primary: int = DisplayServer.get_primary_screen()
 	var table: Dictionary = {"usable": usable, "monitors": _monitors(), "primary": primary,
-		"scale": DisplayServer.screen_get_dpi(primary) / 96.0 if primary >= 0 else 1.0}
+		"scale": DisplayServer.screen_get_dpi(primary) / 96.0 if primary >= 0 else 1.0,
+		"title": maxi(DisplayServer.window_get_position().y - DisplayServer.window_get_position_with_decorations().y, 0)}
 	if OS.has_feature("linuxbsd"):
 		# Wayland reports a fractional scale only for the main window's screen; a screen index is rounded up.
 		table["ui_scale"] = ui_scale(DisplayServer.screen_get_scale(DisplayServer.SCREEN_OF_MAIN_WINDOW))
@@ -160,6 +169,7 @@ static func live_environment() -> Dictionary:
 ## live_environment) is given, which is how the tests run the real restore.
 static func restore(window: Window, store: LayerNames, game_folder: String = "", env: Dictionary = {}) -> void:
 	window.min_size = MIN_SIZE
+	var minimum: Vector2i = MIN_SIZE
 	if env.is_empty():
 		if DisplayServer.get_name() == "headless":
 			return
@@ -167,8 +177,9 @@ static func restore(window: Window, store: LayerNames, game_folder: String = "",
 	if env.has("ui_scale"):
 		var ui: float = env["ui_scale"]
 		window.content_scale_factor = ui
-		window.min_size = Vector2i(roundi(MIN_SIZE.x * ui), roundi(MIN_SIZE.y * ui))
-	var screens: Array[Rect2i] = _rects(env["usable"])
+		minimum = Vector2i(roundi(MIN_SIZE.x * ui), roundi(MIN_SIZE.y * ui))
+	var title: int = env.get("title", 0)
+	var screens: Array[Rect2i] = _below_title(_rects(env["usable"]), title)
 	var monitors: Array[Rect2i] = _rects(env["monitors"])
 	var primary: int = env["primary"]
 	var saved: Variant = store.ui_value(KEY) if store != null else null
@@ -179,10 +190,13 @@ static func restore(window: Window, store: LayerNames, game_folder: String = "",
 		store.set_ui_value(KEY, kept)
 	var avoid: int = avoid_index(GameWindowPlace.monitor(game_folder), monitors, primary)
 	var scale: float = env["scale"]
-	var result: Dictionary = plan(saved, scale, screens, primary, avoid, game)
+	var result: Dictionary = plan(saved, scale, screens, primary, avoid, game, minimum)
 	var size: Vector2i = result["size"]
 	var position: Vector2i = result["position"]
 	window.mode = Window.MODE_WINDOWED
+	# A minimum larger than the screen would push the window off it.
+	var shown: Rect2i = _best_screen(Rect2i(position, size), screens)
+	window.min_size = _fit(minimum, shown) if shown.has_area() else minimum
 	window.size = size
 	window.position = position
 	if result["maximized"] == true:
@@ -261,7 +275,20 @@ static func _saved_rect(saved: Variant) -> Variant:
 	var height: int = int(str(table["h"]))
 	if width <= 0 or height <= 0:
 		return null
-	return Rect2i(int(str(table["x"])), int(str(table["y"])), maxi(width, MIN_SIZE.x), maxi(height, MIN_SIZE.y))
+	return Rect2i(int(str(table["x"])), int(str(table["y"])), width, height)
+
+
+static func _widened(rect: Rect2i, minimum: Vector2i) -> Rect2i:
+	return Rect2i(rect.position, rect.size.max(minimum))
+
+
+## The usable rectangles without a title bar's height at the top: a window's position and size are its content's, so
+## a content filling a whole work area would put the title bar off the screen.
+static func _below_title(screens: Array[Rect2i], title: int) -> Array[Rect2i]:
+	var rects: Array[Rect2i] = []
+	for screen: Rect2i in screens:
+		rects.append(screen.grow_side(SIDE_TOP, -title) if screen.size.y > title else screen)
+	return rects
 
 
 ## The screen showing the most of rect, provided it shows MIN_VISIBLE of it; else an empty rectangle.

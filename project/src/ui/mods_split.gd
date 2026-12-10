@@ -7,6 +7,7 @@ extends RefCounted
 ## on another screen. Nothing saved uses DEFAULT_SHARE, with room for the load-order controls.
 ## Whatever is saved or dragged is clamped so neither pane drops below a usable width (MIN_LEFT, MIN_RIGHT, or the
 ## pane's own minimum when that is larger); on a window too narrow for both, the two minimums share what there is.
+## Where there is room, the minimums are what keeps the order buttons on one row and every Details tab whole.
 
 const KEY: String = "split:mods"
 const DEFAULT_SHARE: float = 1.15 / (1.15 + 0.85)
@@ -68,7 +69,7 @@ func apply() -> void:
 	split.split_offset = 0
 	_sort()
 	var available: float = left.size.x + right.size.x
-	var wanted: float = left_width(share, available, _minimum(left, MIN_LEFT), _minimum(right, MIN_RIGHT))
+	var wanted: float = _clamped(share, available)
 	split.split_offset = roundi(wanted - left.size.x)
 	_sort()
 
@@ -86,13 +87,52 @@ func _dragged() -> void:
 	var available: float = left.size.x + right.size.x
 	if available <= 0.0:
 		return
-	share = share_from(snappedf(left.size.x / available, 0.0001))
+	var kept: float = _clamped(left.size.x / available, available)
+	share = share_from(snappedf(kept / available, 0.0001))
 	if store != null:
 		store.set_ui_value(KEY, share)
+	if absf(kept - left.size.x) >= 1.0:
+		apply()
 
 
 func _sort() -> void:
 	split.notification(Container.NOTIFICATION_SORT_CHILDREN)
+
+
+## The left pane's width for `share_of` of `available`, kept within the one-row widths when both fit.
+func _clamped(share_of: float, available: float) -> float:
+	var min_left: float = _minimum(left, MIN_LEFT)
+	var min_right: float = _minimum(right, MIN_RIGHT)
+	var row_left: float = maxf(min_left, row_width(left.get_node_or_null("OrderActions") as Container))
+	var row_right: float = maxf(min_right, tabs_width(right as TabContainer))
+	if row_left + row_right <= available:
+		return left_width(share_of, available, row_left, row_right)
+	return left_width(share_of, available, min_left, min_right)
+
+
+## The width at which a wrapping row holds all of its shown children on one line.
+static func row_width(row: Container) -> float:
+	if row == null:
+		return 0.0
+	var width: float = 0.0
+	var shown: int = 0
+	for child: Node in row.get_children():
+		var control: Control = child as Control
+		if control != null and control.visible:
+			width += control.get_combined_minimum_size().x
+			shown += 1
+	return width + row.get_theme_constant("h_separation") * maxi(shown - 1, 0)
+
+
+## The width at which the tab bar shows every tab without scroll arrows.
+static func tabs_width(tabs: TabContainer) -> float:
+	if tabs == null:
+		return 0.0
+	var bar: TabBar = tabs.get_tab_bar()
+	var width: float = tabs.get_theme_constant("side_margin")
+	for index: int in bar.tab_count:
+		width += bar.get_tab_rect(index).size.x
+	return width
 
 
 func _minimum(pane: Control, floor_width: float) -> float:

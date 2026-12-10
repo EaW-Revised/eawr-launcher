@@ -37,8 +37,8 @@ gdscript/warnings/untyped_declaration=2
 [display]
 
 display_server/driver.linuxbsd="wayland"
-window/size/viewport_width=1200
-window/size/viewport_height=800
+window/size/viewport_width=1560
+window/size/viewport_height=840
 window/subwindows/embed_subwindows=true
 
 [gui]
