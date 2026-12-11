@@ -78,6 +78,17 @@ func refresh_locks() -> void:
 			locks_requested.emit()
 
 
+## Revised is always on: an "off" an earlier launcher saved is written back. The service refuses while a game runs;
+## the next profile load asks again.
+func keep_revised_on() -> void:
+	if not game_profile.is_empty() or not client.has_capability("settings.set_builtin_layer"):
+		return
+	for row: Dictionary in layer_rows:
+		if row.get("key") == "builtin:revised" and row.get("enabled") == false:
+			row["enabled"] = true
+			_send("settings.set_builtin_layer", {"key": "builtin:revised", "enabled": true})
+
+
 func _send(method: String, params: Dictionary = {}) -> void:
 	if client.state != ModsServiceClient.State.READY:
 		_failed(-1, method, "Not connected", "The EAWR service is not connected.")
@@ -111,6 +122,9 @@ func _failed(id: int, method: String, code: String, message: String, data: Dicti
 		return
 	_requests.erase(id)
 	if method == "profile.locks":
+		return
+	if method == "settings.set_builtin_layer": # nothing else waits on it
+		show_problem(failure_text(method, code, message, data), failure_copy(method, code, message, data))
 		return
 	if method in ["chain.resolve", "chain.check"]:
 		selected_launchable = false

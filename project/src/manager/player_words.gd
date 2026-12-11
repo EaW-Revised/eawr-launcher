@@ -11,7 +11,7 @@ const ACTIONS: Dictionary = {
 	"chain.resolve": "Could not check the mods",
 	"chain.check": "Could not check the load order",
 	"mods.discover": "Could not look for mods",
-	"settings.set_builtin_layer": "Could not change the built-in mod setting",
+	"settings.set_builtin_layer": "Could not switch the built-in Revised layer on",
 }
 const FALLBACK_ACTION: String = "The mods service reported a problem"
 const NOT_LAUNCHABLE: String = "These mods cannot start together."
