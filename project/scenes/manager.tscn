@@ -452,7 +452,7 @@ layout_mode = 2
 [node name="RenderLabel" type="Label" parent="ProfilesAndPlay/Details/Launch/RenderRow"]
 layout_mode = 2
 text = "Rendering engine"
-tooltip_text = "Default is Vulkan. Direct3D 12 needs Windows 10 or newer and a graphics card with Direct3D feature level 12_0; the first start with it is slower while the graphics cache is built. If it cannot start, the line below says what was used instead."
+tooltip_text = "Default is Vulkan. Direct3D 12 needs Windows 10 or newer and a graphics card with Direct3D feature level 12_0; the first start with it is slower while the graphics cache is built."
 
 [node name="RenderDriver" type="OptionButton" parent="ProfilesAndPlay/Details/Launch/RenderRow"]
 unique_name_in_owner = true
@@ -463,12 +463,6 @@ popup/item_0/text = "Default (Vulkan)"
 popup/item_0/id = 0
 popup/item_1/text = "Direct3D 12"
 popup/item_1/id = 1
-
-[node name="RenderLast" type="Label" parent="ProfilesAndPlay/Details/Launch"]
-unique_name_in_owner = true
-layout_mode = 2
-text = ""
-autowrap_mode = 3
 
 [node name="SaveLaunch" type="Button" parent="ProfilesAndPlay/Details/Launch"]
 theme_type_variation = &"SmallButton"
