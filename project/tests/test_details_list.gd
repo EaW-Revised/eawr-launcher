@@ -12,18 +12,13 @@ func _editor(model: ManagerModel) -> LoadOrderEditor:
 func test_base_game_rows_say_base_game_in_source() -> void:
 	var model: ManagerModel = _open([], true)
 	var editor: LoadOrderEditor = _editor(model)
-	editor.render()
-	var rows: Array[TreeItem] = []
-	var row: TreeItem = editor._tree.get_root().get_first_child()
-	while row != null:
-		rows.append(row)
-		row = row.get_next()
-	var base: TreeItem = rows[rows.size() - 1]
-	var expansion: TreeItem = rows[rows.size() - 2]
+	_show_advanced(editor)
+	var base: TreeItem = _named_row(editor._tree, "Empire at War")
+	var expansion: TreeItem = _named_row(editor._tree, "Forces of Corruption")
 	check_equal(base.get_text(LoadOrderTree.COL_SOURCE), "Base game", "EaW source")
 	check_equal(expansion.get_text(LoadOrderTree.COL_SOURCE), "Base game", "FoC source")
 	check_equal(base.get_text(LoadOrderTree.COL_NAME), "Empire at War", "name unchanged")
-	check_contains(base.get_tooltip_text(LoadOrderTree.COL_NAME), "Always last", "the fixed position stays in the tooltip")
+	check_contains(base.get_tooltip_text(LoadOrderTree.COL_NAME), "Always first", "the fixed position stays in the tooltip")
 	_finish(model)
 
 
@@ -65,16 +60,16 @@ func test_rows_show_the_glyph_per_state() -> void:
 	for state: String in expected:
 		model.records[0]["state"] = state
 		editor.render()
-		var row: TreeItem = editor._tree.get_root().get_first_child()
+		var row: TreeItem = _layer_row(editor._tree, 0)
 		check_equal(row.get_text(LoadOrderTree.COL_NAME).ends_with(" ⚠"), expected[state], "glyph for state %s" % state)
 	model.records[0]["state"] = "needs-update"
 	model.workshop_updates = {str(model.records[0].get("key", "")): true}
 	editor.render()
-	var update: TreeItem = editor._tree.get_root().get_first_child()
+	var update: TreeItem = _layer_row(editor._tree, 0)
 	check(not update.get_text(LoadOrderTree.COL_NAME).ends_with(" ⚠"), "update available has no glyph")
 	check_contains(str(update.get_metadata(LoadOrderTree.COL_SOURCE)), "Update available", "the update indicator stays in the status")
 	model.discovery_complete = false
 	model.records[0]["state"] = "missing"
 	editor.render()
-	check(not editor._tree.get_root().get_first_child().get_text(LoadOrderTree.COL_NAME).ends_with(" ⚠"), "no glyph before discovery ends")
+	check(not _layer_row(editor._tree, 0).get_text(LoadOrderTree.COL_NAME).ends_with(" ⚠"), "no glyph before discovery ends")
 	_finish(model)

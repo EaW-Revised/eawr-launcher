@@ -9,7 +9,7 @@ func test_checkbox_edit_defers_tree_rebuild() -> void:
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
 	await tree.get_tree().process_frame
 	await tree.get_tree().process_frame
-	var row: TreeItem = tree.get_root().get_first_child()
+	var row: TreeItem = _layer_row(tree, 0)
 	row.select(LoadOrderTree.COL_NAME)
 	var count: int = tree.get_root().get_child_count()
 	var edited: Array[bool] = [false]
@@ -25,11 +25,11 @@ func test_checkbox_edit_defers_tree_rebuild() -> void:
 		tree.get_viewport().push_input(event)
 	check(edited[0], "checkbox generated item_edited")
 	check_equal(ManagerState.rows(editor.draft.get("layers"))[0].get("enabled"), false, "draft changes immediately")
-	check(tree.get_root().get_first_child() == row, "tree remains intact during input")
+	check(_layer_row(tree, 0) == row, "tree remains intact during input")
 	await tree.get_tree().process_frame
 	await tree.get_tree().process_frame
 	check_equal(tree.get_root().get_child_count(), count, "deferred render keeps all rows")
-	row = tree.get_root().get_first_child()
+	row = _layer_row(tree, 0)
 	check(not row.is_checked(1), "rebuilt checkbox reflects draft")
 	check(row.is_selected(LoadOrderTree.COL_NAME), "selection survives rebuild")
 	screen.free()

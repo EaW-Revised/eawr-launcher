@@ -46,8 +46,11 @@ func _sync_files(blocked: bool = false, dirty: bool = false) -> void:
 	files.sync(manager.selected, blocked, dirty)
 
 
+## The file tabs exist only in Advanced mode.
 func _files_screen() -> ManagerScreen:
-	return ManagerTestCase._screen(manager)
+	var screen: ManagerScreen = ManagerTestCase._screen(manager)
+	(screen.get_node("%AdvancedMode") as CheckBox).button_pressed = true
+	return screen
 
 
 func _finish_files() -> void:

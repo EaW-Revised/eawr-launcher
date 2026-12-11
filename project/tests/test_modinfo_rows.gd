@@ -12,7 +12,7 @@ func test_version_column_and_details_show_modinfo() -> void:
 	model.records[0]["metadata"] = {"modinfo": {"version": "1.5.5", "summary": "[b]Big[/b] mod", "icon": "icon.png", "languages": ["en"]}}
 	editor.add_layer(model.records[0])
 	editor.render()
-	var row: TreeItem = editor._tree.get_root().get_first_child()
+	var row: TreeItem = _layer_row(editor._tree, 0)
 	check_equal(editor._tree.get_column_title(LoadOrderTree.COL_NAME), "Mod", "mod column")
 	check_equal(editor._tree.get_column_title(LoadOrderTree.COL_SOURCE), "Source", "source column")
 	check(not row.get_text(LoadOrderTree.COL_NAME).is_empty(), "mod name remains visible")
@@ -32,7 +32,7 @@ func test_version_column_and_details_show_modinfo() -> void:
 	check(editor.extras.details.get_theme_font("font") is SystemFont, "fixed-width face")
 	model.records[0]["metadata"] = {}
 	editor.render()
-	row = editor._tree.get_root().get_first_child()
+	row = _layer_row(editor._tree, 0)
 	check_equal(editor._tree.columns, 5, "compact list: #, enable checkbox, icon, name, source")
 	editor.extras.show_details()
 	check(not editor.extras.details.text.contains("Summary"), "absent modinfo shows no summary")

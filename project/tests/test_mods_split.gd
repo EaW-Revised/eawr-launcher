@@ -204,7 +204,7 @@ func test_mods_tab_uses_the_split_and_keeps_its_node_paths() -> void:
 	check(split is VisibleSplit, "with a visible divider")
 	check_equal(screen.get_node("%LoadOrder").get_parent(), split, "load order is the left pane")
 	check_equal(screen.get_node("%Details").get_parent(), split, "Details is the right pane")
-	check(screen.get_node("%OrderActions") is HFlowContainer, "the order buttons wrap instead of overlapping the Details")
+	check(screen.get_node("%OrderActions") is HBoxContainer, "the toolbar is one row and never wraps")
 	check((split as VisibleSplit).memory != null, "the divider memory is bound")
 	check_equal((split as VisibleSplit).memory.share, ModsSplit.DEFAULT_SHARE, "no saved value on a fresh settings file")
 	screen.free()
@@ -216,7 +216,8 @@ func test_real_panes_stay_narrow_enough_for_small_windows() -> void:
 	var screen: ManagerScreen = _screen(model)
 	var left: float = (screen.get_node("%LoadOrder") as Control).get_combined_minimum_size().x
 	var right: float = (screen.get_node("%Details") as Control).get_combined_minimum_size().x
-	check(left <= ModsSplit.MIN_LEFT + 60.0, "the list pane does not force itself wider than %s: %s" % [ModsSplit.MIN_LEFT + 60.0, left])
+	# The one-row toolbar (it never wraps) sets the list pane's minimum.
+	check(left <= 420.0, "the list pane does not force itself wider than its toolbar: %s" % left)
 	check(right <= ModsSplit.MIN_RIGHT, "the Details pane keeps its own minimum: %s" % right)
 	screen.free()
 	_finish(model)

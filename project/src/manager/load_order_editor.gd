@@ -21,8 +21,6 @@ var moves: OrderMoves = OrderMoves.new(self)
 var list_state: ManagerListState = ManagerListState.new()
 var _pending_save: Dictionary = {}
 var _available: Array[Dictionary] = []
-var _builtin_request: int = -1
-var _builtin_pending: bool = false
 var columns_memory: ColumnMemory
 var _rows_signature: Dictionary = {}
 
@@ -37,7 +35,6 @@ func bind(state: ManagerModel) -> void:
 	model = state
 	list_state = model.profile_lists.state
 	model.client.response_received.connect(saved_response)
-	model.client.request_failed.connect(_builtin_failed)
 	extras = OrderListTools.new(self)
 	var widths: PackedInt32Array = PackedInt32Array([40, 32, 32, 180, 110])
 	columns_memory = ColumnMemory.attach(_tree, model.names, "layers", LoadOrderTree.SAVED_NAMES, LoadOrderTree.COL_NAME, widths)
@@ -47,9 +44,7 @@ func bind(state: ManagerModel) -> void:
 	_tree.drop_check = moves.can_drop
 	_tree.drop_requested.connect(func(moved: Dictionary, anchor: Variant, below: bool) -> void: tree_action(moves.drop.bind(moved, anchor, below)))
 	_tree.step_requested.connect(func(direction: int) -> void: tree_action(step.bind(direction)))
-	_button("MoveUp").pressed.connect(func() -> void: step(-1))
-	_button("MoveDown").pressed.connect(func() -> void: step(1))
-	_button("RemoveLayer").pressed.connect(remove_selected)
+	_tree.remove_requested.connect(func() -> void: tree_action(remove_selected))
 	_button("AddLayer").pressed.connect(func() -> void:
 		if _add.selected >= 0 and _add.selected < _available.size():
 			add_layer(_available[_add.selected]))
@@ -134,9 +129,8 @@ func _row_inputs() -> Dictionary:
 		files = {"ready": model.file_conflicts.ready, "layers": model.file_conflicts.layers}
 	return {"draft": draft, "records": model.records, "rows": model.layer_rows,
 		"names": names, "locked": _tree.locked, "dirty": dirty,
-		"discovery": model.discovery_complete, "updates": model.workshop_updates,
-		"files": files, "game_profile": model.game_profile, "builtin_request": _builtin_request,
-		"builtin_pending": _builtin_pending, "hello": model.client.hello_result,
+		"advanced": AdvancedMode.on(model), "discovery": model.discovery_complete, "updates": model.workshop_updates,
+		"files": files, "game_profile": model.game_profile, "hello": model.client.hello_result,
 		"warnings": model.order_check.warnings, "diagnostics": model.order_check.diagnostics,
 		"check_status": model.load_check.status()}
 
@@ -188,13 +182,9 @@ func remove_separator() -> void:
 	if _tree.locked or row == null or not row.get_metadata(0) is Dictionary:
 		return
 	var metadata: Dictionary = row.get_metadata(0)
-	var separators: Array[Dictionary] = ManagerModel.rows(draft.get("separators"))
-	for index: int in range(separators.size() - 1, -1, -1):
-		if str(separators[index].get("id", "")) == str(metadata["separator"]):
-			separators.remove_at(index)
-			extras.collapsed.erase(str(metadata["separator"]))
+	moves.remove_heading(str(metadata["separator"]))
+	extras.collapsed.erase(str(metadata["separator"]))
 	draft["collapsed"] = extras.collapsed.duplicate()
-	draft["separators"] = separators
 	_selected_separator = ""
 	_edit()
 
@@ -219,9 +209,6 @@ func _selection_changed() -> void:
 	_selected_separator = str(ManagerState.object(row.get_metadata(0)).get("separator", "")) if row != null else ""
 	if row != null and row.get_metadata(0) is int:
 		_selected = int(str(row.get_metadata(0)))
-	_button("MoveUp").disabled = _tree.locked or not moves.can_step(-1)
-	_button("MoveDown").disabled = _tree.locked or not moves.can_step(1)
-	_button("RemoveLayer").disabled = _tree.locked or (_selected < 0 and _selected_separator.is_empty())
 	_button("RemoveSeparator").disabled = _tree.locked or row == null or not row.get_metadata(0) is Dictionary
 	_button("OpenWorkshop").disabled = workshop_url().is_empty()
 	if extras != null:
@@ -309,15 +296,6 @@ func _toggle_enabled() -> void:
 	_toggle_row(_tree.get_edited())
 
 func _toggle_row(row: TreeItem) -> void:
-	if not _tree.locked and row != null and row.get_metadata(0) is String and row.get_metadata(0) == "builtin:revised":
-		if model.game_profile.is_empty() and _builtin_request < 0:
-			_builtin_pending = row.is_checked(1)
-			_builtin_request = model.client.request("settings.set_builtin_layer", {"key": "builtin:revised", "enabled": _builtin_pending})
-			if _builtin_request < 0:
-				model.show_error("Could not change the built-in mod setting.")
-			else:
-				render()
-		return
 	if _tree.locked or row == null or not row.get_metadata(0) is int:
 		return
 	var layers: Array[Dictionary] = ManagerState.rows(draft.get("layers"))
@@ -337,16 +315,6 @@ func save_order() -> void:
 	model.save_order(submitted)
 
 func saved_response(_id: int, method: String, result: Dictionary) -> void:
-	if _id == _builtin_request and method == "settings.set_builtin_layer":
-		_builtin_request = -1
-		if result.get("key") != "builtin:revised" or not result.get("enabled") is bool:
-			model.show_error("Invalid response: the service did not return the built-in setting.")
-			return
-		for row: Dictionary in model.layer_rows:
-			if row.get("key") == "builtin:revised":
-				row["enabled"] = result["enabled"]
-		model.changed.emit()
-		return
 	if method != "profile.save" or _pending_save.is_empty():
 		return
 	var profile: Dictionary = ManagerState.object(result.get("profile"))
@@ -365,8 +333,3 @@ func saved_response(_id: int, method: String, result: Dictionary) -> void:
 		render()
 		draft_changed.emit()
 	_pending_save = {}
-
-func _builtin_failed(id: int, method: String, code: String, message: String, _data: Dictionary) -> void:
-	if id == _builtin_request and method == "settings.set_builtin_layer":
-		_builtin_request = -1
-		model.show_problem("%s: %s" % [PlayerWords.action(method), message], "%s - %s: %s" % [method, code, message])

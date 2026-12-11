@@ -75,6 +75,7 @@ func bind(state: ManagerModel) -> void:
 	PlayStyle.apply(_button("Play"))
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
 	first_run_card.bind(self, model)
+	AdvancedMode.bind(%AdvancedMode as CheckBox, model, render)
 	(_first.get_node("%GuidePlay") as Button).pressed.connect(func() -> void: _button("Play").pressed.emit())
 	(_first.get_node("%GuideReview") as Button).pressed.connect(model.guide_next)
 	(_first.get_node("%GuideRetry") as Button).pressed.connect(_order.save_order)
@@ -221,6 +222,7 @@ func render() -> void:
 	_files_started = _files_started or _files.is_visible_in_tree()
 	model.file_contributions.sync(model.selected, model.busy or model.game_root().is_empty() or not _files_started, _order.dirty)
 	(%Records as RecordsView).sync(model.busy or model.game_root().is_empty() or _order.dirty or model.load_check.active)
+	AdvancedMode.apply(%Details as TabContainer, model)
 	_focus_order()
 	if _waiting_for_order and not model.busy:
 		_waiting_for_order = false
@@ -323,9 +325,8 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "GuideRetry", "GuideReview", "GuidePlay", "Profiles", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
-		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder",
-		"RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "RenderDriver", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "AdvancedMode", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "GuideRetry", "GuideReview", "GuidePlay", "Profiles", "Layers", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "RenderDriver", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "AddFolder", "ManualFolderChoice", "ForgetFolder"]
 	for control_name: String in names:
@@ -366,7 +367,6 @@ func _focus_order() -> void:
 
 func _button(node_name: String) -> Button:
 	return get_node("%" + node_name) as Button
-
 
 ## Runs `action` now, or after the Save / Discard question when the order has unsaved edits.
 func guard(action: Callable) -> void:

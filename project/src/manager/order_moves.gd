@@ -32,18 +32,35 @@ func step(direction: int) -> void:
 		_move(entries, block, position)
 
 
-func can_step(direction: int) -> bool:
-	var entries: Array[Dictionary] = _entries()
-	return OrderGroups.step_position(entries, _selected_block(entries), direction, editor.extras.collapsed) >= 0
+## Removes a separator. Its mods stay where they are and join the group above them on screen (the one below for
+## the first separator). That group opens, so they do not vanish into it.
+func remove_heading(id: String) -> void:
+	var before: Array[Dictionary] = _entries()
+	var at: int = OrderGroups.find(before, {"separator": id})
+	var takes: String = OrderGroups.group_at(before, at)
+	if takes.is_empty() and at < before.size():
+		var next: int = OrderGroups.group(before, at)[-1] + 1
+		takes = OrderGroups.separator_id(before[next]) if next < before.size() else ""
+	if not takes.is_empty():
+		editor.extras.collapsed[takes] = false
+	var entries: Array[Dictionary] = before.filter(func(entry: Dictionary) -> bool:
+		return not entry.has("separator") or OrderGroups.is_loose(entry) or OrderGroups.separator_id(entry) != id)
+	if not entries.any(func(entry: Dictionary) -> bool: return entry.has("separator") and not OrderGroups.is_loose(entry)):
+		entries.assign(entries.filter(func(entry: Dictionary) -> bool: return entry.has("layer")))
+	var built: Dictionary = OrderGroups.build(ManagerState.rows(editor.draft.get("layers")), OrderGroups.stored(entries))
+	editor.draft["separators"] = built["separators"]
 
 
 func _drop_position(entries: Array[Dictionary], block: PackedInt32Array, anchor: Variant, below: bool) -> int:
-	return OrderGroups.drop_position(entries, block, OrderGroups.find(entries, anchor), below, editor.extras.collapsed)
+	# A fixed base row takes a drop only on its lower edge (LoadOrderTree): that is the top of the mods.
+	var fixed: bool = not (anchor is int or anchor is Dictionary)
+	return OrderGroups.drop_position(entries, block, 0 if fixed else OrderGroups.find(entries, anchor),
+		below and not fixed, editor.extras.collapsed)
 
 
 func _entries() -> Array[Dictionary]:
-	return OrderGroups.items(ManagerState.rows(editor.draft.get("layers")).size(),
-		ManagerState.rows(editor.draft.get("separators")))
+	return OrderGroups.shown(OrderGroups.items(ManagerState.rows(editor.draft.get("layers")).size(),
+		ManagerState.rows(editor.draft.get("separators"))))
 
 
 ## A dragged mod takes the rest of the selection with it when it is part of that selection.
@@ -60,6 +77,7 @@ func _block(entries: Array[Dictionary], moved: Dictionary) -> PackedInt32Array:
 		var position: int = OrderGroups.find(entries, index)
 		if position < entries.size():
 			block.append(position)
+	block.sort()
 	return block
 
 
@@ -74,7 +92,7 @@ func _move(entries: Array[Dictionary], block: PackedInt32Array, position: int) -
 	if editor.is_locked() or moved == entries:
 		return
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
-	var built: Dictionary = OrderGroups.build(layers, moved)
+	var built: Dictionary = OrderGroups.build(layers, OrderGroups.stored(moved))
 	editor._selected = -1
 	editor._selected_separator = ""
 	editor._selected_keys.clear()

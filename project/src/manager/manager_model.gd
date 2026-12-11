@@ -252,6 +252,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			_update_guide_mods()
 			selected_status = str(result.get("status", "unknown"))
 			layer_rows = rows(result.get("rows"))
+			keep_revised_on()
 			load_check.select_profile(str(selected.get("id", "")))
 			_validate_profile(selected, false)
 		"chain.check":

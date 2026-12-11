@@ -71,16 +71,16 @@ func test_removing_first_group_does_not_shift_collapsed_identity() -> void:
 	editor.add_layer(model.records[1])
 	editor.add_layer({"key": "mods:Third"})
 	editor.draft["separators"] = [{"id": "first", "before": 0, "label": "First"}, {"id": "second", "before": 1, "label": "Second"}, {"id": "third", "before": 2, "label": "Third"}]
-	editor.draft["collapsed"] = {"first": false, "second": true, "third": false}
+	editor.draft["collapsed"] = {"first": false, "second": true, "third": true}
 	editor.extras.collapsed = ManagerState.object(editor.draft["collapsed"])
 	editor.render()
 	editor._tree.deselect_all()
-	editor._tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
+	_named_row(editor._tree, "v First").select(0)
 	editor.remove_separator()
 	var groups: Array[Dictionary] = ManagerState.rows(editor.draft["separators"])
 	check_equal(groups[0]["id"], "second", "removal preserves next group identity")
-	check_equal(editor.extras.collapsed.get("second"), true, "second group remains collapsed")
-	check_equal(editor.extras.collapsed.get("third"), false, "third group remains expanded")
+	check_equal(editor.extras.collapsed.get("second"), false, "the group that takes the removed mods opens")
+	check_equal(editor.extras.collapsed.get("third"), true, "another collapsed group stays collapsed")
 	screen.free()
 	_finish(model)
 
@@ -150,7 +150,7 @@ func test_context_collapse_is_enabled_only_for_separators_and_unmanaged_is_untic
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
-	editor._tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
+	_layer_row(editor._tree, 0).select(LoadOrderTree.COL_NAME)
 	editor._selection_changed()
 	editor.extras.popup(Vector2.ZERO)
 	check(editor.extras.menu.is_item_disabled(4), "layer context cannot collapse a group")
@@ -158,7 +158,7 @@ func test_context_collapse_is_enabled_only_for_separators_and_unmanaged_is_untic
 	(editor.get_node("%SeparatorLabel") as LineEdit).text = "Group"
 	editor.add_separator()
 	editor._tree.deselect_all()
-	editor._tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
+	_named_row(editor._tree, "v Group").select(0)
 	editor._selection_changed()
 	editor.extras.popup(Vector2.ZERO)
 	check(not editor.extras.menu.is_item_disabled(4), "separator context can collapse its group")
@@ -168,7 +168,7 @@ func test_context_collapse_is_enabled_only_for_separators_and_unmanaged_is_untic
 	entries[0]["enabled"] = true
 	editor.draft["layers"] = entries
 	editor.render()
-	var row: TreeItem = editor._tree.get_root().get_child(1)
+	var row: TreeItem = _layer_row(editor._tree, 0)
 	check(not row.is_checked(1), "even legacy unmanaged enabled=true appears unticked")
 	check_contains(row.get_tooltip_text(LoadOrderTree.COL_NAME), "unmanaged, not loaded", "unmanaged launch state explicit")
 	screen.free()

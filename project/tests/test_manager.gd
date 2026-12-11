@@ -56,10 +56,12 @@ func test_profile_rows_keep_saved_provenance_and_fixed_bases() -> void:
 	var screen: ManagerScreen = _screen(model)
 	var layers: Tree = screen.get_node("%Layers") as Tree
 	var root: TreeItem = layers.get_root()
-	check_equal(root.get_child_count(), 3, "one saved layer and two fixed bases")
-	check(not root.get_child(0).get_tooltip_text(LoadOrderTree.COL_NAME).contains("mods:Leaf"), "the tooltip names the mod, not its key (#98)")
-	check_equal(root.get_child(1).get_text(LoadOrderTree.COL_NAME), "Forces of Corruption", "fixed FoC")
-	check_equal(root.get_child(2).get_text(LoadOrderTree.COL_NAME), "Empire at War", "fixed EaW")
+	check_equal(root.get_child_count(), 2, "the Mods heading and one saved layer")
+	check(not root.get_child(1).get_tooltip_text(LoadOrderTree.COL_NAME).contains("mods:Leaf"), "the tooltip names the mod, not its key (#98)")
+	_show_advanced(screen.get_node("%LoadOrder") as LoadOrderEditor)
+	root = (screen.get_node("%Layers") as Tree).get_root()
+	check_equal(root.get_child(1).get_text(LoadOrderTree.COL_NAME), "Empire at War", "fixed EaW on top")
+	check_equal(root.get_child(2).get_text(LoadOrderTree.COL_NAME), "Forces of Corruption", "fixed FoC")
 	var fps: SpinBox = screen.get_node("%FPS") as SpinBox
 	var use_my_fps: CheckBox = screen.get_node("%UseMyFPS") as CheckBox
 	check(use_my_fps.button_pressed, "null selects Use my setting")
@@ -287,7 +289,7 @@ func test_first_run_focus_and_main_focus_order() -> void:
 			for waiting: String in ["PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks"]:
 				check(opener.get_node(opener.focus_next) != screen.get_node("%" + waiting), waiting + " waits in step 2: out of the focus ring")
 		if existing:
-			names = ["ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "Layers", "MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu", "SaveOrder", "RevertOrder"]
+			names = ["ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "AdvancedMode", "Layers", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu", "SaveOrder", "RevertOrder"]
 		for index: int in names.size() - 1:
 			var control: Control = screen.get_node("%" + names[index]) as Control
 			var next: Control = screen.get_node("%" + names[index + 1]) as Control

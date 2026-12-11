@@ -1,9 +1,13 @@
 class_name OrderGroups
 extends RefCounted
-## The load order as the list shows it: separator headings and mods in one sequence. A mod belongs to the nearest
-## heading above it. Moves happen in this sequence and are turned back into the layer order and each separator's
-## "before" index, so a move never changes which group any other mod is in.
+## Separator headings and mods in one sequence. A mod belongs to the nearest heading above it. `items` gives the
+## stored order (strongest first); the list shows `shown` (weakest first, the base game above it, each heading still
+## over its own mods). Moves happen in the shown sequence and go back through `stored` into the layer order and each
+## separator's "before" index, so a move never changes which group any other mod is in.
 ## An entry is {"layer": index in the layer array} or {"separator": the separator itself}.
+
+## Label of the heading over the mods no separator holds. It is drawn, never stored.
+const LOOSE_LABEL: String = "Not in a group"
 
 
 static func items(layer_count: int, separators: Array[Dictionary]) -> Array[Dictionary]:
@@ -17,7 +21,61 @@ static func items(layer_count: int, separators: Array[Dictionary]) -> Array[Dict
 	return result
 
 
-## {"layers": ..., "separators": ...} in the order of `entries`.
+## The stored sequence turned for the screen. With separators, the ungrouped mods come last under the drawn heading.
+static func shown(entries: Array[Dictionary]) -> Array[Dictionary]:
+	var blocks: Array[Array] = _blocks(entries)
+	var loose: Array = blocks.pop_front()
+	var result: Array[Dictionary] = []
+	var headed: bool = not blocks.is_empty()
+	blocks.reverse()
+	for block: Array in blocks:
+		var heading: Dictionary = block[0]
+		_append_reversed(result, heading, block.slice(1))
+	_append_reversed(result, {"separator": {"id": "", "loose": true, "label": LOOSE_LABEL}} if headed else {}, loose)
+	return result
+
+
+## The inverse of `shown`. Mods left above the first heading (its separator was removed) join that heading.
+static func stored(entries: Array[Dictionary]) -> Array[Dictionary]:
+	var blocks: Array[Array] = _blocks(entries)
+	var unheaded: Array = blocks.pop_front()
+	var result: Array[Dictionary] = []
+	if blocks.is_empty():
+		_append_reversed(result, {}, unheaded)
+		return result
+	blocks[0] = [blocks[0][0]] + unheaded + blocks[0].slice(1)
+	var loose: Array = blocks.pop_back()
+	_append_reversed(result, {}, loose.slice(1))
+	blocks.reverse()
+	for block: Array in blocks:
+		var heading: Dictionary = block[0]
+		_append_reversed(result, heading, block.slice(1))
+	return result
+
+
+static func is_loose(entry: Dictionary) -> bool:
+	return ManagerState.object(entry.get("separator")).get("loose", false) == true
+
+
+## [mods before the first heading, [heading, mods...], ...]
+static func _blocks(entries: Array[Dictionary]) -> Array[Array]:
+	var blocks: Array[Array] = [[]]
+	for entry: Dictionary in entries:
+		if entry.has("separator"):
+			blocks.append([entry])
+		else:
+			blocks[-1].append(entry)
+	return blocks
+
+
+static func _append_reversed(result: Array[Dictionary], heading: Dictionary, mods: Array) -> void:
+	if not heading.is_empty():
+		result.append(heading)
+	for index: int in range(mods.size() - 1, -1, -1):
+		result.append(mods[index])
+
+
+## {"layers": ..., "separators": ...} in the order of the stored sequence `entries`.
 static func build(layers: Array[Dictionary], entries: Array[Dictionary]) -> Dictionary:
 	var ordered: Array[Dictionary] = []
 	var separators: Array[Dictionary] = []
@@ -61,11 +119,17 @@ static func group(entries: Array[Dictionary], heading: int) -> PackedInt32Array:
 static func drop_position(entries: Array[Dictionary], block: PackedInt32Array, anchor: int, below: bool,
 		collapsed: Dictionary) -> int:
 	var position: int = mini(anchor + (1 if below else 0), entries.size())
-	if block.is_empty() or entries[block[0]].has("layer"):
-		return -1 if block.is_empty() else position
+	if block.is_empty():
+		return -1
+	if entries[block[0]].has("layer"):
+		# With separators every mod sits under a heading, so nothing goes above the first one.
+		return -1 if position == 0 and not entries.is_empty() and entries[0].has("separator") else position
 	if below and anchor < entries.size() and _is_collapsed(entries[anchor], collapsed):
 		position = group(entries, anchor)[-1] + 1
 	if position < entries.size() and not entries[position].has("separator"):
+		return -1
+	# The ungrouped mods stay last.
+	if position == entries.size() and entries.any(is_loose):
 		return -1
 	return -1 if position >= block[0] and position <= block[-1] + 1 else position
 
@@ -79,15 +143,16 @@ static func step_position(entries: Array[Dictionary], block: PackedInt32Array, d
 	if entries[block[0]].has("separator"):
 		if direction > 0:
 			var next: int = block[-1] + 1
-			return group(entries, next)[-1] + 1 if next < entries.size() else -1
+			return group(entries, next)[-1] + 1 if next < entries.size() and not is_loose(entries[next]) else -1
 		for position: int in range(block[0] - 1, -1, -1):
 			if entries[position].has("separator"):
 				return position
 		return -1
 	var first: int = block[0] - 1 if direction < 0 else block[-1] + 2
 	var last: int = -1 if direction < 0 else entries.size() + 1
+	var floor_position: int = 1 if entries[0].has("separator") else 0
 	for position: int in range(first, last, direction):
-		if position >= 0 and position <= entries.size() and not _lands_collapsed(entries, position, collapsed):
+		if position >= floor_position and position <= entries.size() and not _lands_collapsed(entries, position, collapsed):
 			return position
 	return -1
 

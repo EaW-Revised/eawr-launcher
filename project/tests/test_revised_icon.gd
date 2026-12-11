@@ -88,6 +88,7 @@ func test_revised_row_asks_for_its_folder_and_shows_the_file() -> void:
 	var model: ManagerModel = _builtin_model(root)
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	_show_advanced(editor)
 	var tree: Tree = screen.get_node("%Layers") as Tree
 	var row: TreeItem = _revised_row(tree)
 	check(row != null, "the built-in Revised row is shown")
@@ -108,6 +109,7 @@ func test_missing_revised_folder_reads_nothing() -> void:
 	var model: ManagerModel = _builtin_model(null)
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	_show_advanced(editor)
 	check_equal(OrderListRows.revised_root({"root": null}), "", "a null root is no folder")
 	check_equal(editor.extras.icons._known.get(OrderListRows.REVISED), "|", "asked once with no folder: no file job")
 	check(not editor.extras.icons.has_picture(OrderListRows.REVISED), "the R placeholder stays")

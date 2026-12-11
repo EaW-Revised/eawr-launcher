@@ -4,9 +4,11 @@ extends RefCounted
 
 ## Source text of the two base-game rows (as the mock-up's Source column); the fixed position is a tooltip.
 const BASE_GAME: String = "Base game"
-const ALWAYS_LAST: String = "Always last (fixed): the base game loads after every mod."
+const ALWAYS_FIRST: String = "Always first (fixed): every mod below overrides the base game."
 ## Service row states a player must act on. Anything else (update available, downloading, still discovering) is no warning.
 const ACTION_STATES: PackedStringArray = ["missing", "broken", "invalid", "error"]
+## Background of the "Base game" and "Mods" headings.
+const SECTION_BAND: Color = Color(0.0, 0.0, 0.0, 0.45)
 ## Icon keys of the rows that are not mods: the two base games (their exe's own icon) and the built-in Revised layer
 ## (a placeholder tile until it has art of its own).
 const EAW: String = "base:eaw"
@@ -33,29 +35,20 @@ func render(editor: LoadOrderEditor) -> void:
 	editor._tree.clear()
 	var root: TreeItem = editor._tree.create_item()
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
-	var separators: Array[Dictionary] = ManagerState.rows(editor.draft.get("separators"))
-	var groups: Dictionary = {}
-	for separator: Dictionary in separators:
-		var before: int = int(str(separator.get("before", 0)))
-		var at_position: Array[Dictionary] = ManagerState.rows(groups.get(before))
-		at_position.append(separator)
-		groups[before] = at_position
+	var fixed: Array[TreeItem] = []
+	if AdvancedMode.on(editor.model):
+		_section(editor, root, "Base game")
+		fixed = [editor._row(root, "Empire at War", "", BASE_GAME), editor._row(root, "Forces of Corruption", "", BASE_GAME)]
+		for row: TreeItem in fixed:
+			row.set_tooltip_text(LoadOrderTree.COL_NAME, ALWAYS_FIRST)
+		_revised_row(editor, root)
+	_section(editor, root, "Mods")
 	var present: Dictionary = {}
-	for index: int in layers.size() + 1:
-		for separator: Dictionary in ManagerState.rows(groups.get(index)):
-			var id: String = str(separator["id"])
-			var heading: TreeItem = editor._row(root, "", "", "")
-			var collapsed: bool = editor.extras.collapsed.get(id, false) == true
-			heading.set_text(0, ("> " if collapsed else "v ") + str(separator.get("label", "")))
-			heading.set_tooltip_text(0, "Enter or double-click to collapse / expand this group.")
-			heading.set_text(LoadOrderTree.COL_SOURCE, "")
-			heading.set_metadata(0, {"separator": id})
-			heading.set_selectable(0, true)
-			heading.set_expand_right(0, true)
-			if id == editor._selected_separator:
-				heading.select(0)
-		if index == layers.size():
-			break
+	for entry: Dictionary in OrderGroups.shown(OrderGroups.items(layers.size(), ManagerState.rows(editor.draft.get("separators")))):
+		if entry.has("separator"):
+			_heading(editor, root, ManagerState.object(entry["separator"]))
+			continue
+		var index: int = int(str(entry["layer"]))
 		var key: String = str(layers[index].get("key", ""))
 		present[key] = true
 		var info: Dictionary = ManagerState.object(by_key.get(key))
@@ -96,43 +89,8 @@ func render(editor: LoadOrderEditor) -> void:
 		row.set_metadata(0, index)
 		if editor._selected_keys.has(key) or (editor._selected_keys.is_empty() and index == editor._selected):
 			row.select(LoadOrderTree.COL_NAME)
-	for info: Dictionary in editor.model.layer_rows:
-		if info.get("key") == "builtin:revised" and info.get("kind") == "builtin" and editor.model.client.has_capability("settings.set_builtin_layer") and ModsServiceClient._protocol_of(editor.model.client.hello_result).y >= 8:
-			var builtin: TreeItem = editor._row(root, str(info.get("name", "Revised")), "built-in", "")
-			builtin.set_metadata(0, "builtin:revised")
-			builtin.set_cell_mode(1, TreeItem.CELL_MODE_CHECK)
-			var builtin_enabled: bool = editor._builtin_pending if editor._builtin_request >= 0 else info.get("enabled") == true
-			builtin.set_checked(1, builtin_enabled)
-			builtin.set_editable(1, not editor.is_locked() and editor.model.game_profile.is_empty() and editor._builtin_request < 0)
-			builtin.set_tooltip_text(1, "Applies on the next game start")
-			builtin.set_tooltip_text(LoadOrderTree.COL_NAME, "Version: " + AboutText.version_cell(info.get("version")))
-			# Same icon-file rules as a mod (owner 12-01): an .ico, then named pictures, in Revised/ and Revised/Data.
-			# The grey "R" placeholder stays only when nothing is found (or the folder is missing: root null).
-			editor.extras.icons.request(REVISED, revised_root(info))
-			_fixed_icon(editor, builtin, REVISED, "Revised")
-			if info.get("state") == "missing":
-				builtin.set_text(LoadOrderTree.COL_NAME, builtin.get_text(LoadOrderTree.COL_NAME) + " ⚠")
-				builtin.set_custom_color(LoadOrderTree.COL_NAME, Color("e8b85a"))
-				builtin.set_tooltip_text(LoadOrderTree.COL_NAME, builtin.get_tooltip_text(LoadOrderTree.COL_NAME) + "\n" + str(info.get("note", "")))
-			break
-	var expansion: TreeItem = editor._row(root, "Forces of Corruption", "", BASE_GAME)
-	var base: TreeItem = editor._row(root, "Empire at War", "", BASE_GAME)
-	expansion.set_tooltip_text(LoadOrderTree.COL_NAME, ALWAYS_LAST)
-	base.set_tooltip_text(LoadOrderTree.COL_NAME, ALWAYS_LAST)
-	var game_root: String = editor.model.game_root()
-	# Steam's sweaw.exe / swfoc.exe are small launcher stubs with no icon resource (real run 11-30); the game exe
-	# next to them, StarWarsG.exe, carries it. The first file that gives an icon wins.
-	for pair: Array in [[expansion, FOC, "corruption"], [base, EAW, "GameData"]]:
-		var game_row: TreeItem = pair[0]
-		var key: String = pair[1]
-		if not game_root.is_empty():
-			var folder: String = game_root.path_join(str(pair[2]))
-			var launcher: String = "swfoc.exe" if key == FOC else "sweaw.exe"
-			editor.extras.icons.request_files(key, PackedStringArray([folder.path_join(launcher), folder.path_join("StarWarsG.exe")]))
-		_fixed_icon(editor, game_row, key, game_row.get_text(LoadOrderTree.COL_NAME))
-	if not editor.dirty:
-		_file_flags(expansion, editor.model.file_conflicts, "expansion")
-		_file_flags(base, editor.model.file_conflicts, "base")
+	if not fixed.is_empty():
+		_base_details(editor, fixed[0], fixed[1])
 	var available: Array[Dictionary] = []
 	var labels: PackedStringArray = PackedStringArray()
 	for record: Dictionary in editor.model.records:
@@ -165,6 +123,75 @@ func render(editor: LoadOrderEditor) -> void:
 		info.merge(record, false)
 		editor.extras.icons.request(str(record.get("key", "")), str(info.get("root", "")), icon_name(info))
 	apply_add_icons(editor)
+
+
+## The base games' icons and file counts, when their rows are listed.
+func _base_details(editor: LoadOrderEditor, base: TreeItem, expansion: TreeItem) -> void:
+	var game_root: String = editor.model.game_root()
+	# Steam's sweaw.exe / swfoc.exe are small launcher stubs with no icon resource (real run 11-30); the game exe
+	# next to them, StarWarsG.exe, carries it. The first file that gives an icon wins.
+	for pair: Array in [[expansion, FOC, "corruption"], [base, EAW, "GameData"]]:
+		var game_row: TreeItem = pair[0]
+		var key: String = pair[1]
+		if not game_root.is_empty():
+			var folder: String = game_root.path_join(str(pair[2]))
+			var launcher: String = "swfoc.exe" if key == FOC else "sweaw.exe"
+			editor.extras.icons.request_files(key, PackedStringArray([folder.path_join(launcher), folder.path_join("StarWarsG.exe")]))
+		_fixed_icon(editor, game_row, key, game_row.get_text(LoadOrderTree.COL_NAME))
+	if not editor.dirty:
+		_file_flags(expansion, editor.model.file_conflicts, "expansion")
+		_file_flags(base, editor.model.file_conflicts, "base")
+
+
+## The list's own two headings (the player's separators sit under "Mods"): a dark band that takes no click.
+func _section(editor: LoadOrderEditor, root: TreeItem, title: String) -> void:
+	var row: TreeItem = editor._row(root, "", "", "")
+	row.set_text(0, title)
+	row.set_expand_right(0, true)
+	row.set_selectable(0, false)
+	row.set_selectable(LoadOrderTree.COL_NAME, false)
+	for column: int in editor._tree.columns:
+		row.set_custom_bg_color(column, SECTION_BAND)
+
+
+## A separator heading; the one over the ungrouped mods is only drawn, so it takes no click.
+func _heading(editor: LoadOrderEditor, root: TreeItem, separator: Dictionary) -> void:
+	var id: String = str(separator.get("id", ""))
+	var loose: bool = separator.get("loose", false) == true
+	var heading: TreeItem = editor._row(root, "", "", "")
+	var collapsed: bool = editor.extras.collapsed.get(id, false) == true
+	heading.set_text(0, ("> " if collapsed else "v ") + str(separator.get("label", "")))
+	heading.set_tooltip_text(0, "" if loose else "Enter or double-click to collapse / expand this group.")
+	heading.set_text(LoadOrderTree.COL_SOURCE, "")
+	heading.set_metadata(0, {"separator": id, "loose": loose})
+	heading.set_selectable(0, not loose)
+	heading.set_selectable(LoadOrderTree.COL_NAME, false)
+	heading.set_expand_right(0, true)
+	if loose:
+		heading.set_custom_color(0, Color(1, 1, 1, 0.65))
+	elif id == editor._selected_separator:
+		heading.select(0)
+
+
+## Revised is part of every game: a fixed row with no switch.
+func _revised_row(editor: LoadOrderEditor, root: TreeItem) -> void:
+	if not (editor.model.client.has_capability("settings.set_builtin_layer") and ModsServiceClient._protocol_of(editor.model.client.hello_result).y >= 8):
+		return
+	for info: Dictionary in editor.model.layer_rows:
+		if info.get("key") != "builtin:revised" or info.get("kind") != "builtin":
+			continue
+		var builtin: TreeItem = editor._row(root, str(info.get("name", "Revised")), "built-in", "")
+		builtin.set_metadata(0, "builtin:revised")
+		builtin.set_tooltip_text(LoadOrderTree.COL_NAME, "Always on. Version: " + AboutText.version_cell(info.get("version")))
+		# Same icon-file rules as a mod (owner 12-01): an .ico, then named pictures, in Revised/ and Revised/Data.
+		# The grey "R" placeholder stays only when nothing is found (or the folder is missing: root null).
+		editor.extras.icons.request(REVISED, revised_root(info))
+		_fixed_icon(editor, builtin, REVISED, "Revised")
+		if info.get("state") == "missing":
+			builtin.set_text(LoadOrderTree.COL_NAME, builtin.get_text(LoadOrderTree.COL_NAME) + " ⚠")
+			builtin.set_custom_color(LoadOrderTree.COL_NAME, Color("e8b85a"))
+			builtin.set_tooltip_text(LoadOrderTree.COL_NAME, builtin.get_tooltip_text(LoadOrderTree.COL_NAME) + "\n" + str(info.get("note", "")))
+		return
 
 
 ## Icon before the name, in a column of its own that never takes the selection highlight: the mod's own picture when it has one, else the initials tile.

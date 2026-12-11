@@ -210,6 +210,7 @@ func test_controller_focus_reaches_run_details_and_cancel() -> void:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	tree.root.get_child(0).add_child(screen)
 	screen.bind(model)
+	(screen.get_node("%AdvancedMode") as CheckBox).button_pressed = true
 	var view: LoadCheckView = screen.get_node("%LoadCheck") as LoadCheckView
 	var run_button: Button = view.get_node("%RunLoadCheck") as Button
 	var cancel_button: Button = view.get_node("%CancelLoadCheck") as Button

@@ -9,7 +9,7 @@ func test_published_catalog_refreshes_all_profile_status_pages_and_keeps_draft()
 	var screen: ManagerScreen = ManagerTestCase._screen(manager)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	editor._selected = 0
-	editor.step(1)
+	editor.step(-1)
 	var draft: Dictionary = editor.draft.duplicate(true)
 	var selected: Dictionary = manager.selected.duplicate(true)
 	_baseline()
@@ -123,7 +123,7 @@ func test_new_item_refreshes_once_preserves_profile_unsaved_order_and_selection(
 	var screen: ManagerScreen = ManagerTestCase._screen(manager)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	editor._selected = 0
-	editor.step(1)
+	editor.step(-1)
 	check(editor.dirty, "unsaved order created")
 	var draft: Dictionary = editor.draft.duplicate(true)
 	var selected: Dictionary = manager.selected.duplicate(true)
@@ -174,10 +174,10 @@ func test_update_label_is_usable_and_download_label_uses_fresh_records() -> void
 	check(manager.can_request_play(), "available update is not an active download")
 	var screen: ManagerScreen = ManagerTestCase._screen(manager)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
-	check_contains(editor._tree.get_root().get_child(0).get_tooltip_text(LoadOrderTree.COL_NAME), "Steam lists an update", "Steam update label")
+	check_contains(ManagerTestCase._layer_row(editor._tree, 0).get_tooltip_text(LoadOrderTree.COL_NAME), "Steam lists an update", "Steam update label")
 	manager.records[0]["state"] = "downloading"
 	manager.changed.emit()
-	check_contains(editor._tree.get_root().get_child(0).get_tooltip_text(LoadOrderTree.COL_NAME), "Steam is downloading", "fresh state overrides old profile rows")
+	check_contains(ManagerTestCase._layer_row(editor._tree, 0).get_tooltip_text(LoadOrderTree.COL_NAME), "Steam is downloading", "fresh state overrides old profile rows")
 	check_contains((screen.get_node("%Banner") as Label).text, "Wait for Steam", "disabled Play explained")
 	screen.free()
 	_finish_watch()
@@ -296,11 +296,11 @@ func test_vanished_draft_layer_remains_missing_with_visible_notice() -> void:
 	_answer(_latest_id(), {"launchable": true, "diagnostics": [], "rows": [], "edges": []})
 	check_equal(editor.draft, draft, "vanished layer is not silently removed")
 	check(editor.dirty, "unsaved order retained")
-	check_contains(editor._tree.get_root().get_child(2).get_tooltip_text(LoadOrderTree.COL_NAME), "missing", "vanished row has a definite missing state")
-	check_contains(editor._tree.get_root().get_child(2).get_text(LoadOrderTree.COL_NAME), "⚠", "missing layer is marked in the list")
-	check_contains((editor.get_node("%OrderNote") as Label).text, editor._tree.get_root().get_child(2).get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠") + " is no longer installed", "visible notice names the vanished item")
+	check_contains(ManagerTestCase._layer_row(editor._tree, 2).get_tooltip_text(LoadOrderTree.COL_NAME), "missing", "vanished row has a definite missing state")
+	check_contains(ManagerTestCase._layer_row(editor._tree, 2).get_text(LoadOrderTree.COL_NAME), "⚠", "missing layer is marked in the list")
+	check_contains((editor.get_node("%OrderNote") as Label).text, ManagerTestCase._layer_row(editor._tree, 2).get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠") + " is no longer installed", "visible notice names the vanished item")
 	screen.render()
-	check_contains(editor._tree.get_root().get_child(2).get_tooltip_text(LoadOrderTree.COL_NAME), "missing", "missing state survives later renders")
+	check_contains(ManagerTestCase._layer_row(editor._tree, 2).get_tooltip_text(LoadOrderTree.COL_NAME), "missing", "missing state survives later renders")
 	screen.free()
 	_finish_watch()
 

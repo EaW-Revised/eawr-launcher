@@ -72,10 +72,13 @@ func test_panes_tabs_filter_import_and_priority() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
+	_show_advanced(screen.get_node("%LoadOrder") as LoadOrderEditor)
 	check_equal(tabs.get_tab_count(), 6, "Details, Load check, Launch, Conflicts, Files and Records")
 	check_equal(tabs.get_tab_title(0), "Details", "first tab details")
 	check_equal(tabs.get_tab_title(1), "Load check", "diagnostic controls moved to tab")
 	for index: int in tabs.get_tab_count():
+		if tabs.is_tab_hidden(index):
+			continue
 		tabs.current_tab = index
 		check_equal(tabs.current_tab, index, "all tabs selectable")
 	tabs.current_tab = 0
@@ -84,13 +87,13 @@ func test_panes_tabs_filter_import_and_priority() -> void:
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	editor.add_layer(model.records[1])
 	var tree: Tree = screen.get_node("%Layers") as Tree
-	check_equal(tree.get_root().get_child(0).get_text(0), "2", "strongest row has highest number")
+	check_equal(_layer_row(tree, 0).get_text(0), "2", "strongest row has highest number")
 	var before: Dictionary = editor.draft.duplicate(true)
 	editor.extras.import_text("+Unknown\n")
 	check_equal(editor.draft, before, "unknown import applies nothing")
 	check_contains(model.banner, "Unknown", "unknown line listed for player")
 	check(screen.get_node_or_null("%Filter") == null, "the Filter mods field is gone")
-	check(tree.get_root().get_child(0).visible, "every row stays shown")
+	check(_layer_row(tree, 0).visible, "every row stays shown")
 	screen.free()
 	_finish(model)
 
@@ -120,22 +123,22 @@ func test_multi_selection_steps_and_collapsed_separator_filter() -> void:
 	editor.add_layer({"key": "mods:Third", "root": "<fixture>/Third"})
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
 	tree.deselect_all()
-	tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
-	tree.get_root().get_child(1).select(LoadOrderTree.COL_NAME)
+	_layer_row(tree, 0).select(LoadOrderTree.COL_NAME)
+	_layer_row(tree, 1).select(LoadOrderTree.COL_NAME)
 	editor._selection_changed()
-	editor.step(1)
-	check_equal(ManagerState.rows(editor.draft["layers"])[0]["key"], "mods:Third", "selected block steps below adjacent layer")
+	editor.step(-1)
+	check_equal(ManagerState.rows(editor.draft["layers"])[0]["key"], "mods:Third", "selected block steps above the adjacent mod")
 	check_equal(editor.selected_indices().size(), 2, "multi-selection survives moving")
 	var label: LineEdit = screen.get_node("%SeparatorLabel") as LineEdit
 	label.text = "Group"
 	editor._selected = 0
 	editor.add_separator()
 	tree.deselect_all()
-	tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
+	_named_row(tree, "v Group").select(0)
 	editor.extras._context_action(4)
-	check(not tree.get_root().get_child(1).visible, "collapsed separator hides its group")
+	check(not _layer_row(tree, 1).visible, "collapsed separator hides its group")
 	editor.extras.apply_collapsed()
-	check(not tree.get_root().get_child(1).visible, "a collapsed group stays hidden")
+	check(not _layer_row(tree, 1).visible, "a collapsed group stays hidden")
 	var group_id: String = str(ManagerState.rows(editor.draft["separators"])[0]["id"])
 	check_equal(ManagerState.object(editor.draft.get("collapsed")).get(group_id), true, "collapse state is keyed by separator ID")
 	screen.free()
@@ -153,9 +156,9 @@ func test_hundreds_of_rows_use_native_items_without_per_row_controls() -> void:
 		layers.append({"key": "mods:Synthetic%s" % index})
 	editor.draft["layers"] = layers
 	editor.render()
-	check_equal(tree.get_root().get_child_count(), 502, "hundreds of native items plus fixed bases")
+	check_equal(tree.get_root().get_child_count(), 501, "hundreds of native items plus the Mods heading")
 	check_equal(tree.get_child_count(), child_controls, "row count never creates per-row scene controls")
-	check_equal(tree.get_root().get_child(0).get_text(0), "500", "priority count covers large lists")
+	check_equal(_layer_row(tree, 0).get_text(0), "500", "priority count covers large lists")
 	screen.free()
 	_finish(model)
 

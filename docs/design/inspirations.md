@@ -9,7 +9,7 @@ Design ideas, patterns and file formats adopted from other mod tools, with sourc
 
 The main screen uses MO2's modlist/priority UX as its model: explicit per-profile ordering, drag or keyboard/controller
 moves, add/remove controls, and display-only separators. This is independently written GDScript; no source files
-were copied or ported. The strongest layer is displayed first with the highest priority number (higher # wins), followed by the fixed FoC and EaW bases. Dependency
+were copied or ported. The fixed EaW and FoC bases come first and the strongest layer is displayed last with the highest priority number (higher # wins). Dependency
 checks are service results, never inferred from the visible rows.
 
 Workshop W1 opens `steam://url/CommunityFilePage/<id>` or `steam://url/SteamWorkshopPage/32470` with

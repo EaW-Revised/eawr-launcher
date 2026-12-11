@@ -2,7 +2,7 @@ extends OrderTestCase
 ## v7 fix wave, section B: controls and type as in mock-up v7. Boxed buttons in four states from the shared theme,
 ## a 36 px top row in the 52 px PLAY row, 14 px list and details text, and "Mods folder" in sentence case.
 
-const ORDER_TOOLS: Array[String] = ["MoveUp", "MoveDown", "RemoveLayer", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu"]
+const ORDER_TOOLS: Array[String] = ["RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu"]
 const LOAD_CHECK: Array[String] = ["RunLoadCheck", "CancelLoadCheck", "LoadCheckDetails", "SkipLoadCheck"]
 const TOP_ROW: Array[String] = ["ProfilePicker", "ProfileMenu", "WorkshopMenu", "AddZip", "Refresh"]
 const STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
