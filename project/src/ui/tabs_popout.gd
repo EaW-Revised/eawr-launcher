@@ -52,6 +52,9 @@ func pop_out() -> void:
 	window.title = "Mod details - Revised Launcher"
 	window.min_size = Vector2i(560, 360)
 	window.wrap_controls = false
+	# The project embeds subwindows (dialogs); this one has to be able to go to another monitor.
+	window.visible = false # force_native cannot change on a shown window
+	window.force_native = DisplayServer.has_feature(DisplayServer.FEATURE_SUBWINDOWS)
 	window.close_requested.connect(dock)
 	host.add_child(window)
 	tabs.reparent(window, false)
