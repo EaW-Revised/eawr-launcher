@@ -55,8 +55,9 @@ In practice:
 
 ## Processes, files and network
 
-- Process creation is limited to `project/src/service/pipe_transport.gd` (the service) and
-  `project/src/manager/game_launcher.gd` (the game). Both start without a console window (lint).
+- Process creation is limited to `project/src/service/pipe_transport.gd` (the service),
+  `project/src/manager/game_launcher.gd` (the game) and `project/src/diff/external_open.gd` (the player's own
+  "Edit files with" program, on a copy the launcher made). The first two start without a console window (lint).
 - Network classes are allowed only under `project/src/workshop/` (lint). Steam name lookup is ON by default
   and sends only installed Workshop item numbers to Steam's public service. Turning it off stops all lookup
   requests; the rest of the launcher opens no network connections.
