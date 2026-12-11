@@ -317,7 +317,7 @@ func _fail(message: String) -> void:
 	model.show_problem("✕ “%s”: %s" % [_zip_path.get_file(), message])
 
 
-## Puts the added mod at the end of the order being edited. The player still saves the order.
+## Puts the added mod at the bottom of the order being edited (the strongest place). The player still saves the order.
 func _add_to_profile() -> void:
 	if _added.is_empty() or model.selected.is_empty():
 		return

@@ -46,7 +46,7 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	check(DirAccess.dir_exists_absolute(base.path_join("game/corruption/Mods/Leaf Two/Data")), "mod unpacked into the game's Mods folder")
 	_pump(model)
 	var layers: Array[Dictionary] = ManagerModel.rows((screen.get_node("%LoadOrder") as LoadOrderEditor).draft.get("layers"))
-	check_equal(str(layers[layers.size() - 1].get("key")), "mods:Leaf Two", "added as the last layer of the order being edited")
+	check_equal(str(layers[0].get("key")), "mods:Leaf Two", "added at the bottom of the order being edited (stored first)")
 	check((screen.get_node("%LoadOrder") as LoadOrderEditor).rows_view.missing.is_empty(), "the newly installed mod is not shown as missing")
 	check_equal(controller.path_link.tooltip_text, controller.result_label.tooltip_text, "link has the full path tooltip")
 	var opened: Array[String] = []
@@ -71,14 +71,14 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	controller._mode = ZipModImport.KEEP_BOTH
 	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
 	var layers: Array[Dictionary] = ManagerModel.rows(editor.draft.get("layers"))
-	check_equal(str(layers[layers.size() - 1].get("key")), "mods:Leaf 2", "Keep both adds the new copy")
-	check_equal(layers[layers.size() - 1].get("enabled", true), true, "Keep both enables the new copy")
-	layers[layers.size() - 1]["enabled"] = false
+	check_equal(str(layers[0].get("key")), "mods:Leaf 2", "Keep both adds the new copy")
+	check_equal(layers[0].get("enabled", true), true, "Keep both enables the new copy")
+	layers[0]["enabled"] = false
 	editor.draft["layers"] = layers
 	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
 	layers = ManagerModel.rows(editor.draft.get("layers"))
-	check_equal(layers[layers.size() - 1].get("enabled"), true, "a previously unchecked matching row is ticked")
-	layers[layers.size() - 1]["enabled"] = false
+	check_equal(layers[0].get("enabled"), true, "a previously unchecked matching row is ticked")
+	layers[0]["enabled"] = false
 	editor.draft["layers"] = layers
 	var after_copy: Array[Dictionary] = layers.duplicate(true)
 	controller._mode = ZipModImport.REPLACE
