@@ -328,3 +328,27 @@ func test_old_service_hides_builtin_row() -> void:
 		check(tree.get_root().get_child(index).get_text(LoadOrderTree.COL_NAME) != "Revised", "old service hides row")
 	screen.free()
 	_finish(model)
+
+
+func test_a_new_mod_goes_to_the_bottom_of_the_shown_order() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	var first: String = str(ManagerState.rows(editor.draft.get("layers"))[0].get("key"))
+	editor.draft["separators"] = [{"id": "g1", "before": 0, "label": "Group"}]
+	editor.add_layer({"key": "mods:Newest", "name": "Newest", "root": "<fixture>/Newest", "state": "installed"})
+	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
+	check_equal(str(layers[0].get("key")), "mods:Newest", "stored first = strongest")
+	check_equal(str(layers[1].get("key")), first, "the old mod is one step weaker")
+	check_equal(int(str(ManagerState.rows(editor.draft.get("separators"))[0].get("before"))), 1, "a group keeps its own mods")
+	var shown: Array[String] = []
+	var row: TreeItem = tree.get_root().get_first_child()
+	while row != null:
+		if row.get_metadata(0) is int:
+			shown.append(row.get_text(0) + ":" + str(layers[int(row.get_metadata(0))].get("key")))
+		row = row.get_next()
+	check_equal(shown[shown.size() - 1], "%d:mods:Newest" % layers.size(), "the last row, with the highest number")
+	check_equal(editor._selected, 0, "and it is the selected one")
+	screen.free()
+	_finish(model)

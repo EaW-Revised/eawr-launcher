@@ -148,10 +148,13 @@ func add_layer(record: Dictionary) -> void:
 	for layer: Dictionary in layers:
 		if layer.get("key") == record.get("key"):
 			return
-	layers.append({"key": str(record.get("key", "")), "root": str(record.get("root", ""))})
+	# A new mod goes to the bottom of the shown order, the strongest place (stored first), outside every group.
+	layers.push_front({"key": str(record.get("key", "")), "root": str(record.get("root", ""))})
+	for separator: Dictionary in ManagerModel.rows(draft.get("separators")):
+		separator["before"] = int(str(separator.get("before", 0))) + 1
 	draft["layers"] = layers
 	_selected_keys.clear()
-	_selected = layers.size() - 1
+	_selected = 0
 	_edit()
 
 func remove_selected() -> void:
