@@ -43,6 +43,9 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	# Before the view's own rebuild, so it builds the row the player is on.
 	source.changed.connect(_source_changed)
 	view.bind(source)
+	view.run_check.pressed.connect(func() -> void:
+		if not model.busy and model.load_check.available() and not model.load_check.active:
+			model.load_check.run())
 	actions = FileActions.new()
 	actions.name = "FileActions"
 	tabs.owner.add_child(actions)
@@ -79,6 +82,7 @@ func render() -> void:
 	page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if usable else ScrollContainer.SCROLL_MODE_AUTO
 	if usable:
 		source.sync(order.dirty)
+		_sync_run_button()
 	_hook_popout()
 
 
@@ -103,11 +107,16 @@ func _source_changed() -> void:
 		identical.forget()
 	view.expect(_wanted())
 	view.note.text = source.note if not source.note.is_empty() else _said
+	_sync_run_button()
 	_compare()
+	order.render() # the list's own "run the load check" line follows the index
 	if source.ready:
 		OrderConflicts.apply(order)
-	else:
-		order.render()
+
+
+func _sync_run_button() -> void:
+	view.run_check.visible = source.needs_check and not source.ready and not order.dirty and not model.load_check.active
+	view.run_check.disabled = model.busy or not model.load_check.available()
 
 
 ## The row to show: the last one the player chose, else the one selected in the list, else what is shown.
