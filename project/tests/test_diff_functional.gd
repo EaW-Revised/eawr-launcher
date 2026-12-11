@@ -74,3 +74,6 @@ func test_decoding_and_text_sniffing() -> void:
 	check(TextDecode.is_text("x.bin", "plain words".to_utf8_buffer()), "text by content")
 	check(not TextDecode.is_text("x.bin", PackedByteArray([1, 0, 2])), "a NUL byte is binary")
 	check(not TextDecode.is_text("x.dds", PackedByteArray([0x44, 0x44, 0x53, 0xFF, 0xFE, 0x80])), "invalid UTF-8 is binary")
+	var long: PackedByteArray = "a".repeat(1023).to_utf8_buffer()
+	long.append_array(String.chr(0xE9).to_utf8_buffer())
+	check(TextDecode.is_text("x.bin", long), "a character split at the sniff limit")

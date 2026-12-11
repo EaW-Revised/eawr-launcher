@@ -45,11 +45,21 @@ func available() -> bool:
 func open(path: String, row: String) -> void:
 	window.open_file(path, row)
 	if DiffWindow.SOUNDS.has(path.get_extension().to_lower()):
-		play(path, row, true)
+		_play(path, row, true, true)
 
 
 ## Play used copy / Play other copy (the copy of `row`, or the next one the game passes over).
 func play(path: String, row: String, used: bool) -> void:
+	_play(path, row, used, false)
+
+
+## The Edit as patch button and right-click entry; `entries` are {path, copy_id, size}.
+func edit_as_patch(entries: Array) -> void:
+	_from_window = false
+	patch.start(entries)
+
+
+func _play(path: String, row: String, used: bool, from_window: bool) -> void:
 	source.list(str(model.selected.get("id", "")), path, func(value: Dictionary, code: String, message: String) -> void:
 		if not code.is_empty():
 			reported.emit("The sound could not be read: %s" % message)
@@ -64,13 +74,7 @@ func play(path: String, row: String, used: bool) -> void:
 		if chosen.is_empty():
 			reported.emit("There is no %s copy of this file." % ("used" if used else "other"))
 			return
-		_play_copy(path, chosen, used, false))
-
-
-## The Edit as patch button and right-click entry; `entries` are {path, copy_id, size}.
-func edit_as_patch(entries: Array) -> void:
-	_from_window = false
-	patch.start(entries)
+		_play_copy(path, chosen, used, from_window))
 
 
 func _play_copy(path: String, copy: Dictionary, used: bool, from_window: bool) -> void:

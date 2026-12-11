@@ -166,7 +166,7 @@ func _sniff() -> void:
 	source.read(_profile, str(used.get("copy_id", "")), func(bytes: PackedByteArray, code: String, _message: String) -> void:
 		if generation != _generation:
 			return
-		_kind = "text" if code.is_empty() and TextDecode.is_text(path, bytes.slice(0, TextDecode.SNIFF_BYTES)) else "binary"
+		_kind = "text" if code.is_empty() and TextDecode.is_text(path, bytes) else "binary"
 		_show(), true)
 
 
@@ -271,6 +271,7 @@ func _compare() -> void:
 func _present(generation: int, result: Dictionary) -> void:
 	if generation != _generation:
 		return
+	_finish_task()
 	_change = -1
 	if _kind == "table":
 		_table_rows = result["rows"]

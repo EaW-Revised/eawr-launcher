@@ -106,6 +106,16 @@ Cancel / Keep both (`Name 2`) / Replace; there is no undo. The result line says 
 `zip_import_controller.gd`.
 
 
+**Compare and Edit as patch** (Advanced mode, Conflicts tab). Double-click on a file compares the copy the game uses
+with the next weaker one (a drop-down picks others). Lua and XML count only functional changes: layout, line ends,
+byte order marks and comments are ignored ("Show comment changes" counts comments). `.dat` text databases show the
+added, removed and changed keys, sounds open in the system's player from a temporary copy (IMA ADPCM converted to
+PCM), other files show their sizes. **Edit as patch** has the service copy the chosen files into the profile's patch
+mod under `<game>/corruption/Mods`, adds that mod at the bottom of the load order and opens up to five copies in the
+program set under **Preferences > Edit files with** (more open the folder). It asks above 20 files or 50 MB and warns
+once that a patch hides later mod updates and likely breaks multiplayer matching. Needs a service with protocol 1.18.
+Code: `project/src/diff/`.
+
 With no profiles, first run offers one profile per playable item and Unmodded FoC. Create selected saves
 through the service; Skip opens the empty profile list. New chooses a playable item (or unmodded), Copy
 creates a new profile id, and Rename and Delete affect profiles only. Refresh re-runs discovery. The layer
@@ -389,6 +399,9 @@ When this PC reports fewer than 8 hardware threads (`OS.get_processor_count()`, 
 Source XML viewing is planned (waiting for `source.get`). Tests use the game repo's recorded `records.jsonl` session, copied unchanged.
 
 ## 0.1.19
+
+**Preferences** (header, left of About) holds "Edit files with" (the system's default program or one you choose), the
+update settings and **Remove leftover game folders**. About keeps the versions, the connection and Copy details.
 
 **Over-the-air updates.** The Updates strip under the header has a "Check for updates" switch. Checks now default ON when the setting has never been set; existing explicit choices are kept. At startup, once the installed version is known, a non-blocking check has a five-second deadline and stays silent when offline or blocked. A one-time note explains that the launcher checks GitHub and that this switch turns it off; while off the updater makes no network request at all. Checks reuse the cached listing and ETag, and respect GitHub 403/429 backoff even for manual checks. Design: `docs/design/updater.md`. When on, the launcher reads the releases of the public `EaW-Revised/EaW-Revised` repository (HTTPS, no login, at most one automatic check per 12 hours, `Check now` any time), picks the newest release of the chosen channel (Stable, or Preview which also takes pre-releases and a stable release that is newer than the installed build; the channel setting stays Preview), and reads that release's `update-manifest.json`: the version, build id, the whole-archive SHA-256 and a SHA-256 and size for **every file** in the player folder. Nothing downloads until you press **Download**. The archive resumes after an interruption (HTTP Range, kept as a partial file, a restart from zero if the resumed file fails its hash), is checked against the manifest, extracted into a new folder and every extracted file is hashed again; a missing, extra or different file refuses the whole update. The result is a complete version folder under `updates/versions/<version>/` in the launcher user data folder. **Install and restart** swaps one small pointer file (`current.json`, the old one kept as `previous.json`), refuses while a game is running, and starts the new launcher with a small helper that waits for this one to exit; if the new one cannot start, the pointer is restored and the old launcher starts again. Only the running version, the previous one (the way back after a failed start) and a downloaded update waiting to install are kept: once the new version is confirmed, and on the first start of a launcher with nothing pending, older version folders the updater made are removed and logged, and folders it did not make stay. Nothing is removed while an update is unconfirmed. Releases stay unsigned; integrity is HTTPS plus the hash manifest (the manifest has a reserved empty `signature` field). Settings are in `launcher-settings.json` under `updates` (`enabled`, `channel`, `check_on_start`, `proxy`). Tests use a local fake release server (`tools/fake_release_server.py`) and never touch the network.
 

@@ -11,7 +11,14 @@ const SNIFF_BYTES: int = 1024
 static func is_text(path: String, raw: PackedByteArray) -> bool:
 	if TEXT_TYPES.has(path.get_extension().to_lower()) or _utf16(raw):
 		return true
-	return raw.slice(0, SNIFF_BYTES).find(0) < 0 and _valid_utf8(raw)
+	var head: PackedByteArray = raw.slice(0, SNIFF_BYTES)
+	if head.find(0) >= 0:
+		return false
+	# A cut may split a character: judge up to the last plain byte.
+	if raw.size() > SNIFF_BYTES:
+		while not head.is_empty() and head[head.size() - 1] >= 0x80:
+			head.resize(head.size() - 1)
+	return _valid_utf8(head)
 
 
 static func decode(raw: PackedByteArray) -> String:
