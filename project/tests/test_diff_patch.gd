@@ -23,6 +23,7 @@ func test_warns_once_copies_adds_the_mod_strongest_and_opens_the_file() -> void:
 	_confirm("Edit as patch")
 	check_equal(service.patched.size(), 2, "then the copy")
 	check_equal(layer_keys(), PackedStringArray(["mods:Test patch", "mods:A1", "mods:B1"]), "added as the strongest layer")
+	check(not model.load_check.active and not model.busy, "no load check starts by itself")
 	check_equal(started.size(), 1, "one file opens")
 	check_equal(started[0][0], "<system>/texteditor", "in the text editor, not by its file type")
 	check_contains(started[0][1].replace(String.chr(92), "/"), "Data/x.lua", "the copy, not the original")

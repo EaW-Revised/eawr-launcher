@@ -111,7 +111,7 @@ with the next weaker one (a drop-down picks others). Lua and XML count only func
 byte order marks and comments are ignored ("Show comment changes" counts comments). `.dat` text databases show the
 added, removed and changed keys, sounds (wav, mp3, ogg) open in the system's player from a temporary copy (IMA ADPCM converted to
 PCM), other files show their sizes. **Edit as patch** has the service copy the chosen files into the profile's patch
-mod under `<game>/corruption/Mods`, adds that mod at the bottom of the load order and opens up to five copies in the
+mod under `<game>/corruption/Mods`, adds that mod at the bottom of the load order (no load check starts by itself) and opens up to five copies in the
 program set under **Preferences > Edit files with** (more open the folder). Mod files are never run or opened by their
 file type: without a chosen program only plain data files (lua, xml, txt, rc, ini, cfg, json, csv) open, in the system's
 text editor, and anything else opens the folder. It asks above 20 files or 50 MB and warns
