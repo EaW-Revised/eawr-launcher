@@ -19,6 +19,7 @@ var done: Label = Label.new()
 var play_used: Button = Button.new()
 var play_other: Button = Button.new()
 var patch: Button = Button.new()
+var filler: Control = Control.new()
 var close: Button = Button.new()
 
 
@@ -70,6 +71,10 @@ func _init() -> void:
 	done.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	done.visible = false
 	column.add_child(done)
+	# Keeps the footer at the bottom when there are no text columns (a sound, a picture).
+	filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	filler.visible = false
+	column.add_child(filler)
 	var foot: HBoxContainer = HBoxContainer.new()
 	foot.size_flags_vertical = Control.SIZE_SHRINK_END
 	column.add_child(foot)

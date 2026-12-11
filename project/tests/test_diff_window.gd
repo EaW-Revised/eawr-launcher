@@ -113,3 +113,16 @@ func test_toggling_comments_while_reading_and_a_nul_byte() -> void:
 	_show("data/nul.lua", "mods:A1")
 	check_contains(text_of("Note"), "Not a text file. ", "a NUL byte makes it binary")
 	close_actions()
+
+
+func test_the_window_stays_inside_a_small_pop_out() -> void:
+	open_actions()
+	var window: DiffWindow = actions.window
+	window.size = Vector2i(1180, 720)
+	window.position = Vector2i(900, 500)
+	window.fit(Vector2(1000, 700))
+	check(window.size.x <= 1000 - DiffWindow.MARGIN and window.size.y <= 700 - DiffWindow.MARGIN, "smaller than the pop-out")
+	check(window.position.x + window.size.x <= 1000 and window.position.y + window.size.y <= 700, "inside it")
+	window.fit(Vector2(300, 200))
+	check_equal(window.min_size, Vector2i(276, 200), "a tiny host lowers the minimum size")
+	close_actions()
