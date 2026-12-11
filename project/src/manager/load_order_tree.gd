@@ -18,6 +18,8 @@ const CLICK_COLUMNS: Array[int] = [0, COL_ICON, COL_COUNTS, COL_SOURCE]
 const TITLES: Array[String] = ["#", "", "", "Mod", "", "Source"]
 const COUNTS_TITLE: String = "Overwritten files"
 const COUNTS_WIDTH: int = 150
+## Wide enough for "Mods folder" (the patch mod's source).
+const SOURCE_WIDTH: int = 112
 ## The saved column widths are keyed by name, so the two untitled columns need distinct ones.
 const SAVED_NAMES: PackedStringArray = ["#", "On", "Icon", "Mod", "Overwritten", "Source"]
 

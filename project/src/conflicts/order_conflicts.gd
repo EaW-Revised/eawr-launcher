@@ -118,7 +118,8 @@ static func _patch_rows(editor: LoadOrderEditor, source: ServiceConflictSource) 
 		var holder: String = str(patch.get("holder", ""))
 		var files: int = int(str(patch.get("files", 0)))
 		var used: String = "official copy" if holder == "expansion" else source.layer_name(holder) + "'s copy"
-		var text: String = "%s - %s%s" % [patch.get("name", ""), used, " (empty stand-in)" if patch.get("stand_in", false) == true else ""]
+		# The tag comes before the holder: a long mod name is the part that may be cut (the tooltip has it all).
+		var text: String = "%s%s - %s" % [patch.get("name", ""), " (empty stand-in)" if patch.get("stand_in", false) == true else "", used]
 		var added: TreeItem = editor._row(root, text, "Patch slot", "")
 		added.set_metadata(0, str(patch.get("row", "")))
 		var lines: PackedStringArray = PackedStringArray(["In use: %s, %s file%s." % [used, files, "" if files == 1 else "s"],
