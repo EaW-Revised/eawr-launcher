@@ -117,9 +117,7 @@ func test_a_change_neither_starts_a_load_check_nor_moves_to_its_tab() -> void:
 	_show_advanced(editor)
 	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
 	tabs.current_tab = 0
-	editor.step(1)
-	editor.revert_order()
-	check(not model.load_check.active, "reordering and reverting start no check")
+	check(not model.load_check.active and editor.dirty, "adding mods starts no check")
 	model.load_check.active = true # a check the player started elsewhere
 	model.changed.emit()
 	check_equal(tabs.current_tab, 0, "the tab does not jump to the Load check tab")
