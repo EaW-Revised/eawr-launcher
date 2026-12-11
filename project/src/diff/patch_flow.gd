@@ -153,13 +153,13 @@ func _open(result: Dictionary, total: int, folder: String) -> String:
 	return "Could not open them in %s (see Preferences). %s" % [program, shown] if direct else shown
 
 
-## The patch mod belongs at the bottom of the shown order (stored first, the strongest). A new check then lists it.
+## The patch mod belongs at the bottom of the shown order (stored first, the strongest). No load check starts by itself:
+## the player runs it by hand, and the file view says when the index is out of date.
 func _add_to_order(mod_layer: Dictionary) -> void:
 	var key: String = str(mod_layer.get("key", ""))
 	if key.is_empty():
 		return
 	if _in_order(key):
-		model.load_check.run()
 		return
 	var lists: ManagerListState = model.profile_lists.state
 	var draft: Dictionary = lists.read(model.selected)
@@ -193,9 +193,7 @@ func _order_saved() -> void:
 	model.changed.disconnect(_order_saved)
 	var key: String = _saving_key
 	_saving_key = ""
-	if _in_order(key):
-		model.load_check.run()
-	else:
+	if not _in_order(key):
 		_not_added()
 
 
