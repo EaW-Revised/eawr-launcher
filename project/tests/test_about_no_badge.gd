@@ -120,19 +120,19 @@ func test_with_an_update_offered_about_has_no_badge_node_or_drawing() -> void:
 	host.free()
 
 
-func test_remove_leftover_game_folders_lives_in_about() -> void:
+func test_remove_leftover_game_folders_lives_in_preferences() -> void:
 	var work: String = UpdateFixture.temp_dir("about-cleanup")
 	var download: UpdateDownload = UpdateDownload.new()
 	var client: UpdateClient = UpdateClient.new(UpdateSettings.new(work.path_join("settings.json")), UpdateStore.new(work.path_join("updates")), download)
 	client.add_child(download)
 	var updates: UpdatesPanel = UpdatesPanel.new(client)
-	var about: AboutPanel = AboutPanel.new()
+	var about: PreferencesPanel = PreferencesPanel.new()
 	var host: Node = Node.new()
 	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(host)
 	host.add_child(about)
-	about.bind(updates)
+	about.bind(updates, LayerNames.new(work.path_join("names.json")))
 	var button: Button = about.find_child("RemoveLeftoverFolders", true, false) as Button
-	check(button != null, "About has the Remove leftover game folders button")
+	check(button != null, "Preferences has the Remove leftover game folders button")
 	if button != null:
 		check_equal(button.text, "Remove leftover game folders", "label")
 		var asked: Array[int] = [0]
@@ -143,9 +143,9 @@ func test_remove_leftover_game_folders_lives_in_about() -> void:
 		while holder != null and not holder is ScrollContainer:
 			holder = holder.get_parent()
 		var scroll: ScrollContainer = holder as ScrollContainer
-		check(scroll != null, "the button is inside About's scrolling area, so a player can scroll down to it")
+		check(scroll != null, "the button is inside the scrolling area, so a player can scroll down to it")
 		if scroll != null:
-			check(scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED, "About scrolls vertically, with its scrollbar shown when it overflows")
+			check(scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED, "Preferences scrolls vertically, with its scrollbar shown when it overflows")
 	var note: Label = about.find_child("RemoveLeftoverNote", true, false) as Label
 	check(note != null and note.text.begins_with("Deletes the folders of stopped extra game copies"), "one plain line under it")
 	host.free()

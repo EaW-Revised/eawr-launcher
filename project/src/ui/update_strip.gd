@@ -75,7 +75,7 @@ static func is_primary(action: String) -> bool:
 
 
 ## What is new. With checks off and no update loaded yet, it first runs the one manual check that fetches the notes
-## and opens About only when that check is over (the strip says "Checking" meanwhile); a failed check leaves its line
+## and opens Preferences only when that check is over (the strip says "Checking" meanwhile); a failed check leaves its line
 ## where the notes go.
 func _on_notes() -> void:
 	if _panel.client.manifest.is_empty() and not _panel.client.settings.enabled():

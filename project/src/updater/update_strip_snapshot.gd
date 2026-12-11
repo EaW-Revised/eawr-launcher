@@ -1,6 +1,6 @@
 class_name UpdateStripSnapshot
 extends RefCounted
-## Reads the updates panel into what the strip and the About panel show.
+## Reads the updates panel into what the strip, About and Preferences show.
 
 
 static func offset_minutes() -> int:

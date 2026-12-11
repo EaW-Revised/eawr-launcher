@@ -92,7 +92,7 @@ func _ready() -> void:
 	_cleanup_dialog.dialog_text = "Remove stopped instance folders? Their settings, logs, replays and caches are deleted. Shared saves and fonts are kept."
 	add_child(_cleanup_dialog)
 	_cleanup_dialog.confirmed.connect(_clean_instances)
-	_header.about_panel().cleanup_requested.connect(func() -> void: _cleanup_dialog.popup_centered())
+	_header.preferences_panel().cleanup_requested.connect(func() -> void: _cleanup_dialog.popup_centered())
 	_mod_notice = ModNotice.install(self, _model.names, _play)
 	_model.play_requested.connect(_play)
 	_stale_dialog = ConfirmationDialog.new()
@@ -260,7 +260,7 @@ func _add_updates_panel(startup_checks_allowed: bool) -> void:
 	_updates.restart_requested.connect(_restart_into)
 	_header = HeaderController.new()
 	add_child(_header)
-	_header.setup(_updates, self)
+	_header.setup(_updates, self, _model.names)
 
 
 ## "" when the version may be switched now, else the reason.

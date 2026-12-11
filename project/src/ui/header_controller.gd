@@ -1,9 +1,11 @@
 class_name HeaderController
 extends Node
-## The main window's header: "Game <version>", the launcher version and release date line, the About button, the always-visible update strip, and the About panel.
+## The main window's header: "Game <version>", the launcher version and release date line, the Preferences and About
+## buttons, the always-visible update strip, and the two panels.
 
 var _updates: UpdatesPanel = null
 var _about: AboutPanel = null
+var _preferences: PreferencesPanel = null
 var _title: Label = null
 var _subtitle: Label = null
 var _button: Button = null
@@ -15,9 +17,9 @@ var shell_open: Callable = OS.shell_open
 var _state_text: String = ""
 
 
-## Builds the strip (right under the header) and the About panel around `updates`. The nodes come from the main
-## scene (`root`), by their unique names.
-func setup(updates: UpdatesPanel, root: Control) -> void:
+## Builds the strip (right under the header), the Preferences panel around `updates` and the About panel. The nodes
+## come from the main scene (`root`), by their unique names.
+func setup(updates: UpdatesPanel, root: Control, settings: LayerNames = null) -> void:
 	_updates = updates
 	_title = root.get_node("%TitleLabel") as Label
 	_subtitle = root.get_node("%SubtitleLabel") as Label
@@ -32,14 +34,18 @@ func setup(updates: UpdatesPanel, root: Control) -> void:
 	_subtitle.text = AboutText.subtitle("")
 	_about = AboutPanel.new()
 	add_child(_about)
-	_about.bind(updates)
+	_about.bind()
+	_preferences = PreferencesPanel.new()
+	add_child(_preferences)
+	_preferences.bind(updates, settings if settings != null else LayerNames.new())
 	var strip: UpdateStrip = UpdateStrip.new()
 	strip.bind(updates)
-	strip.notes_requested.connect(open_about)
+	strip.notes_requested.connect(open_preferences)
 	column.add_child(strip)
 	column.move_child(strip, 2)
 	_button.pressed.connect(open_about)
 	_add_link_buttons(_button)
+	_add_preferences_button(_button)
 	updates.state_changed.connect(refresh)
 	refresh()
 
@@ -63,6 +69,19 @@ func _add_link_buttons(about: Button) -> void:
 		spot += 1
 
 
+## Preferences sits between the links and About.
+func _add_preferences_button(about: Button) -> void:
+	var button: Button = Button.new()
+	button.name = "PreferencesButton"
+	button.text = "Preferences"
+	button.size_flags_vertical = about.size_flags_vertical
+	button.focus_mode = about.focus_mode
+	button.pressed.connect(open_preferences)
+	var row: Node = about.get_parent()
+	row.add_child(button)
+	row.move_child(button, about.get_index())
+
+
 func show_hello(hello: Dictionary) -> void:
 	_hello = hello
 	_title.text = AboutText.game_title(hello)
@@ -77,14 +96,24 @@ func set_connection(state_word: String, title: String) -> void:
 	_status.add_theme_color_override("font_color", Color.WHITE if state_word == "ready" else Color("e5534b"))
 
 
-## The About panel, so the main window can wire its Remove leftover game folders button.
 func about_panel() -> AboutPanel:
 	return _about
 
 
+## The Preferences panel, so the main window can wire its Remove leftover game folders button.
+func preferences_panel() -> PreferencesPanel:
+	return _preferences
+
+
+func open_preferences() -> void:
+	_preferences.show_choice()
+	_preferences.popup_centered_clamped(Vector2i(640, 620), 0.9)
+	DialogCentre.keep_centred(_preferences)
+
+
 func open_about() -> void:
 	_about.show_info(_hello, _state_text, UpdateStripSnapshot.release_date(_updates))
-	_about.popup_centered_clamped(Vector2i(640, 560), 0.9)
+	_about.popup_centered_clamped(Vector2i(640, 360), 0.9)
 	DialogCentre.keep_centred(_about)
 
 

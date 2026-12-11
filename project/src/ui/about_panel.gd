@@ -1,27 +1,19 @@
 class_name AboutPanel
 extends AcceptDialog
-## About Revised Launcher: the versions and the connection, then everything about updates that used to sit in the
-## header (the repeated strip, the switch, the channel, Check now, kits and the way back). The panel keeps one
-## button of its own: Copy details.
-
-const CAPTION_SIZE: int = 12
-const CLEANUP_NOTE: String = "Deletes the folders of stopped extra game copies (their settings, logs and replays). Your saves, profiles and fonts stay."
-
-## The player pressed Remove leftover game folders; the main window asks first and then does it.
-signal cleanup_requested
+## About Revised Launcher: the versions and the connection. The panel keeps one button of its own: Copy details.
+## Updates and the leftover game folders are in Preferences.
 
 var details_text: String = ""
 var _values: Dictionary = {}
 var _grid: GridContainer = GridContainer.new()
-var _strip: UpdateStrip = UpdateStrip.new()
 
 
-func bind(updates: UpdatesPanel) -> void:
+func bind() -> void:
 	title = "About Revised Launcher"
 	# v7 (as the zip clash dialog z3): no title bar above the bold heading; Close and Escape close it.
 	borderless = true
 	ok_button_text = "Close"
-	min_size = Vector2i(640, 520)
+	min_size = Vector2i(640, 360)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -59,22 +51,6 @@ func bind(updates: UpdatesPanel) -> void:
 		value.add_theme_font_size_override("font_size", 14)
 		_grid.add_child(value)
 		_values[row] = value
-	column.add_child(_caption("UPDATES"))
-	_strip.bind(updates)
-	column.add_child(_strip)
-	column.add_child(updates)
-	var cleanup: Button = Button.new()
-	cleanup.name = "RemoveLeftoverFolders"
-	cleanup.text = "Remove leftover game folders"
-	cleanup.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	cleanup.pressed.connect(cleanup_requested.emit)
-	column.add_child(cleanup)
-	var note: Label = Label.new()
-	note.name = "RemoveLeftoverNote"
-	note.text = CLEANUP_NOTE
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.modulate = Color(1, 1, 1, 0.7)
-	column.add_child(note)
 	add_button("Copy details", false, "copy")
 	custom_action.connect(_on_action)
 
@@ -107,21 +83,9 @@ func value_of(row: String) -> String:
 	return label.text
 
 
-func refresh_strip() -> void:
-	_strip.render()
-
-
 func _put(row: String, text: String) -> void:
 	var label: Label = _values[row]
 	label.text = text
-
-
-func _caption(text: String) -> Label:
-	var label: Label = Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", CAPTION_SIZE)
-	label.modulate = Color(1, 1, 1, 0.6)
-	return label
 
 
 func _on_action(action: StringName) -> void:
