@@ -32,3 +32,4 @@ static func apply(tabs: TabContainer, model: ManagerModel) -> void:
 		tabs.set_tab_hidden(index, not (all or SIMPLE_TABS.has(title)))
 	if tabs.is_tab_hidden(tabs.current_tab):
 		tabs.current_tab = 0
+	ConflictsController.of(tabs, model).render()

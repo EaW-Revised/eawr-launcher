@@ -56,9 +56,10 @@ func _capture() -> void:
 	view.records.layer_order = ["mods:Demo0", "mods:Demo1"] as Array[String]
 	view.render()
 	if arguments.size() > 2 and arguments[2] == "popout":
-		view.popout.pop_out()
-		view.popout.window.size = Vector2i(mini(900, root.size.x - 40), mini(560, root.size.y - 40))
-		view.popout.window.position = Vector2i(20, 20)
+		var popout: TabsPopOut = (view.owner.get_node("%ProfilesAndPlay") as VisibleSplit).popout
+		popout.pop_out()
+		popout.window.size = Vector2i(mini(900, root.size.x - 40), mini(560, root.size.y - 40))
+		popout.window.position = Vector2i(20, 20)
 	for frame: int in 10:
 		await process_frame
 	if DisplayServer.get_name() == "headless":

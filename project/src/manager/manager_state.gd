@@ -12,6 +12,8 @@ var load_check: LoadCheckModel
 var workshop_watch: WorkshopWatchModel
 var file_conflicts: FileConflictsModel
 var file_contributions: FileConflictsModel
+## The file index behind the load order colours and the Conflicts tab (service 1.18).
+var conflicts: ServiceConflictSource
 var client: ModsServiceClient
 var names: LayerNames
 var game: Dictionary = {}

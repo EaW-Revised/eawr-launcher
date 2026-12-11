@@ -90,8 +90,7 @@ func bind(state: ManagerModel) -> void:
 	_dialog.confirmed.connect(_confirm_edit)
 	_button("SaveLaunch").pressed.connect(func() -> void: _save_launch(false))
 	_button("ClearStaleState").pressed.connect(func() -> void: model.clear_stale_requested.emit())
-	_button("Play").pressed.connect(func() -> void:
-		_save_launch(true))
+	_button("Play").pressed.connect(func() -> void: _save_launch(true))
 	var thread_option: CheckBox = %ThreadWarningOption
 	thread_option.set_pressed_no_signal(model.names.thread_warning_enabled())
 	thread_option.toggled.connect(func(value: bool) -> void:
@@ -353,6 +352,7 @@ func _focus_order() -> void:
 				controls.append(spin.get_line_edit())
 			else:
 				controls.append(control)
+	controls.assign(controls.filter(func(c: Control) -> bool: return c.get_window() == get_window())) # popped-out tabs
 	for index: int in controls.size():
 		var before: NodePath = controls[index].get_path_to(controls[(index - 1 + controls.size()) % controls.size()])
 		var after: NodePath = controls[index].get_path_to(controls[(index + 1) % controls.size()])

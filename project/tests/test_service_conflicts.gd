@@ -1,0 +1,104 @@
+extends OrderTestCase
+## The file index from the service (protocol 1.18) in the load order and the file view's data (game#10289).
+
+const OVERVIEW: Dictionary = {"ready": true, "requires_loadcheck": false,
+	"rows": [{"row": "slot:64patch.meg", "kind": "patch", "wins": 0.0, "loses": 0.0, "never_read": 0.0, "no_conflicts": 1.0},
+		{"row": "mods:Alpha", "kind": "mod", "wins": 776.0, "loses": 6.0, "never_read": 0.0, "no_conflicts": 0.0, "nothing_read": false},
+		{"row": "mods:Bravo", "kind": "mod", "wins": 0.0, "loses": 0.0, "never_read": 2.0, "no_conflicts": 0.0, "nothing_read": true,
+			"never_read_archives": [{"archive": "Config.meg", "reason": "replaced", "cause": "mods:Alpha", "files": 453.0}]}],
+	"pairs": [{"winner": "mods:Alpha", "loser": "mods:Bravo", "files": 776.0, "never_read": 475.0},
+		{"winner": "mods:Bravo", "loser": "mods:Alpha", "files": 6.0, "never_read": 0.0}],
+	"patches": [{"row": "slot:64patch.meg", "name": "64Patch.meg", "holder": "mods:Alpha", "files": 1.0, "bytes": 184.0, "stand_in": true,
+		"replaced": [{"layer": "expansion", "files": 324.0}]}]}
+
+
+func _filled(source: ServiceConflictSource) -> void:
+	source.overview = OVERVIEW.duplicate(true)
+	source.ready = true
+	for row: Dictionary in ManagerState.rows(source.overview["rows"]):
+		source._rows[str(row["row"])] = row
+	for pair: Dictionary in ManagerState.rows(source.overview["pairs"]):
+		source._pairs["%s|%s" % [pair["winner"], pair["loser"]]] = pair
+
+
+func test_overview_answers_counts_order_and_wording() -> void:
+	var model: ManagerModel = _open([], true)
+	var source: ServiceConflictSource = ServiceConflictSource.new(model)
+	_filled(source)
+	check_equal(source.beats("mods:Alpha", "mods:Bravo"), 1251, "files and never-read together")
+	check_equal(source.never_read_because("mods:Alpha", "mods:Bravo"), 475, "the never-read part")
+	check_equal(source.beats("mods:Bravo", "mods:Alpha"), 6, "the other way")
+	check(source.nothing_read("mods:Bravo") and not source.nothing_read("mods:Alpha"), "struck rows")
+	check_equal(source.layers(), ["mods:Bravo", "mods:Alpha", "slot:64patch.meg"], "weakest mod first, then patches")
+	var dead: Dictionary = source.entry_of({"path": "data/a.lua", "copy_id": "c1", "archive": "Config.meg", "other": null,
+		"reason": "replaced", "cause": "mods:Alpha", "identical": false}, "dead")
+	check_equal([dead["other"], dead["archive"]], ["mods:Alpha", "Config.meg"], "never read: caused by, whole archive")
+	check_contains(str(dead["reason"]), "Config.meg is used instead", "the reason in words")
+	var listed: Dictionary = source.entry_of({"path": "data/b.xml", "archive": null, "other": null, "reason": "list", "cause": "mods:Alpha"}, "dead")
+	check_equal(listed["archive"], "", "a file dropped by a list is its own entry")
+	_finish(model)
+
+
+func test_the_clicked_row_colours_the_others_and_patch_rows_appear_in_advanced_mode() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	for mod: String in ["Alpha", "Bravo"]:
+		editor.add_layer({"key": "mods:" + mod, "name": mod, "root": "<fixture>/" + mod, "state": "installed"})
+	_show_advanced(editor)
+	var source: ServiceConflictSource = model.conflicts
+	check(source != null, "the tab host made the source")
+	_filled(source)
+	var tree: LoadOrderTree = editor._tree
+	tree.deselect_all()
+	_named_row(tree, "Alpha").select(LoadOrderTree.COL_NAME)
+	OrderConflicts.apply(editor)
+	var bravo: TreeItem = _named_row(tree, "Bravo")
+	check_equal(bravo.get_custom_bg_color(LoadOrderTree.COL_NAME), OrderConflicts.YELLOW, "both ways")
+	check(tree.struck.has(bravo), "nothing of Bravo is read")
+	tree.deselect_all()
+	_named_row(tree, "Bravo").select(LoadOrderTree.COL_NAME)
+	OrderConflicts.apply(editor)
+	check_equal(_named_row(tree, "Alpha").get_custom_bg_color(LoadOrderTree.COL_NAME), OrderConflicts.YELLOW, "seen from Bravo")
+	var patch: TreeItem = _named_row(tree, "64Patch.meg - Alpha's copy (empty stand-in)")
+	check(patch != null, "one patch row under the mods")
+	check_contains(patch.get_tooltip_text(LoadOrderTree.COL_NAME), "Not used: Forces of Corruption's copy (324 files)", "what it replaces")
+	OrderConflicts.apply(editor)
+	var patches: int = 0
+	var row: TreeItem = tree.get_root().get_first_child()
+	while row != null:
+		patches += 1 if str(row.get_metadata(0)).begins_with("slot:") else 0
+		row = row.get_next()
+	check_equal(patches, 1, "applying again adds nothing")
+	screen.free()
+	_finish(model)
+
+
+func test_the_file_view_starts_on_the_selected_row_also_when_it_was_chosen_before_the_index_came() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	for mod: String in ["Alpha", "Bravo"]:
+		editor.add_layer({"key": "mods:" + mod, "name": mod, "root": "<fixture>/" + mod, "state": "installed"})
+	_show_advanced(editor)
+	var view: ConflictFilesView = screen.find_child("ConflictFiles", true, false) as ConflictFilesView
+	var source: ServiceConflictSource = model.conflicts
+	var tree: LoadOrderTree = editor._tree
+	tree.deselect_all()
+	_named_row(tree, "Bravo").select(LoadOrderTree.COL_NAME)
+	_filled(source)
+	for key: String in source.layers():
+		for section: String in ConflictSource.SECTIONS:
+			source._asked[key + "|" + section] = true # nothing is paged in this test
+	source.changed.emit()
+	check_equal(view.layer, "mods:Bravo", "the selected mod, not the strongest patch row")
+	tree.deselect_all()
+	_named_row(tree, "Alpha").select(LoadOrderTree.COL_NAME)
+	var controller: ConflictsController = ConflictsController.of(screen.get_node("%ProfilesAndPlay").get_child(1) as TabContainer, model)
+	controller.follow_selection()
+	check_equal(view.layer, "mods:Alpha", "a click moves it")
+	source.overview["patches"][0]["holder"] = "expansion"
+	OrderConflicts.apply(editor)
+	check(_named_row(tree, "64Patch.meg - official copy (empty stand-in)") != null, "a changed index rewrites the patch rows")
+	screen.free()
+	_finish(model)

@@ -317,6 +317,24 @@ services show an Update the game message in this tab; the rest of the launcher r
 minor 1. This view is informational and does not edit or hide files. Large-file streaming hashes and cheaper
 service cache validation per page remain service follow-ups.
 
+## Overwritten files in the load order and per-mod conflicts
+
+With a protocol 1.18 service advertising `conflicts.overview` (Advanced mode only for everything but the
+colours), the manager asks the service who overrides what and never works it out itself. Older services keep
+the file list described above.
+
+- Click a row to see it from that mod's side: green rows are overridden by it, red rows override it or leave
+  its files never read, yellow rows do both. The **Overwritten files** column gives the file counts. A row of
+  which nothing is read is struck through.
+- The official patch files appear as rows under the mods, one per file name, naming whose copy is used.
+- The Conflicts tab lists the files of one row (**Files of**, optionally **Against** one other) under
+  **Wins over**, **Loses to**, **Never read** and **No conflicts**, as folder trees. One filter applies to all
+  four, and **Hide identical copies** leaves out identical copies, including text files that differ only in
+  layout or comments (compared for the shown row while the box is ticked).
+- Double-click or Enter on a file compares its copies; **Edit as patch** copies the selected files into your
+  patch mod.
+- **Pop out** moves the whole right-hand tab area into its own window; closing it docks the tabs again.
+
 ## Automatic Workshop refresh (0.1.8)
 
 With service protocol 1.5, the open manager checks Steam's local Workshop metadata every three seconds while its
@@ -417,7 +435,7 @@ Owner UI feedback on the Records pane and the header, 1280x720 and narrower.
 - **Records filters** wrap onto a second row when the pane is narrower than the strip; every box keeps a minimum width that holds its placeholder text.
 - **Banner and service line wrap** over several lines instead of running to the window edge. **Copy** beside the banner puts the banner and the service line (with its diagnostics) on the clipboard.
 - **Records tables**: all columns are resizable and remembered; every cell has a tooltip with its full value; tag cells wrap. Right-click offers **Copy cell** and **Copy row**; **Ctrl+C** copies the selected row (tab separated).
-- **Pop out**: the Records pane can move into its own resizable window (**Pop out** / **Dock**, or close the window to dock). Size and position are remembered. A draggable splitter separates the object list from the tag table; its position is remembered.
+- **Pop out**: one button at the end of the tab bar moves the whole right-hand tab area (Details to Records) into its own resizable window, and back (**Dock back**, or close the window). Size and position are remembered. A draggable splitter separates the object list from the tag table; its position is remembered.
 - **Ellipsis in the middle**: the header status line, the profile dropdown (closed face), the conflicts layer filter and the new-profile dropdown cut long text in the middle, keeping the end, and show the whole text as tooltip; the open drop-down lists stay complete.
 - **Per-object problems** (service protocol 1.11 `diagnostic` on a records row and on `records.get`): rows are marked `!`, tinted, and carry the code and message in the tooltip; a line "N objects have problems" with **Show list** (copyable) appears above the tables; the selected object's problem replaces the Source line. The truncated-detail paging (`tag_offset`) of 1.11 is not used yet. Tests use the hand-written draft transcript `records_flagged_draft.jsonl` (marked `draft`); replace it with the game repo's recording when that merges.
 

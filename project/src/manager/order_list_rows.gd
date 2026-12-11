@@ -76,7 +76,7 @@ func render(editor: LoadOrderEditor) -> void:
 			status = "Collection member: not installed / unknown"
 		if editor.model.workshop_updates.get(key, false) == true:
 			status += " • Update available"
-		if enabled and not editor.dirty:
+		if enabled and not editor.dirty and (editor.model.conflicts == null or not editor.model.conflicts.available()):
 			_file_flags(row, editor.model.file_conflicts, key)
 		if not hint.is_empty():
 			status += " • " + hint
@@ -138,7 +138,8 @@ func _base_details(editor: LoadOrderEditor, base: TreeItem, expansion: TreeItem)
 			var launcher: String = "swfoc.exe" if key == FOC else "sweaw.exe"
 			editor.extras.icons.request_files(key, PackedStringArray([folder.path_join(launcher), folder.path_join("StarWarsG.exe")]))
 		_fixed_icon(editor, game_row, key, game_row.get_text(LoadOrderTree.COL_NAME))
-	if not editor.dirty:
+	var indexed: bool = editor.model.conflicts != null and editor.model.conflicts.available()
+	if not editor.dirty and not indexed:
 		_file_flags(expansion, editor.model.file_conflicts, "expansion")
 		_file_flags(base, editor.model.file_conflicts, "base")
 
