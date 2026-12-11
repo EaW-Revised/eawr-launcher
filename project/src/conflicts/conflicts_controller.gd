@@ -13,6 +13,7 @@ var source: ServiceConflictSource
 var actions: FileActions
 var identical: IdenticalCheck
 var _picked: String = ""
+var _hooked: bool = false
 ## The last answer of an action, shown while the source has nothing to say.
 var _said: String = ""
 
@@ -39,6 +40,8 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	view.visible = false
 	var page: ScrollContainer = (tabs.owner.get_node("%Conflicts") as Control).get_parent() as ScrollContainer
 	page.add_child(view)
+	# Before the view's own rebuild, so it builds the row the player is on.
+	source.changed.connect(_source_changed)
 	view.bind(source)
 	actions = FileActions.new()
 	actions.name = "FileActions"
@@ -57,7 +60,6 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 		_picked = key
 		_said = ""
 		_compare())
-	source.changed.connect(_source_changed)
 	order._tree.multi_selected.connect(func(_item: TreeItem, _column: int, on: bool) -> void:
 		if on:
 			follow_selection.call_deferred())
@@ -74,6 +76,7 @@ func render() -> void:
 	page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if usable else ScrollContainer.SCROLL_MODE_AUTO
 	if usable:
 		source.sync(order.dirty)
+	_hook_popout()
 
 
 ## A click on a list row: the list recolours, and the file view moves to that row if it has files.
@@ -83,8 +86,10 @@ func follow_selection() -> void:
 		return
 	OrderConflicts.apply(order)
 	var key: String = OrderConflicts.key_of(order, current)
+	if key.is_empty():
+		return
+	_picked = key # also before the index is there: it is shown when it arrives
 	if source.layers().has(key) and key != view.layer:
-		_picked = key
 		view.show_layer(key)
 		_said = ""
 		_compare()
@@ -93,13 +98,23 @@ func follow_selection() -> void:
 func _source_changed() -> void:
 	if not source.ready:
 		identical.forget()
-	view.show_layer(_picked if not _picked.is_empty() else view.layer)
+	view.expect(_wanted())
 	view.note.text = source.note if not source.note.is_empty() else _said
 	_compare()
 	if source.ready:
 		OrderConflicts.apply(order)
 	else:
 		order.render()
+
+
+## The row to show: the last one the player chose, else the one selected in the list, else what is shown.
+func _wanted() -> String:
+	var keys: Array[String] = source.layers()
+	if keys.has(_picked):
+		return _picked
+	var current: TreeItem = order._tree.get_selected()
+	var key: String = OrderConflicts.key_of(order, current) if current != null else ""
+	return key if keys.has(key) else view.layer
 
 
 func _say(message: String) -> void:
@@ -129,3 +144,17 @@ func _progress() -> void:
 		view.note.text = "Comparing %s more copies..." % CountText.grouped(left)
 	else:
 		view.note.text = source.note if not source.note.is_empty() else _said
+
+
+## The compare window and the patch questions open where the player is: in the window that holds the tabs.
+func _hook_popout() -> void:
+	var split: VisibleSplit = tabs.owner.get_node_or_null("%ProfilesAndPlay") as VisibleSplit
+	if _hooked or split == null or split.popout == null:
+		return
+	_hooked = true
+	var popout: TabsPopOut = split.popout
+	popout.state_changed.connect(func() -> void:
+		var target: Node = popout.window if popout.is_popped() else tabs.owner
+		var busy: bool = actions.window.visible or actions.patch.question.visible
+		if target != null and actions.get_parent() != target and not busy:
+			actions.reparent(target, false))

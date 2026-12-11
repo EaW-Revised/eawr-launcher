@@ -8,6 +8,8 @@ const GREEN: Color = Color("1f5433")
 const RED: Color = Color("6a1f1f")
 const YELLOW: Color = Color("6b5a12")
 const LOCK: String = "🔒"
+const PATCH_SECTION: String = "Official patch files"
+const PATCH_META: StringName = &"patch_rows_of"
 const FIXED_ROWS: Dictionary = {"Empire at War": "base", "Forces of Corruption": "expansion"}
 
 
@@ -91,15 +93,27 @@ static func _mark(editor: LoadOrderEditor, source: ServiceConflictSource, row: T
 static func _patch_rows(editor: LoadOrderEditor, source: ServiceConflictSource) -> void:
 	var tree: LoadOrderTree = editor._tree
 	var root: TreeItem = tree.get_root()
-	var row: TreeItem = root.get_first_child()
-	while row != null:
-		if str(row.get_metadata(0)).begins_with("slot:"):
-			return # already there
-		row = row.get_next()
 	var patches: Array[Dictionary] = source.patch_rows()
+	var signature: String = JSON.stringify(patches)
+	var row: TreeItem = root.get_first_child()
+	var present: bool = false
+	while row != null:
+		present = present or str(row.get_metadata(0)).begins_with("slot:")
+		row = row.get_next()
+	if present and tree.get_meta(PATCH_META, "") == signature:
+		return # still the same: keep the rows (and a selected one)
+	# The index changed since the rows were added: they are made again (they are the last rows).
+	row = root.get_first_child()
+	while row != null:
+		var next: TreeItem = row.get_next()
+		if row.get_text(0) == PATCH_SECTION or str(row.get_metadata(0)).begins_with("slot:"):
+			root.remove_child(row)
+			row.free()
+		row = next
+	tree.set_meta(PATCH_META, signature)
 	if patches.is_empty():
 		return
-	editor.rows_view._section(editor, root, "Official patch files")
+	editor.rows_view._section(editor, root, PATCH_SECTION)
 	for patch: Dictionary in patches:
 		var holder: String = str(patch.get("holder", ""))
 		var files: int = int(str(patch.get("files", 0)))

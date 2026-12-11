@@ -42,8 +42,7 @@ func available() -> bool:
 ## Asks again when the profile, its saved order or the load check changed. Nothing is asked of a draft.
 func sync(dirty: bool) -> void:
 	var id: String = str(model.selected.get("id", ""))
-	var usable: bool = available() and not id.is_empty() and not dirty and not model.busy and not model.load_check.active \
-		and model.client.state == ModsServiceClient.State.READY
+	var usable: bool = available() and not id.is_empty() and not dirty and model.client.state == ModsServiceClient.State.READY
 	var signature: String = "%s|%s|%s|%s" % [id, JSON.stringify(model.selected.get("layers", [])), model.load_check.last_run, usable]
 	if signature == _signature:
 		return

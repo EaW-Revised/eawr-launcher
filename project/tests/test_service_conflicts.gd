@@ -72,3 +72,30 @@ func test_the_clicked_row_colours_the_others_and_patch_rows_appear_in_advanced_m
 	check_equal(patches, 1, "applying again adds nothing")
 	screen.free()
 	_finish(model)
+
+
+func test_the_file_view_starts_on_the_selected_row_also_when_it_was_chosen_before_the_index_came() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	for mod: String in ["Alpha", "Bravo"]:
+		editor.add_layer({"key": "mods:" + mod, "name": mod, "root": "<fixture>/" + mod, "state": "installed"})
+	_show_advanced(editor)
+	var view: ConflictFilesView = screen.find_child("ConflictFiles", true, false) as ConflictFilesView
+	var source: ServiceConflictSource = model.conflicts
+	var tree: LoadOrderTree = editor._tree
+	tree.deselect_all()
+	_named_row(tree, "Bravo").select(LoadOrderTree.COL_NAME)
+	_filled(source)
+	source.changed.emit()
+	check_equal(view.layer, "mods:Bravo", "the selected mod, not the strongest patch row")
+	tree.deselect_all()
+	_named_row(tree, "Alpha").select(LoadOrderTree.COL_NAME)
+	var controller: ConflictsController = ConflictsController.of(screen.get_node("%ProfilesAndPlay").get_child(1) as TabContainer, model)
+	controller.follow_selection()
+	check_equal(view.layer, "mods:Alpha", "a click moves it")
+	source.overview["patches"][0]["holder"] = "expansion"
+	OrderConflicts.apply(editor)
+	check(_named_row(tree, "64Patch.meg - official copy (empty stand-in)") != null, "a changed index rewrites the patch rows")
+	screen.free()
+	_finish(model)

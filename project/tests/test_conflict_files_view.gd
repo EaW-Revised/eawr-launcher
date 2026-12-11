@@ -94,7 +94,7 @@ func test_a_folder_selection_and_activation_say_what_is_wanted() -> void:
 	sound.select(0)
 	view.activate_selected()
 	check_equal(opened.back(), "cwh:data/audio/voice.wav", "a sound opens like any file")
-	view.popup_menu(Vector2.ZERO)
+	view.popup_menu()
 	view.menu.id_pressed.emit(1)
 	check_equal(played, [["data/audio/voice.wav", true]], "and its menu plays the used copy")
 	view.menu.hide()
@@ -132,3 +132,51 @@ func test_copies_differing_only_in_layout_count_as_identical() -> void:
 	var marked: Array = entries.map(func(entry: Dictionary) -> bool: return entry.get("identical", false) == true)
 	check_equal(marked, [true, false, false], "layout only, another value, not a text file")
 	check_equal(check_copies.pending(), 0, "nothing left")
+
+
+func test_rows_arriving_after_an_empty_first_build_open_the_right_sections_and_folders() -> void:
+	var source: Source = Source.new()
+	var view: ConflictFilesView = ConflictFilesView.new()
+	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(view)
+	view.bind(source)
+	view.show_layer("cwh") # the first build: nothing is there yet
+	var full: Source = _source()
+	source.rows = full.rows
+	source.changed.emit()
+	var root: TreeItem = view.tree.get_root()
+	var wins: TreeItem = root.get_first_child()
+	var dead: TreeItem = wins.get_next().get_next()
+	var only: TreeItem = dead.get_next()
+	check(not wins.collapsed and not dead.collapsed, "sections with files open")
+	check(only.collapsed, "No conflicts stays closed")
+	var archive: TreeItem = dead.get_first_child()
+	var units: TreeItem = archive.get_next()
+	check(archive.collapsed, "a skipped archive starts closed")
+	check(not units.collapsed and units.get_first_child().get_metadata(0) != null, "a folder of one file starts open, with its file")
+	var data: TreeItem = wins.get_first_child()
+	check(data.collapsed, "a folder of seven files starts closed")
+	view.refresh()
+	check(not view.tree.get_root().get_first_child().collapsed, "building again does not remember a closed section")
+	view.free()
+
+
+func test_a_folder_shows_a_limited_number_of_files_and_more_on_request() -> void:
+	var source: Source = Source.new()
+	var wins: Array[Dictionary] = []
+	for index: int in 620:
+		wins.append(_entry("data/art/f%d.dds" % index, "rem"))
+	source.rows["cwh.wins"] = wins
+	var view: ConflictFilesView = ConflictFilesView.new()
+	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(view)
+	view.bind(source)
+	view.show_layer("cwh")
+	var folder: TreeItem = view.tree.get_root().get_first_child().get_first_child()
+	folder.collapsed = false
+	check_equal(folder.get_child_count(), ConflictFilesView.FOLDER_ROWS + 1, "a page of files and the more row")
+	var more: TreeItem = folder.get_child(folder.get_child_count() - 1)
+	check_contains(more.get_text(0), "Show 120 more files", "says how many")
+	view.tree.deselect_all()
+	more.select(0)
+	view.activate_selected()
+	check_equal(view.tree.get_root().get_first_child().get_first_child().get_child_count(), 620, "all files, no more row")
+	view.free()
