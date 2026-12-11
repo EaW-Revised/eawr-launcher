@@ -82,7 +82,8 @@ func test_the_header_has_both_buttons_before_about_and_each_opens_its_url() -> v
 		check_equal(discord.tooltip_text, "Opens Discord in your browser", "tooltip names where it goes")
 		check(not bug.flat and not idea.flat and not discord.flat, "toolbar buttons, boxed like About")
 		check(bug.get_parent() == about.get_parent() and idea.get_parent() == about.get_parent() and discord.get_parent() == about.get_parent(), "same row as About")
-		check_equal([bug.get_index(), idea.get_index(), discord.get_index(), about.get_index()], [about.get_index() - 3, about.get_index() - 2, about.get_index() - 1, about.get_index()], "order: Report a bug, Share an idea, Discord, About")
+		var preferences: Button = root.find_child("PreferencesButton", true, false) as Button
+		check_equal([bug.get_index(), idea.get_index(), discord.get_index(), preferences.get_index()], [about.get_index() - 4, about.get_index() - 3, about.get_index() - 2, about.get_index() - 1], "order: Report a bug, Share an idea, Discord, Preferences, About")
 		bug.pressed.emit()
 		check_equal(_opened, PackedStringArray(["https://github.com/EaW-Revised/EaW-Revised/issues/new?template=bug_report.yml"]), "Report a bug")
 		idea.pressed.emit()
@@ -137,7 +138,7 @@ func test_buttons_keep_whole_labels_and_do_not_overlap_when_narrow() -> void:
 	var row: Container = root.get_node("Margin/Column/Header") as Container
 	for container: Container in [margin, column, row]:
 		container.notification(Container.NOTIFICATION_SORT_CHILDREN)
-	var buttons: Array[Button] = [root.find_child("ReportBug", true, false) as Button, root.find_child("ShareIdea", true, false) as Button, root.find_child("Discord", true, false) as Button, root.get_node("%AboutButton") as Button]
+	var buttons: Array[Button] = [root.find_child("ReportBug", true, false) as Button, root.find_child("ShareIdea", true, false) as Button, root.find_child("Discord", true, false) as Button, root.find_child("PreferencesButton", true, false) as Button, root.get_node("%AboutButton") as Button]
 	var last_right: float = -1.0
 	for button: Button in buttons:
 		check(button.size.x >= button.get_combined_minimum_size().x, "%s keeps its whole label" % button.name)

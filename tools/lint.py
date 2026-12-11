@@ -39,6 +39,8 @@ PY_MAX_LINES = 600
 # Process boundaries: service pipes and the game's direct-launch fallback.
 PROCESS_ALLOWED = {"project/src/service/pipe_transport.gd", "project/src/manager/game_launcher.gd",
                    "project/src/updater/update_apply.gd", "project/src/updater/apply_update_helper.gd",
+                   # Edit files with: opens a launcher-made copy in the program the player chose.
+                   "project/src/diff/external_open.gd",
                    "project/tests/link_maker.gd"}
 # The capture driver may start one process, on the line right after this marker comment; nothing else in the file.
 PROCESS_MARKER = "lint: allow-process (capture driver)"

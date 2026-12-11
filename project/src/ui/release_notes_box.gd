@@ -1,6 +1,6 @@
 class_name ReleaseNotesBox
 extends VBoxContainer
-## The release notes in About: only the newest version's part (at most PREVIEW_LINES lines) with a `Show all` link
+## The release notes in Preferences: only the newest version's part (at most PREVIEW_LINES lines) with a `Show all` link
 ## that shows the whole text. Setting `text` resets it to the short form.
 
 const PREVIEW_LINES: int = 8

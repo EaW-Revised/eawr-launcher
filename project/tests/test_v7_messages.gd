@@ -91,7 +91,8 @@ func test_about_has_no_title_bar_and_monospace_values() -> void:
 	client.add_child(download)
 	var updates: UpdatesPanel = UpdatesPanel.new(client)
 	var about: AboutPanel = AboutPanel.new()
-	about.bind(updates)
+	about.bind()
+	about.add_child(updates)
 	# In the tree, so the updates panel's _ready parents its dialogs and the client (freed with the panel below).
 	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(about)
 	check(about.borderless, "no separate title bar (as z3)")
@@ -99,7 +100,7 @@ func test_about_has_no_title_bar_and_monospace_values() -> void:
 	check(value != null, "the Game build value exists")
 	if value != null:
 		check(value.get_theme_font("font") is SystemFont, "values in monospace")
-	about.free()  # frees `updates` (bind made it a child) and with it the client and the dialogs
+	about.free()  # frees `updates` (its child) and with it the client and the dialogs
 
 
 ## A client whose check answers at once with `answer` (no network) and calls `during` while it runs.
@@ -131,7 +132,8 @@ func _off_about(answer: Dictionary) -> Dictionary:
 	var updates: UpdatesPanel = UpdatesPanel.new(client)
 	updates.startup_checks_allowed = false
 	var about: AboutPanel = AboutPanel.new()
-	about.bind(updates)
+	about.bind()
+	about.add_child(updates)
 	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(about)
 	var strip: UpdateStrip = UpdateStrip.new()
 	strip.bind(updates)
@@ -143,7 +145,7 @@ func _free_parts(parts: Dictionary) -> void:
 	var strip: UpdateStrip = parts["strip"]
 	var about: AboutPanel = parts["about"]
 	strip.free()
-	about.free()  # frees the updates panel (bind made it a child), the client and the dialogs
+	about.free()  # frees the updates panel (its child), the client and the dialogs
 
 
 func _press_notes(parts: Dictionary) -> Array[String]:
