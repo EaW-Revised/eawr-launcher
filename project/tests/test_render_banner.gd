@@ -20,7 +20,6 @@ func test_other_text_is_no_banner() -> void:
 	check(RenderBanner.parse("OpenGL API 3.3 - Compatibility - Using Device: Intel - UHD\n").is_empty(), "Compatibility is not a game renderer")
 
 
-
 func test_launch_flags_keep_the_default_byte_identical() -> void:
 	check(not LaunchFlags.build(60, false, false, "").has("render_driver"), "default writes no key")
 	check_equal(LaunchFlags.build(60, false, false, "d3d12").get("render_driver"), "d3d12", "d3d12 is written")
