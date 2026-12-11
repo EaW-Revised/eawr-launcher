@@ -46,6 +46,10 @@ func _init(owner_editor: LoadOrderEditor) -> void:
 		if event is InputEventKey:
 			var key: InputEventKey = event
 			if key.pressed and (key.keycode == KEY_MENU or (key.shift_pressed and key.keycode == KEY_F10)):
+				popup(Vector2.ZERO)
+		elif event is InputEventJoypadButton:
+			var button: InputEventJoypadButton = event
+			if button.pressed and button.button_index == JOY_BUTTON_X:
 				popup(Vector2.ZERO))
 	exchange = AcceptDialog.new()
 	exchange.title = "modlist.txt"

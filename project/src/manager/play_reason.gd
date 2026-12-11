@@ -26,7 +26,8 @@ static func text(model: ManagerModel, order_dirty: bool) -> String:
 	if (model.instances == null or OS.get_name() == "Linux") and not model.game_profile.is_empty():
 		return "A game is already starting or running."
 	if model.selected_status != "ok":
-		return "This profile has a problem (%s). See the Load check tab." % model.selected_status
+		return "This profile has a problem (%s). %s" % [model.selected_status,
+			"See the Load check tab." if AdvancedMode.on(model) else "Turn on Advanced mode and see the Load check tab."]
 	if WorkshopCollectionProfile.incomplete(model):
 		return "This collection is incomplete. Install the missing mods in Steam and import again, or remove them first."
 	return "This profile cannot be launched yet."
