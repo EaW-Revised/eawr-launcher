@@ -40,6 +40,13 @@ static func details(hello: Dictionary) -> String:
 	return " | ".join(parts)
 
 
+## What the game's last start ran on, for Copy details ("" when its log has no renderer line yet).
+static func renderer(info: Dictionary) -> String:
+	if info.is_empty():
+		return ""
+	return " | Last game start %s %s on %s" % [info["api"], info["level"], info["device"]]
+
+
 ## The header's top line: "Game 0.3.8", or the product name until the service has said which game it is.
 static func game_title(hello: Dictionary) -> String:
 	var release: String = _text(hello.get("game_release"))

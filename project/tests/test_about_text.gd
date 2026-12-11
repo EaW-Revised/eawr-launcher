@@ -42,3 +42,10 @@ func test_native_window_title_uses_exact_version_without_debug_suffix() -> void:
 	var titles: Array[String] = []
 	AboutText.set_native_title(func(value: String) -> void: titles.append(value))
 	check_equal(titles, ["Revised Launcher " + ServiceProtocol.client_version()], "native setter receives the exact title")
+
+
+func test_copy_details_name_the_renderer_of_the_last_start() -> void:
+	var info: Dictionary = RenderBanner.parse("Vulkan 1.4.359 - Forward+ - Using Device #0: AMD - AMD Radeon RX 7900 XTX
+")
+	check_equal(AboutText.renderer(info), " | Last game start Vulkan 1.4.359 on AMD Radeon RX 7900 XTX", "one more part of the details")
+	check_equal(AboutText.renderer({}), "", "nothing when the game has not started yet")

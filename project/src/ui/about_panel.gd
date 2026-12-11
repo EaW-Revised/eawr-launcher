@@ -63,7 +63,7 @@ func show_info(hello: Dictionary, state_text: String, release_date: String) -> v
 	_put("Launcher", ServiceProtocol.client_version())
 	_put("Game build", AboutText.field(hello, "engine_build"))
 	_put("Service", "%s - %s" % [AboutText.field(hello, "service_version"), state_text])
-	details_text = AboutText.details(hello)
+	details_text = AboutText.details(hello) + AboutText.renderer(RenderBanner.read())
 
 
 ## Values in monospace as v7 (Consolas, then the usual Windows fallbacks).

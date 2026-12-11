@@ -23,17 +23,6 @@ static func parse(text: String) -> Dictionary:
 	return {"api": str(API_NAMES.get(driver, driver)), "driver": driver, "level": found.get_string(2), "device": found.get_string(4)}
 
 
-## The line under the dropdown. `asked` is the profile's launch.render_driver ("" = default, "d3d12").
-## Plain words; when the game did not run on what the profile asks for, it says so.
-static func line(info: Dictionary, asked: String) -> String:
-	if info.is_empty():
-		return "Last start: no renderer line in the game log yet."
-	var text: String = "Last start: %s %s on %s." % [info["api"], info["level"], info["device"]]
-	if asked == LaunchFlags.D3D12 and info["driver"] != "D3D12":
-		text += " This profile asks for Direct3D 12; that start used %s." % info["api"]
-	return text
-
-
 ## The banner of the game's last start in `folder` (the game's user-data folder; empty = its own default).
 static func read(folder: String = "") -> Dictionary:
 	var path: String = (folder if not folder.is_empty() else GameWindowPlace.game_folder()).path_join(LOG)
