@@ -18,6 +18,8 @@ var model: ManagerModel:
 		return state
 var _model: WeakRef
 var ready: bool = false
+## The service answered "not ready": only a load check run by hand builds the index.
+var needs_check: bool = false
 var note: String = ""
 var overview: Dictionary = {}
 var _profile: String = ""
@@ -165,6 +167,7 @@ func _send(method: String, params: Dictionary, what: Dictionary) -> void:
 
 func _forget() -> void:
 	ready = false
+	needs_check = false
 	note = ""
 	overview = {}
 	_rows.clear()
@@ -181,6 +184,7 @@ func _response(id: int, _method: String, result: Dictionary) -> void:
 	_waiting.erase(id)
 	if what["kind"] == "overview":
 		if result.get("ready", false) != true:
+			needs_check = true
 			note = "Run the load check to see which files are used."
 		else:
 			overview = result

@@ -29,6 +29,8 @@ var hide_identical: CheckBox = CheckBox.new()
 var tree: Tree = Tree.new()
 var patch: Button = Button.new()
 var note: Label = Label.new()
+## Shown while the index is missing and the order is saved: the load check never starts by itself.
+var run_check: Button = Button.new()
 var menu: PopupMenu = PopupMenu.new()
 ## Folders the player opened or closed, by section and path: kept while the filter and the width change.
 var _opened: Dictionary = {}
@@ -70,6 +72,9 @@ func _init() -> void:
 	patch.text = "Edit as patch"
 	patch.disabled = true
 	foot.add_child(patch)
+	run_check.text = "Run load check"
+	run_check.visible = false
+	foot.add_child(run_check)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	foot.add_child(note)
