@@ -249,6 +249,7 @@ func render() -> void:
 			row.set_tooltip_text(LoadOrderTree.COL_SOURCE, "Profile load check: " + editor.model.load_check.status())
 		row = row.get_next()
 	apply_collapsed()
+	OrderConflicts.apply(editor)
 
 
 func apply_collapsed() -> void:

@@ -76,7 +76,7 @@ func render(editor: LoadOrderEditor) -> void:
 			status = "Collection member: not installed / unknown"
 		if editor.model.workshop_updates.get(key, false) == true:
 			status += " • Update available"
-		if enabled and not editor.dirty:
+		if enabled and not editor.dirty and (editor.model.conflicts == null or not editor.model.conflicts.available()):
 			_file_flags(row, editor.model.file_conflicts, key)
 		if not hint.is_empty():
 			status += " • " + hint

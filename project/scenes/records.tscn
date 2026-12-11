@@ -141,12 +141,6 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Next"
 
-[node name="PopOutRecords" type="Button" parent="RecordsSplit/ObjectsPane/Actions"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Pop out"
-tooltip_text = "Move the Records pane into its own resizable window (click again to dock it back)"
-
 [node name="TagsPane" type="VBoxContainer" parent="RecordsSplit"]
 layout_mode = 2
 size_flags_vertical = 3

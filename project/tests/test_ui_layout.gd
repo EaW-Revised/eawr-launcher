@@ -95,26 +95,28 @@ func test_pop_out_window_round_trip_and_memory() -> void:
 	_open_files()
 	client.hello_result = {"protocol": {"major": 1, "minor": 11}, "capabilities": CAPABILITIES}
 	var screen: ManagerScreen = _files_screen()
-	var view: RecordsView = screen.get_node("%Records") as RecordsView
-	var page: ScrollContainer = view.get_parent() as ScrollContainer
-	var tabs: TabContainer = page.get_parent() as TabContainer
+	var split: VisibleSplit = screen.get_node("%ProfilesAndPlay") as VisibleSplit
+	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
 	var names: LayerNames = _settings()
-	view.popout.settings = names
-	view.popout.window_parent = screen
-	view.popout.pop_out()
-	check(view.popout.is_popped(), "popped out")
-	check(view.get_parent() is Window, "records live in a window")
-	check(tabs.is_tab_hidden(page.get_index()), "the empty Records tab is hidden while popped out")
-	view.popout.window.size = Vector2i(900, 500)
-	view.popout.dock()
-	check(not view.popout.is_popped(), "docked again")
-	check(view.get_parent() == page, "back in its tab's scroll page")
-	check(not tabs.is_tab_hidden(page.get_index()), "the Records tab is shown again")
-	var saved: Variant = names.ui_value(RecordsPopOut.KEY)
-	check_equal(ManagerState.object(saved).get("w"), 900.0, "size remembered")
-	view.popout.pop_out()
-	check_equal(view.popout.window.size, Vector2i(900, 500), "size restored on the next pop-out")
-	view.popout.dock()
+	var popout: TabsPopOut = split.popout
+	popout.settings = names
+	tabs.current_tab = 2
+	popout.button.pressed.emit()
+	check(popout.is_popped(), "popped out")
+	check(tabs.get_parent() is Window, "every tab lives in the window")
+	check(screen.get_node("%Records") != null and screen.get_node("%LayerDetails") != null, "the screen still finds the controls")
+	check_equal(popout.button.text, "Dock back", "the button turns round")
+	popout.window.size = Vector2i(900, 500)
+	popout.window.close_requested.emit()
+	check(not popout.is_popped(), "closing the window docks")
+	check(tabs.get_parent() == split and tabs.get_index() == 1, "back beside the load order")
+	check_equal(tabs.current_tab, 2, "with the same tab open")
+	check_equal(ManagerState.object(names.ui_value(TabsPopOut.KEY)).get("w"), 900.0, "size remembered")
+	popout.pop_out()
+	check_equal(popout.window.size, Vector2i(900, 500), "size restored on the next pop-out")
+	split.visible = false
+	check(not popout.is_popped(), "a screen without the split takes the tabs back")
+	check((screen.get_node("%Records") as RecordsView).get_node_or_null("%PopOutRecords") == null, "no records-only pop-out")
 	screen.free()
 	_drop(names)
 	_finish_files()
@@ -236,8 +238,7 @@ func test_records_columns_fit_and_drag_in_both_placements() -> void:
 	check_equal(tags.get_root().get_first_child().get_autowrap_mode(0), TextServer.AUTOWRAP_OFF, "tag does not wrap")
 	for popped: bool in [false, true]:
 		if popped:
-			view.popout.window_parent = screen
-			view.popout.pop_out()
+			(screen.get_node("%ProfilesAndPlay") as VisibleSplit).popout.pop_out()
 		var helper: RecordsColumns = view._memory_tags
 		var hover: InputEventMouseMotion = InputEventMouseMotion.new()
 		hover.position = Vector2(tags.get_column_width(0), 5)
@@ -267,8 +268,7 @@ func test_records_columns_fit_and_drag_in_both_placements() -> void:
 		view.render()
 		check_equal(tags.get_column_width(0), resized, "manual width survives refresh")
 		tag_width = resized
-	if view.popout.is_popped():
-		view.popout.dock()
+	(screen.get_node("%ProfilesAndPlay") as VisibleSplit).popout.dock()
 	screen.free()
 	_drop(names)
 	_finish_files()

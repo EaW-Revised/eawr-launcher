@@ -63,7 +63,7 @@ static func left_width(share_of: float, available: float, min_left: float, min_r
 
 ## Puts the divider where `share` says, whatever the window size is now. Safe to call at any time.
 func apply() -> void:
-	if split.size.x <= 0.0:
+	if split.size.x <= 0.0 or right.get_parent() != split: # popped out: the list has the whole width
 		return
 	_width = split.size.x
 	split.split_offset = 0

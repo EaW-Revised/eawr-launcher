@@ -1,0 +1,114 @@
+class_name OrderConflicts
+extends RefCounted
+## What the file index adds to the load order in Advanced mode and, as colours only, in simple mode (game#10289):
+## from the clicked row's view, green +N rows it overrides, red -N rows that override it (or leave its files never
+## read), yellow both; rows with nothing read are struck through; the official patch rows sit under the mods.
+
+const GREEN: Color = Color("1f5433")
+const RED: Color = Color("6a1f1f")
+const YELLOW: Color = Color("6b5a12")
+const LOCK: String = "🔒"
+const FIXED_ROWS: Dictionary = {"Empire at War": "base", "Forces of Corruption": "expansion"}
+
+
+## Decorates the freshly built or re-selected list. Safe to call again: it first takes its own marks off.
+static func apply(editor: LoadOrderEditor) -> void:
+	var tree: LoadOrderTree = editor._tree
+	var root: TreeItem = tree.get_root()
+	var source: ServiceConflictSource = editor.model.conflicts
+	if root == null:
+		return
+	var advanced: bool = AdvancedMode.on(editor.model)
+	tree.show_counts(advanced and source != null and source.available())
+	tree.struck.clear()
+	if source == null or not source.ready:
+		tree.queue_redraw()
+		return
+	if advanced:
+		_patch_rows(editor, source)
+	var current: TreeItem = tree.get_selected()
+	var viewed: String = key_of(editor, current) if current != null else ""
+	var row: TreeItem = root.get_first_child()
+	while row != null:
+		var key: String = key_of(editor, row)
+		if not key.is_empty():
+			_mark(editor, source, row, key, viewed, advanced)
+		row = row.get_next()
+	tree.queue_redraw()
+
+
+## The service's row key of a list row; "" for headings.
+static func key_of(editor: LoadOrderEditor, row: TreeItem) -> String:
+	var meta: Variant = row.get_metadata(0)
+	if meta is int:
+		var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
+		var index: int = meta
+		return str(layers[index].get("key", "")) if index < layers.size() else ""
+	if meta is String:
+		return str(meta)
+	if meta == null and row.get_text(LoadOrderTree.COL_SOURCE) == OrderListRows.BASE_GAME:
+		return str(FIXED_ROWS.get(row.get_text(LoadOrderTree.COL_NAME), ""))
+	return ""
+
+
+static func _mark(editor: LoadOrderEditor, source: ServiceConflictSource, row: TreeItem, key: String, viewed: String,
+		advanced: bool) -> void:
+	var tree: LoadOrderTree = editor._tree
+	if advanced and not row.get_metadata(0) is int:
+		row.set_text(0, LOCK)
+	if source.nothing_read(key):
+		tree.struck.append(row)
+	var plus: int = source.beats(viewed, key) if not viewed.is_empty() and key != viewed else 0
+	var minus: int = source.beats(key, viewed) if not viewed.is_empty() and key != viewed else 0
+	var tone: Color = YELLOW if plus > 0 and minus > 0 else GREEN if plus > 0 else RED
+	for column: int in tree.columns:
+		if plus > 0 or minus > 0:
+			row.set_custom_bg_color(column, tone)
+		else:
+			row.clear_custom_bg_color(column)
+	if not tree.counts_shown:
+		return
+	var parts: PackedStringArray = PackedStringArray()
+	var lines: PackedStringArray = PackedStringArray()
+	var me: String = source.layer_name(viewed) if not viewed.is_empty() else ""
+	var it: String = source.layer_name(key)
+	if plus > 0:
+		parts.append("+" + CountText.grouped(plus))
+		var unread: int = source.never_read_because(viewed, key)
+		lines.append("+%s: files %s wins against %s%s" % [CountText.grouped(plus), me, it,
+			" (%s of them leave %s's file never read)" % [CountText.grouped(unread), it] if unread > 0 else ""])
+	if minus > 0:
+		parts.append("-" + CountText.grouped(minus))
+		var unread: int = source.never_read_because(key, viewed)
+		lines.append("-%s: files %s loses to %s%s" % [CountText.grouped(minus), me, it,
+			" (%s of them are never read at all)" % CountText.grouped(unread) if unread > 0 else ""])
+	lines.append_array(source.skipped_archives(key))
+	row.set_text(LoadOrderTree.COL_COUNTS, "  ".join(parts))
+	row.set_tooltip_text(LoadOrderTree.COL_COUNTS, "\n".join(lines))
+
+
+## One row per official patch file name under the mods: whose copy is used. Fixed: no drag, no switch.
+static func _patch_rows(editor: LoadOrderEditor, source: ServiceConflictSource) -> void:
+	var tree: LoadOrderTree = editor._tree
+	var root: TreeItem = tree.get_root()
+	var row: TreeItem = root.get_first_child()
+	while row != null:
+		if str(row.get_metadata(0)).begins_with("slot:"):
+			return # already there
+		row = row.get_next()
+	var patches: Array[Dictionary] = source.patch_rows()
+	if patches.is_empty():
+		return
+	editor.rows_view._section(editor, root, "Official patch files")
+	for patch: Dictionary in patches:
+		var holder: String = str(patch.get("holder", ""))
+		var files: int = int(str(patch.get("files", 0)))
+		var used: String = "official copy" if holder == "expansion" else source.layer_name(holder) + "'s copy"
+		var text: String = "%s - %s%s" % [patch.get("name", ""), used, " (empty stand-in)" if patch.get("stand_in", false) == true else ""]
+		var added: TreeItem = editor._row(root, text, "Patch slot", "")
+		added.set_metadata(0, str(patch.get("row", "")))
+		var lines: PackedStringArray = PackedStringArray(["In use: %s, %s file%s." % [used, files, "" if files == 1 else "s"],
+			"Beats every mod's .meg files, loses to every mod's loose files."])
+		for replaced: Dictionary in ManagerState.rows(patch.get("replaced")):
+			lines.append("Not used: %s's copy (%s files)" % [source.layer_name(str(replaced.get("layer", ""))), int(str(replaced.get("files", 0)))])
+		added.set_tooltip_text(LoadOrderTree.COL_NAME, "\n".join(lines))

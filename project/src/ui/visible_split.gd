@@ -13,6 +13,8 @@ const HOT_MARGIN: float = 4.0
 
 ## Keeps the divider where the player left it once remember() has been called.
 var memory: ModsSplit
+## The one pop-out of the whole right-hand tab area, made by remember().
+var popout: TabsPopOut
 var _hot: bool = false
 var _dragging: bool = false
 
@@ -42,6 +44,13 @@ func _draw() -> void:
 ## Starts remembering the divider position in `names`: the first pane is the load order, the second the Details tabs.
 func remember(names: LayerNames) -> void:
 	memory = ModsSplit.new(self, get_child(0) as Control, get_child(1) as Control, names)
+	if get_child(1) is TabContainer:
+		popout = TabsPopOut.new(get_child(1) as TabContainer, names)
+		popout.state_changed.connect(memory.apply)
+		# The first-run card and a missing game replace the whole split: the tabs come back with it.
+		visibility_changed.connect(func() -> void:
+			if not visible:
+				popout.dock())
 
 
 ## The empty strip between the first two visible panes, where the pointer drags.

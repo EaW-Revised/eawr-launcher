@@ -8,17 +8,23 @@ signal step_requested(direction: int)
 ## Delete: take the selected mod (or separator) out of the load order.
 signal remove_requested()
 
-## Columns: # | enabled | icon | name | source. Only the name cell takes the selection highlight, so the icon
+## Columns: # | enabled | icon | name | overwritten files | source. Only the name cell takes the selection highlight, so the icon
 ## (its own column) stays on the normal row background; clicks on the other cells select the name cell.
 const COL_ICON: int = 2
 const COL_NAME: int = 3
-const COL_SOURCE: int = 4
-const CLICK_COLUMNS: Array[int] = [0, COL_ICON, COL_SOURCE]
-const TITLES: Array[String] = ["#", "", "", "Mod", "Source"]
+const COL_COUNTS: int = 4
+const COL_SOURCE: int = 5
+const CLICK_COLUMNS: Array[int] = [0, COL_ICON, COL_COUNTS, COL_SOURCE]
+const TITLES: Array[String] = ["#", "", "", "Mod", "", "Source"]
+const COUNTS_TITLE: String = "Overwritten files"
+const COUNTS_WIDTH: int = 150
 ## The saved column widths are keyed by name, so the two untitled columns need distinct ones.
-const SAVED_NAMES: PackedStringArray = ["#", "On", "Icon", "Mod", "Source"]
+const SAVED_NAMES: PackedStringArray = ["#", "On", "Icon", "Mod", "Overwritten", "Source"]
 
 var locked: bool = false
+var counts_shown: bool = false
+## Rows of which nothing is read any more: struck through.
+var struck: Array[TreeItem] = []
 ## Asked for every hovered place: (moved, anchor, below) -> bool.
 var drop_check: Callable = Callable()
 
@@ -36,6 +42,24 @@ func _ready() -> void:
 	for column: int in columns:
 		set_column_title(column, TITLES[column])
 	gui_input.connect(_click_selects_name)
+	show_counts(false)
+
+
+## The "Overwritten files" column takes room only in Advanced mode with a file index.
+func show_counts(on: bool) -> void:
+	counts_shown = on
+	set_column_title(COL_COUNTS, COUNTS_TITLE if on else "")
+	set_column_expand(COL_COUNTS, false)
+	set_column_custom_minimum_width(COL_COUNTS, COUNTS_WIDTH if on else 0)
+
+
+func _draw() -> void:
+	for row: TreeItem in struck:
+		if not is_instance_valid(row) or not row.is_visible_in_tree():
+			continue
+		var area: Rect2 = get_item_area_rect(row, COL_NAME)
+		var length: float = minf(area.size.x, get_theme_font("font").get_string_size(row.get_text(COL_NAME), HORIZONTAL_ALIGNMENT_LEFT, -1, get_theme_font_size("font_size")).x)
+		draw_line(Vector2(area.position.x, area.get_center().y), Vector2(area.position.x + length, area.get_center().y), Color(1, 1, 1, 0.8), 1.5)
 
 
 ## A row's cells other than the name (and the checkbox) never highlight; a separator heading re-enables its column 0.

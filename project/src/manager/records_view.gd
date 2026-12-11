@@ -32,13 +32,11 @@ const HOW_COLORS: Dictionary = {
 @onready var _clear: Button = %ClearFilters
 @onready var _delay: Timer = %FilterDelay
 @onready var _split: VSplitContainer = %RecordsSplit
-@onready var _pop_out: Button = %PopOutRecords
 @onready var _problems_row: HBoxContainer = %ProblemsRow
 @onready var _problems_label: Label = %ProblemsLabel
 @onready var _problems_dialog: AcceptDialog = %ProblemsDialog
 @onready var _problems_text: TextEdit = %ProblemsText
 @onready var _source: Label = %Source
-var popout: RecordsPopOut
 var _memory_objects: RecordsColumns
 var _memory_tags: RecordsColumns
 var _problems: Array[Dictionary] = []
@@ -74,9 +72,6 @@ func bind(state: ManagerModel) -> void:
 	TreeCopy.attach(_objects)
 	TreeCopy.attach(_tags)
 	_objects.item_selected.connect(_selected)
-	popout = RecordsPopOut.new(self, manager.names)
-	_pop_out.pressed.connect(popout.toggle)
-	popout.state_changed.connect(func() -> void: _pop_out.text = "Dock" if popout.is_popped() else "Pop out")
 	(%ShowProblems as Button).pressed.connect(func() -> void: _problems_dialog.popup_centered())
 	var saved: Variant = manager.names.ui_value("split:records")
 	if saved is float or saved is int:
@@ -94,10 +89,10 @@ func sync(blocked: bool) -> void:
 	if blocked:
 		_started = false
 	var supported: bool = records.available()
-	# The view sits in its tab's scroll page; popped out, its parent is the window and no tab is touched.
+	# The view sits in its tab's scroll page.
 	var page: Node = get_parent()
 	var tabs: TabContainer = page.get_parent() as TabContainer if page != null else null
-	if tabs != null and not (popout != null and popout.moving) and page.get_index() < tabs.get_tab_count():
+	if tabs != null and page.get_index() < tabs.get_tab_count():
 		tabs.set_tab_hidden(page.get_index(), not supported)
 	records.sync(manager.selected, blocked)
 	if supported and not blocked and not profile.is_empty() and is_visible_in_tree() and not _started:
@@ -241,7 +236,7 @@ func _chain(detail: Dictionary) -> Array[String]:
 
 
 func focus_controls() -> Array[Control]:
-	return [_object_search, _tag_search, _layer_filter, _same_tag, _dropped, _clear, _refresh, _cancel, _previous, _next, _objects, _variant, _tags, _pop_out]
+	return [_object_search, _tag_search, _layer_filter, _same_tag, _dropped, _clear, _refresh, _cancel, _previous, _next, _objects, _variant, _tags]
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

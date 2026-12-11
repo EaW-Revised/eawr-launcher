@@ -30,7 +30,7 @@ func test_details_show_no_technical_block() -> void:
 	model.records[0]["metadata"] = {}
 	editor.render()
 	row = _layer_row(editor._tree, 0)
-	check_equal(editor._tree.columns, 5, "compact list: #, enable checkbox, icon, name, source")
+	check_equal(editor._tree.columns, 6, "#, enable checkbox, icon, name, overwritten files (empty without an index), source")
 	editor.extras.show_details()
 	check(not editor.extras.details.text.contains("Summary"), "absent modinfo shows no summary")
 	check_equal(key, str(model.records[0].get("key", "")), "fixture unchanged")
