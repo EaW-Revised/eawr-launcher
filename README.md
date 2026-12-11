@@ -329,7 +329,10 @@ the file list described above.
 - The official patch files appear as rows under the mods, one per file name, naming whose copy is used.
 - The Conflicts tab lists the files of one row (**Files of**, optionally **Against** one other) under
   **Wins over**, **Loses to**, **Never read** and **No conflicts**, as folder trees. One filter applies to all
-  four, and **Hide identical copies** leaves out copies the service reports as identical.
+  four, and **Hide identical copies** leaves out identical copies, including text files that differ only in
+  layout or comments (compared for the shown row while the box is ticked).
+- Double-click or Enter on a file compares its copies; **Edit as patch** copies the selected files into your
+  patch mod.
 - **Pop out** moves the whole right-hand tab area into its own window; closing it docks the tabs again.
 
 ## Automatic Workshop refresh (0.1.8)

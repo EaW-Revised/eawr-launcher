@@ -143,6 +143,7 @@ func entry_of(item: Dictionary, section: String) -> Dictionary:
 	elif section == "loses" and not archive.is_empty() and _text(item.get("other_archive")).is_empty():
 		reason = "its loose file beats this %s" % archive
 	return {"path": str(item.get("path", "")), "copy_id": str(item.get("copy_id", "")), "size": item.get("size", 0), "other": other,
+		"other_copy_id": _text(item.get("other_copy_id")), "other_size": item.get("other_size", 0),
 		"other_note": _text(item.get("other_archive")), "reason": reason, "archive": skipped, "identical": item.get("identical", false) == true}
 
 

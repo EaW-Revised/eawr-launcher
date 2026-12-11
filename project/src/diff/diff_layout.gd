@@ -5,7 +5,7 @@ extends PanelContainer
 
 var title: MiddleLabel = MiddleLabel.new()
 var sides: HBoxContainer = HBoxContainer.new()
-var other: OptionButton = OptionButton.new()
+var other: MiddleOptionButton = MiddleOptionButton.new()
 var used_name: MiddleLabel = MiddleLabel.new()
 var bar: HBoxContainer = HBoxContainer.new()
 var previous: Button = Button.new()
@@ -36,8 +36,6 @@ func _init() -> void:
 	sides.name = "Sides"
 	column.add_child(sides)
 	other.name = "Other"
-	other.fit_to_longest_item = false
-	other.clip_text = true
 	for half: Control in [other, used_name]:
 		half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sides.add_child(half)

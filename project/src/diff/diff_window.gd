@@ -143,6 +143,7 @@ func _listed(copies: Array[Dictionary], from_row: String) -> void:
 			chosen = index
 	if not others.is_empty():
 		_ui.other.select(chosen)
+		_ui.other.refit()
 	var never: bool = str(used.get("state", "")) != "used"
 	_ui.used_name.full_text = ("Never read: " if never else "Used: ") + CopyNames.copy(model, used)
 	_ui.patch.disabled = false

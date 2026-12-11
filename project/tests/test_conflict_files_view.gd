@@ -93,7 +93,11 @@ func test_a_folder_selection_and_activation_say_what_is_wanted() -> void:
 		sound = sound.get_first_child()
 	sound.select(0)
 	view.activate_selected()
-	check_equal(played, [["data/audio/voice.wav", true]], "a sound plays the used copy")
+	check_equal(opened.back(), "cwh:data/audio/voice.wav", "a sound opens like any file")
+	view.popup_menu(Vector2.ZERO)
+	view.menu.id_pressed.emit(1)
+	check_equal(played, [["data/audio/voice.wav", true]], "and its menu plays the used copy")
+	view.menu.hide()
 	view.free()
 
 
@@ -113,3 +117,18 @@ func _heads(view: ConflictFilesView) -> String:
 		heads.append("%s %s" % [item.get_text(0), item.get_text(1)])
 		item = item.get_next()
 	return " | ".join(heads)
+
+
+func test_copies_differing_only_in_layout_count_as_identical() -> void:
+	var texts: Dictionary = {"a": "x = 1\n", "b": "x=1 -- same\n", "c": "x = 2\n"}
+	var check_copies: IdenticalCheck = IdenticalCheck.new(func(_profile: String, id: String, done: Callable) -> void:
+		var text: String = texts[id]
+		done.call(text.to_utf8_buffer(), "", ""))
+	var entries: Array[Dictionary] = [
+		{"path": "a.lua", "copy_id": "a", "other_copy_id": "b"},
+		{"path": "b.lua", "copy_id": "a", "other_copy_id": "c"},
+		{"path": "c.dds", "copy_id": "a", "other_copy_id": "b"}]
+	check_copies.want("p", entries)
+	var marked: Array = entries.map(func(entry: Dictionary) -> bool: return entry.get("identical", false) == true)
+	check_equal(marked, [true, false, false], "layout only, another value, not a text file")
+	check_equal(check_copies.pending(), 0, "nothing left")

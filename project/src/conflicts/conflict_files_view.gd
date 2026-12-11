@@ -212,10 +212,7 @@ func activate_selected() -> void:
 	var meta: Dictionary = ManagerState.object(item.get_metadata(0))
 	if meta.has("entry"):
 		var path: String = str(ManagerState.object(meta["entry"]).get("path", ""))
-		if is_sound(path):
-			play_requested.emit(path, layer, true)
-		else:
-			open_requested.emit(path, layer)
+		open_requested.emit(path, layer)
 	elif meta.has("node"):
 		item.collapsed = not item.collapsed
 
@@ -315,7 +312,7 @@ func _fill(item: TreeItem) -> void:
 		for line: String in [shown, reason]:
 			if not line.is_empty():
 				lines.append(line)
-		lines.append("Double-click or Enter to " + ("play" if is_sound(path) else "compare"))
+		lines.append("Double-click or Enter to compare" + (" and play" if is_sound(path) else ""))
 		_tooltips(row, "\n".join(lines))
 		row.set_metadata(0, {"section": section, "entry": entry})
 

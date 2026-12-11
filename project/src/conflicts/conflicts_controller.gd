@@ -10,7 +10,11 @@ var tabs: TabContainer
 var order: LoadOrderEditor
 var view: ConflictFilesView
 var source: ServiceConflictSource
+var actions: FileActions
+var identical: IdenticalCheck
 var _picked: String = ""
+## The last answer of an action, shown while the source has nothing to say.
+var _said: String = ""
 
 
 ## The controller of this tab host, made on the first call.
@@ -36,7 +40,23 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	var page: ScrollContainer = (tabs.owner.get_node("%Conflicts") as Control).get_parent() as ScrollContainer
 	page.add_child(view)
 	view.bind(source)
-	view.layer_picked.connect(func(key: String) -> void: _picked = key)
+	actions = FileActions.new()
+	actions.name = "FileActions"
+	tabs.owner.add_child(actions)
+	var editor: LoadOrderEditor = order
+	actions.setup(model, func() -> bool: return editor.dirty)
+	actions.patch_done.connect(func(message: String, _mod_layer: Dictionary) -> void: _say(message))
+	actions.reported.connect(_say)
+	view.open_requested.connect(actions.open)
+	view.play_requested.connect(actions.play)
+	view.patch_requested.connect(actions.edit_as_patch)
+	identical = IdenticalCheck.new(actions.source.read)
+	identical.changed.connect(_compared)
+	view.hide_identical.toggled.connect(func(_on: bool) -> void: _compare())
+	view.layer_picked.connect(func(key: String) -> void:
+		_picked = key
+		_said = ""
+		_compare())
 	source.changed.connect(_source_changed)
 	order._tree.multi_selected.connect(func(_item: TreeItem, _column: int, on: bool) -> void:
 		if on:
@@ -66,13 +86,46 @@ func follow_selection() -> void:
 	if source.layers().has(key) and key != view.layer:
 		_picked = key
 		view.show_layer(key)
+		_said = ""
+		_compare()
 
 
 func _source_changed() -> void:
-	view.note.text = source.note
+	if not source.ready:
+		identical.forget()
 	view.show_layer(_picked if not _picked.is_empty() else view.layer)
-	view.note.text = source.note
+	view.note.text = source.note if not source.note.is_empty() else _said
+	_compare()
 	if source.ready:
 		OrderConflicts.apply(order)
 	else:
 		order.render()
+
+
+func _say(message: String) -> void:
+	_said = message
+	view.note.text = message
+
+
+## Only while "Hide identical copies" is ticked: the shown row's differing text copies.
+func _compare() -> void:
+	if not view.hide_identical.button_pressed or not source.ready or view.layer.is_empty():
+		return
+	var entries: Array[Dictionary] = []
+	for section: String in ["wins", "loses", "dead"]:
+		entries.append_array(source.entries(view.layer, section))
+	identical.want(str(model.selected.get("id", "")), entries)
+	_progress()
+
+
+func _compared() -> void:
+	view.refresh()
+	_progress()
+
+
+func _progress() -> void:
+	var left: int = identical.pending()
+	if left > 0:
+		view.note.text = "Comparing %s more copies..." % CountText.grouped(left)
+	else:
+		view.note.text = source.note if not source.note.is_empty() else _said
