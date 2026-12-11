@@ -152,8 +152,9 @@ func _hook_popout() -> void:
 	if _hooked or split == null or split.popout == null:
 		return
 	_hooked = true
-	var popout: TabsPopOut = split.popout
-	popout.state_changed.connect(func() -> void:
+	# The handler holds the split, not the pop-out whose signal it sits on (that would never be freed).
+	split.popout.state_changed.connect(func() -> void:
+		var popout: TabsPopOut = split.popout
 		var target: Node = popout.window if popout.is_popped() else tabs.owner
 		var busy: bool = actions.window.visible or actions.patch.question.visible
 		if target != null and actions.get_parent() != target and not busy:

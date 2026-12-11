@@ -84,7 +84,7 @@ func _init() -> void:
 		show_layer(key)
 		layer_picked.emit(key))
 	against.item_selected.connect(func(_index: int) -> void: refresh())
-	filter.text_changed.connect(func(_text: String) -> void: _filter_timer.start())
+	filter.text_changed.connect(func(_text: String) -> void: _soon(_filter_timer, refresh))
 	hide_identical.toggled.connect(func(_on: bool) -> void: refresh())
 	tree.item_activated.connect(activate_selected)
 	tree.multi_selected.connect(func(_item: TreeItem, _column: int, _on: bool) -> void: _queue_selection())
@@ -98,10 +98,18 @@ func _init() -> void:
 		if (size.x >= WIDE) != _wide:
 			refresh()
 		else:
-			_fit_timer.start())
+			_soon(_fit_timer, _refit))
 	visibility_changed.connect(func() -> void:
 		if is_visible_in_tree():
-			_fit_timer.start())
+			_soon(_fit_timer, _refit))
+
+
+## Later (a quiet moment of typing or resizing); at once when not in a scene.
+func _soon(timer: Timer, then: Callable) -> void:
+	if timer.is_inside_tree():
+		timer.start()
+	else:
+		then.call()
 
 
 func bind(data: ConflictSource) -> void:
@@ -318,7 +326,7 @@ func _fill_rows(item: TreeItem) -> void:
 	for folder: ConflictTree in node.shown_folders():
 		var row: TreeItem = tree.create_item(item)
 		var archive: bool = not folder.archive_reason.is_empty()
-		row.set_text(0, _fitted(folder.name, row))
+		row.set_text(0, ConflictLook.fitted(folder.name, row, size.x, _wide))
 		row.set_metadata(1, folder.name)
 		row.set_text(1, ConflictLook.count_text(section, folder.count))
 		row.set_custom_color(1, ConflictLook.tone(section))
@@ -345,7 +353,7 @@ func _fill_rows(item: TreeItem) -> void:
 		var other: String = str(entry.get("other", ""))
 		var shown: String = source.layer_name(other) if not other.is_empty() else ""
 		var reason: String = str(entry.get("reason", ""))
-		row.set_text(0, _fitted(path.get_file(), row))
+		row.set_text(0, ConflictLook.fitted(path.get_file(), row, size.x, _wide))
 		row.set_metadata(1, path.get_file())
 		row.set_text(2, shown)
 		if _wide and str(entry.get("archive", "")).is_empty():
@@ -366,31 +374,10 @@ func _fill_rows(item: TreeItem) -> void:
 
 ## Cuts the names again for the width they have now (after the window or the split changed).
 func _refit() -> void:
-	_refit_under(tree.get_root())
-
-
-func _refit_under(parent: TreeItem) -> void:
-	if parent == null:
-		return
-	for child: TreeItem in parent.get_children():
-		var full: Variant = child.get_metadata(1)
-		if full is String:
-			var name: String = full
-			child.set_text(0, _fitted(name, child))
-		_refit_under(child)
+	ConflictLook.refit(tree.get_root(), size.x, _wide)
 
 
 func _tooltips(row: TreeItem, text: String) -> void:
 	for column: int in tree.columns:
 		row.set_tooltip_text(column, text)
 
-
-## Cuts a name to the room column 0 has at this depth.
-func _fitted(text: String, row: TreeItem) -> String:
-	var depth: int = 0
-	var parent: TreeItem = row.get_parent()
-	while parent != null:
-		depth += 1
-		parent = parent.get_parent()
-	var room: float = maxf(size.x, 520.0) * (0.42 if _wide else 0.56) - depth * 22.0
-	return ConflictTree.middle(text, maxi(14, int(room / 8.0)))

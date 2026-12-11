@@ -23,3 +23,26 @@ static func files_text(count: int) -> String:
 
 static func is_sound(path: String) -> bool:
 	return path.get_extension().to_lower() in ["wav", "mp3"]
+
+
+## A name cut in the middle to the room column 0 has at this depth of the tree.
+static func fitted(text: String, row: TreeItem, width: float, wide: bool) -> String:
+	var depth: int = 0
+	var parent: TreeItem = row.get_parent()
+	while parent != null:
+		depth += 1
+		parent = parent.get_parent()
+	var room: float = maxf(width, 520.0) * (0.42 if wide else 0.56) - depth * 22.0
+	return ConflictTree.middle(text, maxi(14, int(room / 8.0)))
+
+
+## Cuts the names under `parent` again (their full text is in column 1's metadata).
+static func refit(parent: TreeItem, width: float, wide: bool) -> void:
+	if parent == null:
+		return
+	for child: TreeItem in parent.get_children():
+		var full: Variant = child.get_metadata(1)
+		if full is String:
+			var name: String = full
+			child.set_text(0, fitted(name, child, width, wide))
+		refit(child, width, wide)

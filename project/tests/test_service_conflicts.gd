@@ -87,6 +87,9 @@ func test_the_file_view_starts_on_the_selected_row_also_when_it_was_chosen_befor
 	tree.deselect_all()
 	_named_row(tree, "Bravo").select(LoadOrderTree.COL_NAME)
 	_filled(source)
+	for key: String in source.layers():
+		for section: String in ConflictSource.SECTIONS:
+			source._asked[key + "|" + section] = true # nothing is paged in this test
 	source.changed.emit()
 	check_equal(view.layer, "mods:Bravo", "the selected mod, not the strongest patch row")
 	tree.deselect_all()
