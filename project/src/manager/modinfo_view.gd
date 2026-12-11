@@ -28,10 +28,6 @@ static func _text(info: Dictionary, field: String) -> String:
 	return str(value).strip_edges() if value is String or value is int or value is float else ""
 
 
-## The version text as the modinfo file has it.
-static func version(info: Dictionary) -> String:
-	return _text(info, "version")
-
 ## The `icon` path exactly as written; ModIconFiles decides whether it is safe and exists.
 static func icon(info: Dictionary) -> String:
 	return _text(info, "icon")

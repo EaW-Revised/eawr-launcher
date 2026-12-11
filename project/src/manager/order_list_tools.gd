@@ -9,8 +9,6 @@ const EDIT_ACTIONS: Array[int] = [0, 3, 4]
 
 var editor: LoadOrderEditor
 var details: TextEdit
-var technical: Button
-var technical_text: String = ""
 var icons: ModIconStore = ModIconStore.new()
 var _chains: ChainParents
 var picture: TextureRect
@@ -31,13 +29,6 @@ func _init(owner_editor: LoadOrderEditor) -> void:
 	MonoFont.apply(details)
 	details.add_theme_color_override("font_readonly_color", details.get_theme_color("font_color"))
 	_build_picture_header()
-	technical = Button.new()
-	technical.text = "Technical ▸"
-	technical.flat = true
-	technical.modulate = Color(1, 1, 1, 0.65)
-	technical.toggle_mode = true
-	technical.toggled.connect(func(_pressed: bool) -> void: show_details())
-	details.get_parent().add_child(technical)
 	editor.add_child(icons)
 	icons.icon_ready.connect(func(_key: String) -> void:
 		editor.rows_view.apply_icons(editor)
@@ -277,30 +268,9 @@ func show_details() -> void:
 	var key: String = selected_key()
 	refresh_picture()
 	if key.is_empty():
-		technical.visible = false
-		details.text = "Select a mod to view its source and parents.\nNo conflict or file results are available yet."
+		details.text = "Select a mod to see its description, source and folder."
 		return
 	var info: Dictionary = editor._info(key)
-	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
-	var totals: Dictionary = editor.model.file_conflicts.layer_totals(key) if editor.model.file_conflicts != null else {}
-	# v7 fixed-width block (DetailsBlock): one aligned line per fact, no blank gaps; the summary last.
-	var lines: PackedStringArray = PackedStringArray([DetailsBlock.line("Priority", str(layers.size() - editor._selected)), DetailsBlock.files(totals),
-		DetailsBlock.picture(icons.source_of(key), icons.dimensions_of(key), ModIconFiles.initials(editor.model.layer_name(key))),
-		DetailsBlock.line("ID", key)])
-	var facts: Dictionary = {"Version": ModinfoView.version(info), "Updated": info.get("updated", info.get("time_updated", ""))}
-	for field: String in ["state", "why", "parents", "parent_reasons", "requirements", "warnings"]:
-		facts[field.capitalize()] = info.get(field)
-	var modinfo: Dictionary = ModinfoView.of(info).duplicate()
-	for long: String in ["summary", "icon", "version"]:
-		modinfo.erase(long)
-	for field: Variant in modinfo:
-		facts[str(field).capitalize()] = modinfo[field]
-	for label: String in facts:
-		var value: String = _readable(facts[label]).replace("\n", ", ")
-		if not value.is_empty():
-			lines.append(DetailsBlock.line(label, value))
-	lines.append(DetailsBlock.line("Load check", editor.model.load_check.status().trim_prefix("Load check: ")))
-	technical_text = "\n".join(lines)
 	var description: String = str(editor.model.workshop_descriptions.get(key, ""))
 	if description.is_empty():
 		description = ModinfoView.local_description(str(info.get("root", "")))
@@ -309,10 +279,6 @@ func show_details() -> void:
 		main.append("Description\n" + description + "\n")
 	main.append(DetailsBlock.line("Source", DetailsBlock.source(key, info)))
 	main.append(DetailsBlock.line("Folder", DetailsBlock.short_folder(str(info.get("root", "")))))
-	technical.visible = true
-	technical.text = "Technical ▾" if technical.button_pressed else "Technical ▸"
-	if technical.button_pressed:
-		main.append("\n" + technical_text)
 	details.text = "\n".join(main)
 
 
@@ -366,26 +332,3 @@ func import_text(contents: String) -> void:
 	if previous_groups > 0:
 		message += " %s existing groups replaced with %s imported groups; collapse reset." % [previous_groups, ManagerState.rows(parsed["separators"]).size()]
 	editor.model.show_error(message + " Save to apply the active order.")
-
-
-func _readable(value: Variant) -> String:
-	if value is Dictionary:
-		var fields: Dictionary = value
-		if fields.has("key"):
-			var shown: String = editor.model.layer_name(str(fields["key"]))
-			var reason: String = _readable(fields.get("reason", fields.get("why", "")))
-			return shown + (" (" + reason + ")" if not reason.is_empty() else "")
-		var lines: PackedStringArray = PackedStringArray()
-		for field: Variant in fields:
-			lines.append(str(field).capitalize() + ": " + _readable(fields[field]))
-		return "\n".join(lines)
-	if value is Array:
-		var entries: Array = value
-		var lines: PackedStringArray = PackedStringArray()
-		for entry: Variant in entries:
-			lines.append(_readable(entry))
-		return "\n".join(lines)
-	if value is PackedStringArray:
-		var entries: PackedStringArray = value
-		return ", ".join(entries)
-	return "" if value == null else str(value)

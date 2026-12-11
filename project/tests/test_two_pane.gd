@@ -190,13 +190,3 @@ func test_disabled_rows_save_active_profile_only_and_restore_on_acknowledgement(
 	DirAccess.remove_absolute(editor.list_state.directory)
 	screen.free()
 	_finish(model)
-
-
-func test_details_formats_metadata_and_parent_names_as_readable_text() -> void:
-	var model: ManagerModel = _open([], true)
-	var screen: ManagerScreen = _screen(model)
-	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
-	check_equal(editor.extras._readable({"key": "mods:Parent", "reason": "declared by modinfo"}), "Parent (declared by modinfo)", "parent display name and reason on one line")
-	check_equal(editor.extras._readable({"version": "1.0", "tags": ["space", "campaign"]}), "Version: 1.0\nTags: space\ncampaign", "nested metadata uses labels and lines")
-	screen.free()
-	_finish(model)
