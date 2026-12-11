@@ -183,7 +183,7 @@ func test_workshop_links_are_explicit_shell_actions_and_refresh_is_manual() -> v
 	_pump(model)
 	check_equal(model.client.pending_count(), 0, "returning from Steam sends no requests")
 	tree.deselect_all()
-	_layer_row(tree, 0).select(LoadOrderTree.COL_NAME)
+	_layer_row(tree, 1).select(LoadOrderTree.COL_NAME) # the added Workshop mod is the bottom row (index 0)
 	check(editor.workshop_url().is_empty(), "local layer has no Workshop action")
 	# Revert draft before refreshing; the real recorded two-page discovery is replayed.
 	var revert: Button = screen.get_node("%RevertOrder") as Button
@@ -248,7 +248,8 @@ func test_revert_revalidates_saved_profile_after_draft_veto() -> void:
 	_enable_check()
 	_check_response(20, "warning")
 	var plan: Array[Dictionary] = []
-	_add(plan, "chain.check", {"layers": [{"key": "mods:Leaf"}, {"key": "mods:Parent"}], "accepted_warnings": []}, 20)
+	# The added mod goes first in the stored order: the bottom of the list, the strongest.
+	_add(plan, "chain.check", {"layers": [{"key": "mods:Parent"}, {"key": "mods:Leaf"}], "accepted_warnings": []}, 20)
 	_add(plan, "profile.load", {"id": "fixture"}, 7)
 	_add(plan, "chain.resolve", _resolve_params(), 4)
 	var model: ManagerModel = _open(plan, true)
@@ -346,7 +347,7 @@ func test_a_new_mod_goes_to_the_bottom_of_the_shown_order() -> void:
 	var row: TreeItem = tree.get_root().get_first_child()
 	while row != null:
 		if row.get_metadata(0) is int:
-			shown.append(row.get_text(0) + ":" + str(layers[int(row.get_metadata(0))].get("key")))
+			shown.append(row.get_text(0) + ":" + str(layers[int(str(row.get_metadata(0)))].get("key")))
 		row = row.get_next()
 	check_equal(shown[shown.size() - 1], "%d:mods:Newest" % layers.size(), "the last row, with the highest number")
 	check_equal(editor._selected, 0, "and it is the selected one")
