@@ -6,17 +6,6 @@ func _info(modinfo: Variant) -> Dictionary:
 	return {"key": "mods:Demo", "metadata": {"modinfo": modinfo}}
 
 
-func test_version_comes_from_metadata_modinfo() -> void:
-	check_equal(ModinfoView.version(_info({"version": "1.5.5"})), "1.5.5", "version read from metadata.modinfo")
-	check_equal(ModinfoView.version(_info({"version": "3.3"})), "3.3", "a two-part version is kept as text")
-	check_equal(ModinfoView.version(_info({"version": 4})), "4", "a number is shown as text")
-	check_equal(ModinfoView.version(_info({"version": ["x"]})), "", "a wrong-typed version shows nothing")
-	check_equal(ModinfoView.version({"key": "mods:Demo"}), "", "no modinfo shows nothing")
-	check_equal(ModinfoView.version({"key": "mods:Demo", "metadata": {}}), "", "metadata without modinfo shows nothing")
-	check_equal(ModinfoView.version({"key": "mods:Demo", "metadata": "oops"}), "", "metadata of the wrong type shows nothing")
-	check_equal(ModinfoView.version({"key": "builtin:revised", "version": "0.3.2"}), "", "top-level version is not modinfo")
-
-
 func test_bbcode_is_stripped_and_link_text_kept() -> void:
 	check_equal(ModinfoView.plain("[b]Bold[/b] and [i]italic[/i]"), "Bold and italic", "style tags dropped")
 	check_equal(ModinfoView.plain("See [url=https://example.com/a?b=1]the site[/url] now"), "See the site now", "link text kept, address dropped")

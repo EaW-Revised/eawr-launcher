@@ -212,7 +212,7 @@ func render() -> void:
 	_skip_intros.disabled = launch_locked
 	_render.show_for(model.selected, launch_locked)
 	_fps.editable = not launch_locked and not _use_my_fps.button_pressed
-	if model.load_check.active and not _checking:
+	if model.load_check.active and not _checking and AdvancedMode.on(model):
 		(%Details as TabContainer).current_tab = 1
 	_checking = model.load_check.active
 	_render_banner()

@@ -7,6 +7,7 @@ signal progress()
 signal finished(launch: bool)
 signal confirmation_requested()
 signal warnings_ready()
+signal play_stopped(reason: String) ## Play was asked for and will not happen, with nothing left to ask.
 
 var play_blocker: Callable = Callable()
 var client: ModsServiceClient
@@ -129,7 +130,6 @@ func cancel() -> void:
 	note = "cancelling"
 	changed.emit()
 
-
 func can_skip_play() -> bool:
 	return _play and active and not _cancelled
 
@@ -156,7 +156,6 @@ func decline_play() -> void:
 	_warning_wait = false
 	finished.emit(false)
 
-
 func status() -> String:
 	if active:
 		if stage.is_empty():
@@ -170,7 +169,6 @@ func status() -> String:
 		"cached" if last_run == "cached" else "last run " + last_run,
 		" — " + duration if not duration.is_empty() else ""]
 
-
 func _abandon_run() -> void:
 	# The running check belongs to the profile being left: stop it and forget its request id,
 	# so its late answers (ignored by profile) cannot leave this model waiting on it.
@@ -181,7 +179,6 @@ func _abandon_run() -> void:
 	_request = -1
 	active = false
 	stage = ""
-
 
 func _abort_query() -> void:
 	# A cached-result read is not a run: Cancel only abandons the read and keeps what is cached.
@@ -197,7 +194,6 @@ func _abort_query() -> void:
 	if was_play:
 		finished.emit(false)
 
-
 func _query(for_play: bool) -> void:
 	active = true
 	stage = ""
@@ -208,7 +204,6 @@ func _query(for_play: bool) -> void:
 		note = "checking the current load order"
 	_send("loadcheck.result", {"profile": profile_id})
 	changed.emit()
-
 
 func _send(method: String, params: Dictionary, timeout: int = 0) -> int:
 	var id: int = client.request(method, params, timeout)
@@ -221,7 +216,6 @@ func _send(method: String, params: Dictionary, timeout: int = 0) -> int:
 		note = "service unavailable"
 	return id
 
-
 func _event(id: int, name: String, data: Dictionary) -> void:
 	if id != _request or name != "loadcheck.progress":
 		return
@@ -229,7 +223,6 @@ func _event(id: int, name: String, data: Dictionary) -> void:
 	done = int(str(data.get("done", 0)))
 	total = int(str(data.get("total", 0)))
 	progress.emit()
-
 
 func _response(id: int, method: String, result: Dictionary) -> void:
 	if not _pending.has(id):
@@ -256,10 +249,13 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 		report = ManagerState.object(result.get("report"))
 		if report.is_empty():
 			active = false
+			var asked: bool = _play
 			_play = false
 			_warning_wait = false
 			note = "The service returned no load check report."
 			changed.emit()
+			if asked:
+				play_stopped.emit(note)
 			return
 		groups = ManagerState.rows(report.get("diagnostics"))
 	else:
@@ -280,11 +276,14 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				var cursor: String = str(result["next_cursor"])
 				if _cursors.has(cursor):
 					active = false
+					var asked: bool = _play
 					_play = false
 					_warning_wait = false
 					report = {}
 					note = "The service repeated a load check page cursor."
 					changed.emit()
+					if asked:
+						play_stopped.emit(note)
 					return
 				_cursors[cursor] = true
 				_send(method, {"profile": profile_id, "cursor": cursor})
@@ -318,7 +317,6 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 					confirm_play()
 	changed.emit()
 
-
 func _failed(id: int, _method: String, code: String, message: String, data: Dictionary) -> void:
 	if not _pending.has(id):
 		return
@@ -336,6 +334,7 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 	if str(entry["method"]) == "loadcheck.result" and not _play and check_enabled.is_valid() and check_enabled.call() != true:
 		return _abort_query() # an automatic cached read, check off: silent
 	var offer_override: bool = _play and not _cancelled and code == "EAWR-MODS-SVC-0011"
+	var stopped: bool = _play and not _cancelled and not offer_override and code != "EAWR-MODS-SVC-0009"
 	_request = -1
 	active = false
 	_play = offer_override
@@ -349,14 +348,14 @@ func _failed(id: int, _method: String, code: String, message: String, data: Dict
 		play_question = "The load check could not run (%s). Play anyway?" % message
 		confirmation_requested.emit()
 	changed.emit()
-
+	if stopped:
+		play_stopped.emit(note)
 
 func continue_after_warnings() -> void:
 	if _warning_wait and active and _play and not _cancelled and _request < 0 and _pending.is_empty():
 		active = false
 		confirm_play()
 		changed.emit()
-
 
 func _download_blocked(include_report: bool = true) -> bool:
 	var message: String = ""
@@ -374,8 +373,8 @@ func _download_blocked(include_report: bool = true) -> bool:
 	note = message
 	changed.emit()
 	finished.emit(false)
+	play_stopped.emit(message)
 	return true
-
 
 func _empty_report_note() -> String:
 	if _result_state == "out_of_date":

@@ -69,6 +69,39 @@ func test_delete_removes_the_selected_mod_from_the_order() -> void:
 	_finish(model)
 
 
+func test_delete_removes_every_selected_mod_and_the_pad_opens_the_row_menu() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = _fill(screen, [{"id": "g", "before": 2, "label": "Group"}])
+	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	tree.select_name(_layer_row(tree, 0), false)
+	tree.select_name(_layer_row(tree, 1), true)
+	editor._selection_changed()
+	var pad: InputEventJoypadButton = InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_X
+	pad.pressed = true
+	tree.gui_input.emit(pad)
+	check(editor.extras.menu.visible, "the pad opens the row menu, which holds Remove from profile")
+	editor.extras.menu.hide()
+	editor.remove_selected()
+	check_equal(ManagerState.rows(editor.draft.get("layers")).map(_key_of), ["mods:Charlie"], "both selected mods left the order")
+	check_equal(int(str(ManagerState.rows(editor.draft.get("separators"))[0].get("before"))), 0, "the group moved with its mod")
+	screen.free()
+	_finish(model)
+
+
+func test_the_load_check_tab_stays_hidden_in_simple_mode_while_checking_before_play() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	_fill(screen, [])
+	(screen.get_node("%CheckBeforePlay") as CheckBox).button_pressed = true
+	screen.render()
+	check_equal(_tabs(screen), "Details, Launch", "no third tab")
+	(screen.get_node("%CheckBeforePlay") as CheckBox).button_pressed = false
+	screen.free()
+	_finish(model)
+
+
 static func _tabs(screen: ManagerScreen) -> String:
 	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
 	var shown: PackedStringArray = PackedStringArray()

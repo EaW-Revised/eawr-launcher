@@ -1,8 +1,8 @@
 extends OrderTestCase
-## The details pane retains modinfo and update data when the list uses the compact columns.
+## The details pane shows the description, source and folder, and no technical block.
 
 
-func test_version_column_and_details_show_modinfo() -> void:
+func test_details_show_no_technical_block() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
@@ -22,13 +22,10 @@ func test_version_column_and_details_show_modinfo() -> void:
 	var text: String = editor.extras.details.text
 	check(text.begins_with("Description\nA cached description"), "description appears before source")
 	check_contains(text, "Folder:", "folder appears in main details")
-	check(not text.contains("Priority:"), "technical fields start collapsed")
-	editor.extras.technical.button_pressed = true
-	text = editor.extras.details.text
-	check_contains(text, "Version:   1.5.5", "version remains reachable")
-	check_contains(text, "Updated:   2026-01-02", "update remains reachable")
-	check_contains(text, "Languages: en", "other modinfo fields remain reachable")
-	check_contains(text, "Priority:", "priority remains reachable")
+	for label: String in ["Priority:", "Files:", "Picture:", "ID:", "Version:", "Updated:", "State:", "Load check:"]:
+		check(not text.contains(label), "no %s line" % label)
+	for child: Node in editor.extras.details.get_parent().get_children():
+		check(not (child is Button), "no Technical toggle under the text")
 	check(editor.extras.details.get_theme_font("font") is SystemFont, "fixed-width face")
 	model.records[0]["metadata"] = {}
 	editor.render()
@@ -36,7 +33,6 @@ func test_version_column_and_details_show_modinfo() -> void:
 	check_equal(editor._tree.columns, 5, "compact list: #, enable checkbox, icon, name, source")
 	editor.extras.show_details()
 	check(not editor.extras.details.text.contains("Summary"), "absent modinfo shows no summary")
-	check(not editor.extras.details.text.contains("Version:"), "absent modinfo shows no version line")
 	check_equal(key, str(model.records[0].get("key", "")), "fixture unchanged")
 	screen.free()
 	_finish(model)

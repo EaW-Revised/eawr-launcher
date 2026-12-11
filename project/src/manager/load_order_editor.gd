@@ -161,11 +161,18 @@ func remove_selected() -> void:
 	var layers: Array[Dictionary] = ManagerModel.rows(draft.get("layers"))
 	if _tree.locked or _selected < 0 or _selected >= layers.size():
 		return
-	layers.remove_at(_selected)
+	var doomed: Array[int] = [_selected]
+	for index: int in selected_indices():
+		if index < layers.size() and _selected_keys.size() > 1 and not doomed.has(index):
+			doomed.append(index)
+	doomed.sort()
+	doomed.reverse()
+	for index: int in doomed:
+		layers.remove_at(index)
+		for separator: Dictionary in ManagerModel.rows(draft.get("separators")):
+			if int(str(separator.get("before", 0))) > index:
+				separator["before"] = int(str(separator["before"])) - 1
 	draft["layers"] = layers
-	for separator: Dictionary in ManagerModel.rows(draft.get("separators")):
-		if int(str(separator.get("before", 0))) > _selected:
-			separator["before"] = int(str(separator["before"])) - 1
 	_selected = mini(_selected, layers.size() - 1)
 	_edit()
 

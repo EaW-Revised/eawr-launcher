@@ -31,8 +31,14 @@ func bind(state: ManagerModel) -> void:
 	_details.pressed.connect(func() -> void:
 		_dialog.popup_centered()
 		_text.grab_focus())
+	# Before the question below: this one has to be gone when the question opens.
+	var notice: PlayCheckDialog = PlayCheckDialog.new()
+	(owner if owner != null else self).add_child(notice)
+	notice.bind(model)
 	check_model.confirmation_requested.connect(func() -> void:
 		_confirm.dialog_text = check_model.play_question
+		if not AdvancedMode.on(model):
+			_confirm.dialog_text += PlayCheckDialog.findings(check_model.groups)
 		_confirm.popup_centered()
 		_confirm.get_cancel_button().grab_focus())
 	check_model.warnings_ready.connect(func() -> void: _timer.start())

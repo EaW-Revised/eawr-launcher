@@ -78,10 +78,10 @@ func refresh_locks() -> void:
 			locks_requested.emit()
 
 
-## Revised is always on: an "off" an earlier launcher saved is written back. The service refuses while a game runs;
-## the next profile load asks again.
+## Revised is always on: an "off" an earlier launcher saved is written back, also while a game runs (the service
+## only writes the settings file).
 func keep_revised_on() -> void:
-	if not game_profile.is_empty() or not client.has_capability("settings.set_builtin_layer"):
+	if not client.has_capability("settings.set_builtin_layer"):
 		return
 	for row: Dictionary in layer_rows:
 		if row.get("key") == "builtin:revised" and row.get("enabled") == false:
