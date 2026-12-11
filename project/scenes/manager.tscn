@@ -108,6 +108,12 @@ autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
 text = "All installed: discovering…"
 
+[node name="AdvancedMode" type="CheckBox" parent="Installed"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Advanced mode"
+tooltip_text = "Also show the base game in the load order, and Load check, Conflicts, Files and Records"
+
 [node name="BannerBar" type="PanelContainer" parent="."]
 visible = false
 layout_mode = 2
@@ -277,31 +283,10 @@ size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.15
 script = ExtResource("2")
 
-[node name="OrderActions" type="HFlowContainer" parent="ProfilesAndPlay/LoadOrder"]
+[node name="OrderActions" type="HBoxContainer" parent="ProfilesAndPlay/LoadOrder"]
 unique_name_in_owner = true
 layout_mode = 2
 
-
-[node name="MoveUp" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
-theme_type_variation = &"SmallButton"
-unique_name_in_owner = true
-layout_mode = 2
-text = "↑"
-tooltip_text = "Move selected up (Alt+Up / left shoulder)"
-
-[node name="MoveDown" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
-theme_type_variation = &"SmallButton"
-unique_name_in_owner = true
-layout_mode = 2
-text = "↓"
-tooltip_text = "Move selected down (Alt+Down / right shoulder)"
-
-[node name="RemoveLayer" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
-theme_type_variation = &"SmallButton"
-unique_name_in_owner = true
-layout_mode = 2
-text = "−"
-tooltip_text = "Remove selected from profile"
 
 [node name="RenameLayer" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 theme_type_variation = &"SmallButton"
@@ -334,7 +319,11 @@ text = "Add…"
 [node name="PriorityHint" type="Label" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Higher # wins (top)"
+text = "Higher # wins (bottom)"
+tooltip_text = "Higher # wins (bottom). Drag a mod to change the order; Delete removes it from the load order."
+clip_text = true
+text_overrun_behavior = 3
+mouse_filter = 1
 
 [node name="SaveOrder" type="Button" parent="ProfilesAndPlay/LoadOrder/OrderActions"]
 theme_type_variation = &"SmallButton"
@@ -635,6 +624,7 @@ placeholder_text = "Separator label"
 [node name="AddSeparator" type="Button" parent="AddPopup/Form/SeparatorActions"]
 unique_name_in_owner = true
 layout_mode = 2
+tooltip_text = "Groups the selected mod with the mods above it"
 text = "Add separator"
 
 [node name="RemoveSeparator" type="Button" parent="AddPopup/Form/SeparatorActions"]

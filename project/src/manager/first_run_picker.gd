@@ -60,7 +60,7 @@ func _init() -> void:
 	var form: VBoxContainer = VBoxContainer.new()
 	form.custom_minimum_size = Vector2(560, 0)
 	add_child(form)
-	var picks_heading: Label = _label("YOUR PICKS · LOAD ORDER (higher # wins)", true)
+	var picks_heading: Label = _label("YOUR PICKS · LOAD ORDER (higher # wins, lower in the list)", true)
 	picks_heading.name = "PicksHeading"
 	form.add_child(picks_heading)
 	_rows.name = "PickRows"
@@ -206,7 +206,7 @@ func _render() -> void:
 	for child: Node in _rows.get_children():
 		child.queue_free()
 		_rows.remove_child(child)
-	for key: String in picks.keys_top_first():
+	for key: String in picks.keys_low_to_high():
 		_rows.add_child(_pick_row(key))
 	for key: String in _boxes:
 		var box: CheckBox = _boxes[key]
@@ -268,9 +268,9 @@ func _pick_row(key: String) -> PanelContainer:
 	title.tooltip_text = key
 	title.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(title)
-	var up: Button = _tool("↑", "Load later (higher number)", picks.can_move_up(key), func() -> void: picks.move_up(key))
+	var up: Button = _tool("↑", "Load earlier (lower number)", picks.can_move_down(key), func() -> void: picks.move_down(key))
 	up.name = "Up"
-	var down: Button = _tool("↓", "Load earlier (lower number)", picks.can_move_down(key), func() -> void: picks.move_down(key))
+	var down: Button = _tool("↓", "Load later (higher number)", picks.can_move_up(key), func() -> void: picks.move_up(key))
 	down.name = "Down"
 	var remove: Button = _tool("✕", "Remove from the picks", true, func() -> void: picks.remove(key))
 	remove.name = "Remove"

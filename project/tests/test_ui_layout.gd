@@ -274,14 +274,14 @@ func test_records_columns_fit_and_drag_in_both_placements() -> void:
 	_finish_files()
 
 
-func test_save_and_revert_share_the_wrapping_order_actions_row() -> void:
+func test_save_and_revert_share_the_one_order_actions_row() -> void:
 	_open_files()
 	var screen: ManagerScreen = _files_screen()
 	var order: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
-	var actions: HFlowContainer = screen.get_node("%OrderActions") as HFlowContainer
+	var actions: HBoxContainer = screen.get_node("%OrderActions") as HBoxContainer
 	check(order.get_node_or_null("ListTools") == null, "the empty tools row is gone")
 	check((screen.get_node("%SaveOrder") as Button).get_parent() == actions, "Save is on the actions row")
 	check((screen.get_node("%RevertOrder") as Button).get_parent() == actions, "Revert is on the actions row")
-	check(actions.get_child_count() >= 10, "the wrapping row retains the order controls and hint")
+	check_equal(actions.get_child_count(), 7, "four mod tools, the hint, Save and Revert")
 	screen.free()
 	_finish_files()

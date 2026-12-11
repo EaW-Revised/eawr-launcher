@@ -1,9 +1,9 @@
 class_name FirstRunPicks
 extends RefCounted
 ## The mods picked in the first-run card, in the order they will load. #1 is the first pick and the lowest
-## priority (a base mod); the highest number is the top row and wins files from the rows below it, as in the main
-## list. A patch must load ABOVE its base, so a patch with a lower number than its base is warned about
-## (never blocked) and `fix` moves it up.
+## priority (a base mod); the highest number is the bottom row and wins files from the rows above it, as in the main
+## list. A patch must have a higher number than its base, so one with a lower number is warned about
+## (never blocked) and `fix` raises it.
 
 signal changed
 
@@ -18,7 +18,7 @@ func keys_low_to_high() -> Array[String]:
 	return _low_to_high.duplicate()
 
 
-## Display order: top row = highest number.
+## Profile order: the first layer has the highest number.
 func keys_top_first() -> Array[String]:
 	var top: Array[String] = _low_to_high.duplicate()
 	top.reverse()
@@ -56,14 +56,14 @@ func remove(key: String) -> void:
 	changed.emit()
 
 
-## One step towards the top (a higher number).
+## One step to a higher number.
 func move_up(key: String) -> void:
 	var index: int = _low_to_high.find(key)
 	if index >= 0 and index < _low_to_high.size() - 1:
 		_swap(index, index + 1)
 
 
-## One step towards the bottom (a lower number).
+## One step to a lower number.
 func move_down(key: String) -> void:
 	var index: int = _low_to_high.find(key)
 	if index > 0:

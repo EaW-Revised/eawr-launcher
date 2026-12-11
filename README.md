@@ -224,12 +224,18 @@ result; a Steam download still blocks Play. Protocol 1.2 services keep the exist
 
 ### Two-pane manager and modlist.txt
 
-Choose a profile in the toolbar, then edit its list on the left. The strongest layer is at the top;
-its priority number is the highest (higher # wins). Fixed game bases remain last. Use drag, Alt+Up/Down,
-or controller shoulders to move selected rows; Ctrl/Shift selects several rows. The context menu is available with right-click, Menu or Shift+F10. The compact toolbar and Add… popup keep the list tall; Save/Revert sit at the right of the list toolbar.
+Choose a profile in the toolbar, then edit its list on the left. The list reads from the base game down: the
+further down a mod is, the stronger it is, and the strongest has the highest number (higher # wins). Drag rows to
+reorder them (Alt+Up/Down and the controller shoulders also work); Delete takes the selected mod out of the load
+order without touching it on disk; Ctrl/Shift selects several rows. Only the display is turned this way: saved
+profiles, modlist.txt (highest priority first) and the game's mod chain are unchanged.
+
+**Advanced mode** (a tick under the profile row, off by default, kept per user) adds the base game and Revised
+rows above the mods, and the Load check, Conflicts, Files and Records tabs. Without it the right side offers
+Details and Launch (and Load check while "Check mods before playing" is on). The context menu is available with right-click, Menu or Shift+F10. The compact toolbar and Add… popup keep the list tall; Save/Revert sit at the right of the list toolbar.
 Renaming changes a manager display name only. Opening a folder never writes mod files from the manager.
 
-The divider between the list and the Details tabs (Details, Load check, Launch, Conflicts, Files, Records) is draggable: grab the line with the grip in the gap between them. The position is remembered per user (`launcher-settings.json`, key `ui`, `split:mods`, as the list's share of the width), keeps its proportion when the window is resized, and never leaves either side narrower than a usable width. Without a saved position the list takes about 42 % of the width. The buttons above the list wrap onto a second row instead of overlapping the Details tabs in a narrow window.
+The divider between the list and the Details tabs (Details, Load check, Launch, Conflicts, Files, Records) is draggable: grab the line with the grip in the gap between them. The position is remembered per user (`launcher-settings.json`, key `ui`, `split:mods`, as the list's share of the width), keeps its proportion when the window is resized, and never leaves either side narrower than a usable width. Without a saved position the list takes about 42 % of the width. The buttons above the list stay on one row.
 
 Details, Load check, Launch settings, Conflicts and Files are tabs on the right.
 Run/cancel, advisory launch decisions and service capability checks retain their existing behavior.
@@ -353,7 +359,7 @@ The Check panel shows the last game-written load notes when the service supports
 
 ## Built-in Revised layer
 
-With a protocol 1.8 service, every profile shows the built-in Revised layer above the base game. Its Enabled checkbox changes the shared setting; the fixed row is not saved in the profile or added to its load order. If its data folder is missing, the row displays the service note.
+With a protocol 1.8 service, Advanced mode shows the built-in Revised layer below the base game. It is always on: it has no checkbox, and the manager writes a saved "off" back to on. The fixed row is not saved in the profile or added to its load order. If its data folder is missing, the row displays the service note.
 
 ## 0.1.14
 

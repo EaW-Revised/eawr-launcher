@@ -39,12 +39,14 @@ func test_drag_mods_into_out_of_and_between_groups() -> void:
 	check(_editor.dirty, "a change of group alone is a change to save")
 	await _drag("Alpha", "[Audio]", BELOW)
 	check_equal(_layout(), "[Visuals] Bravo Charlie [Gameplay] Delta [Audio] Alpha Echo Foxtrot", "into a group by its heading")
-	await _drag("Bravo", "[Visuals]", ABOVE)
-	check_equal(_layout(), "Bravo [Visuals] Charlie [Gameplay] Delta [Audio] Alpha Echo Foxtrot", "out of every group")
+	await _drag("Bravo", "[-]", BELOW)
+	check_equal(_layout(), "[Visuals] Charlie [Gameplay] Delta [Audio] Alpha Echo Foxtrot [-] Bravo", "out of every group")
 	await _drag("Charlie", "Echo", BELOW)
-	check_equal(_layout(), "Bravo [Visuals] [Gameplay] Delta [Audio] Alpha Echo Charlie Foxtrot", "no other mod changes group")
-	await _drag("Delta", "Forces of Corruption", ABOVE)
-	check_equal(_layout(), "Bravo [Visuals] [Gameplay] [Audio] Alpha Echo Charlie Foxtrot Delta", "to the end of the order")
+	check_equal(_layout(), "[Visuals] [Gameplay] Delta [Audio] Alpha Echo Charlie Foxtrot [-] Bravo", "no other mod changes group")
+	await _drag("Delta", "Bravo", BELOW)
+	check_equal(_layout(), "[Visuals] [Gameplay] [Audio] Alpha Echo Charlie Foxtrot [-] Bravo Delta", "to the end of the order")
+	await _drag("Alpha", "Mods", BELOW)
+	check_equal(_layout(), "[Visuals] [Gameplay] [Audio] Alpha Echo Charlie Foxtrot [-] Bravo Delta", "nothing goes above the first heading")
 	_close()
 
 
@@ -86,7 +88,7 @@ func test_alt_arrows_move_mods_over_headings_and_groups_over_groups() -> void:
 	_close()
 
 
-func test_remove_a_separator_from_the_menu_and_the_remove_button() -> void:
+func test_remove_a_separator_from_the_menu_and_the_delete_key() -> void:
 	await _open_groups()
 	await _click("[Gameplay]", false, MOUSE_BUTTON_RIGHT)
 	var menu: PopupMenu = _editor.extras.menu
@@ -98,13 +100,23 @@ func test_remove_a_separator_from_the_menu_and_the_remove_button() -> void:
 	await _settle()
 	check_equal(_layout(), "[Visuals] Alpha Bravo Charlie Delta [Audio] Echo Foxtrot", "its mods stay where they are")
 	await _click("[Audio]")
-	var remove: Button = _view.get_node("%RemoveLayer") as Button
-	check(not remove.disabled, "Remove is on for a selected heading")
-	await _press(remove.global_position + remove.size / 2.0)
-	check_equal(_layout(), "[Visuals] Alpha Bravo Charlie Delta Echo Foxtrot", "the Remove button removes the heading")
+	await _key(KEY_DELETE)
+	check_equal(_layout(), "[Visuals] Alpha Bravo Charlie Delta Echo Foxtrot", "the Delete key removes the heading")
 	await _click("Bravo", false, MOUSE_BUTTON_RIGHT)
 	check_equal(menu.get_item_text(3), "Remove from profile", "mods keep their own entry")
 	menu.hide()
+	_close()
+
+
+func test_removing_a_separator_opens_the_collapsed_group_that_takes_its_mods() -> void:
+	await _open_groups()
+	await _click("[Visuals]")
+	await _key(KEY_ENTER)
+	check(not _row("Alpha").visible, "the group above is collapsed")
+	await _click("[Gameplay]")
+	await _key(KEY_DELETE)
+	check_equal(_layout(), "[Visuals] Alpha Bravo Charlie Delta [Audio] Echo Foxtrot", "its mods join the group above")
+	check(_row("Charlie").visible and _row("Alpha").visible, "which opens, so no mod vanishes")
 	_close()
 
 
@@ -128,11 +140,12 @@ func _open_groups() -> void:
 	_editor = _view.get_node("%LoadOrder") as LoadOrderEditor
 	_list = _view.get_node("%Layers") as LoadOrderTree
 	var layers: Array[Dictionary] = []
-	for mod: String in ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"]:
+	# Stored strongest first; the list shows it the other way up (START).
+	for mod: String in ["Foxtrot", "Echo", "Delta", "Charlie", "Bravo", "Alpha"]:
 		layers.append({"key": "mods:" + mod, "root": "<fixture>/" + mod})
 	_editor.draft["layers"] = layers
-	_editor.draft["separators"] = [{"id": "visuals", "before": 0, "label": "Visuals"},
-		{"id": "gameplay", "before": 2, "label": "Gameplay"}, {"id": "audio", "before": 4, "label": "Audio"}]
+	_editor.draft["separators"] = [{"id": "audio", "before": 0, "label": "Audio"},
+		{"id": "gameplay", "before": 2, "label": "Gameplay"}, {"id": "visuals", "before": 4, "label": "Visuals"}]
 	_editor.draft["collapsed"] = {}
 	_editor.extras.collapsed = {}
 	_editor.render()
@@ -170,9 +183,16 @@ func _layout() -> String:
 		if row.get_metadata(0) is int:
 			names.append(str(layers[int(str(row.get_metadata(0)))].get("key", "")).trim_prefix("mods:"))
 		elif row.get_metadata(0) is Dictionary:
-			names.append("[%s]" % row.get_text(0).substr(2))
+			names.append(_heading_name(row))
 		row = row.get_next()
+	# The ungrouped heading with nothing under it is left out.
+	if not names.is_empty() and names[-1] == "[-]":
+		names.remove_at(names.size() - 1)
 	return " ".join(names)
+
+
+static func _heading_name(row: TreeItem) -> String:
+	return "[-]" if ManagerState.object(row.get_metadata(0)).get("loose") == true else "[%s]" % row.get_text(0).substr(2)
 
 
 func _row(name: String) -> TreeItem:
@@ -183,7 +203,9 @@ func _row(name: String) -> TreeItem:
 		if row.get_metadata(0) is int:
 			shown = str(layers[int(str(row.get_metadata(0)))].get("key", "")).trim_prefix("mods:")
 		elif row.get_metadata(0) is Dictionary:
-			shown = "[%s]" % row.get_text(0).substr(2)
+			shown = _heading_name(row)
+		elif row.get_text(0) == "Mods":
+			shown = "Mods"
 		if shown == name:
 			return row
 		row = row.get_next()

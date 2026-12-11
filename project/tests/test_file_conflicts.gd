@@ -194,11 +194,11 @@ func test_table_details_and_layer_flags_use_service_totals() -> void:
 	table.item_selected.emit()
 	check_contains((view.get_node("%ConflictDetails") as TextEdit).text, "b".repeat(64), "loser digest from service")
 	var layers: Tree = screen.get_node("%Layers") as Tree
-	var layer: TreeItem = layers.get_root().get_first_child()
+	var layer: TreeItem = ManagerTestCase._layer_row(layers, 0)
 	check_contains(layer.get_tooltip_text(LoadOrderTree.COL_NAME), "+12", "wins flag count")
 	check_contains(layer.get_tooltip_text(LoadOrderTree.COL_NAME), "−3", "loses flag count")
 	check_contains(layer.get_tooltip_text(LoadOrderTree.COL_NAME), "Only: 5", "service total tooltip")
-	check_contains(layer.get_next().get_next().get_tooltip_text(LoadOrderTree.COL_SOURCE), "−12", "base layer flags")
+	check_contains(ManagerTestCase._named_row(layers, "Empire at War").get_tooltip_text(LoadOrderTree.COL_SOURCE), "−12", "base layer flags")
 	screen.free()
 	_finish_files()
 

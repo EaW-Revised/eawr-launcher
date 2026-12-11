@@ -11,14 +11,14 @@ func test_add_selection_survives_repeated_and_unrelated_updates() -> void:
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
 	choice.select(1)
 	var key: String = str(editor._available[choice.selected].get("key"))
-	var row: TreeItem = tree.get_root().get_first_child()
+	var row: TreeItem = _layer_row(tree, 0)
 	for unused: int in 5:
 		model.changed.emit()
-		check(tree.get_root().get_first_child() == row, "unchanged push retains tree")
+		check(_layer_row(tree, 0) == row, "unchanged push retains tree")
 		check_equal(str(editor._available[choice.selected].get("key")), key, "unchanged push retains choice")
 	model.banner = "unrelated update"
 	model.changed.emit()
-	check(tree.get_root().get_first_child() == row, "unrelated update retains tree")
+	check(_layer_row(tree, 0) == row, "unrelated update retains tree")
 	check_equal(str(editor._available[choice.selected].get("key")), key, "unrelated update retains choice")
 	model.records.push_front({"key": "mods:New", "name": "New", "kind": "manual"})
 	model.changed.emit()
@@ -36,24 +36,24 @@ func test_order_rows_refresh_for_actual_changes() -> void:
 	model.file_conflicts.ready = true
 	model.file_conflicts.layers = [{"key": key, "wins": 3}]
 	model.file_conflicts.changed.emit()
-	var row: TreeItem = tree.get_root().get_first_child()
+	var row: TreeItem = _layer_row(tree, 0)
 	check_contains(row.get_tooltip_text(LoadOrderTree.COL_NAME), "+3", "conflict flags refresh")
 	model.rename_layer(key, "Renamed test layer")
-	row = tree.get_root().get_first_child()
+	row = _layer_row(tree, 0)
 	check_equal(row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠"), "Renamed test layer", "rename refreshes row")
 	row.set_checked(1, false)
 	row.set_text(2, "stale row")
 	editor._toggle_row(row)
 	check_equal(ManagerState.rows(editor.draft.get("layers"))[0].get("enabled"), false, "toggle updates draft")
-	row = tree.get_root().get_first_child()
+	row = _layer_row(tree, 0)
 	check_equal(row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠"), "Renamed test layer", "toggle rebuilds row")
 	check(not row.is_checked(1), "enable toggle refreshes row")
 	editor.add_layer(model.records[1])
 	check_equal(ManagerState.rows(editor.draft.get("layers")).size(), 2, "add refreshes layers")
-	check_equal(tree.get_root().get_child(1).get_metadata(0), 1, "added layer has a row")
+	check(_layer_row(tree, 1) != null, "added layer has a row")
 	editor.remove_selected()
 	check_equal(ManagerState.rows(editor.draft.get("layers")).size(), 1, "remove refreshes layers")
-	check(not tree.get_root().get_child(1).get_metadata(0) is int, "removed layer row is gone")
+	check(_layer_row(tree, 1) == null, "removed layer row is gone")
 	screen.free()
 	_finish(model)
 
@@ -69,18 +69,18 @@ func test_move_keys_controller_and_display_only_separators() -> void:
 	var key: InputEventKey = InputEventKey.new()
 	key.pressed = true
 	key.alt_pressed = true
-	key.keycode = KEY_UP
+	key.keycode = KEY_DOWN
 	tree._gui_input(key)
-	check_equal(ManagerModel.rows(editor.draft["layers"])[0]["key"], "mods:Parent", "Alt+Up moves selected layer")
+	check_equal(ManagerModel.rows(editor.draft["layers"])[0]["key"], "mods:Parent", "Alt+Down moves the selected mod down, to the strong end")
 	await tree.get_tree().process_frame
 	var shoulder: InputEventJoypadButton = InputEventJoypadButton.new()
 	shoulder.pressed = true
-	shoulder.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	shoulder.button_index = JOY_BUTTON_LEFT_SHOULDER
 	tree._gui_input(shoulder)
 	check_equal(ManagerModel.rows(editor.draft["layers"])[1]["key"], "mods:Parent", "controller moves selected layer")
 	await tree.get_tree().process_frame
 	# Drag routes to the same operation; fixed bases carry no editable index.
-	tree.drop_requested.emit({"source": 1}, 0, false)
+	tree.drop_requested.emit({"source": 1}, 0, true)
 	check_equal(ManagerModel.rows(editor.draft["layers"])[0]["key"], "mods:Parent", "drag signal preserves explicit order")
 	await tree.get_tree().process_frame
 	var before: Array[Dictionary] = ManagerModel.rows(editor.draft["layers"]).duplicate(true)
@@ -89,17 +89,18 @@ func test_move_keys_controller_and_display_only_separators() -> void:
 	editor.add_separator()
 	check_equal(editor.draft["layers"], before, "separator never changes loading")
 	check_equal(ManagerModel.rows(editor.draft["separators"]).size(), 1, "separator saved as presentation data")
-	var separator: TreeItem = tree.get_root().get_child(0)
+	var separator: TreeItem = _named_row(tree, "v My group")
 	separator.select(0)
 	editor.remove_separator()
 	check(ManagerModel.rows(editor.draft["separators"]).is_empty(), "selected separator removable")
 	tree.deselect_all()
-	tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
+	_layer_row(tree, 0).select(LoadOrderTree.COL_NAME)
 	editor.remove_selected()
 	check_equal(ManagerModel.rows(editor.draft["layers"]).size(), 1, "remove only selected layer")
 	var play: Button = screen.get_node("%Play") as Button
 	check(play.disabled, "unsaved order cannot launch old selected profile")
-	var base: TreeItem = tree.get_root().get_child(1)
+	_show_advanced(editor)
+	var base: TreeItem = _named_row(tree, "Empire at War")
 	base.select(LoadOrderTree.COL_NAME)
 	editor.remove_selected()
 	check_equal(ManagerModel.rows(editor.draft["layers"]).size(), 1, "fixed base cannot be removed")
@@ -182,7 +183,7 @@ func test_workshop_links_are_explicit_shell_actions_and_refresh_is_manual() -> v
 	_pump(model)
 	check_equal(model.client.pending_count(), 0, "returning from Steam sends no requests")
 	tree.deselect_all()
-	tree.get_root().get_child(0).select(LoadOrderTree.COL_NAME)
+	_layer_row(tree, 0).select(LoadOrderTree.COL_NAME)
 	check(editor.workshop_url().is_empty(), "local layer has no Workshop action")
 	# Revert draft before refreshing; the real recorded two-page discovery is replayed.
 	var revert: Button = screen.get_node("%RevertOrder") as Button
@@ -267,72 +268,47 @@ func test_revert_revalidates_saved_profile_after_draft_veto() -> void:
 	_finish(model)
 
 
-func test_builtin_row_switch_and_old_service() -> void:
-	# Use untouched responses from the service recording for hello, profile.load and toggle.
+func test_revised_is_always_on_and_has_no_switch() -> void:
+	# Use the service recording's hello and profile.load, with the stored switch off.
 	for line: String in FileAccess.get_file_as_string("res://tests/transcripts/model_methods_1_8.jsonl").split("\n", false):
 		var entry: Dictionary = ManagerModel.object(JSON.parse_string(line))
 		var message: Dictionary = ManagerModel.object(entry.get("msg"))
-		if entry.get("dir") == "s2c" and int(str(message.get("id", -1))) in [1, 7, 16]:
+		if entry.get("dir") == "s2c" and int(str(message.get("id", -1))) in [1, 7]:
 			_draft_responses[int(str(message["id"]))] = message
 	var hello_result: Dictionary = ManagerModel.object(_draft_responses[1]["result"])
-	var capabilities: Array = ["game.find", "mods.discover", "profile.list", "profile.load", "profile.save", "profile.delete", "chain.resolve", "chain.check", "shutdown"]
-	capabilities.append("settings.set_builtin_layer")
-	hello_result["capabilities"] = capabilities
+	hello_result["capabilities"] = ["game.find", "mods.discover", "profile.list", "profile.load", "profile.save",
+		"profile.delete", "chain.resolve", "chain.check", "shutdown", "settings.set_builtin_layer"]
 	_draft_protocol = "1.8"
-	_draft_responses[42] = {"id": 42, "result": {"key": "builtin:revised"}}
-	_draft_responses[41] = {"id": 41, "error": {"code": "EAWR-MODS-SVC-0001", "message": "write failed"}}
-	var plan: Array[Dictionary] = []
-	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": false}, 16)
-	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": true}, 41)
-	_add(plan, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": true}, 42)
-	var model: ManagerModel = _open(plan, true)
+	var loaded: Dictionary = ManagerModel.object(_draft_responses[7]["result"])
+	var service_rows: Array[Dictionary] = ManagerModel.rows(loaded.get("rows"))
+	for info: Dictionary in service_rows:
+		if info.get("key") == "builtin:revised":
+			info["enabled"] = false
+	loaded["rows"] = service_rows
+	_draft_responses[41] = {"id": 41, "result": {"key": "builtin:revised", "enabled": true}}
+	var boot: Array[Dictionary] = []
+	_discovery(boot)
+	_add(boot, "profile.list", {}, 6)
+	_add(boot, "profile.load", {"id": "fixture"}, 7)
+	_add(boot, "settings.set_builtin_layer", {"key": "builtin:revised", "enabled": true}, 41)
+	_add(boot, "chain.resolve", _resolve_params(), 4)
+	var model: ManagerModel = _open([], true, false, 4, boot)
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
-	var row: TreeItem = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
-	check_equal(row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠"), "Revised", "built-in row precedes fixed bases")
-	check_contains(row.get_tooltip_text(LoadOrderTree.COL_NAME), "Revised data folder is missing", "missing note shown")
-	check(row.is_checked(1) and row.is_editable(1), "built-in enabled switch")
-	row.select(LoadOrderTree.COL_NAME)
-	editor._selection_changed()
-	check((screen.get_node("%RemoveLayer") as Button).disabled, "built-in cannot be removed")
-	check((screen.get_node("%RenameLayer") as Button).disabled, "built-in cannot be renamed")
-	check((screen.get_node("%MoveUp") as Button).disabled, "built-in cannot be reordered")
+	_show_advanced(editor)
+	var row: TreeItem = _named_row(tree, "Revised")
+	check(row != null, "Revised is listed with the base game")
+	if row != null:
+		check_equal(row.get_cell_mode(1), TreeItem.CELL_MODE_STRING, "no checkbox")
+		check_contains(row.get_tooltip_text(LoadOrderTree.COL_NAME), "Always on", "says why")
+		row.select(LoadOrderTree.COL_NAME)
+		editor._selection_changed()
+		editor.remove_selected()
+		check(_named_row(tree, "Revised") != null, "built-in cannot be removed")
+		check((screen.get_node("%RenameLayer") as Button).disabled, "built-in cannot be renamed")
 	check(not editor._available.any(func(record: Dictionary) -> bool: return record.get("key") == "builtin:revised"), "built-in is not addable")
-	check_equal(row.get_tooltip_text(1), "Applies on the next game start", "switch explains timing")
-	model.game_profile = "another-profile"
-	editor.render()
-	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
-	check(not row.is_editable(1), "switch locked while any game starts or runs")
-	row.set_checked(1, false)
-	editor._toggle_row(row)
-	check_equal(editor._builtin_request, -1, "running game blocks switch request")
-	model.game_profile = ""
-	editor.render()
-	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
-	editor._tree.locked = true
-	row.set_checked(1, false)
-	editor._toggle_row(row)
-	check_equal(editor._builtin_request, -1, "locked tree ignores checkbox action")
-	editor._tree.locked = false
-	editor._toggle_row(row)
-	check(tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1) == false, "pending switch holds requested value")
-	_pump(model)
-	check(not editor.dirty, "switch does not dirty order")
-	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1), "service result updates switch")
-	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
-	row.set_checked(1, true)
-	editor._toggle_row(row)
-	_pump(model)
-	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1), "failure restores service state")
-	check_contains(model.banner, "write failed", "toggle failure is visible")
-	check(not editor.dirty, "failed switch does not dirty order")
-	row = tree.get_root().get_child(tree.get_root().get_child_count() - 3)
-	row.set_checked(1, true)
-	editor._toggle_row(row)
-	_pump(model)
-	check(not tree.get_root().get_child(tree.get_root().get_child_count() - 3).is_checked(1), "invalid result preserves confirmed state")
-	check_contains(model.banner, "Invalid response", "missing enabled is an error")
+	check(not editor.dirty, "switching it back on does not dirty the order")
 	screen.free()
 	_finish(model)
 
@@ -347,6 +323,7 @@ func test_old_service_hides_builtin_row() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
+	_show_advanced(screen.get_node("%LoadOrder") as LoadOrderEditor)
 	for index: int in tree.get_root().get_child_count():
 		check(tree.get_root().get_child(index).get_text(LoadOrderTree.COL_NAME) != "Revised", "old service hides row")
 	screen.free()

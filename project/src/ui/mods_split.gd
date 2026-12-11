@@ -121,7 +121,8 @@ static func row_width(row: Container) -> float:
 		if control != null and control.visible:
 			width += control.get_combined_minimum_size().x
 			shown += 1
-	return width + row.get_theme_constant("h_separation") * maxi(shown - 1, 0)
+	var gap: StringName = &"h_separation" if row is HFlowContainer else &"separation"
+	return width + row.get_theme_constant(gap) * maxi(shown - 1, 0)
 
 
 ## The width at which the tab bar shows every tab without scroll arrows.

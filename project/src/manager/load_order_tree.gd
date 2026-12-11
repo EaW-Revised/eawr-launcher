@@ -1,10 +1,12 @@
 class_name LoadOrderTree
 extends Tree
-## Mods and separator headings take part in drag and keyboard/controller moves; the fixed base rows only mark the end.
+## Mods and separator headings take part in drag and keyboard/controller moves; the fixed base rows only mark the top.
 
 ## `moved` is {"source": layer index} or {"separator": id}; `anchor` is the metadata of the row the line is drawn at.
 signal drop_requested(moved: Dictionary, anchor: Variant, below: bool)
 signal step_requested(direction: int)
+## Delete: take the selected mod (or separator) out of the load order.
+signal remove_requested()
 
 ## Columns: # | enabled | icon | name | source. Only the name cell takes the selection highlight, so the icon
 ## (its own column) stays on the normal row background; clicks on the other cells select the name cell.
@@ -84,6 +86,10 @@ func _gui_input(event: InputEvent) -> void:
 				direction = -1
 			elif key.keycode == KEY_DOWN:
 				direction = 1
+		elif key.pressed and not key.echo and key.keycode == KEY_DELETE:
+			remove_requested.emit()
+			accept_event()
+			return
 	elif event is InputEventJoypadButton:
 		var button: InputEventJoypadButton = event
 		if button.pressed:
@@ -98,7 +104,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _get_drag_data(position: Vector2) -> Variant:
 	var row: TreeItem = get_item_at_position(position)
-	if locked or row == null or not (row.get_metadata(0) is int or row.get_metadata(0) is Dictionary):
+	if locked or row == null or _fixed(row) or ManagerState.object(row.get_metadata(0)).get("loose", false) == true:
 		return null
 	var preview: Label = Label.new()
 	set_drag_preview(preview)
@@ -120,8 +126,8 @@ func _can_drop_data(position: Vector2, data: Variant) -> bool:
 	if row == null:
 		return false
 	var below: bool = get_drop_section_at_position(position) > 0
-	# A fixed row takes a drop only on the top edge of the first one: that is the end of the load order.
-	if _fixed(row) and (below or (row.get_prev() != null and _fixed(row.get_prev()))):
+	# A fixed row takes a drop only on the lower edge of the last one: that is the top of the mods.
+	if _fixed(row) and (not below or (row.get_next() != null and _fixed(row.get_next()))):
 		return false
 	return not drop_check.is_valid() or drop_check.call(ManagerState.object(data), row.get_metadata(0), below) == true
 

@@ -78,6 +78,7 @@ func test_base_rows_carry_icons_and_take_the_exe_icon_once_read() -> void:
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	var tree: Tree = screen.get_node("%Layers") as Tree
+	_show_advanced(editor)
 	var rows: Dictionary = {}
 	var row: TreeItem = tree.get_root().get_first_child()
 	while row != null:
@@ -109,7 +110,8 @@ func test_icon_has_its_own_column_that_never_takes_the_highlight() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var tree: LoadOrderTree = screen.get_node("%Layers") as LoadOrderTree
-	var row: TreeItem = tree.get_root().get_first_child()
+	_show_advanced(screen.get_node("%LoadOrder") as LoadOrderEditor)
+	var row: TreeItem = _layer_row(tree, 0)
 	check(row.get_icon(LoadOrderTree.COL_ICON) != null, "the icon sits in the icon column")
 	check(row.get_icon(LoadOrderTree.COL_NAME) == null, "the name cell carries no icon, so its highlight cannot cover one")
 	check(not row.is_selectable(LoadOrderTree.COL_ICON), "the icon cell is never selected or highlighted")
@@ -119,7 +121,7 @@ func test_icon_has_its_own_column_that_never_takes_the_highlight() -> void:
 	for column: int in [0, LoadOrderTree.COL_ICON, LoadOrderTree.COL_SOURCE]:
 		check_equal(LoadOrderTree.click_column(column), LoadOrderTree.COL_NAME, "a click on column %d selects the name" % column)
 	check_equal(LoadOrderTree.click_column(1), 1, "the checkbox keeps its own click")
-	var other: TreeItem = tree.get_root().get_child(1)
+	var other: TreeItem = _named_row(tree, "Forces of Corruption")
 	tree.select_name(row, false)
 	tree.select_name(other, true)
 	check(row.is_selected(LoadOrderTree.COL_NAME) and other.is_selected(LoadOrderTree.COL_NAME), "ctrl adds a row")

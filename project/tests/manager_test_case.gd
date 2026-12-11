@@ -138,3 +138,28 @@ func _finish(model: ManagerModel) -> void:
 	model.client.shutdown()
 	check(_transport.is_finished(), "all requests consumed, including shutdown")
 	check(_transport.last_error().is_empty(), "no request mismatches: " + _transport.last_error())
+
+
+## The list row of the mod at `index` in the draft's layers (0 = highest priority).
+static func _layer_row(tree: Tree, index: int) -> TreeItem:
+	var row: TreeItem = tree.get_root().get_first_child()
+	while row != null:
+		if row.get_metadata(0) is int and row.get_metadata(0) == index:
+			return row
+		row = row.get_next()
+	return null
+
+
+## The first list row whose name or heading text is `text` (a trailing warning mark aside).
+static func _named_row(tree: Tree, text: String) -> TreeItem:
+	var row: TreeItem = tree.get_root().get_first_child()
+	while row != null:
+		if row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠") == text or row.get_text(0) == text:
+			return row
+		row = row.get_next()
+	return null
+
+
+## Switches Advanced mode on (base game rows, every tab) and redraws.
+static func _show_advanced(editor: LoadOrderEditor) -> void:
+	(editor.owner.get_node("%AdvancedMode") as CheckBox).button_pressed = true

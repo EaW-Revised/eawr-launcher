@@ -23,6 +23,7 @@ func _lay_out(model: ManagerModel, width: int, share: Variant) -> ManagerScreen:
 		model.names.set_ui_value(ModsSplit.KEY, share)
 	var manager: ManagerScreen = root.get_node("%Manager") as ManagerScreen
 	manager.bind(model)
+	(manager.get_node("%AdvancedMode") as CheckBox).button_pressed = true # the widest case: every tab
 	manager.render()
 	(manager.get_node("%Play") as Button).text = "Play another instance"
 	root.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
