@@ -13,6 +13,9 @@ const TEXT_NOTE: String = "Only functional changes: formatting, blank lines and 
 const TABLE_NOTE: String = "A text database, shown as sorted key = text lines (read-only). Edit as patch copies the .dat as it is: you need your own .dat tool to edit it."
 const SOUND_NOTE: String = "A sound: your system's player opens a temporary copy."
 const MAX_TABLE_ROWS: int = 20000
+## Room kept free around the window inside the window that holds it.
+const MARGIN: int = 24
+const MIN_SIZE: Vector2i = Vector2i(720, 420)
 
 var model: ManagerModel
 var source: CopySource
@@ -41,14 +44,15 @@ func setup(state: ManagerModel, copies: CopySource) -> void:
 	model = state
 	source = copies
 	visible = false
-	min_size = Vector2i(720, 420)
+	min_size = MIN_SIZE
 	wrap_controls = false
 	close_requested.connect(close_window)
 	window_input.connect(func(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel"):
 			close_window())
 	size_changed.connect(func() -> void:
-		if visible:
+		# Only the main window's size is worth remembering: a pop-out may be much smaller.
+		if visible and get_parent() != null and get_parent().get_viewport() == get_tree().root:
 			WindowMemory.save(self, model.names, KEY))
 	add_child(_ui)
 	_ui.other.item_selected.connect(func(_index: int) -> void:
@@ -84,6 +88,8 @@ func open_file(file: String, from_row: String) -> void:
 		WindowMemory.restore(self, model.names, KEY, Vector2i(1180, 720))
 		if model.names.ui_value(KEY) == null and get_parent() != null:
 			move_to_center()
+		if get_parent() != null:
+			fit(get_parent().get_viewport().get_visible_rect().size)
 		show()
 	grab_focus()
 	var generation: int = _generation
@@ -94,6 +100,15 @@ func open_file(file: String, from_row: String) -> void:
 			_blank(_problem(code, message))
 			return
 		_listed(ManagerState.rows(value.get("copies")), from_row))
+
+
+## Keeps the window inside the window that holds it (the main window or a pop-out), so its buttons stay reachable.
+func fit(area: Vector2) -> void:
+	var room: Vector2i = Vector2i(maxi(int(area.x) - MARGIN, 200), maxi(int(area.y) - MARGIN, 200))
+	min_size = Vector2i(mini(MIN_SIZE.x, room.x), mini(MIN_SIZE.y, room.y))
+	size = Vector2i(mini(size.x, room.x), mini(size.y, room.y))
+	var free: Vector2i = Vector2i(maxi(int(area.x) - size.x, 0), maxi(int(area.y) - size.y, 0))
+	position = Vector2i(clampi(position.x, 0, free.x), clampi(position.y, 0, free.y))
 
 
 func close_window() -> void:
@@ -182,6 +197,7 @@ func _show() -> void:
 	_ui.play_used.visible = _kind == "sound"
 	_ui.play_other.visible = _kind == "sound" and not single
 	_ui.panes.visible = _kind == "text" or _kind == "table"
+	_ui.filler.visible = not _ui.panes.visible
 	var alone: String = ""
 	if single:
 		alone = "The game never reads this file: plain view." if str(used.get("state", "")) != "used" else "Only %s has this file: plain view." % CopyNames.copy(model, used)
@@ -354,6 +370,7 @@ func _blank(text: String) -> void:
 	_changes = PackedInt32Array()
 	for control: Control in [_ui.sides, _ui.bar, _ui.panes, _ui.play_used, _ui.play_other]:
 		control.visible = false
+	_ui.filler.visible = true
 	_ui.patch.disabled = used.is_empty()
 
 
