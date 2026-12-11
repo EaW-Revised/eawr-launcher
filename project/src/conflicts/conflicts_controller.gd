@@ -56,6 +56,9 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	identical = IdenticalCheck.new(actions.source.read)
 	identical.changed.connect(_compared)
 	view.hide_identical.toggled.connect(func(_on: bool) -> void: _compare())
+	view.selection_changed.connect(func() -> void:
+		_said = ""
+		_progress())
 	view.layer_picked.connect(func(key: String) -> void:
 		_picked = key
 		_said = ""

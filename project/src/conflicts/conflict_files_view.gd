@@ -9,6 +9,8 @@ signal open_requested(path: String, layer: String)
 ## `files` is an Array of {path, copy_id, size}: the shown row's own copy of each.
 signal patch_requested(files: Array[Dictionary])
 signal play_requested(path: String, layer: String, used: bool)
+## The selected rows changed (once per frame).
+signal selection_changed()
 
 ## Under this width the "Why" column is left out; the tooltip keeps the reason.
 const WIDE: float = 700.0
@@ -276,6 +278,7 @@ func _queue_selection() -> void:
 
 func _selection_changed() -> void:
 	_selection_queued = false
+	selection_changed.emit()
 	var count: int = selected_files().size()
 	patch.disabled = count == 0
 	patch.text = "Edit as patch (%s files)" % CountText.grouped(count) if count > 1 else "Edit as patch"

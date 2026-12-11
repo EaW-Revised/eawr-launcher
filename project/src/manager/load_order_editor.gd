@@ -36,7 +36,7 @@ func bind(state: ManagerModel) -> void:
 	list_state = model.profile_lists.state
 	model.client.response_received.connect(saved_response)
 	extras = OrderListTools.new(self)
-	var widths: PackedInt32Array = PackedInt32Array([40, 32, 32, 180, 110])
+	var widths: PackedInt32Array = PackedInt32Array([40, 32, 32, 180, 110, LoadOrderTree.SOURCE_WIDTH])
 	columns_memory = ColumnMemory.attach(_tree, model.names, "layers", LoadOrderTree.SAVED_NAMES, LoadOrderTree.COL_NAME, widths)
 	_tree.item_edited.connect(func() -> void: tree_action(_toggle_enabled))
 	_tree.item_selected.connect(func() -> void: tree_action(_selection_changed))

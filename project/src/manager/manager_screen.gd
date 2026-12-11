@@ -14,7 +14,6 @@ var _launch_profile_id: String = ""
 var shell_open: Callable = OS.shell_open
 var _pending_action: Callable = Callable()
 var _waiting_for_order: bool = false
-var _checking: bool = false
 var _unchecked_profile: Dictionary = {}
 ## Hardware threads of this PC; tests inject a value instead of reading the real one.
 var processor_count: int = OS.get_processor_count()
@@ -211,9 +210,6 @@ func render() -> void:
 	_skip_intros.disabled = launch_locked
 	_render.show_for(model.selected, launch_locked)
 	_fps.editable = not launch_locked and not _use_my_fps.button_pressed
-	if model.load_check.active and not _checking and AdvancedMode.on(model):
-		(%Details as TabContainer).current_tab = 1
-	_checking = model.load_check.active
 	_render_banner()
 	_load_check.draft_dirty = _order.dirty
 	_load_check.render()

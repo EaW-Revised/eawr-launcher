@@ -60,8 +60,9 @@ func test_the_clicked_row_colours_the_others_and_patch_rows_appear_in_advanced_m
 	_named_row(tree, "Bravo").select(LoadOrderTree.COL_NAME)
 	OrderConflicts.apply(editor)
 	check_equal(_named_row(tree, "Alpha").get_custom_bg_color(LoadOrderTree.COL_NAME), OrderConflicts.YELLOW, "seen from Bravo")
-	var patch: TreeItem = _named_row(tree, "64Patch.meg - Alpha's copy (empty stand-in)")
-	check(patch != null, "one patch row under the mods")
+	var patch: TreeItem = _named_row(tree, "64Patch.meg (empty stand-in) - Alpha's copy")
+	check(patch != null, "one patch row under the mods, the tag before the holder")
+	check(tree.get_column_width(LoadOrderTree.COL_SOURCE) >= LoadOrderTree.SOURCE_WIDTH, "room for Mods folder")
 	check_contains(patch.get_tooltip_text(LoadOrderTree.COL_NAME), "Not used: Forces of Corruption's copy (324 files)", "what it replaces")
 	OrderConflicts.apply(editor)
 	var patches: int = 0
@@ -97,8 +98,29 @@ func test_the_file_view_starts_on_the_selected_row_also_when_it_was_chosen_befor
 	var controller: ConflictsController = ConflictsController.of(screen.get_node("%ProfilesAndPlay").get_child(1) as TabContainer, model)
 	controller.follow_selection()
 	check_equal(view.layer, "mods:Alpha", "a click moves it")
+	controller._said = "3 files in the patch mod."
+	view.selection_changed.emit()
+	check_equal(controller._said, "", "a new selection drops the last answer")
 	source.overview["patches"][0]["holder"] = "expansion"
 	OrderConflicts.apply(editor)
-	check(_named_row(tree, "64Patch.meg - official copy (empty stand-in)") != null, "a changed index rewrites the patch rows")
+	check(_named_row(tree, "64Patch.meg (empty stand-in) - official copy") != null, "a changed index rewrites the patch rows")
+	screen.free()
+	_finish(model)
+
+
+func test_a_change_neither_starts_a_load_check_nor_moves_to_its_tab() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	for mod: String in ["Alpha", "Bravo"]:
+		editor.add_layer({"key": "mods:" + mod, "name": mod, "root": "<fixture>/" + mod, "state": "installed"})
+	_show_advanced(editor)
+	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
+	tabs.current_tab = 0
+	check(not model.load_check.active and editor.dirty, "adding mods starts no check")
+	model.load_check.active = true # a check the player started elsewhere
+	model.changed.emit()
+	check_equal(tabs.current_tab, 0, "the tab does not jump to the Load check tab")
+	model.load_check.active = false
 	screen.free()
 	_finish(model)
