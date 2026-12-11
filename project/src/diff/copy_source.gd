@@ -38,9 +38,9 @@ func strings(profile: String, copy_id: String, done: Callable) -> void:
 	_strings_from(profile, copy_id, null, [], done)
 
 
-## value: the patch.copy result.
+## value: the patch.copy result. The copy itself has no deadline: giving up would not stop the service writing.
 func patch(profile: String, copy_ids: PackedStringArray, dry_run: bool, done: Callable) -> void:
-	_call("patch.copy", {"profile": profile, "copy_ids": Array(copy_ids), "dry_run": dry_run}, done)
+	_call("patch.copy", {"profile": profile, "copy_ids": Array(copy_ids), "dry_run": dry_run}, done, 120000 if dry_run else -1)
 
 
 func _read_from(profile: String, copy_id: String, so_far: PackedByteArray, done: Callable, first_only: bool) -> void:
@@ -77,8 +77,8 @@ func _strings_from(profile: String, copy_id: String, cursor: Variant, rows: Arra
 			done.call(rows, "", ""))
 
 
-func _call(method: String, params: Dictionary, done: Callable) -> void:
-	var id: int = client.request(method, params, 120000)
+func _call(method: String, params: Dictionary, done: Callable, timeout: int = 120000) -> void:
+	var id: int = client.request(method, params, timeout)
 	if id < 0:
 		done.call({}, ServiceProtocol.ERR_TRANSPORT_CLOSED, "The mods service is not connected.")
 		return

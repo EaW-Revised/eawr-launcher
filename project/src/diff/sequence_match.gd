@@ -1,10 +1,13 @@
 class_name SequenceMatch
 extends RefCounted
 ## Which items of two sequences of ids stay: a histogram diff (as git's). It anchors on the rarest common items and
-## works outwards, so large files with a few changes take about linear time.
+## works outwards, so large files with a few changes take about linear time. A stretch with nothing rare enough to
+## anchor on (the same few lines over and over) is matched by Myers' shortest edit script instead.
 
 ## An item this often in one stretch is no anchor.
 const MAX_REPEATS: int = 64
+## Myers gives up beyond this many changes in one stretch: that stretch then counts as replaced.
+const MAX_EDITS: int = 2000
 
 
 ## Returns match_of[i] = the index in `b` that a[i] stays as, or -1. Matches never cross.
@@ -31,12 +34,54 @@ static func match_ids(a: PackedInt32Array, b: PackedInt32Array) -> PackedInt32Ar
 			continue
 		var found: Vector3i = _anchor(a, b, Vector4i(a_from, a_to, b_from, b_to))
 		if found.z == 0:
+			_shortest_edit(a, b, Vector4i(a_from, a_to, b_from, b_to), match_of)
 			continue
 		for step: int in found.z:
 			match_of[found.x + step] = found.y + step
 		todo.append(Vector4i(a_from, found.x, b_from, found.y))
 		todo.append(Vector4i(found.x + found.z, a_to, found.y + found.z, b_to))
 	return match_of
+
+
+static func _shortest_edit(a: PackedInt32Array, b: PackedInt32Array, region: Vector4i, match_of: PackedInt32Array) -> void:
+	var n: int = region.y - region.x
+	var m: int = region.w - region.z
+	var most: int = mini(n + m, MAX_EDITS)
+	var offset: int = most + 1
+	var reach: PackedInt32Array = PackedInt32Array()
+	reach.resize(2 * most + 3)
+	var trace: Array[PackedInt32Array] = []
+	for edits: int in most + 1:
+		trace.append(reach.slice(offset - edits - 1, offset + edits + 2))
+		for k: int in range(-edits, edits + 1, 2):
+			var down: bool = k == -edits or (k != edits and reach[offset + k - 1] < reach[offset + k + 1])
+			var x: int = reach[offset + k + 1] if down else reach[offset + k - 1] + 1
+			while x < n and x - k < m and a[region.x + x] == b[region.z + x - k]:
+				x += 1
+			reach[offset + k] = x
+			if x >= n and x - k >= m:
+				_walk_back(trace, Vector2i(n, m), region, match_of)
+				return
+
+
+## Follows the recorded reaches from the end to the start and marks the diagonal steps as matches.
+static func _walk_back(trace: Array[PackedInt32Array], end: Vector2i, region: Vector4i, match_of: PackedInt32Array) -> void:
+	var x: int = end.x
+	var y: int = end.y
+	for edits: int in range(trace.size() - 1, -1, -1):
+		var seen: PackedInt32Array = trace[edits]
+		var middle: int = edits + 1
+		var k: int = x - y
+		var down: bool = k == -edits or (k != edits and seen[middle + k - 1] < seen[middle + k + 1])
+		var before_k: int = k + 1 if down else k - 1
+		var before_x: int = seen[middle + before_k]
+		var before_y: int = before_x - before_k
+		while x > before_x and y > before_y:
+			x -= 1
+			y -= 1
+			match_of[region.x + x] = region.z + y
+		x = before_x
+		y = before_y
 
 
 ## (start in a, start in b, length) of the longest common run through the rarest item; length 0 when none.

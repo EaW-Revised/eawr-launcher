@@ -93,7 +93,7 @@ func refresh_strip() -> void:
 func _add_program_choice(column: VBoxContainer) -> void:
 	var group: ButtonGroup = ButtonGroup.new()
 	_default.name = "SystemDefault"
-	_default.text = "The system's default program"
+	_default.text = "The system's text editor"
 	_default.button_group = group
 	_default.pressed.connect(func() -> void: choose_program(""))
 	column.add_child(_default)

@@ -51,6 +51,9 @@ func setup(state: ManagerModel, copies: CopySource, programs: ExternalOpen) -> v
 func start(entries: Array) -> void:
 	if _busy or entries.is_empty():
 		return
+	if not _saving_key.is_empty():
+		finished.emit("Still adding the last patch to the load order. Try again in a moment.", {})
+		return
 	if order_dirty.call() == true:
 		finished.emit("Save or revert the load order first.", {})
 		return
@@ -104,6 +107,9 @@ func _copy() -> void:
 
 func _copied(result: Dictionary, code: String, message: String) -> void:
 	_busy = false
+	if code == ServiceProtocol.ERR_TRANSPORT_CLOSED:
+		finished.emit("The copy may be incomplete: the mods service stopped. Look in your patch mod before using it.", {})
+		return
 	if not code.is_empty():
 		_refused(code, message)
 		return
@@ -121,24 +127,30 @@ func _copied(result: Dictionary, code: String, message: String) -> void:
 	if _tables:
 		text += " A .dat is copied as it is: you need your own .dat tool to edit it."
 	var layer: Dictionary = ManagerState.object(result.get("mod_layer"))
+	var same_profile: bool = model.selected.get("id") == _profile
+	if not same_profile:
+		text += " You switched profiles meanwhile, so the patch mod was not added to that load order: add it there yourself."
 	finished.emit(text, layer)
-	if model.selected.get("id") == _profile:
+	if same_profile:
 		_add_to_order(layer)
 
 
-## Up to five files open one by one, more open the folder that holds them.
+## Up to five files open one by one; more, or any file that may not be opened by itself, open the patch folder.
 func _open(result: Dictionary, total: int, folder: String) -> String:
 	var paths: Array = result.get("paths", []) if result.get("paths") is Array else []
-	if total > OPEN_DIRECTLY or paths.is_empty():
-		return "Opened the patch folder." if opener.open(folder) else "The patch folder could not be opened."
-	var failed: int = 0
+	var direct: bool = total <= OPEN_DIRECTLY and not paths.is_empty()
 	for path: Variant in paths:
-		if not opener.edit(str(path), model.names):
-			failed += 1
-	var program: String = "the system's default program" if ExternalOpen.program(model.names).is_empty() else "your program"
-	if failed == 0:
-		return "Opened in %s." % program
-	return "Could not open %d of them in %s (see Preferences)." % [failed, program]
+		direct = direct and ExternalOpen.editable(str(path), model.names)
+	var program: String = "the text editor" if ExternalOpen.program(model.names).is_empty() else "your program"
+	if direct:
+		var failed: int = 0
+		for path: Variant in paths:
+			if not opener.edit(str(path), model.names):
+				failed += 1
+		if failed == 0:
+			return "Opened in %s." % program
+	var shown: String = "Opened the patch folder." if opener.open_folder(folder) else "The patch folder could not be opened."
+	return "Could not open them in %s (see Preferences). %s" % [program, shown] if direct else shown
 
 
 ## The patch mod belongs at the bottom of the shown order (stored first, the strongest). A new check then lists it.

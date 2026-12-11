@@ -30,7 +30,7 @@ func test_edit_files_with_is_remembered_and_can_go_back_to_the_default() -> void
 	check_equal(shown.text, "editor.exe", "its name")
 	check_equal(ExternalOpen.program(settings), "<fixture>/tools/editor.exe", "saved")
 	system.pressed.emit()
-	check_equal(ExternalOpen.program(settings), "", "back to the system's default")
+	check_equal(ExternalOpen.program(settings), "", "back to the system's text editor")
 	panel.free()
 
 

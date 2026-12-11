@@ -77,3 +77,18 @@ func test_decoding_and_text_sniffing() -> void:
 	var long: PackedByteArray = "a".repeat(1023).to_utf8_buffer()
 	long.append_array(String.chr(0xE9).to_utf8_buffer())
 	check(TextDecode.is_text("x.bin", long), "a character split at the sniff limit")
+
+
+func test_repeated_lines_still_count_only_what_was_added() -> void:
+	var lines: String = "alpha\nbeta\n".repeat(100)
+	check_equal(_counts(lines, "first\n" + lines + "last\n", "x.txt"), Vector2i(2, 0), "two lines among 200 repeats")
+
+
+func test_a_nul_byte_and_cdata_spaces_are_not_ignored() -> void:
+	var left: PackedByteArray = "a = 1\n".to_utf8_buffer()
+	left.append(0)
+	var right: PackedByteArray = left.duplicate()
+	left.append_array("b = 1".to_utf8_buffer())
+	right.append_array("b = 2".to_utf8_buffer())
+	check(not FunctionalDiff.same(left, right, "x.lua"), "a change after a NUL byte")
+	check_equal(_counts("<a><![CDATA[x  y]]></a>", "<a><![CDATA[x y]]></a>", "x.xml"), Vector2i(1, 1), "CDATA")

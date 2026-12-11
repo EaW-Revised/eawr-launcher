@@ -84,7 +84,7 @@ func _play_copy(path: String, copy: Dictionary, used: bool, from_window: bool) -
 			text = "The sound could not be read: %s" % message
 		else:
 			var file: String = opener.temporary(path, AdpcmWav.playable(bytes))
-			if file.is_empty() or not opener.open(file):
+			if file.is_empty() or not opener.play(file):
 				text = "The sound could not be opened."
 		if from_window:
 			window.report(text)

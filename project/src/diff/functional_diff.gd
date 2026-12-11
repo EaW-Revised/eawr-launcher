@@ -9,6 +9,8 @@ extends RefCounted
 static func same(left: PackedByteArray, right: PackedByteArray, path: String) -> bool:
 	if left == right:
 		return true
+	if TextDecode.has_nul(left) or TextDecode.has_nul(right):
+		return false
 	return DiffTokens.read(TextDecode.decode(left), path, false).values == DiffTokens.read(TextDecode.decode(right), path, false).values
 
 

@@ -21,6 +21,11 @@ static func is_text(path: String, raw: PackedByteArray) -> bool:
 	return _valid_utf8(head)
 
 
+## A NUL byte outside UTF-16: not a text file, and decoding would stop there and hide what follows.
+static func has_nul(raw: PackedByteArray) -> bool:
+	return not _utf16(raw) and raw.find(0) >= 0
+
+
 static func decode(raw: PackedByteArray) -> String:
 	var text: String = ""
 	if _utf16(raw):

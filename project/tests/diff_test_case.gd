@@ -32,9 +32,13 @@ func open_actions() -> void:
 	actions.opener.shell_open = func(path: String) -> int:
 		opened.append(path)
 		return OK
-	actions.opener.start = func(program: String, path: String) -> int:
-		started.append(PackedStringArray([program, path]))
+	actions.opener.start = func(program: String, arguments: PackedStringArray) -> int:
+		var command: PackedStringArray = PackedStringArray([program])
+		command.append_array(arguments)
+		started.append(command)
 		return 1
+	actions.opener.folder_exists = func(_path: String) -> bool: return true
+	actions.opener.text_editor = func() -> PackedStringArray: return PackedStringArray(["<system>/texteditor"])
 	actions.setup(model, func() -> bool: return dirty)
 	actions.window.threaded = false
 	actions.patch_done.connect(func(message: String, _layer: Dictionary) -> void: messages.append(message))

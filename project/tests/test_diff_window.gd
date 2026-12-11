@@ -97,3 +97,19 @@ func test_a_sound_plays_a_temporary_copy() -> void:
 	check_equal(FileAccess.get_file_as_string(opened[1]), "other", "the other copy")
 	check_contains(messages[messages.size() - 1], "Opened the other copy", "said")
 	close_actions()
+
+
+func test_toggling_comments_while_reading_and_a_nul_byte() -> void:
+	open_actions()
+	_text("data/x.lua", "mods:A1", "used", "a = 2\n")
+	_text("data/x.lua", "mods:B1", "overridden", "a = 1\n")
+	actions.open("data/x.lua", "mods:A1")
+	model.client.poll()
+	(node("Comments") as CheckBox).button_pressed = true
+	pump()
+	check_contains(text_of("Count"), "+1 line", "compared once both copies arrived")
+	service.add_copy("data/nul.lua", "mods:A1", "used", PackedByteArray([97, 0, 98]))
+	service.add_copy("data/nul.lua", "mods:B1", "overridden", PackedByteArray([97, 0, 99]))
+	_show("data/nul.lua", "mods:A1")
+	check_contains(text_of("Note"), "Not a text file. ", "a NUL byte makes it binary")
+	close_actions()

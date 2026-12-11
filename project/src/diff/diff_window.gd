@@ -7,7 +7,7 @@ signal patch_wanted(copy: Dictionary)
 signal play_wanted(copy: Dictionary)
 
 const KEY: String = "window:diff"
-const SOUNDS: PackedStringArray = ["wav", "mp3"]
+const SOUNDS: PackedStringArray = ExternalOpen.SOUND_TYPES
 const BINARIES: PackedStringArray = ["dds", "tga", "png", "jpg", "jpeg", "bmp", "alo", "ala", "bik", "ttf", "exe", "dll", "meg", "fx", "fxo"]
 const TEXT_NOTE: String = "Only functional changes: formatting, blank lines and comments do not count."
 const TABLE_NOTE: String = "A text database, shown as sorted key = text lines (read-only). Edit as patch copies the .dat as it is: you need your own .dat tool to edit it."
@@ -29,6 +29,7 @@ var _kind: String = ""
 var _generation: int = 0
 var _bytes: Dictionary = {}
 var _table_rows: Array = []
+var _table_note: String = ""
 var _changes: PackedInt32Array = PackedInt32Array()
 var _change: int = -1
 var _task: int = -1
@@ -71,6 +72,7 @@ func open_file(file: String, from_row: String) -> void:
 	path = file
 	_profile = str(model.selected.get("id", ""))
 	_bytes = {}
+	_table_rows = []
 	used = {}
 	others = []
 	opened = {}
@@ -191,7 +193,8 @@ func _show() -> void:
 			_ui.note.text = alone if single else TEXT_NOTE
 			_load([used] if single else [selected_other(), used], false)
 		"table":
-			_ui.note.text = (alone + " " if single else "") + TABLE_NOTE
+			_table_note = (alone + " " if single else "") + TABLE_NOTE
+			_ui.note.text = _table_note
 			_load([used] if single else [selected_other(), used], true)
 
 
@@ -234,6 +237,20 @@ func _load(copies: Array, table: bool) -> void:
 
 
 func _compare() -> void:
+	var needed: Array[Dictionary] = [used]
+	if not others.is_empty():
+		needed.append(selected_other())
+	for copy: Dictionary in needed:
+		# Still being read: the answer compares with the switches as they are then.
+		if not _bytes.has(str(copy.get("copy_id", ""))):
+			return
+	if _kind == "text":
+		for copy: Dictionary in needed:
+			var bytes: PackedByteArray = _bytes[str(copy.get("copy_id", ""))]
+			if TextDecode.has_nul(bytes):
+				_kind = "binary"
+				_show()
+				return
 	var first: Variant = _bytes[str((selected_other() if not others.is_empty() else used).get("copy_id", ""))]
 	var second: Variant = _bytes[str(used.get("copy_id", ""))]
 	_ui.count.text = "Comparing..."
@@ -325,8 +342,9 @@ func _show_table() -> void:
 		_ui.panes.show_plain(lines, "")
 	else:
 		_ui.panes.show_strings(rows)
+	_ui.note.text = _table_note
 	if matching > rows.size():
-		_ui.note.text = "%s Showing the first %s of %s keys: filter to see the rest." % [TABLE_NOTE, CountText.grouped(rows.size()), CountText.grouped(matching)]
+		_ui.note.text += " Showing the first %s of %s keys: filter to see the rest." % [CountText.grouped(rows.size()), CountText.grouped(matching)]
 
 
 func _blank(text: String) -> void:
