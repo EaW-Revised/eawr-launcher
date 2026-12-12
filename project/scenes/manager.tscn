@@ -564,7 +564,7 @@ size_flags_vertical = 3
 
 [node name="GameFilesDialog" type="AcceptDialog" parent="."]
 unique_name_in_owner = true
-title = "Older files in use"
+title = "Older maps in use"
 size = Vector2i(720, 480)
 
 [node name="Files" type="TextEdit" parent="GameFilesDialog"]
