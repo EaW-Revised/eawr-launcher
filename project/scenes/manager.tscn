@@ -57,7 +57,7 @@ custom_minimum_size = Vector2(0, 36)
 size_flags_vertical = 4
 unique_name_in_owner = true
 layout_mode = 2
-text = "＋ Add from zip…"
+text = "+ Add from zip…"
 
 [node name="Refresh" type="Button" parent="TopBar"]
 custom_minimum_size = Vector2(0, 36)

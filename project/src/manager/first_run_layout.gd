@@ -35,7 +35,7 @@ func build(first: VBoxContainer) -> void:
 	var zip: Button = Button.new()
 	zip.name = "AddFromZip"
 	zip.unique_name_in_owner = true
-	zip.text = "＋ Add from zip…"
+	zip.text = "+ Add from zip…"
 	picks_row.add_child(zip)
 	for old: String in ["Title", "Step2", "Step3"]:
 		var line: Node = first.get_node_or_null(old)
