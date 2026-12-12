@@ -46,7 +46,7 @@ var menus: TopMenus = TopMenus.new()
 @onready var _unchecked: ConfirmationDialog = %UncheckedOrderDialog
 func bind(state: ManagerModel) -> void:
 	model = state
-	if OS.get_name() == "Linux":
+	if HostPlatform.posix():
 		_choose_game = Button.new()
 		_choose_game.text = "Choose game folder"
 		%Game.get_parent().add_child(_choose_game)

@@ -38,6 +38,8 @@ static func editable(path: String, settings: LayerNames) -> bool:
 static func system_text_editor() -> PackedStringArray:
 	if OS.get_name() == "Windows":
 		return PackedStringArray([OS.get_environment("SystemRoot").path_join("System32/notepad.exe")])
+	if OS.get_name() == HostPlatform.MACOS:
+		return PackedStringArray(["/usr/bin/open", "-t"])
 	var output: Array = []
 	if OS.execute("xdg-mime", ["query", "default", "text/plain"], output) != 0 or output.is_empty():
 		return PackedStringArray()

@@ -14,6 +14,7 @@ const KIT_PREFIX: String = "kit-"
 ## Windows installs update kits (version folders); Linux replaces its AppImage file. A Linux player that is not
 ## running from an AppImage (the plain zip) has nothing to replace and updates by downloading the new AppImage.
 const LINUX_UPDATES: String = "On Linux, update by downloading the new EAWR AppImage."
+const MACOS_UPDATES: String = "On macOS, update by downloading the new EAWR app."
 const MANIFEST_ASSET: String = "update-manifest.json"
 const LINUX_MANIFEST_ASSET: String = "update-manifest-linux.json"
 
@@ -26,6 +27,8 @@ static func platform_blocker() -> String:
 static func blocker_for(os_name: String, appimage: String) -> String:
 	if os_name == "Windows":
 		return ""
+	if os_name == HostPlatform.MACOS:
+		return MACOS_UPDATES
 	return "" if is_linux_name(os_name) and not appimage.is_empty() else LINUX_UPDATES
 
 

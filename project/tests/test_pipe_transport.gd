@@ -28,7 +28,7 @@ func test_lines_are_split_on_newline_and_carriage_return_dropped() -> void:
 
 
 func test_linux_close_stops_service_group() -> void:
-	if OS.get_name() != "Linux":
+	if not HostPlatform.posix():
 		return
 	var script: String = ProjectSettings.globalize_path("user://test-service-process.sh")
 	var file: FileAccess = FileAccess.open(script, FileAccess.WRITE)

@@ -349,12 +349,15 @@ func _write(path: String, data: Dictionary) -> void:
 func test_linux_limits_play_to_one_instance() -> void:
 	check_equal(ManagerState.instance_limit("Linux", 4), 1, "direct Linux launch stays limited")
 	check_equal(ManagerState.instance_limit("Linux", 4, true), 4, "Linux supervisor allows configured instances")
+	check_equal(ManagerState.instance_limit("macOS", 4), 1, "macOS without the native launcher is limited too")
+	check_equal(ManagerState.instance_limit("macOS", 4, true), 4, "and allows them with it")
 	check_equal(ManagerState.instance_limit("Windows", 4), 4, "Windows keeps its configured limit")
 
 
 func test_platform_instance_viewer_paths() -> void:
 	check_equal(GameWindowPlace.folder_under_appdata("data", "Windows"), "data/Godot/app_userdata/EAWR Viewer", "Windows layout")
 	check_equal(GameWindowPlace.folder_under_appdata("data", "Linux"), "data/godot/app_userdata/EAWR Viewer", "Linux XDG layout")
+	check_equal(GameWindowPlace.folder_under_appdata("data", "macOS"), "data/Godot/app_userdata/EAWR Viewer", "macOS layout")
 
 
 func test_linux_instance_folder_uses_xdg_layout() -> void:

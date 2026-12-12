@@ -16,8 +16,7 @@ const GAME_PROJECT: String = "EAWR Viewer"
 
 ## The game's user-data folder: Godot's per-user data folder plus app_userdata/<project name>.
 static func game_folder() -> String:
-	var godot_folder: String = "Godot" if OS.get_name() == "Windows" else "godot"
-	return OS.get_data_dir().path_join(godot_folder).path_join("app_userdata").path_join(GAME_PROJECT)
+	return folder_under_appdata(OS.get_data_dir(), OS.get_name())
 
 
 ## The game's user-data folder under a redirected APPDATA folder: an extra instance's game runs with
