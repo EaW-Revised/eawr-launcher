@@ -130,6 +130,21 @@ game turns into `--eawr-no-fog`: every unit and the whole galaxy are drawn for t
 not how the original game plays, and the game refuses it in multiplayer. It needs a game build whose service knows `launch.no_fog`. "Rendering engine" (Windows only) is a per-profile launch option saved as `launch.render_driver` (written only for Direct3D 12) that the game turns into the engine argument `--rendering-driver d3d12`, before `--`; Default is the game's own Vulkan. Direct3D 12 needs Windows 10 or newer and a graphics card with Direct3D feature level 12_0. The first Direct3D 12 start is slower than a Vulkan start while the graphics cache is built (later starts are not). The game's last start (API and graphics card, read from the engine banner in its `godot.log`) is listed in About's Copy details, not on the Launch tab. It needs a game build whose service knows `launch.render_driver` (protocol 1.17). New/Create send only id, name and resolved layers; the service returns
 the complete profile with its format and launch defaults.
 
+"Game files" is a per-profile launch option saved as `launch.game_data`. The Steam version has a patch that the disc and GOG
+versions do not have, and all players of a multiplayer game need the same files:
+
+| Choice | Saved as | What the game does |
+|---|---|---|
+| As installed | `installed` (the service stores nothing) | uses the files that are there |
+| Play with disc and GOG players | `shared` | leaves out the game's own two patch archives; mods are unchanged |
+| Use my Steam game's patch | `steam-patch` | a disc or GOG game uses the patch of the Steam version on the same computer |
+
+The row needs a service with `gamedata.report`; with any other service it is hidden and nothing is sent. The same service names the
+edition in the header line (`game.find`: `edition`, `patched`, `steam_patch`). For a profile with `shared` the launcher asks
+`gamedata.report` which older files that profile plays with, shows the counts below the row and lists the files in a dialog.
+It is information only: Play is never blocked. A direct start without the native launcher passes `--eawr-shared-files`, and refuses
+`steam-patch`, because only the native launcher knows the Steam install.
+
 Launcher 0.1.2 requires at least service protocol 1.1; a 1.0 service shows "needs a newer EAWR".
 The manager checks the service's `launchable` result before saving or playing a mod chain, including
 loaded profiles. Missing parents, downloading layers and cycles display the service diagnostics in a banner.
