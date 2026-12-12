@@ -47,7 +47,6 @@ var _game_files: GameFilesRow = null
 @onready var _unchecked: ConfirmationDialog = %UncheckedOrderDialog
 func bind(state: ManagerModel) -> void:
 	model = state
-	_game_files = GameFilesRow.new(self, model)
 	if OS.get_name() == "Linux":
 		_choose_game = Button.new()
 		_choose_game.text = "Choose game folder"
@@ -74,6 +73,7 @@ func bind(state: ManagerModel) -> void:
 	ZipImportController.attach(self, model)
 	ManualFolderController.attach(self, model)
 	PlayStyle.apply(_button("Play"))
+	_game_files = GameFilesRow.new(self, model)
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
 	first_run_card.bind(self, model)
 	AdvancedMode.bind(%AdvancedMode as CheckBox, model, render)
