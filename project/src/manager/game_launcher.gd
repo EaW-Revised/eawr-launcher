@@ -151,12 +151,9 @@ func play(profile: Dictionary, game_root: String) -> bool:
 		return false
 	_allow_game_foreground()
 	var pid: int
-	if OS.get_name() == "Linux":
-		var grouped: PackedStringArray = ["/bin/sh", "-c", OWNED_GAME, "eawr-owned", executable]
-		grouped.append_array(arguments)
-		pid = OS.create_process("/usr/bin/setsid", grouped, false)
-	elif HostPlatform.posix():
-		# macOS has no setsid program; Godot starts every child in a session of its own.
+	if HostPlatform.posix():
+		# Godot starts every child in a session of its own: the shell leads the game's process group. The setsid program
+		# would fork away from the process id Godot returns.
 		var grouped: PackedStringArray = ["-c", OWNED_GAME, "eawr-owned", executable]
 		grouped.append_array(arguments)
 		pid = OS.create_process("/bin/sh", grouped, false)
