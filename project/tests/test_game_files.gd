@@ -1,5 +1,5 @@
 extends ManagerTestCase
-## The "Game files" setting (launch.game_data), the edition in the header and the note about older files.
+## The "Game files" setting (launch.game_data), the edition in the header and the note about older maps.
 ## Synthetic answers of a service with gamedata.report; no game data.
 
 const STEAM: Dictionary = {"root": "synthetic-game", "kind": "steam", "edition": "steam", "patched": true, "steam_patch": false, "diagnostics": []}
@@ -146,7 +146,7 @@ func test_report_is_asked_once_per_saved_content() -> void:
 	check_equal(transport.sent.size(), 2, "one request for the same content")
 	check(files.pending, "waiting")
 	check_equal(ManagerModel.object(transport.sent[1]["params"]).get("profile"), "one", "for the selected profile")
-	transport.answer(transport.sent[1], {"known": true, "older": {"skirmish_maps": 9, "broken_objects": 0}, "total": 3,
+	transport.answer(transport.sent[1], {"known": true, "older": {"skirmish_maps": 9, "planet_maps": 0}, "total": 3,
 		"rows": [{"path": "data/art/maps/a.ted"}, {"path": "data/art/maps/b.ted"}]})
 	files.client.poll()
 	check(not files.pending and files.known(), "answer read")
@@ -176,8 +176,6 @@ func test_note_counts_older_files() -> void:
 	row.model.report = {"known": true, "older": {"skirmish_maps": 9, "planet_maps": 1}}
 	check_equal(row.note_text(), "Older versions in use with these mods: 9 skirmish maps, 1 planet map.", "counts by kind")
 	row.model.report = {"known": true, "older": {}}
-	check_contains(row.note_text(), "comes from a mod", "nothing older")
-	row.model.report = {"known": true, "older": {"broken_objects": 2}}
-	check_contains(row.note_text(), "2 game objects are missing or double", "objects that a mod loses")
+	check_contains(row.note_text(), "no map is an older version", "nothing older")
 	screen.free()
 	_finish(model)

@@ -87,21 +87,16 @@ func note_text() -> String:
 
 func _shared_text() -> String:
 	if model.pending:
-		return "Checking which files are older..."
+		return "Checking which maps are older..."
 	if not model.known():
 		return "The game plays with the files that the disc and GOG versions also have."
 	var parts: PackedStringArray = PackedStringArray()
-	for kind: Array in [["skirmish_maps", "skirmish map", "skirmish maps"], ["planet_maps", "planet map", "planet maps"],
-		["models", "model", "models"], ["values", "game data file", "game data files"], ["other", "other file", "other files"]]:
+	for kind: Array in [["skirmish_maps", "skirmish map", "skirmish maps"], ["planet_maps", "planet map", "planet maps"]]:
 		var amount: int = model.count(str(kind[0]))
 		if amount > 0:
 			parts.append("%d %s" % [amount, str(kind[1 if amount == 1 else 2])])
-	var text: String = "With these mods every file that differs comes from a mod." if parts.is_empty() \
+	return "With these mods no map is an older version." if parts.is_empty() \
 		else "Older versions in use with these mods: %s." % ", ".join(parts)
-	var broken: int = model.count("broken_objects")
-	if broken > 0:
-		text += " %d game object%s missing or double, so a mod may not play as intended." % [broken, " is" if broken == 1 else "s are"]
-	return text
 
 
 func _open_list() -> void:

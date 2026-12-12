@@ -6,6 +6,7 @@ signal changed()
 
 const METHOD: String = "gamedata.report"
 const LIST_LIMIT: int = 500
+const BUSY: String = "EAWR-MODS-SVC-0010"
 
 var client: ModsServiceClient
 var report: Dictionary = {}
@@ -47,9 +48,11 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	_finish(result)
 
 
-func _failed(id: int, method: String, _code: String, _message: String, _data: Dictionary) -> void:
+func _failed(id: int, method: String, code: String, _message: String, _data: Dictionary) -> void:
 	if id != _request or method != METHOD:
 		return
+	if code == BUSY:
+		_signature = "" # the records view runs one request at a time: the next refresh asks again
 	_finish({})
 
 
@@ -60,7 +63,7 @@ func _finish(result: Dictionary) -> void:
 	changed.emit()
 
 
-## True when the service had both versions of the files, so its counts mean something.
+## True when the service had both versions of the maps, so its counts mean something.
 func known() -> bool:
 	return report.get("known") == true
 
@@ -70,7 +73,7 @@ func count(key: String) -> int:
 	return int(str(value)) if value is int or value is float else 0
 
 
-## The older files one per line, then how many more there are.
+## The older maps one per line, then how many more there are.
 func list_text() -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	for row: Dictionary in ManagerState.rows(report.get("rows")):

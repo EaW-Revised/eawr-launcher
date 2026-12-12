@@ -141,7 +141,7 @@ versions do not have, and all players of a multiplayer game need the same files:
 
 The row needs a service with `gamedata.report`; with any other service it is hidden and nothing is sent. The same service names the
 edition in the header line (`game.find`: `edition`, `patched`, `steam_patch`). For a profile with `shared` the launcher asks
-`gamedata.report` which older files that profile plays with, shows the counts below the row and lists the files in a dialog.
+`gamedata.report` which maps that profile plays in their older version, shows the counts below the row and lists them in a dialog.
 It is information only: Play is never blocked. A direct start without the native launcher passes `--eawr-shared-files`, and refuses
 `steam-patch`, because only the native launcher knows the Steam install.
 
