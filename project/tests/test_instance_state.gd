@@ -357,7 +357,7 @@ func test_linux_limits_play_to_one_instance() -> void:
 func test_platform_instance_viewer_paths() -> void:
 	check_equal(GameWindowPlace.folder_under_appdata("data", "Windows"), "data/Godot/app_userdata/EAWR Viewer", "Windows layout")
 	check_equal(GameWindowPlace.folder_under_appdata("data", "Linux"), "data/godot/app_userdata/EAWR Viewer", "Linux XDG layout")
-	check_equal(GameWindowPlace.folder_under_appdata("data", "macOS"), "data/Godot/app_userdata/EAWR Viewer", "macOS layout")
+	check_equal(GameWindowPlace.folder_under_appdata("data", "macOS"), "data/Library/Application Support/Godot/app_userdata/EAWR Viewer", "macOS layout")
 
 
 func test_linux_instance_folder_uses_xdg_layout() -> void:
