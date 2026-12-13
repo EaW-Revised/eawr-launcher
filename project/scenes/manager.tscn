@@ -641,7 +641,7 @@ fit_to_longest_item = false
 [node name="AddFolder" type="Button" parent="AddPopup/Form/FolderActions"]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "Add a local mod folder (outside the game's Mods folder and the Workshop). It shows with source Manual."
+tooltip_text = "Add a local mod folder (outside the game's Mods folder and the Workshop). It shows with source Manual. A steamapps folder copied from another computer adds its Workshop mods."
 text = "Add folder…"
 
 [node name="ForgetFolder" type="Button" parent="AddPopup/Form/FolderActions"]
