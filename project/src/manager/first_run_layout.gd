@@ -37,6 +37,11 @@ func build(first: VBoxContainer) -> void:
 	zip.unique_name_in_owner = true
 	zip.text = "+ Add from zip…"
 	picks_row.add_child(zip)
+	var folder: Button = Button.new()
+	folder.name = "GuideAddFolder"
+	folder.unique_name_in_owner = true
+	folder.text = "Add folder…"
+	picks_row.add_child(folder)
 	for old: String in ["Title", "Step2", "Step3"]:
 		var line: Node = first.get_node_or_null(old)
 		if line != null:
@@ -69,7 +74,7 @@ func build(first: VBoxContainer) -> void:
 	form.add_child(title)
 	form.add_child(_dim("Three quick steps to your first game."))
 	_step(form, "1", "New profile", STEP1_HELP, [name_step], [new_profile])
-	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop + game Mods folder), or add a zip.", [], [picks_row])
+	_step(form, "2", "Add a mod", "Pick from the mods already on this PC (Steam Workshop + game Mods folder), or add a zip or a folder.", [], [picks_row])
 	var play: Button = Button.new()
 	play.name = "GuidePlay"
 	play.unique_name_in_owner = true

@@ -320,7 +320,7 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "AdvancedMode", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "GuideRetry", "GuideReview", "GuidePlay", "Profiles", "Layers", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "AdvancedMode", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "GuideAddFolder", "CreateFromPicks", "GuideRetry", "GuideReview", "GuidePlay", "Profiles", "Layers", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "RenderDriver", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "AddFolder", "ManualFolderChoice", "ForgetFolder"]

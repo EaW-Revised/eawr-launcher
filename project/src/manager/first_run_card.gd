@@ -27,6 +27,7 @@ var _edited: bool = false ## the player typed in the name field: stop following 
 var _name: LineEdit
 var _add: Button
 var _zip: Button
+var _folder: Button
 var _zip_import: ZipImportController
 var _summary: Label
 var _from_picks: Button
@@ -47,6 +48,7 @@ func bind(screen: Control, model: ManagerModel) -> void:
 	_name = screen.get_node("%PicksName") as LineEdit
 	_add = screen.get_node("%AddFromSteam") as Button
 	_zip = screen.get_node("%AddFromZip") as Button
+	_folder = screen.get_node("%GuideAddFolder") as Button
 	_zip_import = screen.get_node("ZipImport") as ZipImportController
 	_zip_import.availability_changed.connect(update)
 	_summary = screen.get_node("%PicksSummary") as Label
@@ -67,6 +69,7 @@ func bind(screen: Control, model: ManagerModel) -> void:
 		picker.icons = (screen.get_node("%LoadOrder") as LoadOrderEditor).extras.icons
 		picker.open(_model, picks.keys_low_to_high(), picks.chains, _add))
 	_zip.pressed.connect(_zip_import.request)
+	_folder.pressed.connect(func() -> void: (screen.get_node("ManualFolders") as ManualFolderController).request())
 	_from_picks.pressed.connect(_create_from_picks)
 	picker.accepted.connect(func(keys: Array[String]) -> void:
 		var order: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
@@ -170,6 +173,8 @@ func update() -> void:
 	_add.disabled = not ready or not step_ready
 	_zip.disabled = not step_ready or not _zip_import.unavailable_reason().is_empty()
 	_zip.tooltip_text = "Create a profile first." if not step_ready else _zip_import.unavailable_reason()
+	_folder.disabled = _add.disabled
+	_folder.tooltip_text = "Create a profile first." if not step_ready else "A mod's folder, or a steamapps folder with Workshop mods copied from another computer."
 	layout.show_active(_model.guide_step, step_ready)
 	layout.show_tick_help(several)
 	_summary.text = "No mods picked yet" if picks.size() == 0 else "%d mod%s picked" % [picks.size(), "" if picks.size() == 1 else "s"]
