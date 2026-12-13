@@ -355,7 +355,8 @@ func test_workshop_mod_joins_the_order() -> void:
 	var library: String = ManualFolders.normalize(ProjectSettings.globalize_path(ROOT.path_join("Copied")))
 	var mod: String = _folder("Copied/%s/123" % ManualFolders.WORKSHOP_CONTENT)
 	_discovered_with(library.path_join("other"), "missing", [], [{"key": "workshop:123", "kind": "workshop", "name": "Workshop item 123", "alias": null,
-		"root": mod, "has_data": true, "metadata": {"launch_script_hints": []}, "role": "unknown", "state": "installed", "warnings": [],
+		"root": mod, "has_data": true, "metadata": {"launch_script_hints": []}, "role": "unknown", "state": "installed",
+		"warnings": [{"code": "EAWR-MODS-0001", "message": "not listed by Steam"}],
 		"fingerprint": {"acf_manifest": "", "time_updated": 0, "acf_size": 0, "tree": "", "tree_files": 0, "tree_capped": false}}])
 	var after: Array[Dictionary] = []
 	_add(after, "mods.discover", {"manual_folders": [], "steam_libraries": [library]}, DISCOVERED)
@@ -367,6 +368,7 @@ func test_workshop_mod_joins_the_order() -> void:
 	var keys: Array[String] = _layer_keys(screen.get_node("%LoadOrder") as LoadOrderEditor)
 	check(keys.has("workshop:123"), "the picked mod joins the order: %s" % [keys])
 	check_equal((screen.get_node("%ManualFolderChoice") as OptionButton).get_item_text(0), "Copied (Workshop mods)", "stored as one folder")
+	check(WarningLines.entries(model).all(func(entry: Dictionary) -> bool: return not str(entry.get("text")).begins_with("workshop:123")), "no warning that Steam does not list it")
 	check(model.problem.is_empty(), "no problem shown: " + model.problem)
 	screen.free()
 	_finish(model)
