@@ -41,7 +41,7 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	var windows: bool = OS.get_name() == "Windows"
 	var separator: String = String.chr(92) if windows else "/"
 	var full: String = base.path_join("game/corruption/Mods/Leaf Two")
-	check_contains(controller.path_link.text, separator.join(["…", "Corruption", "Mods", "Leaf Two"]), "result uses the short path")
+	check_contains(controller.path_link.text, separator.join(["…", "corruption", "Mods", "Leaf Two"]), "result uses the short path")
 	check_equal(controller.result_label.tooltip_text, full.replace("/", "\\") if windows else full, "tooltip holds the full path")
 	check(DirAccess.dir_exists_absolute(base.path_join("game/corruption/Mods/Leaf Two/Data")), "mod unpacked into the game's Mods folder")
 	_pump(model)
@@ -89,4 +89,14 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	controller._complete({"ok": true, "name": "Leaf", "path": "user://game/Corruption/Mods/Leaf"})
 	check_equal(ManagerModel.rows(editor.draft.get("layers")).size(), 0, "no active profile leaves no order")
 	screen.free()
+	_finish(model)
+
+
+## GOG's Forces of Corruption folder is EAWX: the service names the Mods folder.
+func test_mods_folder_comes_from_the_service() -> void:
+	var model: ManagerModel = _open([], true)
+	var root: String = model.game_root()
+	check_equal(model.mods_dir(), root.path_join("corruption").path_join("Mods"), "a service that does not name it")
+	model.game["mods_folder"] = root.path_join("EAWX").path_join("Mods").replace("/", "\\")
+	check_equal(model.mods_dir(), ManualFolders.normalize(root.path_join("EAWX").path_join("Mods")), "the named folder, with forward slashes")
 	_finish(model)

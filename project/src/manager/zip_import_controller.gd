@@ -188,7 +188,7 @@ func open_zip(path: String) -> void:
 	if not UpdateData.flag(_plan["ok"]):
 		_fail(str(_plan["error"]))
 		return
-	var dir: String = ZipModImport.mods_dir(model.game_root())
+	var dir: String = model.mods_dir()
 	var existing: String = ZipModImport.clash(dir, str(_plan["name"]))
 	if existing.is_empty():
 		_install("")
@@ -217,7 +217,7 @@ func _install(mode: String) -> void:
 	progress_line.visible = true
 	cancel_button.disabled = false
 	sync()
-	var dir: String = ZipModImport.mods_dir(model.game_root())
+	var dir: String = model.mods_dir()
 	if _thread.start(ZipModImport.run.bind(_plan, _zip_path, dir, mode, _job)) != OK:
 		_thread = null
 		progress_line.visible = false
@@ -289,7 +289,7 @@ func _complete(done: Dictionary) -> void:
 	var windows: bool = OS.get_name() == "Windows"
 	var full_path: String = str(done["path"]).replace("/", "\\") if windows else str(done["path"])
 	var slash: String = String.chr(92) if windows else "/"
-	var shown: String = slash.join(["…", "Corruption", "Mods", shorten(str(done["name"]))])
+	var shown: String = slash.join(["…", str(done["path"]).get_base_dir().get_base_dir().get_file(), "Mods", shorten(str(done["name"]))])
 	var title: String = str(_plan["title"])
 	result_label.text = "✓ Added “%s” to the game's Mods folder:" % shorten(title)
 	path_link.text = shown

@@ -21,7 +21,7 @@ static var fail_move: bool = false
 static var stale_seconds: float = 86400.0
 
 
-## `<game root>/corruption/Mods`, the Forces of Corruption Mods folder (never the Steam workshop folder).
+## `<game root>/corruption/Mods`, the Forces of Corruption Mods folder (never the Steam workshop folder) of a service that does not name it.
 static func mods_dir(game_root: String) -> String:
 	return game_root.path_join("corruption").path_join("Mods")
 
