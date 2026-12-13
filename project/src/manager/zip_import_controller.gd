@@ -31,6 +31,8 @@ var cancel_after_bytes: int = -1
 var _plan: Dictionary = {}
 var _zip_path: String = ""
 var _added: Dictionary = {}
+## An unpacked mod that joins the order once the service has searched the Mods folder again.
+var _unlisted: Dictionary = {}
 
 
 ## Adds the result line and the dialogs to the manager screen and wires the Workshop menu entry.
@@ -124,6 +126,7 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	clash_dialog.custom_action.connect(_clash_action)
 	add_child(clash_dialog)
 	model.changed.connect(sync)
+	model.changed.connect(_model_changed)
 	sync()
 
 
@@ -159,7 +162,7 @@ static func shorten(text: String, limit: int = 48) -> String:
 func unavailable_reason() -> String:
 	if model.game_root().is_empty():
 		return "The game was not found, so there is no Mods folder to add to."
-	if is_running():
+	if is_running() or not _unlisted.is_empty():
 		return "A zip is being unpacked. Wait for it, or cancel it."
 	if model.busy:
 		return "Wait for the launcher to finish its current work."
@@ -276,6 +279,23 @@ func _complete(done: Dictionary) -> void:
 		sync()
 		_fail(str(done["error"]))
 		return
+	# The service refuses an order with a mod it has not seen, and the welcome screen saves as soon as the mod joins.
+	if _mode != ZipModImport.REPLACE and not model.selected.is_empty() and model.workshop_watch.rediscover(true):
+		_unlisted = done
+		return
+	_show_added(done)
+
+
+## Once the search for the unpacked mod is over, also when it found nothing: the folder is there.
+func _model_changed() -> void:
+	if _unlisted.is_empty() or model.busy or model.workshop_watch.rediscovering():
+		return
+	var done: Dictionary = _unlisted
+	_unlisted = {}
+	_show_added(done)
+
+
+func _show_added(done: Dictionary) -> void:
 	_added = {"path": str(done["path"]), "name": str(done["name"]), "title": str(_plan["title"])}
 	# Discovery normally supplies this row, but an unsaved order must not be
 	# refreshed away. Keep the just-installed folder visible until the next discovery.

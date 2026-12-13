@@ -11,6 +11,7 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	UpdateStore.remove_tree(base)
 	DirAccess.make_dir_recursive_absolute(base)
 	var plan: Array[Dictionary] = []
+	_searched(plan)
 	var model: ManagerModel = _open(plan, true)
 	var screen: ManagerScreen = _screen(model)
 	var controller: ZipImportController = _controller(screen)
@@ -35,6 +36,9 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	controller.open_zip(zip)
 	check(controller.bar_button.disabled, "bar button is disabled while importing")
 	controller.wait_for_finish()
+	check(not controller.result_line.visible, "nothing joins the order before the service has searched the Mods folder again")
+	check_contains(controller.unavailable_reason(), "unpacked", "no second zip meanwhile")
+	_pump(model)
 	check(controller.result_line.visible, "result line shown after the add")
 	check_contains(controller.result_label.text, "Leaf Two", "result line names the mod")
 	check_contains(controller.result_label.text, "Mods", "result line says where it went")
@@ -69,25 +73,70 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	controller._plan = {"title": "Leaf"}
 	editor.dirty = true # avoid a service refresh during these synthetic completions
 	controller._mode = ZipModImport.KEEP_BOTH
-	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
+	controller._show_added({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
 	var layers: Array[Dictionary] = ManagerModel.rows(editor.draft.get("layers"))
 	check_equal(str(layers[layers.size() - 1].get("key")), "mods:Leaf 2", "Keep both adds the new copy")
 	check_equal(layers[layers.size() - 1].get("enabled", true), true, "Keep both enables the new copy")
 	layers[layers.size() - 1]["enabled"] = false
 	editor.draft["layers"] = layers
-	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
+	controller._show_added({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
 	layers = ManagerModel.rows(editor.draft.get("layers"))
 	check_equal(layers[layers.size() - 1].get("enabled"), true, "a previously unchecked matching row is ticked")
 	layers[layers.size() - 1]["enabled"] = false
 	editor.draft["layers"] = layers
 	var after_copy: Array[Dictionary] = layers.duplicate(true)
 	controller._mode = ZipModImport.REPLACE
-	controller._complete({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
+	controller._show_added({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
 	check_equal(editor.draft.get("layers"), after_copy, "Replace preserves the existing tick state")
 	model.selected = {}
 	controller._mode = ""
-	controller._complete({"ok": true, "name": "Leaf", "path": "user://game/Corruption/Mods/Leaf"})
+	controller._show_added({"ok": true, "name": "Leaf", "path": "user://game/Corruption/Mods/Leaf"})
 	check_equal(ManagerModel.rows(editor.draft.get("layers")).size(), 0, "no active profile leaves no order")
+	screen.free()
+	_finish(model)
+
+
+## An order with an unsaved edit: the search keeps it, and the mod joins the order with the service's own row.
+func test_search_after_an_add_keeps_the_unsaved_edits() -> void:
+	var base: String = ProjectSettings.globalize_path("user://zip-import-search-test")
+	var found: Dictionary = {"key": "mods:New", "root": base.path_join("New"), "name": "Name from the service", "kind": "mods-folder", "state": "installed"}
+	var plan: Array[Dictionary] = []
+	_searched(plan, [found])
+	var model: ManagerModel = _open(plan, true)
+	var screen: ManagerScreen = _screen(model)
+	var controller: ZipImportController = _controller(screen)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	editor.add_layer({"key": "mods:Edit", "root": "/mods/edit"})
+	controller._plan = {"title": "New"}
+	controller._complete({"ok": true, "name": "New", "path": base.path_join("New")})
+	_pump(model)
+	var keys: Array = ManagerModel.rows(editor.draft.get("layers")).map(func(layer: Dictionary) -> String: return str(layer.get("key")))
+	check(keys.slice(-2) == ["mods:Edit", "mods:New"], "the edit stays and the mod joins: %s" % [keys])
+	check(editor.dirty, "still unsaved")
+	var names: Array = model.records.filter(func(record: Dictionary) -> bool: return record.get("key") == "mods:New").map(func(record: Dictionary) -> String: return str(record.get("name")))
+	check_equal(names, ["Name from the service"], "one row, the service's")
+	screen.free()
+	_finish(model)
+
+
+## The guide saves as soon as the mod joins. The service refuses a mod it has not seen, so the search comes before the save.
+func test_guide_zip_is_searched_for_before_the_save() -> void:
+	var root: String = ProjectSettings.globalize_path("user://guide-zip-test").path_join("Archive")
+	var plan: Array[Dictionary] = []
+	_searched(plan, [{"key": "mods:Archive", "root": root, "name": "Archive", "kind": "mods-folder", "state": "installed"}])
+	var model: ManagerModel = _open(plan, true)
+	model.guide_profile_id = str(model.selected.get("id", ""))
+	model.guide_step = 2
+	model.first_run = true
+	var screen: ManagerScreen = _screen(model)
+	var importer: ZipImportController = screen.get_node("ZipImport") as ZipImportController
+	var order: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	importer._plan = {"title": "Archive"}
+	importer._complete({"ok": true, "name": "Archive", "path": root})
+	check(not order.dirty and model.guide_step == 2, "nothing to save before the search is over")
+	_pump(model)
+	check(order.dirty and model.guide_step == 3, "then the mod joins and the guide goes on")
+	check(not model.busy, "the save that follows is not held back")
 	screen.free()
 	_finish(model)
 
