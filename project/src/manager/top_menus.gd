@@ -13,6 +13,8 @@ const IMPORT_LIST: String = "import-list"
 const EXPORT_LIST: String = "export-list"
 const IMPORT_COLLECTION: String = "import-collection"
 const BROWSE_WORKSHOP: String = "browse-workshop"
+const STEAM_MODS: String = "steam-mods"
+const STEAM_GAME: String = "steam-game"
 ## Hook for "Add a mod from a zip": the entry exists but is disabled until the zip import is wired to it.
 ## To enable it: set_disabled(ADD_ZIP, false) and connect to `chosen` for this key.
 const ADD_ZIP: String = "add-zip"
@@ -47,6 +49,9 @@ func bind(profile_menu: MenuButton, workshop_menu: MenuButton) -> void:
 	_fill(workshop_menu, [
 		[IMPORT_COLLECTION, "Import Workshop collection…", ""],
 		[BROWSE_WORKSHOP, "Browse EaW Workshop", "Open Steam. Use Refresh after downloads finish."],
+		[],
+		[STEAM_MODS, "Get Workshop mods from Steam…", "With Valve's SteamCMD, also without the Steam program."],
+		[STEAM_GAME, "Get game files from Steam…", "With Valve's SteamCMD, for accounts that own the game."],
 		[],
 		[ADD_ZIP, "Add from zip…", "Not available yet."]])
 	set_disabled(ADD_ZIP, true)

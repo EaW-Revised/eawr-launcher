@@ -147,7 +147,7 @@ func test_run_with_login_then_with_the_saved_login() -> void:
 	check(DirAccess.dir_exists_absolute(SteamCmdPlaces.item_dir(ProjectSettings.globalize_path("user://it's $HOME files"), "33")), "in the chosen folder")
 	for secret: String in [PASSWORD, GUARD]:
 		check_equal(_files_with(secret, OS.get_user_data_dir()), PackedStringArray(), "a secret in a file or in the command")
-	check_equal(Array(_files_with(ACCOUNT, OS.get_user_data_dir())).map(func(path: String) -> String: return path.get_file()), ["seen-arguments"], "the name stays only in the fake's own note")
+	check_equal(Array(_files_with(ACCOUNT, SteamCmdPlaces.root())).map(func(path: String) -> String: return path.get_file()), ["seen-arguments"], "the name stays only in the fake's own note")
 	check(not DirAccess.dir_exists_absolute(SteamCmdPlaces.run_dir()), "list and script are gone")
 	_answers = ""
 	check_equal(_finish(_run(), PackedStringArray(["11"]))[0], "", "the second run needs no password")
