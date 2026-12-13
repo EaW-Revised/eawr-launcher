@@ -48,3 +48,32 @@ static func default_files_dir() -> String:
 
 static func item_dir(files_dir: String, id: String) -> String:
 	return files_dir.path_join("steamapps/workshop/content").path_join(APP).path_join(id)
+
+
+## The list of downloads and the start script of the current run.
+static func run_dir() -> String:
+	return root().path_join("run")
+
+
+static func log_dirs() -> PackedStringArray:
+	return PackedStringArray([program_dir().path_join("logs"), program_dir().path_join("linux32/logs"),
+		session_dir().path_join("Steam/logs"), session_dir().path_join("Library/Application Support/Steam/logs")])
+
+
+static func log_text() -> String:
+	for directory: String in log_dirs():
+		var path: String = directory.path_join("console_log.txt")
+		if FileAccess.file_exists(path):
+			return FileAccess.get_file_as_string(path)
+	return ""
+
+
+## SteamCMD's logs hold the account name.
+static func delete_logs() -> void:
+	for directory: String in log_dirs():
+		UpdateStore.remove_tree(directory)
+
+
+## Removes SteamCMD with its saved login, logs and everything else it stored. Downloads are elsewhere and stay.
+static func delete_all() -> bool:
+	return UpdateStore.remove_tree(root())

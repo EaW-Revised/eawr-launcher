@@ -10,10 +10,11 @@ const BROKEN: String = "The SteamCMD download is damaged. Try again."
 const FOREIGN: String = "The downloaded program does not carry Valve's signature, so the launcher deleted it."
 const DISK: String = "SteamCMD could not be saved in the launcher's data folder."
 
-## Replaced by tests: (url, target file) -> "" or the problem, and the two blocking steps.
+## Replaced by tests: (url, target file) -> "" or the problem, and the three blocking steps.
 var fetch: Callable = _fetch
 var unpack: Callable = SteamCmdProcess.unpack
 var signed: Callable = SteamCmdProcess.signed_by_valve
+var hidden: Callable = SteamCmdProcess.run_steamcmd
 var running: bool = false
 var _http: HTTPRequest
 var _cancelled: bool = false
@@ -58,7 +59,31 @@ func _check(archive: String, staged: String) -> String:
 	if not problem.is_empty() or _cancelled:
 		return problem
 	UpdateStore.remove_tree(SteamCmdPlaces.program_dir())
-	return "" if DirAccess.rename_absolute(staged, SteamCmdPlaces.program_dir()) == OK else DISK
+	if DirAccess.rename_absolute(staged, SteamCmdPlaces.program_dir()) != OK:
+		return DISK
+	await _hidden(PackedStringArray(["+quit"])) # SteamCMD updates itself now, not in the window the player waits for
+	SteamCmdPlaces.delete_logs()
+	return ""
+
+
+## Tells Steam to forget the saved login, then deletes everything SteamCMD stored here.
+func sign_out(account: String) -> bool:
+	if running:
+		return false
+	running = true
+	if SteamCmdPlaces.installed() and SteamCmdRun.account_ok(account):
+		await _hidden(PackedStringArray(["+@ShutdownOnFailedCommand", "1", "+@NoPromptForPassword", "1", "+login", account, "+logoff", "+quit"]))
+	running = false
+	return SteamCmdPlaces.delete_all()
+
+
+func _hidden(arguments: PackedStringArray) -> void:
+	var thread: Thread = Thread.new()
+	if thread.start(hidden.bind(SteamCmdPlaces.program(), SteamCmdPlaces.session_dir(), arguments)) != OK:
+		return
+	while thread.is_alive() and is_inside_tree():
+		await get_tree().process_frame
+	thread.wait_to_finish()
 
 
 func _fetch(url: String, target: String) -> String:

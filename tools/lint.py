@@ -41,8 +41,8 @@ PROCESS_ALLOWED = {"project/src/service/pipe_transport.gd", "project/src/manager
                    "project/src/updater/update_apply.gd", "project/src/updater/apply_update_helper.gd",
                    # Edit files with: opens a launcher-made copy in the program the player chose.
                    "project/src/diff/external_open.gd",
-                   # Valve's SteamCMD, fetched on the player's request, and the tools that unpack and check it.
-                   "project/src/workshop/steamcmd_process.gd",
+                   # Valve's SteamCMD in its own window, and the tools that unpack and check it; the test runs a fake one.
+                   "project/src/workshop/steamcmd_process.gd", "project/tests/test_steamcmd.gd",
                    "project/tests/link_maker.gd"}
 # The capture driver may start one process, on the line right after this marker comment; nothing else in the file.
 PROCESS_MARKER = "lint: allow-process (capture driver)"
