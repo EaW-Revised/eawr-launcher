@@ -164,7 +164,7 @@ func _start_run() -> void:
 
 func _progress() -> void:
 	if run.running:
-		status.text = "Log in in the SteamCMD window. Finished: %d of %d." % [run.done_count(), SteamItemList.from_text(items.text).size() + int(game.button_pressed)]
+		status.text = "Log in to Steam in the SteamCMD window. Finished: %d of %d." % [run.done_count(), SteamItemList.from_text(items.text).size() + int(game.button_pressed)]
 	_render()
 
 

@@ -42,7 +42,8 @@ static func script_text(program: String, session_dir: String, folder: String, ar
 		command.append(quoted(argument))
 	return "\n".join(PackedStringArray(["#!/bin/sh", "echo $$ > " + quoted(folder.path_join(PID)),
 		"trap 'echo > %s' EXIT" % quoted(folder.path_join(DONE)).replace("'", "'\\''"), "trap 'exit 1' HUP INT TERM",
-		"HOME=%s; export HOME" % quoted(session_dir), " ".join(command), ""]))
+		"HOME=%s; export HOME" % quoted(session_dir), " ".join(command),
+		"echo; echo 'SteamCMD has ended. Go back to the launcher; this window can be closed.'", ""]))
 
 
 static func quoted(text: String) -> String:
