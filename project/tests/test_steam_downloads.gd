@@ -96,6 +96,12 @@ func test_missing_mods_of_the_profile() -> void:
 	model.records = ManagerState.rows([{"key": "workshop:1", "root": "r", "state": "installed"}])
 	model.selected = {"layers": [{"key": "workshop:1"}, {"key": "workshop:2"}, {"key": "local:Mine"}]}
 	check_equal(view.missing_ids(), PackedStringArray(["2"]), "only the Workshop mod that is not here")
+	var list: FileAccess = FileAccess.open("user://list.acf", FileAccess.WRITE)
+	list.store_string('"AppWorkshop" { "appid" "32470" "WorkshopItemDetails" { "1" { "subscribedby" "9" } "3" { "subscribedby" "9" } } }')
+	list.close()
+	view._pick_list("user://list.acf")
+	check_equal(SteamItemList.from_text(view.items.text), PackedStringArray(["3"]), "of the subscribed ones, too")
+	check_contains(view.status.text, "2. Not on this computer yet: 1.", "and it says so")
 	_done(model, screen)
 
 

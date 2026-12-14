@@ -67,7 +67,7 @@ func open(with_game: bool) -> void:
 		_game_arrived = false
 		status.text = ""
 		if not with_game and items.text.is_empty():
-			add_ids(SteamItemList.subscribed(subscription_file()))
+			add_ids(_without_present(SteamItemList.subscribed(subscription_file())))
 	_render()
 	dialog.popup_centered()
 
@@ -101,9 +101,6 @@ func add_ids(ids: PackedStringArray) -> int:
 
 ## Workshop mods the selected profile names and this computer lacks, each after the mods it is known to need.
 func missing_ids() -> PackedStringArray:
-	var present: Dictionary = {}
-	for record: Dictionary in _model.records:
-		present[str(record.get("key", ""))] = not str(record.get("root", "")).is_empty() and str(record.get("state", "")) != "missing"
 	var chains: ChainParents = ChainParents.shipped()
 	var ids: PackedStringArray = PackedStringArray()
 	for layer: Dictionary in ManagerState.rows(_model.selected.get("layers")):
@@ -112,9 +109,17 @@ func missing_ids() -> PackedStringArray:
 		wanted.append(key)
 		for needed: String in wanted:
 			var id: String = LayerNames.workshop_id(needed)
-			if not id.is_empty() and present.get(needed, false) != true and not ids.has(id):
+			if not id.is_empty() and not ids.has(id):
 				ids.append(id)
-	return ids
+	return _without_present(ids)
+
+
+func _without_present(ids: PackedStringArray) -> PackedStringArray:
+	var missing_here: PackedStringArray = ids.duplicate()
+	for record: Dictionary in _model.records:
+		if not str(record.get("root", "")).is_empty() and str(record.get("state", "")) != "missing":
+			missing_here.erase(LayerNames.workshop_id(str(record.get("key", ""))))
+	return missing_here
 
 
 func press_start() -> void:
@@ -234,8 +239,10 @@ func _collection(success: bool, children: Array[Dictionary]) -> void:
 
 func _pick_list(path: String) -> void:
 	var ids: PackedStringArray = SteamItemList.subscribed(path)
-	status.text = "Subscribed mods in the list: %d." % ids.size() if not ids.is_empty() else "This file has no subscribed mods for Empire at War."
-	add_ids(ids)
+	var absent: PackedStringArray = _without_present(ids)
+	status.text = "Subscribed mods in the list: %d. Not on this computer yet: %d." % [ids.size(), absent.size()] if not ids.is_empty() \
+		else "This file has no subscribed mods for Empire at War."
+	add_ids(absent)
 
 
 func _press_subscribed() -> void:
