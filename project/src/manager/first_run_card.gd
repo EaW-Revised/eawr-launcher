@@ -70,9 +70,8 @@ func bind(screen: Control, model: ManagerModel) -> void:
 	_from_picks.pressed.connect(_create_from_picks)
 	picker.accepted.connect(func(keys: Array[String]) -> void:
 		var order: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
-		var ordered: Array[String] = keys.duplicate()
-		ordered.reverse()
-		for key: String in ordered:
+		# `keys` run from the lowest number to the highest; each one goes to the bottom, so the last is the strongest.
+		for key: String in keys:
 			for record: Dictionary in _model.records:
 				if str(record.get("key", "")) == key:
 					order.add_layer(record)
