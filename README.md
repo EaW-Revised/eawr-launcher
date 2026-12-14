@@ -335,6 +335,9 @@ the file list described above.
   patch mod.
 - The load check never starts by itself: not after Edit as patch, a reorder, enabling or disabling, saving or switching profile.
   It runs from the Load check tab's button, or before Play when the player turned on "Check mods before playing".
+  Until it has run for the saved order, the Overwritten files column, the official patch rows and the Conflicts tab
+  are empty: the line under the load order says so ("save the order, then run the load check" / "run the load check"),
+  and a **Run load check** button sits under it and in the Conflicts tab.
 - **Pop out** moves the whole right-hand tab area into its own window; closing it docks the tabs again.
 
 ## Automatic Workshop refresh (0.1.8)

@@ -24,6 +24,9 @@ var _available: Array[Dictionary] = []
 var columns_memory: ColumnMemory
 var _rows_signature: Dictionary = {}
 
+## Under the list's status line while the file index is missing (Advanced mode): the load check never starts by itself.
+var run_check: Button = Button.new()
+
 @onready var _tree: LoadOrderTree = %Layers
 @onready var _add: OptionButton = %AddLayerChoice
 @onready var _label: LineEdit = %SeparatorLabel
@@ -58,6 +61,15 @@ func bind(state: ManagerModel) -> void:
 	_name_dialog.confirmed.connect(confirm_rename)
 	_name_dialog.register_text_enter(_name_input)
 	_button("OpenWorkshop").pressed.connect(func() -> void: open_workshop())
+	run_check.name = "RunIndexCheck"
+	run_check.text = "Run load check"
+	run_check.visible = false
+	run_check.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	run_check.pressed.connect(func() -> void:
+		if not model.busy and model.load_check.available() and not model.load_check.active:
+			model.load_check.run())
+	_note.get_parent().add_child(run_check)
+	_note.get_parent().move_child(run_check, _note.get_index() + 1)
 	render()
 
 func render() -> void:
@@ -91,6 +103,12 @@ func render() -> void:
 	_note.text = OrderStatusLine.text(model, draft, dirty)
 	_note.tooltip_text = OrderStatusLine.tooltip(model, draft, dirty)
 	_note.mouse_filter = Control.MOUSE_FILTER_STOP
+	var index_hint: String = OrderStatusLine.index_hint(model, dirty)
+	if not index_hint.is_empty():
+		_note.text += "
+" + index_hint
+	run_check.visible = not index_hint.is_empty() and not dirty and not model.load_check.active
+	run_check.disabled = model.busy or not model.load_check.available()
 	if WorkshopCollectionProfile.incomplete(model):
 		_note.text += "\nCollection draft has unavailable members. Install them in Steam and import again, or remove them before Play."
 	if not rows_view.missing.is_empty():

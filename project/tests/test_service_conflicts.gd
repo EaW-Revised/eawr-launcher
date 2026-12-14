@@ -124,3 +124,37 @@ func test_a_change_neither_starts_a_load_check_nor_moves_to_its_tab() -> void:
 	model.load_check.active = false
 	screen.free()
 	_finish(model)
+
+
+func test_the_list_says_what_the_missing_index_needs_and_offers_the_load_check() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	for mod: String in ["Alpha", "Bravo"]:
+		editor.add_layer({"key": "mods:" + mod, "name": mod, "root": "<fixture>/" + mod, "state": "installed"})
+	_show_advanced(editor)
+	var source: ServiceConflictSource = model.conflicts
+	var capabilities: Array = model.client.hello_result["capabilities"]
+	capabilities.append(ServiceConflictSource.METHOD) # after the screen's own sync: this test sends no request
+	editor.render()
+	var note: Label = screen.get_node("%OrderNote") as Label
+	check_contains(note.text, "save the order, then run the load check", "an unsaved order: save first")
+	check(not editor.run_check.visible, "no button while the order is a draft")
+	editor.dirty = false
+	source.needs_check = true # the service answered "not ready"
+	source.note = "Run the load check to see which files are used."
+	source.changed.emit()
+	check_contains(note.text, "run the load check.", "a saved order: the load check is the step")
+	check(editor.run_check.visible, "the list offers it")
+	var view: ConflictFilesView = screen.find_child("ConflictFiles", true, false) as ConflictFilesView
+	check(view.run_check.visible, "the Conflicts tab offers it too")
+	_filled(source)
+	for key: String in source.layers():
+		for section: String in ConflictSource.SECTIONS:
+			source._asked[key + "|" + section] = true # nothing is paged in this test
+	source.needs_check = false
+	source.changed.emit()
+	check(not note.text.contains("load check"), "the hint goes when the index is there")
+	check(not editor.run_check.visible and not view.run_check.visible, "and so do the buttons")
+	screen.free()
+	_finish(model)
