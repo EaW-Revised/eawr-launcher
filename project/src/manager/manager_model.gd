@@ -387,12 +387,4 @@ func choose_game_folder(folder: String) -> void:
 
 
 func _save_game_root(root: String) -> bool:
-	if game_state_path.is_empty():
-		return false
-	var folder: String = game_state_path.get_base_dir()
-	if DirAccess.make_dir_recursive_absolute(folder) != OK:
-		return false
-	var state: Dictionary = UpdateJsonFile.read(game_state_path)
-	state["schema"] = "eawr-launcher/1"
-	state["game_root"] = root
-	return UpdateJsonFile.write(game_state_path, state)
+	return SteamPatchFolder.save(game_state_path, "game_root", root)

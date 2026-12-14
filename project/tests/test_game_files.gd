@@ -105,6 +105,74 @@ func test_row_offers_what_the_game_can_use() -> void:
 	_finish(model)
 
 
+func _steam_screen(answer: bool) -> Array:
+	var found: Dictionary = DISC.duplicate()
+	found["steam_patch"] = answer
+	_draft_responses[70] = {"id": 70, "result": found}
+	var plan: Array[Dictionary] = []
+	_add(plan, "game.find", {"hint": "synthetic-game"}, 70)
+	_discovery(plan)
+	_list_load(plan)
+	var model: ManagerModel = _open(plan, true)
+	_knows_setting(model)
+	_launch(model, "")
+	model.game = DISC.duplicate()
+	model.game["steam_patch"] = false
+	model.game_state_path = ProjectSettings.globalize_path("user://steam-folder-test/launcher.json")
+	DirAccess.make_dir_recursive_absolute(model.game_state_path.get_base_dir())
+	check(UpdateJsonFile.write(model.game_state_path, {"schema": "eawr-launcher/1", "last_profile": "mine", "steam_patches": "/old"}), "seed state")
+	return [model, _screen(model)]
+
+
+func _close_steam(model: ManagerModel, screen: ManagerScreen) -> void:
+	DirAccess.remove_absolute(model.game_state_path)
+	DirAccess.remove_absolute(model.game_state_path.get_base_dir())
+	screen.free()
+	_finish(model)
+
+
+func test_chosen_steam_folder_is_kept_when_the_service_accepts_it() -> void:
+	var opened: Array = _steam_screen(true)
+	var model: ManagerModel = opened[0]
+	var screen: ManagerScreen = opened[1]
+	var button: Button = screen.get_node("%GameFilesSteam") as Button
+	check(button.visible and not button.disabled, "offered while no Steam version is known")
+	screen._game_files._steam_dialog.dir_selected.emit("/copied game")
+	check(button.disabled, "nothing else while it looks")
+	_pump(model)
+	var state: Dictionary = UpdateJsonFile.read(model.game_state_path)
+	check_equal(state.get("steam_patches"), "/copied game", "the folder is remembered")
+	check_equal(state.get("last_profile"), "mine", "the rest of the file stays")
+	check(not button.visible, "no longer needed")
+	check_equal((screen.get_node("%GameFiles") as OptionButton).selected, 2, "and the patch is chosen")
+	_close_steam(model, screen)
+
+
+func test_chosen_folder_without_the_patch_is_forgotten() -> void:
+	var opened: Array = _steam_screen(false)
+	var model: ManagerModel = opened[0]
+	var screen: ManagerScreen = opened[1]
+	screen._game_files._steam_dialog.dir_selected.emit("/something else")
+	_pump(model)
+	check_equal(UpdateJsonFile.read(model.game_state_path).get("steam_patches"), "/old", "the old folder is back")
+	check_contains(model.banner, "no Steam version", "with the reason")
+	check((screen.get_node("%GameFilesSteam") as Button).visible, "the player can choose another")
+	check_equal((screen.get_node("%GameFiles") as OptionButton).selected, 0, "the choice did not change")
+	_close_steam(model, screen)
+
+
+func test_no_steam_folder_button_for_a_patched_game() -> void:
+	var model: ManagerModel = _open([], true)
+	_knows_setting(model)
+	_launch(model, "")
+	model.game = STEAM.duplicate()
+	model.game_state_path = "user://unused/launcher.json"
+	var screen: ManagerScreen = _screen(model)
+	check(not (screen.get_node("%GameFilesSteam") as Button).visible, "it has the patch")
+	screen.free()
+	_finish(model)
+
+
 func test_saved_choice_that_does_not_work_here_stays_visible() -> void:
 	var model: ManagerModel = _open([], true)
 	_knows_setting(model)

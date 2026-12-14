@@ -13,6 +13,9 @@ var _choice: OptionButton
 var _note: Label
 var _show: Button
 var _list: AcceptDialog
+var _steam: Button
+var _steam_folder: SteamPatchFolder
+var _steam_dialog: FileDialog
 
 
 func _init(screen: Control, manager: ManagerModel) -> void:
@@ -26,6 +29,17 @@ func _init(screen: Control, manager: ManagerModel) -> void:
 	model.changed.connect(_render_note)
 	_choice.item_selected.connect(func(_index: int) -> void: _render_note())
 	_show.pressed.connect(_open_list)
+	_steam = screen.get_node("%GameFilesSteam") as Button
+	_steam_folder = SteamPatchFolder.new(manager)
+	_steam_folder.accepted.connect(_steam_found)
+	_steam_dialog = FileDialog.new()
+	_steam_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+	_steam_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_steam_dialog.use_native_dialog = true
+	_steam_dialog.title = "Choose the folder of the Steam version"
+	_steam_dialog.dir_selected.connect(_steam_folder.choose)
+	screen.add_child(_steam_dialog)
+	_steam.pressed.connect(func() -> void: _steam_dialog.popup_centered_ratio(0.75))
 
 
 ## "found (Steam)" for the header line; an older service only knows its own word for the install.
@@ -57,7 +71,16 @@ func show_for(profile: Dictionary, locked: bool) -> void:
 	_choice.set_item_disabled(2, not _steam_patch_usable() and _choice.selected != 2)
 	_choice.set_item_tooltip(1, "" if _patched() else "This game already plays with these files.")
 	_choice.set_item_tooltip(2, "" if _steam_patch_usable() else ("This game already has the patch." if _patched()
-		else "Needs the Steam version installed on this computer."))
+		else "Needs the Steam version on this computer. Use \"Choose Steam folder...\" when it was not found."))
+	_steam.visible = _row.visible and not _patched() and not _steam_patch_usable() and _steam_folder.available()
+	_steam.disabled = locked
+	_render_note()
+
+
+## The player asked for the patch by naming the folder: it is chosen, and saved with the launch settings as ever.
+func _steam_found() -> void:
+	_choice.set_item_disabled(2, false)
+	_choice.select(2)
 	_render_note()
 
 
@@ -81,7 +104,7 @@ func note_text() -> String:
 		LaunchFlags.SHARED:
 			return _shared_text()
 		LaunchFlags.STEAM_PATCH:
-			return "" if _steam_patch_usable() else "No Steam version with the patch was found on this computer. The game does not start with this choice."
+			return "" if _steam_patch_usable() else "No Steam version with the patch was found on this computer. The game does not start with this choice until you choose its folder."
 	return "" if _patched() else "Steam players can join when they choose \"Play with disc and GOG players\"."
 
 

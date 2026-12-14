@@ -145,6 +145,10 @@ edition in the header line (`game.find`: `edition`, `patched`, `steam_patch`). F
 It is information only: Play is never blocked. A direct start without the native launcher passes `--eawr-shared-files`, and refuses
 `steam-patch`, because only the native launcher knows the Steam install.
 
+A Steam install is found by itself. For a copy in another place the row has "Choose Steam folder..." while no usable one is known. The
+launcher writes the folder as `steam_patches` into the native launcher's `launcher/launcher.json` and asks `game.find` again. When the
+service still finds no patch, the old value comes back and a message says so.
+
 Launcher 0.1.2 requires at least service protocol 1.1; a 1.0 service shows "needs a newer EAWR".
 The manager checks the service's `launchable` result before saving or playing a mod chain, including
 loaded profiles. Missing parents, downloading layers and cycles display the service diagnostics in a banner.
