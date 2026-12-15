@@ -154,7 +154,7 @@ static func _layer_row(tree: Tree, index: int) -> TreeItem:
 static func _named_row(tree: Tree, text: String) -> TreeItem:
 	var row: TreeItem = tree.get_root().get_first_child()
 	while row != null:
-		if row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠") == text or row.get_text(0) == text:
+		if row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠") == text or row.get_text(0) == text or PatchRowLine.name_of(row) == text:
 			return row
 		row = row.get_next()
 	return null

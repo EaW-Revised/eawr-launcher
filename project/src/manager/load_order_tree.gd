@@ -44,7 +44,13 @@ func _ready() -> void:
 	for column: int in columns:
 		set_column_title(column, TITLES[column])
 	gui_input.connect(_click_selects_name)
+	resized.connect(_refit_patch_rows, CONNECT_DEFERRED)
 	show_counts(false)
+
+
+## A width change can wrap the patch rows' second line differently: their height is fitted again.
+func _refit_patch_rows() -> void:
+	PatchRowLine.fit_all(self)
 
 
 ## The "Overwritten files" column takes room only in Advanced mode with a file index.
@@ -59,6 +65,8 @@ func _draw() -> void:
 	for row: TreeItem in struck:
 		if not is_instance_valid(row) or not row.is_visible_in_tree():
 			continue
+		if row.get_text(COL_NAME).is_empty():
+			continue # a patch row strikes its own name when it draws it
 		var area: Rect2 = get_item_area_rect(row, COL_NAME)
 		var length: float = minf(area.size.x, get_theme_font("font").get_string_size(row.get_text(COL_NAME), HORIZONTAL_ALIGNMENT_LEFT, -1, get_theme_font_size("font_size")).x)
 		draw_line(Vector2(area.position.x, area.get_center().y), Vector2(area.position.x + length, area.get_center().y), Color(1, 1, 1, 0.8), 1.5)
