@@ -74,6 +74,44 @@ func test_a_remembered_place_is_kept_off_the_list_and_replaced_on_it() -> void:
 	check_equal(none.position, Vector2i(1300, 60), "first pop-out")
 
 
+func test_a_maximized_launcher_leaves_only_the_right_edge_and_drops_a_kept_spot() -> void:
+	var main: Rect2i = Rect2i(0, 0, 3840, 1040)
+	var screens: Array[Rect2i] = _screens([ONE])
+	var place: Rect2i = WindowMemory.place_for({"x": 400, "y": 100}, main, SIZE, screens, MIN)
+	check_equal(place, Rect2i(2840, 0, 1000, 700), "right edge of the one screen")
+	check(ONE.encloses(place), "all on the screen")
+
+
+func test_a_launcher_over_two_screens_never_gets_the_window_over_its_list() -> void:
+	var main: Rect2i = Rect2i(1000, 100, 1800, 800)
+	var place: Rect2i = WindowMemory.beside(main, SIZE, _screens([LEFT, RIGHT]), MIN)
+	check(not place.intersects(main), "off the list: %s" % place)
+	var saved: Rect2i = WindowMemory.place_for({"x": 2000, "y": 200}, main, SIZE, _screens([LEFT, RIGHT]), MIN)
+	check(not saved.intersects(main), "a kept spot over the list is replaced: %s" % saved)
+
+
+func test_a_saved_size_larger_than_the_screen_is_cut_to_it() -> void:
+	var main: Rect2i = Rect2i(0, 60, 800, 800)
+	var place: Rect2i = WindowMemory.place_for({"x": 2000, "y": 0}, main, Vector2i(3000, 2000), _screens([ONE]), MIN)
+	check(ONE.encloses(place), "all of it on the screen: %s" % place)
+	check_equal(place.size, Vector2i(3000, 1040), "size cut to the screen")
+
+
+func test_a_saved_spot_over_the_screen_edge_is_pulled_back_in() -> void:
+	var main: Rect2i = Rect2i(0, 60, 800, 800)
+	var place: Rect2i = WindowMemory.place_for({"x": 3720, "y": 900}, main, SIZE, _screens([ONE]), MIN)
+	check_equal(place, Rect2i(2840, 340, 1000, 700), "moved in so that all of it shows")
+
+
+func test_the_compare_window_keeps_its_spot_inside_the_main_window() -> void:
+	var screens: Array[Rect2i] = _screens([ONE])
+	var saved: Dictionary = {"x": 400, "y": 100, "w": 900, "h": 600}
+	var place: Rect2i = WindowMemory.embedded_place(saved, Vector2i(100, 60), Vector2i(1180, 720), screens, 0, MIN)
+	check_equal(place, Rect2i(400, 100, 900, 600), "where the player left it, over the launcher")
+	var first: Rect2i = WindowMemory.embedded_place(null, Vector2i(100, 60), Vector2i(1180, 720), screens, 0, MIN)
+	check_equal(first.position, Vector2i(140, 100), "first time: in from the main window's corner")
+
+
 func test_a_dialog_that_moves_with_the_tabs_is_watched_once() -> void:
 	var host: Control = Control.new()
 	var one: Node = Node.new()
