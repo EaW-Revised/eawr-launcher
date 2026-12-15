@@ -69,7 +69,7 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	order._tree.multi_selected.connect(func(_item: TreeItem, _column: int, on: bool) -> void:
 		if on:
 			follow_selection.call_deferred())
-	order._tree.item_activated.connect(open_selected.call_deferred)
+	order._tree.item_activated.connect(func() -> void: open_selected.call_deferred())
 
 
 ## Called with every manager render.

@@ -170,17 +170,30 @@ func test_a_double_click_on_a_mod_row_opens_the_conflicts_tab_in_advanced_mode_o
 		for section: String in ConflictSource.SECTIONS:
 			model.conflicts._asked[key + "|" + section] = true # nothing is paged in this test
 	var tree: LoadOrderTree = editor._tree
+	var frames: SceneTree = tree.get_tree()
 	tree.deselect_all()
 	_named_row(tree, "Alpha").select(LoadOrderTree.COL_NAME)
 	tabs.current_tab = 0
-	controller.open_selected()
+	tree.item_activated.emit() # the real signal path: a double-click or Enter
+	await frames.process_frame
+	await frames.process_frame
 	check_equal(tabs.current_tab, conflicts, "Advanced mode: the Conflicts tab opens")
 	check_equal(controller.view.layer, "mods:Alpha", "on the double-clicked mod")
 	tabs.current_tab = 0
 	tree.deselect_all()
 	tree.get_root().get_first_child().select(0) # a heading: nothing to open
-	controller.open_selected()
+	tree.item_activated.emit()
+	await frames.process_frame
+	await frames.process_frame
 	check_equal(tabs.current_tab, 0, "a heading does not open it")
+	(screen.get_node("%AdvancedMode") as CheckBox).button_pressed = false
+	tree.deselect_all()
+	_named_row(tree, "Alpha").select(LoadOrderTree.COL_NAME)
+	tabs.current_tab = 0
+	tree.item_activated.emit()
+	await frames.process_frame
+	await frames.process_frame
+	check_equal(tabs.current_tab, 0, "simple mode: the row does not open the Conflicts tab")
 	screen.free()
 	_finish(model)
 
