@@ -136,3 +136,34 @@ func test_overlay_is_gone_after_every_close_path() -> void:
 	dialog.free()
 	check(not overlay.visible, "a dialog that is freed while open (an error path) leaves no dimming behind")
 	host.free()
+
+
+func test_a_dialog_that_leaves_the_tree_and_returns_is_watched_once() -> void:
+	# The pop-out moves the tab area, and every dialog under it, out of the tree and back: no second connection
+	# (the engine prints "Signal is already connected" for each) and the dimming still follows the dialog.
+	var host: Control = _host()
+	var moved: Control = Control.new()
+	host.add_child(moved)
+	var dialog: ConfirmationDialog = ConfirmationDialog.new()
+	moved.add_child(dialog)
+	var overlay: DimOverlay = DimOverlay.install(host)
+	var elsewhere: Control = Control.new()
+	host.add_child(elsewhere)
+	moved.reparent(elsewhere, false)
+	moved.reparent(host, false)
+	check_equal(_connections(dialog.visibility_changed, overlay), 1, "one visibility connection after two moves")
+	check_equal(_connections(dialog.tree_exiting, overlay), 1, "one tree_exiting connection after two moves")
+	dialog.popup_centered()
+	check(overlay.visible, "still dims after the moves")
+	dialog.hide()
+	check(not overlay.visible, "and clears")
+	host.free()
+
+## How many of a signal's connections go to `overlay` (the window's own engine connections are not counted).
+func _connections(signal_: Signal, overlay: DimOverlay) -> int:
+	var count: int = 0
+	for connection: Dictionary in signal_.get_connections():
+		var target: Callable = connection.get("callable", Callable())
+		if target.get_object() == overlay:
+			count += 1
+	return count

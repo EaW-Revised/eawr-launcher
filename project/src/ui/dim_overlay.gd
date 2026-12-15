@@ -22,15 +22,23 @@ static func install(host: Control) -> DimOverlay:
 	return overlay
 
 
-## Dims the window while `window` is open. Watching the same window twice is harmless.
+## Dims the window while `window` is open. Watching the same window twice is harmless. A window that leaves the tree
+## and comes back (the tab area moving into the pop-out window and back takes its dialogs along) is watched again
+## without a second connection: the signals are still there from the first time.
 func watch(window: Window) -> void:
 	if window == null or _watched.has(window):
 		return
 	_watched.append(window)
-	window.visibility_changed.connect(refresh)
-	window.tree_exiting.connect(func() -> void:
-		_watched.erase(window)
-		refresh())
+	if not window.visibility_changed.is_connected(refresh):
+		window.visibility_changed.connect(refresh)
+	var forget: Callable = _forget.bind(window)
+	if not window.tree_exiting.is_connected(forget):
+		window.tree_exiting.connect(forget)
+	refresh()
+
+
+func _forget(window: Window) -> void:
+	_watched.erase(window)
 	refresh()
 
 
