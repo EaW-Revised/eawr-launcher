@@ -75,6 +75,34 @@ func test_the_clicked_row_colours_the_others_and_patch_rows_appear_in_advanced_m
 	_finish(model)
 
 
+func test_a_struck_row_says_why_once_and_the_headings_are_worded_as_in_the_mock_up() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	for mod: String in ["Alpha", "Bravo"]:
+		editor.add_layer({"key": "mods:" + mod, "name": mod, "root": "<fixture>/" + mod, "state": "installed"})
+	_show_advanced(editor)
+	_filled(model.conflicts)
+	var tree: LoadOrderTree = editor._tree
+	OrderConflicts.apply(editor)
+	OrderConflicts.apply(editor)
+	var tip: String = _named_row(tree, "Bravo").get_tooltip_text(LoadOrderTree.COL_NAME)
+	check_contains(tip, OrderConflicts.NOTHING_READ, "the struck row says why")
+	check_equal(tip.count(OrderConflicts.NOTHING_READ), 1, "once, however often the list is marked")
+	check_contains(tip, "Config.meg: 453 files never read", "and names the archive that is not used")
+	check_equal(_named_row(tree, "Alpha").get_tooltip_text(LoadOrderTree.COL_NAME).find(OrderConflicts.NOTHING_READ), -1, "a row that is read has no note")
+	var headings: PackedStringArray = PackedStringArray()
+	var row: TreeItem = tree.get_root().get_first_child()
+	while row != null:
+		headings.append(row.get_text(0))
+		row = row.get_next()
+	check(headings.has("Base game (fixed)"), "base game heading")
+	check(headings.has("Mods: your load order. The further down a mod is, the stronger it is."), "mods heading")
+	check(headings.has(OrderConflicts.PATCH_SECTION) and OrderConflicts.PATCH_SECTION.begins_with("Official patch files (fixed place)"), "patch heading")
+	screen.free()
+	_finish(model)
+
+
 func test_the_file_view_starts_on_the_selected_row_also_when_it_was_chosen_before_the_index_came() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
