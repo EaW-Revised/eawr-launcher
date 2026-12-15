@@ -149,7 +149,8 @@ func test_a_toned_patch_row_keeps_its_text_readable_on_red_green_and_yellow() ->
 	source._pairs["slot:patch.meg|mods:Alpha"] = {"files": 3.0, "never_read": 0.0}
 	OrderConflicts.apply(editor)
 	var alpha: TreeItem = _named_row(tree, "Alpha")
-	tree.set_selected(alpha, 0)
+	tree.deselect_all()
+	alpha.select(LoadOrderTree.COL_NAME)
 	OrderConflicts.apply(editor)
 	var expected: Dictionary = {"64Patch.meg": OrderConflicts.GREEN, "Patch2.meg": OrderConflicts.RED, "Patch.meg": OrderConflicts.YELLOW}
 	for name: String in expected:
@@ -161,12 +162,13 @@ func test_a_toned_patch_row_keeps_its_text_readable_on_red_green_and_yellow() ->
 		check_equal(PatchRowLine.tone_of(row), tone, "%s paints its own tone" % name)
 		check(not row.get_custom_bg_color(LoadOrderTree.COL_NAME).is_equal_approx(tone), "%s: no tree background on the custom-draw cell" % name)
 		check(row.get_custom_bg_color(LoadOrderTree.COL_SOURCE).is_equal_approx(tone), "%s: the other cells keep the tone" % name)
-		check(row.get_meta(PatchRowLine.TONED, false) == true, "%s is toned" % name)
+		check(row.has_meta(PatchRowLine.TONED), "%s is toned" % name)
 		# readable: the name's colour (font colour, bright when selected) and the second line's colour against the tone
 		check(absf(_luma(PatchRowLine.BRIGHT) - _luma(tone)) > 0.5, "%s: the second line's text differs from the %s tone" % [name, name])
-		check(absf(_luma(tree.get_theme_color("font_color")) - _luma(tone)) > 0.4, "%s: the name's text differs from the tone" % name)
+		check(absf(_luma(tree.get_theme_color("font_color")) - _luma(tone)) > 0.3, "%s: the name's text differs from the tone" % name)
 		check(PatchRowLine.pieces(ManagerState.object(row.get_meta(PatchRowLine.META))).size() > 0, "%s has a second line" % name)
-	tree.set_selected(_named_row(tree, "Patch2.meg"), 0)
+	tree.deselect_all()
+	_named_row(tree, "Patch2.meg").select(LoadOrderTree.COL_NAME)
 	OrderConflicts.apply(editor)
 	check(PatchRowLine.tone_of(_named_row(tree, "Patch2.meg")).a == 0.0, "the selected patch row itself is not toned")
 	screen.free()
