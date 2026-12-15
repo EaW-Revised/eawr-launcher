@@ -45,7 +45,7 @@ func test_drag_mods_into_out_of_and_between_groups() -> void:
 	check_equal(_layout(), "[Visuals] [Gameplay] Delta [Audio] Alpha Echo Charlie Foxtrot [-] Bravo", "no other mod changes group")
 	await _drag("Delta", "Bravo", BELOW)
 	check_equal(_layout(), "[Visuals] [Gameplay] [Audio] Alpha Echo Charlie Foxtrot [-] Bravo Delta", "to the end of the order")
-	await _drag("Alpha", "Mods", BELOW)
+	await _drag("Alpha", OrderListRows.MODS_HEADING, BELOW)
 	check_equal(_layout(), "[Visuals] [Gameplay] [Audio] Alpha Echo Charlie Foxtrot [-] Bravo Delta", "nothing goes above the first heading")
 	_close()
 
@@ -204,8 +204,8 @@ func _row(name: String) -> TreeItem:
 			shown = str(layers[int(str(row.get_metadata(0)))].get("key", "")).trim_prefix("mods:")
 		elif row.get_metadata(0) is Dictionary:
 			shown = _heading_name(row)
-		elif row.get_text(0) == "Mods":
-			shown = "Mods"
+		elif row.get_text(0) == OrderListRows.MODS_HEADING:
+			shown = OrderListRows.MODS_HEADING
 		if shown == name:
 			return row
 		row = row.get_next()

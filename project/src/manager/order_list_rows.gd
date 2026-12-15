@@ -4,10 +4,13 @@ extends RefCounted
 
 ## Source text of the two base-game rows (as the mock-up's Source column); the fixed position is a tooltip.
 const BASE_GAME: String = "Base game"
+## The list's two headings, worded as in the mock-up (the lock and the order are the same as the tooltips say).
+const BASE_HEADING: String = "Base game (fixed)"
+const MODS_HEADING: String = "Mods: your load order. The further down a mod is, the stronger it is."
 const ALWAYS_FIRST: String = "Always first (fixed): every mod below overrides the base game."
 ## Service row states a player must act on. Anything else (update available, downloading, still discovering) is no warning.
 const ACTION_STATES: PackedStringArray = ["missing", "broken", "invalid", "error"]
-## Background of the "Base game" and "Mods" headings.
+## Background of the base game, mods and official patch headings.
 const SECTION_BAND: Color = Color(0.0, 0.0, 0.0, 0.45)
 ## Icon keys of the rows that are not mods: the two base games (their exe's own icon) and the built-in Revised layer
 ## (a placeholder tile until it has art of its own).
@@ -37,12 +40,12 @@ func render(editor: LoadOrderEditor) -> void:
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
 	var fixed: Array[TreeItem] = []
 	if AdvancedMode.on(editor.model):
-		_section(editor, root, "Base game")
+		_section(editor, root, BASE_HEADING)
 		fixed = [editor._row(root, "Empire at War", "", BASE_GAME), editor._row(root, "Forces of Corruption", "", BASE_GAME)]
 		for row: TreeItem in fixed:
 			row.set_tooltip_text(LoadOrderTree.COL_NAME, ALWAYS_FIRST)
 		_revised_row(editor, root)
-	_section(editor, root, "Mods")
+	_section(editor, root, MODS_HEADING)
 	var present: Dictionary = {}
 	for entry: Dictionary in OrderGroups.shown(OrderGroups.items(layers.size(), ManagerState.rows(editor.draft.get("separators")))):
 		if entry.has("separator"):
