@@ -37,7 +37,7 @@ func test_zip_result_is_a_green_bar_and_a_failure_a_red_one() -> void:
 	var base: String = ProjectSettings.globalize_path("user://zip-v7-bars-test")
 	UpdateStore.remove_tree(base)
 	DirAccess.make_dir_recursive_absolute(base)
-	var model: ManagerModel = _open([], true)
+	var model: ManagerModel = _open(_rescan_plan("RaW", base.path_join("game/corruption/Mods/RaW")), true)
 	var screen: ManagerScreen = _screen(model)
 	var controller: ZipImportController = screen.get_node("ZipImport") as ZipImportController
 	model.game = {"root": base.path_join("game")}
@@ -46,6 +46,7 @@ func test_zip_result_is_a_green_bar_and_a_failure_a_red_one() -> void:
 	ZipFixture.write(zip, [{"name": "Data/a.xml", "data": "x"}])
 	controller.open_zip(zip)
 	controller.wait_for_finish()
+	_pump(model) # the rescan the add starts
 	screen.render()
 	check(controller.result_line.visible, "result bar shown")
 	check_equal(_bar_fill(controller.result_line), NoticeStyle.FILL[NoticeStyle.OK], "green bar")
