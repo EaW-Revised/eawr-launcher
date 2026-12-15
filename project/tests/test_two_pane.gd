@@ -127,7 +127,7 @@ func test_multi_selection_steps_and_collapsed_separator_filter() -> void:
 	_layer_row(tree, 1).select(LoadOrderTree.COL_NAME)
 	editor._selection_changed()
 	editor.step(-1)
-	check_equal(ManagerState.rows(editor.draft["layers"])[0]["key"], "mods:Third", "selected block steps above the adjacent mod")
+	check_equal(ManagerState.rows(editor.draft["layers"])[0]["key"], "mods:Leaf", "selected block steps above the adjacent mod")
 	check_equal(editor.selected_indices().size(), 2, "multi-selection survives moving")
 	var label: LineEdit = screen.get_node("%SeparatorLabel") as LineEdit
 	label.text = "Group"
@@ -177,7 +177,7 @@ func test_disabled_rows_save_active_profile_only_and_restore_on_acknowledgement(
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	editor.add_layer(model.records[1])
 	var entries: Array[Dictionary] = ManagerState.rows(editor.draft["layers"])
-	entries[1]["enabled"] = false
+	entries[0]["enabled"] = false # the added mod is the first stored layer, the bottom row
 	editor.draft["layers"] = entries
 	editor._edit()
 	editor.save_order()
@@ -185,7 +185,7 @@ func test_disabled_rows_save_active_profile_only_and_restore_on_acknowledgement(
 	check_equal(model.selected, saved, "strict transcript verifies active layers only, no enable metadata")
 	check(not editor.dirty, "acknowledged profile and sidecar clear dirty state")
 	check_equal(ManagerState.rows(editor.draft["layers"]).size(), 2, "disabled row survives service save/reload")
-	check_equal(ManagerState.rows(editor.draft["layers"])[1].get("enabled"), false, "disabled state restored")
+	check_equal(ManagerState.rows(editor.draft["layers"])[0].get("enabled"), false, "disabled state restored")
 	check_equal(editor.list_state.remove("fixture"), OK, "test sidecar cleanup")
 	DirAccess.remove_absolute(editor.list_state.directory)
 	screen.free()

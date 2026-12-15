@@ -79,12 +79,20 @@ func test_vetoed_play_cannot_launch_on_rename_or_warning_acceptance() -> void:
 		_finish(model)
 
 
+## The recorded chain (leaf first) with the mod the test adds, the parent, in front: a new mod goes to the bottom of
+## the list, the first place of the stored order.
+func _new_mod_first() -> Array[Dictionary]:
+	var layers: Array[Dictionary] = ManagerModel.rows(_result(4)["layers"]).duplicate()
+	layers.reverse()
+	return layers
+
+
 func test_profile_switch_asks_save_discard_cancel() -> void:
 	for choice: String in ["Save", "Discard", "Cancel"]:
 		_draft_responses.clear()
 		_disable_check()
 		var saved: Dictionary = _profile()
-		saved["layers"] = _result(4)["layers"]
+		saved["layers"] = _new_mod_first()
 		saved["order_source"] = "player"
 		if choice == "Save":
 			_draft_profile(saved)
@@ -149,12 +157,12 @@ func test_other_profile_actions_guard_unsaved_order() -> void:
 func test_vetoed_guard_save_keeps_draft_and_cancels_pending_refresh() -> void:
 	_enable_check()
 	var saved: Dictionary = _profile()
-	saved["layers"] = _result(4)["layers"]
+	saved["layers"] = _new_mod_first()
 	saved["order_source"] = "player"
 	_draft_profile(saved)
 	_check_response(20, "warning")
 	_check_response(21, "accepted")
-	var keys: Array[Dictionary] = [{"key": "mods:Leaf"}, {"key": "mods:Parent"}]
+	var keys: Array[Dictionary] = [{"key": "mods:Parent"}, {"key": "mods:Leaf"}]
 	var plan: Array[Dictionary] = []
 	_add(plan, "chain.check", {"layers": keys, "accepted_warnings": []}, 20)
 	_add(plan, "chain.check", {"layers": keys, "accepted_warnings": ["EAWR-MODS-0019"]}, 21)
