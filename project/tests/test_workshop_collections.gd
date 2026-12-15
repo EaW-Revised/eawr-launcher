@@ -96,11 +96,16 @@ func test_order_missing_rows_service_save_and_sidecar() -> void:
 	var profile: Dictionary = params["profile"]
 	var layers: Array[Dictionary] = ManagerState.rows(profile["layers"])
 	check_equal(layers.size(), 2, "only discovered installed roots sent to service")
-	check_equal(layers[0]["root"], records[0]["root"], "root is exactly the service record")
+	# The collection's first member is #1 at the top (weakest), its last is the bottom (strongest, stored first).
+	check_equal(layers[0]["root"], records[2]["root"], "the collection's last installed member is stored first, the strongest")
+	check_equal(layers[1]["root"], records[0]["root"], "root is exactly the service record, the collection's first member last")
 	model.profile_lists.saved(profile)
 	model.selected = profile
 	var restored: Dictionary = model.profile_lists.state.read(profile)
 	check_equal(ManagerState.rows(restored["layers"]).size(), 4, "unavailable rows survive saved profile reload")
+	var kept: Array[Dictionary] = ManagerState.rows(restored["layers"])
+	check_equal([kept[0]["key"], kept[1]["key"], kept[2]["key"], kept[3]["key"]],
+		["workshop:444", "workshop:333", "workshop:222", "workshop:111"], "the sidecar keeps the same strongest-first order")
 	check(WorkshopCollectionProfile.incomplete(model), "incomplete collection blocks Play")
 	model.profile_lists.state.remove(str(profile["id"]))
 	check(not WorkshopCollectionProfile.incomplete(model), "removing unavailable entries clears draft block")
