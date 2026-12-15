@@ -96,6 +96,7 @@ func _init() -> void:
 	tree.item_activated.connect(activate_selected)
 	tree.multi_selected.connect(func(_item: TreeItem, _column: int, _on: bool) -> void: _queue_selection())
 	tree.item_collapsed.connect(_collapsed)
+	tree.gui_input.connect(func(event: InputEvent) -> void: ConflictKeys.handle(tree, event))
 	tree.item_mouse_selected.connect(func(_at: Vector2, button: int) -> void:
 		if button == MOUSE_BUTTON_RIGHT:
 			popup_menu())
@@ -247,7 +248,7 @@ func activate_selected() -> void:
 	elif meta.has("node"):
 		item.collapsed = not item.collapsed
 	elif meta.has("more"):
-		_show_more(item.get_parent())
+		_show_more.call_deferred(item.get_parent()) # not while the tree handles the double-click
 
 
 ## At the pointer: in the window's own coordinates when the menu is embedded, on the screen when it is not (a popped-out tab area).
@@ -300,6 +301,13 @@ func _collapsed(item: TreeItem) -> void:
 	if filter.text.strip_edges().is_empty():
 		_opened[key] = not item.collapsed
 	if not item.collapsed:
+		# Not now: the tree refuses new rows while it handles the click that opened this one (game#215).
+		_open_later.call_deferred(item)
+
+
+## Fills a folder that was just opened, once the tree is done with the click that opened it.
+func _open_later(item: TreeItem) -> void:
+	if is_instance_valid(item) and not item.collapsed:
 		_rows_left = MOST_ROWS
 		_fill(item)
 

@@ -75,21 +75,25 @@ func test_a_folder_selection_and_activation_say_what_is_wanted() -> void:
 	view.play_requested.connect(func(path: String, _layer: String, used: bool) -> void: played.append([path, used]))
 	var wins: TreeItem = view.tree.get_root().get_first_child()
 	var data: TreeItem = wins.get_first_child()
-	data.collapsed = false # a folder of more than four files is built when it opens
+	data.collapsed = false # a folder of more than four files is built when it opens, a moment later
+	await _settle()
 	var textures: TreeItem = data.get_first_child()
 	textures.select(0)
 	check_equal(view.selected_files().size(), 6, "a folder stands for its files")
 	textures.collapsed = false
+	await _settle()
 	view.tree.deselect_all()
 	textures.get_first_child().select(0)
 	view.activate_selected()
 	check_equal(opened, ["cwh:data/art/textures/ship_0.dds"], "a file opens")
 	var only: TreeItem = wins.get_next().get_next().get_next()
 	only.collapsed = false
+	await _settle()
 	view.tree.deselect_all()
 	var sound: TreeItem = only.get_first_child()
 	while sound.get_first_child() != null:
 		sound.collapsed = false
+		await _settle()
 		sound = sound.get_first_child()
 	sound.select(0)
 	view.activate_selected()
@@ -99,6 +103,11 @@ func test_a_folder_selection_and_activation_say_what_is_wanted() -> void:
 	check_equal(played, [["data/audio/voice.wav", true]], "and its menu plays the used copy")
 	view.menu.hide()
 	view.free()
+
+
+## One frame: a folder that was just opened fills its rows after the tree is done with the click that opened it.
+func _settle() -> void:
+	await (Engine.get_main_loop() as SceneTree).process_frame
 
 
 func _view() -> ConflictFilesView:
@@ -172,11 +181,13 @@ func test_a_folder_shows_a_limited_number_of_files_and_more_on_request() -> void
 	view.show_layer("cwh")
 	var folder: TreeItem = view.tree.get_root().get_first_child().get_first_child()
 	folder.collapsed = false
+	await _settle()
 	check_equal(folder.get_child_count(), ConflictFilesView.FOLDER_ROWS + 1, "a page of files and the more row")
 	var more: TreeItem = folder.get_child(folder.get_child_count() - 1)
 	check_contains(more.get_text(0), "Show 120 more files", "says how many")
 	view.tree.deselect_all()
 	more.select(0)
 	view.activate_selected()
+	await _settle()
 	check_equal(view.tree.get_root().get_first_child().get_first_child().get_child_count(), 620, "all files, no more row")
 	view.free()
