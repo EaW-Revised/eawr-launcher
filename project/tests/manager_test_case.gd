@@ -101,6 +101,28 @@ func _response(id: int) -> Dictionary:
 	return response.duplicate(true)
 
 
+## The recorded discovery (both pages in one) plus a record for the mod the zip added, as a rescan after the add lists it.
+func _discovered_with_added(name: String, folder: String) -> void:
+	var records: Array = []
+	records.append_array(ManagerModel.rows(_result(3).get("records")))
+	records.append_array(ManagerModel.rows(_result(15).get("records")))
+	records.append({"key": "mods:" + name, "kind": "mods-folder", "name": name, "alias": null, "root": folder, "has_data": true,
+		"metadata": {"launch_script_hints": []}, "role": "unknown", "state": "installed", "warnings": [],
+		"fingerprint": {"acf_manifest": "", "time_updated": 0, "acf_size": 0, "tree": "", "tree_files": 0, "tree_capped": false}})
+	_draft_responses[40] = {"id": 40, "result": {"records": records, "next_cursor": null, "warnings": []}}
+
+
+## What the launcher sends after a zip was added while the order is unsaved: the service rescans, the saved profile is
+## loaded and checked again. The unsaved order stays.
+func _rescan_plan(name: String, folder: String) -> Array[Dictionary]:
+	_discovered_with_added(name, folder)
+	var plan: Array[Dictionary] = []
+	_add(plan, "mods.discover", {"walk_trees": false}, 40)
+	_add(plan, "profile.load", {"id": "fixture"}, 7)
+	_add(plan, "chain.resolve", _resolve_params(), 4)
+	return plan
+
+
 func _result(id: int) -> Dictionary:
 	return ManagerModel.object(_response(id).get("result"))
 

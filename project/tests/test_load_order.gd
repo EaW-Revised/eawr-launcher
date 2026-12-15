@@ -219,6 +219,7 @@ func test_missing_parent_diagnostic_cannot_be_accepted_or_saved() -> void:
 		model.save_order(profile)
 		_pump(model)
 		check_contains(model.banner, "required mod is", "diagnostic comes from service")
+		check_contains(model.banner, "Parent" if case_name == "missing" else "Unknown", "a really missing mod is named in the red message")
 		check_contains(model.problem_copy, "EAWR-MODS-0003", "copy retains diagnostic")
 		check(not model.can_request_play(), "diagnostic blocks Play")
 		check(not model.order_check.can_accept(), "diagnostic cannot be accepted")
