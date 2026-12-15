@@ -69,8 +69,11 @@ static func _mark(editor: LoadOrderEditor, source: ServiceConflictSource, row: T
 	var minus: int = source.beats(key, viewed) if not viewed.is_empty() and key != viewed else 0
 	var tone: Color = YELLOW if plus > 0 and minus > 0 else GREEN if plus > 0 else RED
 	row.set_meta(PatchRowLine.TONED, plus > 0 or minus > 0)
+	var toned: bool = plus > 0 or minus > 0
+	if PatchRowLine.is_patch_row(row):
+		row.set_meta(PatchRowLine.TONE, tone if toned else Color(0, 0, 0, 0)) # its name cell paints the tone itself, under its text
 	for column: int in tree.columns:
-		if plus > 0 or minus > 0:
+		if toned and not (column == LoadOrderTree.COL_NAME and PatchRowLine.is_patch_row(row)):
 			row.set_custom_bg_color(column, tone)
 		else:
 			row.clear_custom_bg_color(column)

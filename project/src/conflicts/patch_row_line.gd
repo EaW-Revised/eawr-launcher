@@ -13,6 +13,9 @@ const BRIGHT: Color = Color("e6e6e6")
 const WARN: Color = Color("e8b85a")
 const BADGE_EDGE: Color = Color("777777")
 const TONED: StringName = &"patch_toned"
+## The row's tone (red, green, yellow; transparent = none). A custom-draw cell is not left to the tree's own custom background:
+## with it the red row of a selected mod lost every bit of its text in the real window, so the cell paints the tone itself first.
+const TONE: StringName = &"patch_tone"
 const PAD_TOP: int = 3
 const PAD_BOTTOM: int = 4
 const LINE_GAP: int = 1
@@ -84,11 +87,20 @@ static func fit_all(tree: LoadOrderTree) -> void:
 		row = row.get_next()
 
 
+## The tone the name cell paints under its text (alpha 0: none).
+static func tone_of(item: TreeItem) -> Color:
+	var tone: Variant = item.get_meta(TONE, Color(0, 0, 0, 0))
+	return tone if tone is Color else Color(0, 0, 0, 0)
+
+
 static func draw(item: TreeItem, area: Rect2, tree: LoadOrderTree) -> void:
 	var info: Dictionary = ManagerState.object(item.get_meta(META, {}))
 	var font: Font = tree.get_theme_font("font")
 	var size: int = tree.get_theme_font_size("font_size")
 	var selected: bool = item.is_selected(LoadOrderTree.COL_NAME)
+	var tone: Color = tone_of(item)
+	if tone.a > 0.0:
+		tree.draw_rect(area, tone)
 	var strong: Color = tree.get_theme_color("font_selected_color" if selected else "font_color")
 	var left: float = area.position.x + _margin(tree)
 	var top: float = area.position.y + PAD_TOP
