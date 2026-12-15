@@ -292,10 +292,11 @@ func _model_changed() -> void:
 		return
 	var done: Dictionary = _unlisted
 	_unlisted = {}
-	_show_added(done)
+	_show_added(done, true)
 
 
-func _show_added(done: Dictionary) -> void:
+## `searched`: the service has just searched the folders and lists the new mod.
+func _show_added(done: Dictionary, searched: bool = false) -> void:
 	_added = {"path": str(done["path"]), "name": str(done["name"]), "title": str(_plan["title"])}
 	# Discovery normally supplies this row, but an unsaved order must not be
 	# refreshed away. Keep the just-installed folder visible until the next discovery.
@@ -330,6 +331,12 @@ func _show_added(done: Dictionary) -> void:
 	if not model.busy and not order.dirty:
 		model.refresh()
 	else:
+		# The service keeps the catalog of its last scan, and the order check, the profile status and the load check all
+		# read it: without a rescan it still calls the new folder "not installed" (issue 216). The background rediscover
+		# keeps the profile and the order being edited. When it cannot start now (the launcher is busy), the next
+		# mods.changes poll sees the new folder and runs it. Not again after the search that came before the mod joined.
+		if not searched:
+			model.workshop_watch.rediscover()
 		model.changed.emit()
 
 

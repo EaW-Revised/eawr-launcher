@@ -48,7 +48,7 @@ func test_zip_result_is_a_green_bar_and_a_failure_a_red_one() -> void:
 	ZipFixture.write(zip, [{"name": "Data/a.xml", "data": "x"}])
 	controller.open_zip(zip)
 	controller.wait_for_finish()
-	_pump(model)
+	_pump(model) # the search the add starts
 	screen.render()
 	check(controller.result_line.visible, "result bar shown")
 	check_equal(_bar_fill(controller.result_line), NoticeStyle.FILL[NoticeStyle.OK], "green bar")

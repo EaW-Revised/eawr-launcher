@@ -51,6 +51,7 @@ func test_button_needs_a_game_and_the_result_line_adds_to_the_profile() -> void:
 	_pump(model)
 	var layers: Array[Dictionary] = ManagerModel.rows((screen.get_node("%LoadOrder") as LoadOrderEditor).draft.get("layers"))
 	check_equal(str(layers[0].get("key")), "mods:Leaf Two", "added at the bottom of the order being edited (stored first)")
+	check(_has_record(model, "mods:Leaf Two"), "the rescan lists the new mod")
 	check((screen.get_node("%LoadOrder") as LoadOrderEditor).rows_view.missing.is_empty(), "the newly installed mod is not shown as missing")
 	check_equal(controller.path_link.tooltip_text, controller.result_label.tooltip_text, "link has the full path tooltip")
 	var opened: Array[String] = []
@@ -71,7 +72,8 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	var controller: ZipImportController = _controller(screen)
 	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
 	controller._plan = {"title": "Leaf"}
-	editor.dirty = true # avoid a service refresh during these synthetic completions
+	editor.dirty = true
+	model.workshop_watch._refreshing = true # a rescan is already running: none is started by these synthetic completions (own test below)
 	controller._mode = ZipModImport.KEEP_BOTH
 	controller._show_added({"ok": true, "name": "Leaf 2", "path": "user://game/Corruption/Mods/Leaf 2"})
 	var layers: Array[Dictionary] = ManagerModel.rows(editor.draft.get("layers"))
@@ -92,6 +94,43 @@ func test_completion_respects_profile_and_clash_choice() -> void:
 	controller._mode = ""
 	controller._show_added({"ok": true, "name": "Leaf", "path": "user://game/Corruption/Mods/Leaf"})
 	check_equal(ManagerModel.rows(editor.draft.get("layers")).size(), 0, "no active profile leaves no order")
+	model.workshop_watch._refreshing = false
+	screen.free()
+	_finish(model)
+
+
+func _has_record(model: ManagerModel, key: String) -> bool:
+	for record: Dictionary in model.records:
+		if str(record.get("key", "")) == key:
+			return true
+	return false
+
+
+## Issue 216: Add from zip with an unsaved order. The service keeps the catalog of its last scan, so without a rescan its
+## order check called the added mod itself "not installed" (the zip needs no other mod at all). The rescan runs, lists the
+## mod, keeps the unsaved order, and the saved profile is checked again.
+func test_zip_added_while_the_order_is_unsaved_is_rescanned_and_keeps_the_order() -> void:
+	var folder: String = "user://game/Corruption/Mods/Patch Four"
+	var plan: Array[Dictionary] = []
+	_searched(plan, [{"key": "mods:Patch Four", "kind": "mods-folder", "name": "Patch Four", "alias": null, "root": folder,
+		"has_data": true, "metadata": {"launch_script_hints": []}, "role": "unknown", "state": "installed", "warnings": [],
+		"fingerprint": {"acf_manifest": "", "time_updated": 0, "acf_size": 0, "tree": "", "tree_files": 0, "tree_capped": false}}])
+	var model: ManagerModel = _open(plan, true)
+	var screen: ManagerScreen = _screen(model)
+	var controller: ZipImportController = _controller(screen)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	check(not _has_record(model, "mods:Patch Four"), "the first scan does not know the new folder")
+	controller._plan = {"title": "Patch Four"}
+	controller._mode = ""
+	controller._complete({"ok": true, "name": "Patch Four", "path": folder})
+	check(model.workshop_watch.rediscovering() or model.busy, "a search started before the mod joins the order")
+	_pump(model)
+	check(not model.busy, "the search finished, and no second one was started")
+	check(_has_record(model, "mods:Patch Four"), "the rescan lists the added mod")
+	check_equal(str(ManagerModel.rows(editor.draft.get("layers"))[0].get("key")), "mods:Patch Four", "the unsaved order keeps the added mod")
+	check(editor.dirty, "still unsaved")
+	check(model.order_check.diagnostics.is_empty(), "no required-mod diagnostic is left")
+	check(model.selected_launchable, "the profile is not marked as missing a mod")
 	screen.free()
 	_finish(model)
 

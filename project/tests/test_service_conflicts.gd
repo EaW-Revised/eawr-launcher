@@ -60,7 +60,7 @@ func test_the_clicked_row_colours_the_others_and_patch_rows_appear_in_advanced_m
 	_named_row(tree, "Bravo").select(LoadOrderTree.COL_NAME)
 	OrderConflicts.apply(editor)
 	check_equal(_named_row(tree, "Alpha").get_custom_bg_color(LoadOrderTree.COL_NAME), OrderConflicts.YELLOW, "seen from Bravo")
-	var patch: TreeItem = _named_row(tree, "64Patch.meg (empty stand-in) - Alpha's copy")
+	var patch: TreeItem = _named_row(tree, "64Patch.meg")
 	check(patch != null, "one patch row under the mods, the tag before the holder")
 	check(tree.get_column_width(LoadOrderTree.COL_SOURCE) >= LoadOrderTree.SOURCE_WIDTH, "room for Mods folder")
 	check_contains(patch.get_tooltip_text(LoadOrderTree.COL_NAME), "Not used: Forces of Corruption's copy (324 files)", "what it replaces")
@@ -71,6 +71,34 @@ func test_the_clicked_row_colours_the_others_and_patch_rows_appear_in_advanced_m
 		patches += 1 if str(row.get_metadata(0)).begins_with("slot:") else 0
 		row = row.get_next()
 	check_equal(patches, 1, "applying again adds nothing")
+	screen.free()
+	_finish(model)
+
+
+func test_a_struck_row_says_why_once_and_the_headings_are_worded_as_in_the_mock_up() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	for mod: String in ["Alpha", "Bravo"]:
+		editor.add_layer({"key": "mods:" + mod, "name": mod, "root": "<fixture>/" + mod, "state": "installed"})
+	_show_advanced(editor)
+	_filled(model.conflicts)
+	var tree: LoadOrderTree = editor._tree
+	OrderConflicts.apply(editor)
+	OrderConflicts.apply(editor)
+	var tip: String = _named_row(tree, "Bravo").get_tooltip_text(LoadOrderTree.COL_NAME)
+	check_contains(tip, OrderConflicts.NOTHING_READ, "the struck row says why")
+	check_equal(tip.count(OrderConflicts.NOTHING_READ), 1, "once, however often the list is marked")
+	check_contains(tip, "Config.meg: 453 files never read", "and names the archive that is not used")
+	check_equal(_named_row(tree, "Alpha").get_tooltip_text(LoadOrderTree.COL_NAME).find(OrderConflicts.NOTHING_READ), -1, "a row that is read has no note")
+	var headings: PackedStringArray = PackedStringArray()
+	var row: TreeItem = tree.get_root().get_first_child()
+	while row != null:
+		headings.append(row.get_text(0))
+		row = row.get_next()
+	check(headings.has("Base game (fixed)"), "base game heading")
+	check(headings.has("Mods: your load order. The further down a mod is, the stronger it is."), "mods heading")
+	check(headings.has(OrderConflicts.PATCH_SECTION) and OrderConflicts.PATCH_SECTION.begins_with("Official patch files (fixed place)"), "patch heading")
 	screen.free()
 	_finish(model)
 
@@ -103,7 +131,7 @@ func test_the_file_view_starts_on_the_selected_row_also_when_it_was_chosen_befor
 	check_equal(controller._said, "", "a new selection drops the last answer")
 	source.overview["patches"][0]["holder"] = "expansion"
 	OrderConflicts.apply(editor)
-	check(_named_row(tree, "64Patch.meg (empty stand-in) - official copy") != null, "a changed index rewrites the patch rows")
+	check_contains(PatchRowLine.second_line(_named_row(tree, "64Patch.meg")), "In use: official copy, 1 file.", "a changed index rewrites the patch rows")
 	screen.free()
 	_finish(model)
 
@@ -122,6 +150,50 @@ func test_a_change_neither_starts_a_load_check_nor_moves_to_its_tab() -> void:
 	model.changed.emit()
 	check_equal(tabs.current_tab, 0, "the tab does not jump to the Load check tab")
 	model.load_check.active = false
+	screen.free()
+	_finish(model)
+
+
+func test_a_double_click_on_a_mod_row_opens_the_conflicts_tab_in_advanced_mode_only() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var editor: LoadOrderEditor = screen.get_node("%LoadOrder") as LoadOrderEditor
+	for mod: String in ["Alpha", "Bravo"]:
+		editor.add_layer({"key": "mods:" + mod, "name": mod, "root": "<fixture>/" + mod, "state": "installed"})
+	_show_advanced(editor)
+	var tabs: TabContainer = screen.get_node("%Details") as TabContainer
+	var page: Control = (screen.get_node("%Conflicts") as Control).get_parent() as Control
+	var conflicts: int = tabs.get_tab_idx_from_control(page)
+	var controller: ConflictsController = ConflictsController.of(tabs, model)
+	_filled(model.conflicts)
+	for key: String in model.conflicts.layers():
+		for section: String in ConflictSource.SECTIONS:
+			model.conflicts._asked[key + "|" + section] = true # nothing is paged in this test
+	var tree: LoadOrderTree = editor._tree
+	var frames: SceneTree = tree.get_tree()
+	tree.deselect_all()
+	_named_row(tree, "Alpha").select(LoadOrderTree.COL_NAME)
+	tabs.current_tab = 0
+	tree.item_activated.emit() # the real signal path: a double-click or Enter
+	await frames.process_frame
+	await frames.process_frame
+	check_equal(tabs.current_tab, conflicts, "Advanced mode: the Conflicts tab opens")
+	check_equal(controller.view.layer, "mods:Alpha", "on the double-clicked mod")
+	tabs.current_tab = 0
+	tree.deselect_all()
+	tree.get_root().get_first_child().select(0) # a heading: nothing to open
+	tree.item_activated.emit()
+	await frames.process_frame
+	await frames.process_frame
+	check_equal(tabs.current_tab, 0, "a heading does not open it")
+	(screen.get_node("%AdvancedMode") as CheckBox).button_pressed = false
+	tree.deselect_all()
+	_named_row(tree, "Alpha").select(LoadOrderTree.COL_NAME)
+	tabs.current_tab = 0
+	tree.item_activated.emit()
+	await frames.process_frame
+	await frames.process_frame
+	check_equal(tabs.current_tab, 0, "simple mode: the row does not open the Conflicts tab")
 	screen.free()
 	_finish(model)
 

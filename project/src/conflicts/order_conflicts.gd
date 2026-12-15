@@ -8,7 +8,8 @@ const GREEN: Color = Color("1f5433")
 const RED: Color = Color("6a1f1f")
 const YELLOW: Color = Color("6b5a12")
 const LOCK: String = "🔒"
-const PATCH_SECTION: String = "Official patch files"
+const PATCH_SECTION: String = "Official patch files (fixed place): beat every mod's .meg files, lose to every mod's loose files"
+const NOTHING_READ: String = "Nothing of this mod is read any more: stronger copies cover every file, or the game never reaches the rest."
 const PATCH_META: StringName = &"patch_rows_of"
 const FIXED_ROWS: Dictionary = {"Empire at War": "base", "Forces of Corruption": "expansion"}
 
@@ -36,6 +37,7 @@ static func apply(editor: LoadOrderEditor) -> void:
 		if not key.is_empty():
 			_mark(editor, source, row, key, viewed, advanced)
 		row = row.get_next()
+	PatchRowLine.fit_all(tree)
 	tree.queue_redraw()
 
 
@@ -58,13 +60,20 @@ static func _mark(editor: LoadOrderEditor, source: ServiceConflictSource, row: T
 	var tree: LoadOrderTree = editor._tree
 	if advanced and not row.get_metadata(0) is int:
 		row.set_text(0, LOCK)
-	if source.nothing_read(key):
+	var struck: bool = source.nothing_read(key)
+	if struck:
 		tree.struck.append(row)
+	if row.get_metadata(0) is int:
+		_say_why_struck(row, source, key, struck)
 	var plus: int = source.beats(viewed, key) if not viewed.is_empty() and key != viewed else 0
 	var minus: int = source.beats(key, viewed) if not viewed.is_empty() and key != viewed else 0
 	var tone: Color = YELLOW if plus > 0 and minus > 0 else GREEN if plus > 0 else RED
+	row.set_meta(PatchRowLine.TONED, plus > 0 or minus > 0)
+	var toned: bool = plus > 0 or minus > 0
+	if PatchRowLine.is_patch_row(row):
+		row.set_meta(PatchRowLine.TONE, tone if toned else Color(0, 0, 0, 0)) # its name cell paints the tone itself, under its text
 	for column: int in tree.columns:
-		if plus > 0 or minus > 0:
+		if toned and not (column == LoadOrderTree.COL_NAME and PatchRowLine.is_patch_row(row)):
 			row.set_custom_bg_color(column, tone)
 		else:
 			row.clear_custom_bg_color(column)
@@ -87,6 +96,21 @@ static func _mark(editor: LoadOrderEditor, source: ServiceConflictSource, row: T
 	lines.append_array(source.skipped_archives(key))
 	row.set_text(LoadOrderTree.COL_COUNTS, "  ".join(parts))
 	row.set_tooltip_text(LoadOrderTree.COL_COUNTS, "\n".join(lines))
+
+
+## Under the name's own tooltip: why the row is struck through. Safe to repeat: an earlier note is taken off first.
+static func _say_why_struck(row: TreeItem, source: ServiceConflictSource, key: String, struck: bool) -> void:
+	var tip: String = row.get_tooltip_text(LoadOrderTree.COL_NAME)
+	var at: int = tip.find(NOTHING_READ)
+	if at >= 0:
+		tip = tip.substr(0, at).strip_edges(false, true)
+	var lines: PackedStringArray = PackedStringArray()
+	if not tip.is_empty():
+		lines.append(tip)
+	if struck:
+		lines.append(NOTHING_READ)
+		lines.append_array(source.skipped_archives(key))
+	row.set_tooltip_text(LoadOrderTree.COL_NAME, "\n".join(lines))
 
 
 ## One row per official patch file name under the mods: whose copy is used. Fixed: no drag, no switch.
@@ -118,12 +142,17 @@ static func _patch_rows(editor: LoadOrderEditor, source: ServiceConflictSource) 
 		var holder: String = str(patch.get("holder", ""))
 		var files: int = int(str(patch.get("files", 0)))
 		var used: String = "official copy" if holder == "expansion" else source.layer_name(holder) + "'s copy"
-		# The tag comes before the holder: a long mod name is the part that may be cut (the tooltip has it all).
-		var text: String = "%s%s - %s" % [patch.get("name", ""), " (empty stand-in)" if patch.get("stand_in", false) == true else "", used]
-		var added: TreeItem = editor._row(root, text, "Patch slot", "")
+		var added: TreeItem = editor._row(root, "", "Patch slot", "")
 		added.set_metadata(0, str(patch.get("row", "")))
 		var lines: PackedStringArray = PackedStringArray(["In use: %s, %s file%s." % [used, files, "" if files == 1 else "s"],
 			"Beats every mod's .meg files, loses to every mod's loose files."])
+		var replaced_copies: Array[Dictionary] = []
 		for replaced: Dictionary in ManagerState.rows(patch.get("replaced")):
-			lines.append("Not used: %s's copy (%s files)" % [source.layer_name(str(replaced.get("layer", ""))), int(str(replaced.get("files", 0)))])
+			var layer: String = str(replaced.get("layer", ""))
+			var count: int = int(str(replaced.get("files", 0)))
+			lines.append("Not used: %s's copy (%s files)" % [source.layer_name(layer), count])
+			replaced_copies.append({"who": "Official copy" if layer == "expansion" else source.layer_name(layer) + "'s copy", "files": count})
+		# The name, the badge and the second line are drawn in the cell; only these rows are taller (the tooltip keeps the full text).
+		PatchRowLine.attach(tree, added, {"name": str(patch.get("name", "")), "stand_in": patch.get("stand_in", false) == true,
+			"used": used, "files": files, "replaced": replaced_copies})
 		added.set_tooltip_text(LoadOrderTree.COL_NAME, "\n".join(lines))
