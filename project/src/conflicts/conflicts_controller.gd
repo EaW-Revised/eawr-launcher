@@ -69,6 +69,7 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	order._tree.multi_selected.connect(func(_item: TreeItem, _column: int, on: bool) -> void:
 		if on:
 			follow_selection.call_deferred())
+	order._tree.item_activated.connect(func() -> void: open_selected.call_deferred())
 
 
 ## Called with every manager render.
@@ -100,6 +101,19 @@ func follow_selection() -> void:
 		view.show_layer(key)
 		_said = ""
 		_compare()
+
+
+## A double-click or Enter on a mod row in Advanced mode opens its files in the Conflicts tab (the mock-up's row action).
+## A heading takes the same gesture to collapse or expand its group, so it is left alone.
+func open_selected() -> void:
+	var current: TreeItem = order._tree.get_selected()
+	if current == null or not AdvancedMode.on(model) or OrderConflicts.key_of(order, current).is_empty():
+		return
+	var page: Control = (tabs.owner.get_node("%Conflicts") as Control).get_parent() as Control
+	var index: int = tabs.get_tab_idx_from_control(page)
+	if index >= 0 and not tabs.is_tab_hidden(index):
+		follow_selection()
+		tabs.current_tab = index
 
 
 func _source_changed() -> void:
