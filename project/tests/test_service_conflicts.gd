@@ -60,7 +60,7 @@ func test_the_clicked_row_colours_the_others_and_patch_rows_appear_in_advanced_m
 	_named_row(tree, "Bravo").select(LoadOrderTree.COL_NAME)
 	OrderConflicts.apply(editor)
 	check_equal(_named_row(tree, "Alpha").get_custom_bg_color(LoadOrderTree.COL_NAME), OrderConflicts.YELLOW, "seen from Bravo")
-	var patch: TreeItem = _named_row(tree, "64Patch.meg (empty stand-in) - Alpha's copy")
+	var patch: TreeItem = _named_row(tree, "64Patch.meg")
 	check(patch != null, "one patch row under the mods, the tag before the holder")
 	check(tree.get_column_width(LoadOrderTree.COL_SOURCE) >= LoadOrderTree.SOURCE_WIDTH, "room for Mods folder")
 	check_contains(patch.get_tooltip_text(LoadOrderTree.COL_NAME), "Not used: Forces of Corruption's copy (324 files)", "what it replaces")
@@ -131,7 +131,7 @@ func test_the_file_view_starts_on_the_selected_row_also_when_it_was_chosen_befor
 	check_equal(controller._said, "", "a new selection drops the last answer")
 	source.overview["patches"][0]["holder"] = "expansion"
 	OrderConflicts.apply(editor)
-	check(_named_row(tree, "64Patch.meg (empty stand-in) - official copy") != null, "a changed index rewrites the patch rows")
+	check_contains(PatchRowLine.second_line(_named_row(tree, "64Patch.meg")), "In use: official copy, 1 file.", "a changed index rewrites the patch rows")
 	screen.free()
 	_finish(model)
 

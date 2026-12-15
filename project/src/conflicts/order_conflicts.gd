@@ -37,6 +37,7 @@ static func apply(editor: LoadOrderEditor) -> void:
 		if not key.is_empty():
 			_mark(editor, source, row, key, viewed, advanced)
 		row = row.get_next()
+	PatchRowLine.fit_all(tree)
 	tree.queue_redraw()
 
 
@@ -67,6 +68,7 @@ static func _mark(editor: LoadOrderEditor, source: ServiceConflictSource, row: T
 	var plus: int = source.beats(viewed, key) if not viewed.is_empty() and key != viewed else 0
 	var minus: int = source.beats(key, viewed) if not viewed.is_empty() and key != viewed else 0
 	var tone: Color = YELLOW if plus > 0 and minus > 0 else GREEN if plus > 0 else RED
+	row.set_meta(PatchRowLine.TONED, plus > 0 or minus > 0)
 	for column: int in tree.columns:
 		if plus > 0 or minus > 0:
 			row.set_custom_bg_color(column, tone)
@@ -137,12 +139,17 @@ static func _patch_rows(editor: LoadOrderEditor, source: ServiceConflictSource) 
 		var holder: String = str(patch.get("holder", ""))
 		var files: int = int(str(patch.get("files", 0)))
 		var used: String = "official copy" if holder == "expansion" else source.layer_name(holder) + "'s copy"
-		# The tag comes before the holder: a long mod name is the part that may be cut (the tooltip has it all).
-		var text: String = "%s%s - %s" % [patch.get("name", ""), " (empty stand-in)" if patch.get("stand_in", false) == true else "", used]
-		var added: TreeItem = editor._row(root, text, "Patch slot", "")
+		var added: TreeItem = editor._row(root, "", "Patch slot", "")
 		added.set_metadata(0, str(patch.get("row", "")))
 		var lines: PackedStringArray = PackedStringArray(["In use: %s, %s file%s." % [used, files, "" if files == 1 else "s"],
 			"Beats every mod's .meg files, loses to every mod's loose files."])
+		var replaced_copies: Array[Dictionary] = []
 		for replaced: Dictionary in ManagerState.rows(patch.get("replaced")):
-			lines.append("Not used: %s's copy (%s files)" % [source.layer_name(str(replaced.get("layer", ""))), int(str(replaced.get("files", 0)))])
+			var layer: String = str(replaced.get("layer", ""))
+			var count: int = int(str(replaced.get("files", 0)))
+			lines.append("Not used: %s's copy (%s files)" % [source.layer_name(layer), count])
+			replaced_copies.append({"who": "Official copy" if layer == "expansion" else source.layer_name(layer) + "'s copy", "files": count})
+		# The name, the badge and the second line are drawn in the cell; only these rows are taller (the tooltip keeps the full text).
+		PatchRowLine.attach(tree, added, {"name": str(patch.get("name", "")), "stand_in": patch.get("stand_in", false) == true,
+			"used": used, "files": files, "replaced": replaced_copies})
 		added.set_tooltip_text(LoadOrderTree.COL_NAME, "\n".join(lines))
