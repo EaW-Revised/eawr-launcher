@@ -23,7 +23,7 @@ func test_room_on_the_right_puts_it_beside_the_list() -> void:
 func test_a_second_monitor_takes_it_when_the_right_is_full() -> void:
 	var main: Rect2i = Rect2i(180, 100, 1560, 840)
 	var place: Rect2i = WindowMemory.beside(main, SIZE, _screens([LEFT, RIGHT]), MIN)
-	check_equal(place.position, Vector2i(1920, 100), "on the other screen")
+	check_equal(place.position, Vector2i(1920, 0), "top of the other screen")
 	check_equal(place.size, SIZE, "full size")
 	check(not place.intersects(main), "does not touch the main window")
 
