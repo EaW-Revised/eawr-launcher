@@ -111,7 +111,7 @@ func test_search_after_an_add_keeps_the_unsaved_edits() -> void:
 	controller._complete({"ok": true, "name": "New", "path": base.path_join("New")})
 	_pump(model)
 	var keys: Array = ManagerModel.rows(editor.draft.get("layers")).map(func(layer: Dictionary) -> String: return str(layer.get("key")))
-	check(keys.slice(-2) == ["mods:Edit", "mods:New"], "the edit stays and the mod joins: %s" % [keys])
+	check(keys.slice(0, 2) == ["mods:New", "mods:Edit"], "the edit stays and the mod joins, stored first (the strongest place): %s" % [keys])
 	check(editor.dirty, "still unsaved")
 	var names: Array = model.records.filter(func(record: Dictionary) -> bool: return record.get("key") == "mods:New").map(func(record: Dictionary) -> String: return str(record.get("name")))
 	check_equal(names, ["Name from the service"], "one row, the service's")
