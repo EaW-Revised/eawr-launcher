@@ -59,7 +59,7 @@ func pop_out() -> void:
 	host.add_child(window)
 	tabs.reparent(window, false)
 	tabs.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	WindowMemory.restore(window, settings, KEY, Vector2i(1000, 700))
+	WindowMemory.restore(window, settings, KEY, Vector2i(1000, 700), true)
 	window.size_changed.connect(func() -> void:
 		if window != null:
 			WindowMemory.save(window, settings, KEY))
