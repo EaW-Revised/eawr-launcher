@@ -209,8 +209,8 @@ func _store(key: String, value: Variant) -> bool:
 	return _write(document)
 
 
-## The player went back from a preview (launcher#223). A launcher from before game#10141 reads these per user, so they
-## are written there as well as for the kit.
+## The player went back from a preview (launcher#223). A launcher from before game#10141 reads these per user. A kit's
+## own values are not touched: its Stable choice is what led here, and the shared store must hold none.
 func follow_stable() -> void:
 	var document: Dictionary = _document()
 	var updates: Dictionary = _updates_of(document)
@@ -220,7 +220,6 @@ func follow_stable() -> void:
 	updates.erase("last_check")
 	document["updates"] = updates
 	_write(document)
-	set_channel("stable")
 
 
 ## GitHub asked for a pause (403 or 429): the headers say how long.

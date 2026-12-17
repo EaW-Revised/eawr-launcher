@@ -228,6 +228,7 @@ func test_from_the_old_shared_store_the_same_store_is_used() -> void:
 	check(UpdateData.flag(done["ok"]), "activated: %s" % str(done.get("error", "")))
 	check_equal(str(shared.read_pointer("current.json")["version"]), STABLE, "stable selected")
 	check_equal(str(shared.read_pointer("previous.json")["version"]), PREVIEW, "the preview is N-1")
+	check(not shared.read_state().has("channel"), "no channel stays behind for a later preview to read as Stable")
 	var stub: Node = _stub(work, folder)
 	check_equal(stub.call("_target_version"), STABLE, "the healed folder follows")
 	stub.free()
@@ -236,6 +237,11 @@ func test_from_the_old_shared_store_the_same_store_is_used() -> void:
 	var highest: String = str(UpdateData.dict(shared.read_state().get("highest")).get("preview", ""))
 	var chosen: Dictionary = UpdateFeed.choose(listing, "preview", STABLE, highest, false, shared.is_verified(highest))
 	check(UpdateData.flag(chosen["update"]), "the preview is offered again")
+	# A launcher of 0.2.7 or newer in that preview follows its own release, whatever the older one saved per user.
+	var back: UpdateSettings = UpdateSettings.new(work.path_join("settings.json"))
+	back.kit = shared
+	back.note_release(PREVIEW, false)
+	check_equal(back.channel(), "preview", "the returned preview reads Preview")
 
 
 func test_a_folder_that_opted_out_refuses_before_any_change() -> void:
