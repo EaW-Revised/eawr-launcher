@@ -127,8 +127,8 @@ static func activate(client: UpdateClient, version: String) -> Dictionary:
 		"sha256": str(archive["sha256"]), "status": "handoff requested", "phase": "preparing"}
 	if not UpdateJsonFile.write(UpdateAppImage.pending_path(image), pending):
 		return client._fail("The image update could not be recorded.")
-	if UpdateDowngrade.is_downgrade(client.candidate):
-		UpdateDowngrade.forget_preview(client.store)
+	if UpdateDowngrade.is_switch(client.candidate):
+		UpdateDowngrade.before_image_swap(client)
 	var failed: String = UpdateAppImage.swap(image, client.staged_image, UpdateData.integer(archive["size"]), str(archive["sha256"]), UpdateAppImage.pending_path(image))
 	if not failed.is_empty():
 		if not FileAccess.file_exists(UpdateAppImage.previous_path(image)):

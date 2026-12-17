@@ -15,6 +15,7 @@ var download: UpdateDownload
 ## Checks and extracts a downloaded archive on a worker thread (progress, Cancel).
 var stager: UpdateStageRunner = UpdateStageRunner.new()
 var installed_version: String = "0.0.0"
+var engine_build: String = ""  ## The service's build identity: it alone tells an unzipped private kit (launcher#226).
 var listing_url: String = LISTING_URL
 var retry_delays: Array[float] = [2.0, 8.0, 30.0]
 ## The newest release this check found (empty when none) and its parsed manifest.
@@ -67,7 +68,7 @@ func check(manual: bool, now: int = 0) -> Dictionary:
 			return _fail("GitHub asked us to wait. Try again in %d s." % (retry_until - stamp))
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	# A known pending update is never hidden by the spacing (a 304 revalidation of the listing is cheap).
-	if UpdateNotice.spacing_skips(settings, installed_version, manual, stamp):
+	if UpdateNotice.spacing_skips(settings, installed_version, manual, stamp, on_kit()):
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	_checking = true
 	_quiet_check = not manual
@@ -235,7 +236,7 @@ func activate(confirmed: bool = false) -> Dictionary:
 	if confirmed and not reason.is_empty():
 		_confirmed = version
 	if UpdateImageFlow.active(self): return UpdateImageFlow.activate(self, version)
-	if UpdateDowngrade.is_downgrade(candidate): return UpdateDowngrade.activate(self, version)
+	if UpdateDowngrade.is_switch(candidate): return UpdateDowngrade.activate(self, version)
 	if not store.activate(version, str(manifest["build_id"])):
 		return _fail("The new version could not be selected; the current version is unchanged.")
 	if settings.channel() != "private":
@@ -255,7 +256,7 @@ func folder_name() -> String:
 ## True while the selected or running version is a private kit.
 func on_kit() -> bool:
 	return UpdateRules.is_kit_name(str(store.read_pointer("current.json").get("version", ""))) \
-		or UpdateRules.is_kit_name(running_folder) \
+		or UpdateRules.is_kit_name(running_folder) or UpdateRules.is_kit_build(engine_build, installed_version) \
 		or (UpdateImageFlow.active(self) and str(UpdateJsonFile.read(UpdateAppImage.active_path(UpdateImageFlow.image_of(self))).get("channel", "")) == "private")
 
 

@@ -14,6 +14,10 @@ static func confirm_reason(candidate: Dictionary, installed: String, on_kit: boo
 			return "This private test kit (%s) is older than the version you have (%s). Installing it goes back to an older build." \
 				% [version, installed]
 		return ""
+	if UpdateDowngrade.is_downgrade(candidate) and UpdateDowngrade.is_from_kit(candidate):
+		return ("Leave your private test kit for public version %s?\n\nIts number ranks below the kit's (%s), so it may " \
+			+ "be an older build: saves made in the kit may not load in it. They are kept, not deleted. Your profiles, " \
+			+ "mods and settings stay too.") % [version, installed]
 	if UpdateDowngrade.is_downgrade(candidate):
 		return ("Go back to stable %s? You have preview %s.\n\nSaves made in the preview may not load in stable. " \
 			+ "They are kept, not deleted. Your profiles, mods and settings stay too.") % [version, installed]
@@ -27,5 +31,5 @@ static func confirm_reason(candidate: Dictionary, installed: String, on_kit: boo
 static func leave_reason(on_kit: bool) -> String:
 	if not on_kit:
 		return ""
-	return "You are using a private test kit. Leaving the private channel stops offering kits; a public build that is " \
-		+ "older than the kit is never offered automatically, and installing a public build asks again. Leave the private channel?"
+	return "You are using a private test kit. Leaving the private channel stops offering kits; a public build is " \
+		+ "never installed without another yes. Leave the private channel?"

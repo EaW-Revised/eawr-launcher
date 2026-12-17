@@ -191,8 +191,8 @@ func _apply_channel(target: String) -> void:
 	# The strip follows the chosen channel: look at the new one right away.
 	if client.settings.enabled() or target == "private":
 		await _run_check(true)
-		if target == "stable" and UpdateDowngrade.is_downgrade(client.candidate):
-			_update_now()  # choosing Stable on a newer preview asks right away (launcher#223)
+		if UpdateDowngrade.is_switch(client.candidate):
+			_update_now()  # choosing the other channel asks right away (launcher#223, #226)
 
 
 func _on_remove_access() -> void:
@@ -278,9 +278,9 @@ func _offer_startup_update() -> void:
 func _update_now(confirmed: bool = false) -> void:
 	_retry = _update_now
 	failure = ""
-	# Going back is one question, then download, install and restart.
-	if not confirmed and UpdateDowngrade.is_downgrade(client.candidate) and not client.confirm_reason().is_empty():
-		_ask(client.confirm_reason(), _update_now.bind(true), "Staying on the preview. Nothing was changed.")
+	# A switch is one question, then download, install and restart.
+	if not confirmed and UpdateDowngrade.is_switch(client.candidate) and not client.confirm_reason().is_empty():
+		_ask(client.confirm_reason(), _update_now.bind(true), UpdateDowngrade.stay_text(client.candidate))
 		return
 	await _fetch_confirmed(confirmed)
 	if not client.manifest.is_empty() and UpdatePanelHelpers.is_staged(client) and failure.is_empty():
