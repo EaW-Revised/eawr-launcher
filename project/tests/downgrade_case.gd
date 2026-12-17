@@ -48,12 +48,19 @@ func _player_folder(path: String) -> String:
 	return path
 
 
+## A release with both platforms' manifests: the launcher reads the one of the machine the test runs on.
+func _release(tag: String, prerelease: bool = false) -> Dictionary:
+	var release: Dictionary = UpdateFixture.listing(tag, prerelease)
+	UpdateData.list(release["assets"]).append({"name": "update-manifest-linux.json", "browser_download_url":
+		"https://github.com/EaW-Revised/EaW-Revised/releases/download/%s/update-manifest-linux.json" % tag})
+	return release
+
+
 func _download(work: String, stable: String = STABLE) -> ReleaseDownload:
 	var zip: String = work.path_join("fixture.zip")
 	UpdateFixture.write_zip(zip, UpdateFixture.files())
 	var download: ReleaseDownload = ReleaseDownload.new()
-	download.listing = JSON.stringify([UpdateFixture.listing("v" + PREVIEW, true), UpdateFixture.listing("v" + stable),
-		UpdateFixture.listing("v0.3.14.1")])
+	download.listing = JSON.stringify([_release("v" + PREVIEW, true), _release("v" + stable), _release("v0.3.14.1")])
 	download.manifest = JSON.stringify(UpdateFixture.manifest(UpdateFixture.files(), zip, stable))
 	return download
 

@@ -127,7 +127,15 @@ func clear_private_access() -> bool:
 	updates.erase("private_token")
 	document["updates"] = updates
 	var written: bool = _write(document)
-	return (not was_private or _store("channel", "stable")) and written
+	return (not was_private or _store("channel", _channel_after_private())) and written
+
+
+## Leaving Private switches nothing: with a preview selected in this folder the channel is Preview, else the folder's
+## default. A saved "stable" would make the next start pass over that preview.
+func _channel_after_private() -> String:
+	if kit == null:
+		return ""
+	return "preview" if UpdateVersion.is_prerelease(str(kit.read_pointer("current.json").get("version", ""))) else ""
 
 
 ## Check once when the launcher starts (only while enabled). Default on.

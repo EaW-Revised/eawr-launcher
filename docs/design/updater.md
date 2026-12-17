@@ -411,7 +411,8 @@ old store. Kits published before this do not know that mark: a newer one unzippe
 and the old folder then starts its own release again.
 
 **Rollback.** A stable that never comes up after going back is tried twice from the old folder, then that folder
-starts its own launcher, which hands over to the preview that worked. This holds for the switch itself: once 0.3.14.2
-has started, it rewrites the folder's stub with its own, which retries a later unconfirmed version every time.
+starts its own launcher. A preview that the folder installed itself is handed over to again; a folder that followed
+the shared store starts its own release. The two tries hold for the switch itself: once 0.3.14.2 has started, it
+rewrites the folder's stub with its own, which retries a later unconfirmed version every time.
 Switching back to Preview installs into the same shared store. **Linux** replaces the AppImage as for any update and
 forgets the preview as an accepted version, so Preview offers it again.

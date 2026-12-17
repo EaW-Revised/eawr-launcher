@@ -27,7 +27,10 @@ static func is_downgrade(candidate: Dictionary) -> bool:
 ## as the channel, it would make the next start from an already published folder launcher pass over this preview for
 ## an older one.
 static func choose_channel(client: UpdateClient, target: String) -> void:
-	if target == "stable" and UpdateVersion.is_prerelease(client.installed_version):
+	var release: String = client.installed_version
+	if release == "0.0.0":  # the service has not answered: what this store has selected tells
+		release = str(client.store.read_pointer("current.json").get("version", ""))
+	if target == "stable" and UpdateVersion.is_prerelease(release):
 		client.settings.want_stable()
 	else:
 		client.settings.set_channel(target)

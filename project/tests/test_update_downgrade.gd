@@ -4,8 +4,8 @@ extends "res://tests/downgrade_case.gd"
 
 
 func test_only_a_newer_preview_is_offered_the_newest_stable() -> void:
-	var listing: String = JSON.stringify([UpdateFixture.listing("v0.3.14.1"), UpdateFixture.listing("v" + PREVIEW, true),
-		UpdateFixture.listing("v" + STABLE)])
+	var listing: String = JSON.stringify([_release("v0.3.14.1"), _release("v" + PREVIEW, true),
+		_release("v" + STABLE)])
 	var offered: Dictionary = UpdateFeed.older_stable(listing, PREVIEW)
 	check(UpdateData.flag(offered["update"]), "offered")
 	var candidate: Dictionary = offered["candidate"]
@@ -143,7 +143,7 @@ func test_from_the_old_shared_store_the_same_store_is_used() -> void:
 	check_equal(stub.call("_target_version"), STABLE, "the healed folder follows")
 	stub.free()
 	# Back to Preview later: nothing remembered in this store blocks it.
-	var listing: String = JSON.stringify([UpdateFixture.listing("v" + PREVIEW, true), UpdateFixture.listing("v" + STABLE)])
+	var listing: String = JSON.stringify([_release("v" + PREVIEW, true), _release("v" + STABLE)])
 	var highest: String = str(UpdateData.dict(shared.read_state().get("highest")).get("preview", ""))
 	var chosen: Dictionary = UpdateFeed.choose(listing, "preview", STABLE, highest, false, shared.is_verified(highest))
 	check(UpdateData.flag(chosen["update"]), "the preview is offered again")
@@ -177,6 +177,7 @@ func test_choosing_stable_asks_at_once_and_a_no_changes_nothing() -> void:
 	_install(_shared(work), STABLE)
 	var panel: UpdatesPanel = UpdatesPanel.new(client)
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
+	await tree.process_frame  # the root is still busy with the runner when this test runs first
 	tree.root.add_child(panel)
 	var restarts: Array[String] = []
 	panel.restart_requested.connect(func(version: String) -> void: restarts.append(version))
