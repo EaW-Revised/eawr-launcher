@@ -3,6 +3,10 @@ extends AcceptDialog
 ## About Revised Launcher: the versions and the connection. The panel keeps one button of its own: Copy details.
 ## Updates and the leftover game folders are in Preferences.
 
+const SIZE: Vector2i = Vector2i(640, 360)
+## Taller with the decoder credit, so both of its links show without scrolling.
+const CREDIT_SIZE: Vector2i = Vector2i(640, 480)
+
 ## The folder the launcher ships in. A game that carries the movie decoder holds licenses/ffmpeg there.
 var game_folder: String = ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
 var shell_open: Callable = OS.shell_open
@@ -17,7 +21,7 @@ func bind() -> void:
 	# v7 (as the zip clash dialog z3): no title bar above the bold heading; Close and Escape close it.
 	borderless = true
 	ok_button_text = "Close"
-	min_size = Vector2i(640, 360)
+	min_size = SIZE
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -71,7 +75,13 @@ func show_info(hello: Dictionary, state_text: String, release_date: String) -> v
 	_put("Game build", AboutText.field(hello, "engine_build"))
 	_put("Service", "%s - %s" % [AboutText.field(hello, "service_version"), state_text])
 	_decoder_credit.visible = DirAccess.dir_exists_absolute(game_folder.path_join("licenses/ffmpeg"))
+	min_size = dialog_size()
 	details_text = AboutText.details(hello) + AboutText.renderer(RenderBanner.read())
+
+
+## The size the dialog opens at, known once show_info has run.
+func dialog_size() -> Vector2i:
+	return CREDIT_SIZE if _decoder_credit.visible else SIZE
 
 
 ## Values in monospace as v7 (Consolas, then the usual Windows fallbacks).
