@@ -16,7 +16,7 @@ var linux_launcher: GameLauncher
 func bind(state: ManagerModel, session: SessionWatchdog = null, launcher: GameLauncher = null) -> void:
 	model = state
 	watchdog = session
-	if OS.get_name() == "Linux":
+	if HostPlatform.posix():
 		linux_launcher = launcher
 	add_child(HSeparator.new())
 	row = HBoxContainer.new()

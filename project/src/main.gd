@@ -48,11 +48,11 @@ func _ready() -> void:
 	_set_native_title.call_deferred()
 	var arguments: Dictionary = LauncherArguments.from_command_line()
 	_watchdog = SessionWatchdog.new(arguments)
-	if OS.get_name() == "Linux":
+	if HostPlatform.posix():
 		_watchdog.heartbeat()
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
-	if OS.get_name() == "Linux":
+	if HostPlatform.posix():
 		var data: String = str(arguments.get("--user-data", ""))
 		if data.is_empty():
 			data = GameWindowPlace.game_folder()
@@ -76,11 +76,11 @@ func _ready() -> void:
 		_instance_note.dialog_text = "Each instance uses its own GPU memory, threads and disk cache."
 		add_child(_instance_note)
 		_instance_note.confirmed.connect(_play_after_note)
-	if not user_data.is_empty() or OS.get_name() == "Linux":
+	if not user_data.is_empty() or HostPlatform.posix():
 		_running_panel = RunningPanel.new()
 		_running_panel.name = "RunningPanel"
 		_manager.add_child(_running_panel)
-		_running_panel.bind(_model, _watchdog, _launcher if OS.get_name() == "Linux" else null)
+		_running_panel.bind(_model, _watchdog, _launcher if HostPlatform.posix() else null)
 	_manager.bind(_model)
 	# Transcript playback is always offline; real manager runs use the asynchronous title adapter.
 	if not arguments.has("--eawr-mods-replay"):
@@ -131,7 +131,7 @@ func _process(delta: float) -> void:
 	_launch_poll_time += delta
 	if _launcher != null and _model != null and _launch_poll_time >= 1.0:
 		_launch_poll_time = 0.0
-		if OS.get_name() == "Linux" and _watchdog != null:
+		if HostPlatform.posix() and _watchdog != null:
 			_watchdog.heartbeat()
 		_launcher.poll()
 		if _presence != null:
@@ -222,7 +222,7 @@ func _exit_tree() -> void:
 	if _presence != null:
 		_presence.release()
 	_client.shutdown()
-	if OS.get_name() == "Linux" and not _session_handoff and _launcher != null:
+	if HostPlatform.posix() and not _session_handoff and _launcher != null:
 		_launcher.close_direct_game()
 func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 	match new_state:
@@ -267,7 +267,7 @@ func _add_updates_panel(startup_checks_allowed: bool) -> void:
 ## "" when the version may be switched now, else the reason.
 func _update_blocker() -> String:
 	if not UpdateRules.platform_blocker().is_empty(): return UpdateRules.platform_blocker()
-	if _launcher != null and OS.get_name() == "Linux" and not _launcher.locked_profile().is_empty():
+	if _launcher != null and HostPlatform.posix() and not _launcher.locked_profile().is_empty():
 		return "Close the game before installing the update."
 	if _launcher != null and (not _launcher.pending_profile.is_empty() or (_instances != null and _instances.count() > 0)):
 		return "Close the game before installing the update."
@@ -315,7 +315,7 @@ func _play(profile: Dictionary, game_root: String) -> void:
 			_model.show_error("Could not publish this manager window's presence. Try again before playing.")
 			return
 	if _mod_notice != null and _mod_notice.hold(profile, game_root): return  # issue 118: once per user profile; I understand calls _play again
-	if OS.get_name() == "Linux" and str(_launcher.options.get("--eawr-launch-loop", "")).is_empty() and (not _launcher.locked_profile().is_empty() or (_instances != null and (_instances.count() > 0 or _presence.other_live()))):
+	if HostPlatform.posix() and str(_launcher.options.get("--eawr-launch-loop", "")).is_empty() and (not _launcher.locked_profile().is_empty() or (_instances != null and (_instances.count() > 0 or _presence.other_live()))):
 		_model.show_error("A game is already starting or running.")
 		return
 	if _instances != null and (_instances.count() > 0 or _presence.other_live()):

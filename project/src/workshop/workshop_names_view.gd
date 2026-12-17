@@ -24,6 +24,10 @@ func bind(model: ManagerModel, screen: ManagerScreen, transport: WorkshopTranspo
 	_collections = WorkshopCollectionsView.new()
 	add_child(_collections)
 	_collections.bind(model, screen, lookup)
+	var downloads: SteamDownloadsView = SteamDownloadsView.new()
+	downloads.name = "SteamDownloads"
+	add_child(downloads)
+	downloads.bind(model, screen, lookup)
 	lookup.changed.connect(_updated)
 	model.changed.connect(_discover)
 	_updated()

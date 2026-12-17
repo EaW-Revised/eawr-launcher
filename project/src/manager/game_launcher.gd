@@ -15,6 +15,10 @@ var running_profile: String = ""
 var direct_pid: int = 0
 var direct_closing: bool = false
 var direct_start_time: String = ""
+## Runs the game as the shell's child: ending the shell's process group ends the game and all its children.
+const OWNED_GAME: String = 'trap \'sleep 3; /bin/kill -KILL -- -$$\' TERM; "$@" & wait $!; /bin/kill -KILL -- -$$'
+
+
 func owns_state(path: String) -> bool:
 	var own: String = str(options.get("--eawr-launch-loop-stay-open", "")).replace("\\", "/").simplify_path()
 	var requested: String = path.replace("\\", "/").simplify_path()
@@ -33,7 +37,7 @@ func clear_stale_state() -> bool:
 
 
 func poll() -> void:
-	if OS.get_name() == "Linux" and direct_pid > 0 and not identity_alive(direct_start_time, _read_process_stat(direct_pid)):
+	if HostPlatform.posix() and direct_pid > 0 and not identity_alive(direct_start_time, _read_process_stat(direct_pid)):
 		direct_pid = 0
 		direct_closing = false
 		direct_start_time = ""
@@ -147,17 +151,19 @@ func play(profile: Dictionary, game_root: String) -> bool:
 		return false
 	_allow_game_foreground()
 	var pid: int
-	if OS.get_name() == "Linux":
-		var grouped: PackedStringArray = ["/bin/sh", "-c", 'trap \'sleep 3; /bin/kill -KILL -- -$$\' TERM; "$@" & wait $!; /bin/kill -KILL -- -$$', "eawr-owned", executable]
+	if HostPlatform.posix():
+		# Godot starts every child in a session of its own: the shell leads the game's process group. The setsid program
+		# would fork away from the process id Godot returns.
+		var grouped: PackedStringArray = ["-c", OWNED_GAME, "eawr-owned", executable]
 		grouped.append_array(arguments)
-		pid = OS.create_process("/usr/bin/setsid", grouped, false)
+		pid = OS.create_process("/bin/sh", grouped, false)
 	else:
 		pid = OS.create_process(executable, arguments, false)
 	if pid < 0:
 		error_message = "The game could not be started. Check the runtime and game project."
 		return false
 	direct_pid = pid
-	if OS.get_name() == "Linux":
+	if HostPlatform.posix():
 		direct_start_time = str(_read_process_stat(pid).get("start_time", ""))
 		running_profile = str(profile.get("id", ""))
 	return true
@@ -204,6 +210,8 @@ func _write_action(path: String, profile: Dictionary) -> bool:
 
 
 static func native_launcher_name(platform: String) -> String:
+	if platform == HostPlatform.MACOS:
+		return "../MacOS/EAWR"  # the service is in the app's Contents/Resources
 	return "eawr" if platform == "Linux" else "EAWR.exe"
 
 
@@ -212,7 +220,7 @@ func play_instance(profile: Dictionary, user_data: String, game_root: String) ->
 	if service.is_empty() or user_data.is_empty():
 		error_message = "Cannot locate EAWR to start another instance."
 		return -1
-	var executable: String = service.get_base_dir().path_join(native_launcher_name(OS.get_name()))
+	var executable: String = service.get_base_dir().path_join(native_launcher_name(OS.get_name())).simplify_path()
 	_allow_game_foreground()
 	var args: PackedStringArray = instance_arguments(str(profile.get("id", "")), user_data, game_root)
 	var action: String = str(options.get("--eawr-launch-loop", ""))
@@ -308,9 +316,9 @@ func handoff_update(executable: String, arguments: PackedStringArray) -> bool:
 	return UpdateJsonFile.write(action, {"action": "apply-update", "executable": executable, "arguments": Array(arguments)})
 
 
-## End only the process group created for this manager's direct Linux launch.
+## End only the process group created for this manager's direct Linux or macOS launch.
 func request_direct_game_close() -> bool:
-	if OS.get_name() != "Linux" or not can_request_direct_close(direct_pid, direct_closing) or not _direct_identity_matches():
+	if not HostPlatform.posix() or not can_request_direct_close(direct_pid, direct_closing) or not _direct_identity_matches():
 		return false
 	direct_closing = OS.execute("/bin/kill", PackedStringArray(["-TERM", "--", "-%d" % direct_pid])) == 0
 	return direct_closing
@@ -321,7 +329,7 @@ static func can_request_direct_close(pid: int, closing: bool) -> bool:
 
 
 func close_direct_game() -> void:
-	if OS.get_name() != "Linux" or direct_pid <= 0:
+	if not HostPlatform.posix() or direct_pid <= 0:
 		return
 	if _direct_identity_matches():
 		OS.execute("/bin/kill", PackedStringArray(["-KILL", "--", "-%d" % direct_pid]))
@@ -350,7 +358,19 @@ static func identity_matches(pid: int, start_time: String, stat: Dictionary) -> 
 	return pid > 0 and identity_alive(start_time, stat) and str(stat.get("pgid", "")) == str(pid)
 
 
+## The same answers from `ps -o state=,pgid=,lstart=`: the start time is the rest of the line.
+static func parse_ps(line: String) -> Dictionary:
+	var fields: PackedStringArray = line.strip_edges().split(" ", false, 2)
+	if fields.size() < 3:
+		return {}
+	return {"state": fields[0].left(1), "pgid": fields[1], "start_time": fields[2].strip_edges()}
+
+
 static func _read_process_stat(pid: int) -> Dictionary:
+	if OS.get_name() == HostPlatform.MACOS:
+		var output: Array = []
+		var code: int = OS.execute("/bin/ps", PackedStringArray(["-o", "state=,pgid=,lstart=", "-p", str(pid)]), output)
+		return parse_ps(str(output[0])) if code == 0 and not output.is_empty() else {}
 	var file: FileAccess = FileAccess.open("/proc/%d/stat" % pid, FileAccess.READ)
 	if file == null:
 		return {}

@@ -76,3 +76,19 @@ func test_skip_does_not_stick_once_a_profile_shows_up_and_goes_again() -> void:
 	_pump(model)
 	check(model.first_run, "no profile again after an outside delete: the card is back")
 	_finish(model)
+
+
+func test_guide_folder_uses_add_folder() -> void:
+	var model: ManagerModel = _open([], true)
+	model.guide_profile_id = str(model.selected.get("id", ""))
+	model.guide_step = 2
+	model.first_run = true
+	var screen: ManagerScreen = _screen(model)
+	var picks: Array[int] = [0]
+	(screen.get_node("ManualFolders") as ManualFolderController).pick_folder = func() -> void: picks[0] += 1
+	var button: Button = screen.get_node("%GuideAddFolder") as Button
+	check(button.is_visible_in_tree() and not button.disabled, "step 2 offers Add folder")
+	button.pressed.emit()
+	check_equal(picks[0], 1, "it opens the folder picker of Add folder")
+	screen.free()
+	_finish(model)

@@ -157,7 +157,7 @@ static func live_environment() -> Dictionary:
 	var table: Dictionary = {"usable": usable, "monitors": _monitors(), "primary": primary,
 		"scale": DisplayServer.screen_get_dpi(primary) / 96.0 if primary >= 0 else 1.0,
 		"title": maxi(DisplayServer.window_get_position().y - DisplayServer.window_get_position_with_decorations().y, 0)}
-	if OS.has_feature("linuxbsd"):
+	if OS.has_feature("linuxbsd") or OS.get_name() == HostPlatform.MACOS:
 		# Wayland reports a fractional scale only for the main window's screen; a screen index is rounded up.
 		table["ui_scale"] = ui_scale(DisplayServer.screen_get_scale(DisplayServer.SCREEN_OF_MAIN_WINDOW))
 	return table

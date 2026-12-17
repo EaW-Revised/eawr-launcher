@@ -201,7 +201,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 	match method:
 		"game.find":
 			game = result
-			if OS.get_name() == "Linux" and not _chosen_game_hint.is_empty() and not game_root().is_empty():
+			if HostPlatform.posix() and not _chosen_game_hint.is_empty() and not game_root().is_empty():
 				if not _save_game_root(game_root()):
 					_pending_error = "The game folder was found, but could not be saved."
 			_chosen_game_hint = ""

@@ -3,8 +3,11 @@ extends RefCounted
 ## Local folders the player added with "Add folder…" (issue 26), for layers outside the game's Mods folder and the
 ## Steam Workshop (for example a local voice layer). The launcher settings keep their absolute paths; every
 ## mods.discover sends them as manual_folders, and the service lists each one with source Manual.
+## A folder with Workshop content (`steamapps/workshop/content/32470`, for example copied from another computer) is
+## sent as a Steam library instead, so its mods keep their Workshop ids, names and parent mods.
 
 const KEY: String = "manual_folders"
+const WORKSHOP_CONTENT: String = "steamapps/workshop/content/32470"
 
 
 ## The stored folders that discovery gets, in the order they were added (forward slashes, no trailing slash).
@@ -77,7 +80,31 @@ static func forget(names: LayerNames, path: String) -> bool:
 static func discover_params(names: LayerNames, params: Dictionary = {}) -> Dictionary:
 	if names == null or not names.setting(KEY) is Array:
 		return params
-	return params.merged({"manual_folders": Array(stored(names))})
+	var folders: Array[String] = []
+	var libraries: Array[String] = []
+	for path: String in stored(names):
+		if workshop_library(path) == path:
+			libraries.append(path)
+		else:
+			folders.append(path)
+	return params.merged({"manual_folders": folders, "steam_libraries": libraries})
+
+
+## The Steam library folder when `path` is one with Workshop content for the game, or lies inside one no deeper than
+## a mod's own folder; "" for any other folder.
+static func workshop_library(path: String) -> String:
+	var clean: String = normalize(path)
+	var content: int = clean.to_lower().rfind("/" + WORKSHOP_CONTENT)
+	if content > 0:
+		var inside: String = clean.substr(content + 1 + WORKSHOP_CONTENT.length())
+		if inside.is_empty() or (inside.begins_with("/") and inside.substr(1).is_valid_int()):
+			return clean.left(content)
+		return ""
+	var library: String = clean
+	for part: String in ["content", "workshop", "steamapps"]:
+		if library.get_file().to_lower() == part:
+			library = library.get_base_dir()
+	return library if full_path(library) and DirAccess.dir_exists_absolute(library.path_join(WORKSHOP_CONTENT)) else ""
 
 
 ## Forward slashes, `.`/`..` resolved, no trailing slash (a drive root keeps its slash).
@@ -114,6 +141,8 @@ static func problem(path: String) -> String:
 		return "'%s' is not a full folder path." % clean
 	if not DirAccess.dir_exists_absolute(clean):
 		return "The folder '%s' does not exist." % clean
+	if not workshop_library(clean).is_empty():
+		return ""
 	var dir: DirAccess = DirAccess.open(clean)
 	if dir == null:
 		return "The folder '%s' cannot be read." % clean

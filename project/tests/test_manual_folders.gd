@@ -93,11 +93,11 @@ func test_settings_store_add_and_forget() -> void:
 	check(ManualFolders.add(names, voice.replace("/", "\\") + "\\"), "stored")
 	check(ManualFolders.add(names, voice), "storing again is fine")
 	check_equal(Array(ManualFolders.stored(LayerNames.new(SETTINGS))), [voice], "one normalised entry, kept after a restart")
-	check_equal(ManualFolders.discover_params(names, {"walk_trees": false}), {"walk_trees": false, "manual_folders": [voice]}, "sent with discovery")
+	check_equal(ManualFolders.discover_params(names, {"walk_trees": false}), {"walk_trees": false, "manual_folders": [voice], "steam_libraries": []}, "sent with discovery")
 	check(names.check_mods_before_playing() == false and names.max_instances() == 4, "other settings untouched")
 	check(ManualFolders.forget(names, voice.to_upper() if OS.get_name() == "Windows" else voice), "forgotten")
 	check_equal(Array(ManualFolders.stored(names)), [], "nothing stored")
-	check_equal(ManualFolders.discover_params(names), {"manual_folders": []}, "after a Forget the empty list is sent, so the service drops it too")
+	check_equal(ManualFolders.discover_params(names), {"manual_folders": [], "steam_libraries": []}, "after a Forget the empty list is sent, so the service drops it too")
 	names.set_setting(ManualFolders.KEY, ["relative", 7, voice, voice + "/"])
 	check_equal(Array(ManualFolders.stored(names)), [voice], "malformed and duplicate entries are skipped")
 	_clean()
@@ -108,7 +108,7 @@ func test_add_folder_lists_it_as_manual_and_adds_the_layer() -> void:
 	var voice: String = _folder("Voice")
 	_discovered_with(voice)
 	var after: Array[Dictionary] = []
-	_add(after, "mods.discover", {"manual_folders": [voice]}, DISCOVERED)
+	_add(after, "mods.discover", {"manual_folders": [voice], "steam_libraries": []}, DISCOVERED)
 	_list_load(after)
 	var model: ManagerModel = _open(after, true)
 	var screen: ManagerScreen = _screen(model)
@@ -166,14 +166,14 @@ func test_unusable_folders_are_refused_without_a_request() -> void:
 func test_forget_folder_rediscovers_without_it() -> void:
 	_clean()
 	var voice: String = _folder("Voice")
-	var settings: String = JSON.stringify({"manual_folders": [voice]})
+	var settings: String = JSON.stringify({"manual_folders": [voice], "steam_libraries": []})
 	var boot: Array[Dictionary] = []
-	_add(boot, "mods.discover", {"manual_folders": [voice]}, 3)
-	_add(boot, "mods.discover", {"cursor": "<cursor>", "manual_folders": [voice]}, 15)
+	_add(boot, "mods.discover", {"manual_folders": [voice], "steam_libraries": []}, 3)
+	_add(boot, "mods.discover", {"cursor": "<cursor>", "manual_folders": [voice], "steam_libraries": []}, 15)
 	_list_load(boot)
 	var after: Array[Dictionary] = []
-	_add(after, "mods.discover", {"manual_folders": []}, 3)
-	_add(after, "mods.discover", {"cursor": "<cursor>", "manual_folders": []}, 15)
+	_add(after, "mods.discover", {"manual_folders": [], "steam_libraries": []}, 3)
+	_add(after, "mods.discover", {"cursor": "<cursor>", "manual_folders": [], "steam_libraries": []}, 15)
 	_list_load(after)
 	var model: ManagerModel = _open(after, true, false, 4, boot, settings)
 	var screen: ManagerScreen = _screen(model)
@@ -197,7 +197,7 @@ func test_entries_that_are_not_full_paths_are_kept_out_of_discovery() -> void:
 	names.set_setting(ManualFolders.KEY, [bad, "relative", voice])
 	check_equal(Array(ManualFolders.stored(names)), [voice], "only the full path is stored for discovery")
 	check_equal(Array(ManualFolders.invalid(names)), [bad, "relative"], "the others are listed as invalid")
-	check_equal(ManualFolders.discover_params(names), {"manual_folders": [voice]}, "a driveless entry is not sent")
+	check_equal(ManualFolders.discover_params(names), {"manual_folders": [voice], "steam_libraries": []}, "a driveless entry is not sent")
 	check(ManualFolders.add(names, _folder("Music")), "adding keeps the invalid entries")
 	check_equal(Array(ManualFolders.invalid(names)), [bad, "relative"], "still there to Forget")
 	check(ManualFolders.forget(names, bad), "an invalid entry can be forgotten")
@@ -228,9 +228,9 @@ func test_stored_folder_later_found_in_the_mods_folder_gives_one_row() -> void:
 		"has_data": true, "metadata": {"launch_script_hints": []}, "fingerprint": {"acf_manifest": "", "time_updated": 0,
 		"acf_size": 0, "tree": "", "tree_files": 0, "tree_capped": false}}])
 	var boot: Array[Dictionary] = []
-	_add(boot, "mods.discover", {"manual_folders": [voice]}, DISCOVERED)
+	_add(boot, "mods.discover", {"manual_folders": [voice], "steam_libraries": []}, DISCOVERED)
 	_list_load(boot)
-	var model: ManagerModel = _open([], true, false, 4, boot, JSON.stringify({"manual_folders": [voice]}))
+	var model: ManagerModel = _open([], true, false, 4, boot, JSON.stringify({"manual_folders": [voice], "steam_libraries": []}))
 	var rows: Array[String] = []
 	for record: Dictionary in model.records:
 		if ManualFolders.same(str(record.get("root", "")), voice):
@@ -246,14 +246,14 @@ func test_invalid_stored_entry_is_listed_and_can_be_forgotten() -> void:
 	var voice: String = _folder("Voice")
 	var bad: String = "/x" if OS.get_name() == "Windows" else "x"
 	var boot: Array[Dictionary] = []
-	_add(boot, "mods.discover", {"manual_folders": [voice]}, 3)
-	_add(boot, "mods.discover", {"cursor": "<cursor>", "manual_folders": [voice]}, 15)
+	_add(boot, "mods.discover", {"manual_folders": [voice], "steam_libraries": []}, 3)
+	_add(boot, "mods.discover", {"cursor": "<cursor>", "manual_folders": [voice], "steam_libraries": []}, 15)
 	_list_load(boot)
 	var after: Array[Dictionary] = []
-	_add(after, "mods.discover", {"manual_folders": [voice]}, 3)
-	_add(after, "mods.discover", {"cursor": "<cursor>", "manual_folders": [voice]}, 15)
+	_add(after, "mods.discover", {"manual_folders": [voice], "steam_libraries": []}, 3)
+	_add(after, "mods.discover", {"cursor": "<cursor>", "manual_folders": [voice], "steam_libraries": []}, 15)
 	_list_load(after)
-	var model: ManagerModel = _open(after, true, false, 4, boot, JSON.stringify({"manual_folders": [bad, voice]}))
+	var model: ManagerModel = _open(after, true, false, 4, boot, JSON.stringify({"manual_folders": [bad, voice], "steam_libraries": []}))
 	check(model.problem.is_empty(), "discovery did not fail: " + model.problem)
 	var screen: ManagerScreen = _screen(model)
 	var choice: OptionButton = screen.get_node("%ManualFolderChoice") as OptionButton
@@ -277,9 +277,9 @@ func test_stored_folder_that_is_gone_stays_listed_as_missing() -> void:
 	var gone: String = ManualFolders.normalize(ProjectSettings.globalize_path(ROOT.path_join("Gone")))
 	_discovered_with(gone, "missing", [{"code": "EAWR-MODS-0006", "message": "the folder %s does not exist or is not a folder" % gone}])
 	var boot: Array[Dictionary] = []
-	_add(boot, "mods.discover", {"manual_folders": [gone]}, DISCOVERED)
+	_add(boot, "mods.discover", {"manual_folders": [gone], "steam_libraries": []}, DISCOVERED)
 	_list_load(boot)
-	var model: ManagerModel = _open([], true, false, 4, boot, JSON.stringify({"manual_folders": [gone]}))
+	var model: ManagerModel = _open([], true, false, 4, boot, JSON.stringify({"manual_folders": [gone], "steam_libraries": []}))
 	var screen: ManagerScreen = _screen(model)
 	var record: Dictionary = ManualFolders.record_for(model.records, gone)
 	check_equal(str(record.get("state", "")), "missing", "the service row is kept, state missing")
@@ -302,7 +302,7 @@ func test_cancelled_save_discard_still_rediscovers_and_keeps_the_edits() -> void
 	var voice: String = _folder("Voice")
 	_discovered_with(voice)
 	var after: Array[Dictionary] = []
-	_add(after, "mods.discover", {"walk_trees": false, "manual_folders": [voice]}, DISCOVERED)
+	_add(after, "mods.discover", {"walk_trees": false, "manual_folders": [voice], "steam_libraries": []}, DISCOVERED)
 	_add(after, "profile.load", {"id": "fixture"}, 7)
 	_add(after, "chain.resolve", _resolve_params(), 4)
 	var model: ManagerModel = _open(after, true)
@@ -324,6 +324,51 @@ func test_cancelled_save_discard_still_rediscovers_and_keeps_the_edits() -> void
 	var keys: Array[String] = _layer_keys(editor)
 	check(keys.has(extra) and keys.has("path:0123abcd"), "the edit is kept and the folder joins the order: %s" % [keys])
 	check(editor.dirty, "still unsaved")
+	check(model.problem.is_empty(), "no problem shown: " + model.problem)
+	screen.free()
+	_finish(model)
+	_clean()
+
+
+func test_workshop_folder() -> void:
+	_clean()
+	var library: String = ManualFolders.normalize(ProjectSettings.globalize_path(ROOT.path_join("Copied")))
+	var content: String = library.path_join(ManualFolders.WORKSHOP_CONTENT)
+	var mod: String = _folder("Copied/%s/123" % ManualFolders.WORKSHOP_CONTENT)
+	var voice: String = _folder("Voice")
+	for picked: String in [library, library.path_join("steamapps"), library.path_join("steamapps/workshop"), content.get_base_dir(), content, mod]:
+		check_equal(ManualFolders.workshop_library(picked), library, "the library of " + picked)
+		check_equal(ManualFolders.problem(picked), "", "can be added: " + picked)
+	for other: String in [voice, mod.path_join("Data"), content.path_join("notes"), library.get_base_dir(), ""]:
+		check_equal(ManualFolders.workshop_library(other), "", "no library: " + other)
+	var names: LayerNames = LayerNames.new(SETTINGS)
+	check(ManualFolders.add(names, voice) and ManualFolders.add(names, library), "stored")
+	check_equal(ManualFolders.discover_params(names), {"manual_folders": [voice], "steam_libraries": [library]}, "sent as a Steam library")
+	check(ManualFolders.forget(names, library), "forgotten")
+	check_equal(ManualFolders.discover_params(names), {"manual_folders": [voice], "steam_libraries": []}, "the service drops it")
+	_clean()
+
+
+## One mod of a copied Workshop folder: the folder is stored, the mod is listed with its Workshop id and joins the order.
+func test_workshop_mod_joins_the_order() -> void:
+	_clean()
+	var library: String = ManualFolders.normalize(ProjectSettings.globalize_path(ROOT.path_join("Copied")))
+	var mod: String = _folder("Copied/%s/123" % ManualFolders.WORKSHOP_CONTENT)
+	_discovered_with(library.path_join("other"), "missing", [], [{"key": "workshop:123", "kind": "workshop", "name": "Workshop item 123", "alias": null,
+		"root": mod, "has_data": true, "metadata": {"launch_script_hints": []}, "role": "unknown", "state": "installed",
+		"warnings": [{"code": "EAWR-MODS-0001", "message": "not listed by Steam"}],
+		"fingerprint": {"acf_manifest": "", "time_updated": 0, "acf_size": 0, "tree": "", "tree_files": 0, "tree_capped": false}}])
+	var after: Array[Dictionary] = []
+	_add(after, "mods.discover", {"manual_folders": [], "steam_libraries": [library]}, DISCOVERED)
+	_list_load(after)
+	var model: ManagerModel = _open(after, true)
+	var screen: ManagerScreen = _screen(model)
+	(screen.get_node("ManualFolders") as ManualFolderController).folder_picked(mod)
+	_pump(model)
+	var keys: Array[String] = _layer_keys(screen.get_node("%LoadOrder") as LoadOrderEditor)
+	check(keys.has("workshop:123"), "the picked mod joins the order: %s" % [keys])
+	check_equal((screen.get_node("%ManualFolderChoice") as OptionButton).get_item_text(0), "Copied (Workshop mods)", "stored as one folder")
+	check(WarningLines.entries(model).all(func(entry: Dictionary) -> bool: return not str(entry.get("text")).begins_with("workshop:123")), "no warning that Steam does not list it")
 	check(model.problem.is_empty(), "no problem shown: " + model.problem)
 	screen.free()
 	_finish(model)

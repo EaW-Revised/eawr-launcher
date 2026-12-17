@@ -221,7 +221,7 @@ func test_waiting_steps_show_only_number_title_and_line() -> void:
 		check(not (screen.get_node("%" + node_name) as Control).is_visible_in_tree(), node_name + " is hidden while step 1 is current")
 	var text: String = _card_text(screen)
 	check_contains(text, "Pick a name. A profile is one saved set of mods.", "one suggestion or none: step 1 does not mention ticking")
-	check_contains(text, "Pick from the mods already on this PC (Steam Workshop + game Mods folder), or add a zip.", "v7 step 2 line")
+	check_contains(text, "Pick from the mods already on this PC (Steam Workshop + game Mods folder), or add a zip or a folder.", "v7 step 2 line")
 	check_contains(text, "Start Empire at War with your mods.", "v7 step 3 line")
 	check_contains(text, "Three quick steps to your first game.", "v7 lead")
 	screen.free()
