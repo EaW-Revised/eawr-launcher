@@ -158,7 +158,6 @@ func test_choosing_preview_asks_at_once_and_a_no_changes_nothing() -> void:
 	await _answer(panel, true)
 	check_equal(str(_shared(work).read_pointer("current.json").get("version", "")), NEWEST_PREVIEW, "yes: selected")
 	_close(panel)
-	_clients.erase(client)
 
 
 func test_from_the_private_channel_the_kit_keeps_it_until_the_preview_runs() -> void:
@@ -192,7 +191,6 @@ func test_from_the_private_channel_the_kit_keeps_it_until_the_preview_runs() -> 
 	check_equal(str(kit.read_pointer("current.json")["version"]), "kit-0.3.15-kit.4", "and the kit stays installed")
 	check_contains(_project(folder), "handover_stub.tscn", "the folder is pointed at the preview")
 	_close(panel)
-	_clients.erase(client)
 
 
 class PrivateDownload:
