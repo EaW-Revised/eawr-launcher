@@ -60,6 +60,7 @@ func _init() -> void:
 	filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(filter)
 	hide_identical.text = "Hide identical copies"
+	hide_identical.button_pressed = true
 	head.add_child(hide_identical)
 	add_child(head)
 	tree.hide_root = true
@@ -200,6 +201,8 @@ func refresh() -> void:
 		if section == "only" and not against_key().is_empty():
 			rows.clear()
 		var item: TreeItem = tree.create_item(root)
+		if rows.is_empty() and hide_identical.button_pressed:
+			ConflictLook.say_hidden(item, ConflictTree.filtered(source.entries(layer, section), filter.text, against_key(), false, source).size())
 		item.set_text(0, str(ConflictLook.TITLES[section]))
 		item.set_text(1, ConflictLook.count_text(section, rows.size()) + ConflictLook.files_text(rows.size()))
 		if not rows.is_empty():
@@ -352,7 +355,7 @@ func _fill_rows(item: TreeItem) -> void:
 			tip = "%s: whole archive, not used: %s\n%s" % [folder.name, folder.archive_reason, tip.get_slice("\n", 1)]
 			if _wide:
 				row.set_text(3, "whole archive, not used: " + folder.archive_reason)
-		_tooltips(row, tip)
+		ConflictLook.tooltips(row, tip)
 		row.set_metadata(0, {"section": section, "node": folder})
 		row.collapsed = true
 		tree.create_item(row)
@@ -375,11 +378,11 @@ func _fill_rows(item: TreeItem) -> void:
 		if _wide and str(entry.get("archive", "")).is_empty():
 			row.set_text(3, reason)
 		var lines: PackedStringArray = PackedStringArray([path])
-		for line: String in [shown, reason]:
+		for line: String in [ConflictLook.who_text(section, shown), reason]:
 			if not line.is_empty():
 				lines.append(line)
 		lines.append("Double-click or Enter to compare" + (" and play" if ConflictLook.is_sound(path) else ""))
-		_tooltips(row, "\n".join(lines))
+		ConflictLook.tooltips(row, "\n".join(lines))
 		row.set_metadata(0, {"section": section, "entry": entry})
 	if node.files.size() > limit:
 		var more: TreeItem = tree.create_item(item)
@@ -391,9 +394,4 @@ func _fill_rows(item: TreeItem) -> void:
 ## Cuts the names again for the width they have now (after the window or the split changed).
 func _refit() -> void:
 	ConflictLook.refit(tree.get_root(), size.x, _wide)
-
-
-func _tooltips(row: TreeItem, text: String) -> void:
-	for column: int in tree.columns:
-		row.set_tooltip_text(column, text)
 

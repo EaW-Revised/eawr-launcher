@@ -160,7 +160,7 @@ func _compare() -> void:
 
 
 func _compared() -> void:
-	view.refresh()
+	TreePlace.keep(view.tree, view.refresh)
 	_progress()
 
 
