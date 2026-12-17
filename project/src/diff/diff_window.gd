@@ -156,6 +156,12 @@ func _listed(copies: Array[Dictionary], from_row: String) -> void:
 		_ui.other.add_item(state + CopyNames.copy(model, copy))
 		if copy == opened:
 			chosen = index
+	if opened == used:
+		# The used copy's own mod is open: the next other mod's copy, not a second copy from the same one.
+		for index: int in others.size():
+			if str(others[index].get("row", "")) != str(used.get("row", "")):
+				chosen = index
+				break
 	if not others.is_empty():
 		_ui.other.select(chosen)
 		_ui.other.refit()

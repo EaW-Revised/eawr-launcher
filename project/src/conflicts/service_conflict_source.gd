@@ -1,7 +1,9 @@
 class_name ServiceConflictSource
 extends ConflictSource
 ## ConflictSource filled from the mods service (protocol 1.18: conflicts.overview and conflicts.page). The service
-## decides every winner, loser and never-read file; this only asks, pages and words the answers.
+## decides which copy the game loads and what each row's copy beats and loses to; this asks, pages and words the
+## answers. The service pairs a row with the NEXT weaker or stronger copy, so the rule here is: a row is shown beside
+## the copy the game loads, or, when its own copy is that one, beside the next copy it beats.
 
 const METHOD: String = "conflicts.overview"
 const PAGE_METHOD: String = "conflicts.page"
@@ -28,6 +30,11 @@ var _rows: Dictionary = {}
 var _pairs: Dictionary = {}
 var _entries: Dictionary = {}
 var _asked: Dictionary = {}
+var _done: Dictionary = {}
+## Requests the service refused or never answered: "layer|section", or "overview".
+var _bad: Dictionary = {}
+## "layer|section" -> entries after the rule above; dropped whenever another section arrives.
+var _shown: Dictionary = {}
 var _waiting: Dictionary = {}
 
 
@@ -75,8 +82,110 @@ func layer_name(key: String) -> String:
 	return str(FIXED_NAMES[key]) if FIXED_NAMES.has(key) else model.label_for_key(key)
 
 
-## The entries of one section; the first call asks for them and `changed` says when they are in.
+func failed() -> bool:
+	return not _bad.is_empty()
+
+
+## Asks for everything again at the next sync.
+func retry() -> void:
+	_signature = ""
+
+
+## "loading" while entries(layer, section) is not complete, "failed" when it will not become so, else "".
+func state(layer: String, section: String) -> String:
+	if not ready or not _rows.has(layer):
+		return ""
+	var key: String = layer + "|" + section
+	if section == "wins" or section == "loses":
+		if _shown.has(key):
+			return ""
+		return "failed" if failed() else "loading"
+	if _bad.has(key):
+		return "failed"
+	return "loading" if _asked.has(key) and not _done.has(key) else ""
+
+
+## The entries of one section; the first call asks for them and `changed` says when they are in. "Wins over" holds
+## only files whose loaded copy is this row's; "Loses to" names the mod whose copy the game loads.
 func entries(layer: String, section: String) -> Array[Dictionary]:
+	if section != "wins" and section != "loses":
+		return _paged(layer, section)
+	var key: String = layer + "|" + section
+	var shown: Variant = _shown.get(key)
+	if shown == null:
+		shown = _wins(layer) if section == "wins" else _loses(layer)
+		if shown == null:
+			return [] # nothing is shown until the winner is known
+		_shown[key] = shown
+	var rows: Array = shown
+	var result: Array[Dictionary] = []
+	result.assign(rows)
+	return result
+
+
+## Null until every section that names the winner is in.
+func _wins(layer: String) -> Variant:
+	var all: Array[Dictionary] = _paged(layer, "wins")
+	var lost: Array[Dictionary] = _paged(layer, "loses")
+	var dead: Array[Dictionary] = _paged(layer, "dead")
+	if not (_complete(layer, "wins") and _complete(layer, "loses") and _complete(layer, "dead")):
+		return null
+	var not_loaded: Dictionary = {}
+	for entry: Dictionary in lost:
+		not_loaded[entry["path"]] = true
+	for entry: Dictionary in dead:
+		if entry.get("dropped", false) == true:
+			not_loaded[entry["path"]] = true
+	return all.filter(func(entry: Dictionary) -> bool: return not not_loaded.has(entry["path"]))
+
+
+## Follows each file from the next stronger row to the next until no stronger one is left: that copy is loaded.
+func _loses(layer: String) -> Variant:
+	var all: Array[Dictionary] = _paged(layer, "loses")
+	var complete: bool = _complete(layer, "loses")
+	if not complete:
+		return null
+	var stronger: Dictionary = {} # row -> {path: its own "loses" entry}
+	var result: Array[Dictionary] = []
+	for entry: Dictionary in all:
+		var top: Dictionary = entry
+		var same: bool = entry["identical"]
+		var seen: Dictionary = {layer: true}
+		while not seen.has(top["other"]):
+			var row: String = top["other"]
+			seen[row] = true
+			if int(str(ManagerState.object(_rows.get(row)).get("loses", 0))) == 0:
+				break
+			if not stronger.has(row):
+				var theirs: Array[Dictionary] = _paged(row, "loses")
+				complete = _complete(row, "loses") and complete
+				var by_path: Dictionary = {}
+				for their: Dictionary in theirs:
+					by_path[their["path"]] = their
+				stronger[row] = by_path
+			var by: Dictionary = stronger[row]
+			if not by.has(entry["path"]):
+				break
+			top = by[entry["path"]]
+			same = same and top["identical"] == true
+		if top == entry:
+			result.append(entry)
+			continue
+		var moved: Dictionary = entry.duplicate()
+		for field: String in ["other", "other_copy_id", "other_size", "other_note"]:
+			moved[field] = top[field]
+		# Byte identity is only known pair by pair; "far" rows are compared again against the loaded copy.
+		moved["identical"] = same
+		moved["far"] = true
+		result.append(moved)
+	return result if complete else null
+
+
+func _complete(layer: String, section: String) -> bool:
+	return _done.has(layer + "|" + section)
+
+
+func _paged(layer: String, section: String) -> Array[Dictionary]:
 	var key: String = layer + "|" + section
 	if ready and not _asked.has(key) and _rows.has(layer):
 		_asked[key] = true
@@ -84,6 +193,8 @@ func entries(layer: String, section: String) -> Array[Dictionary]:
 		var count: int = int(str(ManagerState.object(_rows[layer]).get(WIRE[section], 0)))
 		if count > 0:
 			_page(layer, section, "")
+		else:
+			_done[key] = true
 	var result: Array[Dictionary] = []
 	var found: Array = _entries.get(key, [])
 	result.assign(found)
@@ -145,7 +256,9 @@ func entry_of(item: Dictionary, section: String) -> Dictionary:
 		reason = "its loose file beats this %s" % archive
 	return {"path": str(item.get("path", "")), "copy_id": str(item.get("copy_id", "")), "size": item.get("size", 0), "other": other,
 		"other_copy_id": _text(item.get("other_copy_id")), "other_size": item.get("other_size", 0),
-		"other_note": _text(item.get("other_archive")), "reason": reason, "archive": skipped, "identical": item.get("identical", false) == true}
+		"other_note": _text(item.get("other_archive")), "reason": reason, "archive": skipped, "identical": item.get("identical", false) == true,
+		# A file the list in use no longer names: this row's copy is not the loaded one, though it heads the chain.
+		"dropped": section == "dead" and str(item.get("reason", "")) == "list"}
 
 
 static func _text(value: Variant) -> String:
@@ -163,6 +276,13 @@ func _send(method: String, params: Dictionary, what: Dictionary) -> void:
 	var id: int = model.client.request(method, params)
 	if id > 0:
 		_waiting[id] = what
+	else:
+		_lost(what, "the mods service is not connected")
+
+
+func _lost(what: Dictionary, message: String) -> void:
+	_bad["overview" if what["kind"] == "overview" else "%s|%s" % [what["layer"], what["section"]]] = true
+	note = "The file list could not be loaded: " + message
 
 
 func _forget() -> void:
@@ -174,6 +294,9 @@ func _forget() -> void:
 	_pairs.clear()
 	_entries.clear()
 	_asked.clear()
+	_done.clear()
+	_shown.clear()
+	_bad.clear()
 	_waiting.clear()
 
 
@@ -203,7 +326,9 @@ func _response(id: int, _method: String, result: Dictionary) -> void:
 	_entries[key] = list
 	var next: String = _text(result.get("next_cursor"))
 	if next.is_empty():
-		changed.emit()
+		_done[key] = true
+		_shown.clear()
+		_settled()
 	else:
 		_page(str(what["layer"]), str(what["section"]), next)
 
@@ -211,6 +336,13 @@ func _response(id: int, _method: String, result: Dictionary) -> void:
 func _failed(id: int, _method: String, _code: String, message: String, _data: Dictionary) -> void:
 	if not _waiting.has(id):
 		return
+	var what: Dictionary = _waiting[id]
 	_waiting.erase(id)
-	note = "The file index could not be read: " + message
-	changed.emit()
+	_lost(what, message)
+	_settled()
+
+
+## Says so once no answer is outstanding: a view built again for every section of every row would stall.
+func _settled() -> void:
+	if _waiting.is_empty():
+		changed.emit()

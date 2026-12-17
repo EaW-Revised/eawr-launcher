@@ -44,7 +44,10 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	source.changed.connect(_source_changed)
 	view.bind(source)
 	view.run_check.pressed.connect(func() -> void:
-		if not model.busy and model.load_check.available() and not model.load_check.active:
+		if source.failed():
+			source.retry()
+			source.sync(order.dirty)
+		elif not model.busy and model.load_check.available() and not model.load_check.active:
 			model.load_check.run())
 	actions = FileActions.new()
 	actions.name = "FileActions"
@@ -129,8 +132,10 @@ func _source_changed() -> void:
 
 
 func _sync_run_button() -> void:
-	view.run_check.visible = source.needs_check and not source.ready and not order.dirty and not model.load_check.active
-	view.run_check.disabled = model.busy or not model.load_check.available()
+	var failed: bool = source.failed()
+	view.run_check.text = "Try again" if failed else "Run load check"
+	view.run_check.visible = failed or (source.needs_check and not source.ready and not order.dirty and not model.load_check.active)
+	view.run_check.disabled = not failed and (model.busy or not model.load_check.available())
 
 
 ## The row to show: the last one the player chose, else the one selected in the list, else what is shown.
@@ -160,7 +165,7 @@ func _compare() -> void:
 
 
 func _compared() -> void:
-	view.refresh()
+	TreePlace.keep(view.tree, view.refresh)
 	_progress()
 
 
