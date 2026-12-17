@@ -77,8 +77,8 @@ static func stay_text(candidate: Dictionary) -> String:
 	return "Staying on the %s. Nothing was changed." % ("test kit" if is_from_kit(candidate) else "preview")
 
 
-## `chosen` (UpdateFeed.choose); on a private kit what _from_kit says instead; else unless it offers nothing and the player, on the Stable channel, has a preview that is
-## newer than every stable: then the newest stable.
+## `chosen` (UpdateFeed.choose), except in two cases. On a private kit, _from_kit decides. On the Stable channel, when
+## it offers nothing and the player has a preview newer than every stable: the newest stable.
 static func offer(client: UpdateClient, listing: String, chosen: Dictionary) -> Dictionary:
 	if not UpdateImageFlow.active(client) and client.legacy_root.is_empty():
 		return chosen
