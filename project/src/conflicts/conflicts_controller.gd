@@ -62,7 +62,9 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	view.play_requested.connect(actions.play)
 	view.patch_requested.connect(actions.edit_as_patch)
 	counts = RowCounts.new(actions.source)
-	cells = RowCountCells.new(view, counts, func() -> String: return str(model.selected.get("id", "")))
+	# A closure over the model alone: one over this controller, which holds the cells, would never be freed.
+	var chosen: ManagerModel = model
+	cells = RowCountCells.new(view, counts, func() -> String: return str(chosen.selected.get("id", "")))
 	identical = IdenticalCheck.new(actions.source.read)
 	identical.changed.connect(_compared)
 	view.hide_identical.toggled.connect(func(_on: bool) -> void: _compare())
