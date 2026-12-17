@@ -49,9 +49,11 @@ func set_enabled(value: bool) -> bool:
 	return _store("enabled", value)
 
 
-## What the launcher shows and checks: a Stable choice made on a preview counts here at once (launcher#223).
+## What the launcher shows and checks: a choice that is still only a wish (Stable on a preview, launcher#223; Preview
+## on a private kit, launcher#226) counts here at once.
 func channel() -> String:
-	return "stable" if _updates().get("wanted_channel") == "stable" else followed_channel()
+	var wanted: Variant = _updates().get("wanted_channel")
+	return str(wanted) if wanted == "stable" or wanted == "preview" else followed_channel()
 
 
 ## The saved channel, which the hand-over follows and launchers already published read: "stable", "preview", or
@@ -70,7 +72,7 @@ func followed_channel() -> String:
 func set_channel(value: String) -> bool:
 	if value == "private" and not private_ready():
 		return false
-	if _updates().get("wanted_channel") == "stable":
+	if not UpdateData.text(_updates().get("wanted_channel")).is_empty():
 		_store("wanted_channel", "")
 	return _store("channel", value if value == "private" or value == "preview" else "stable")
 
@@ -79,6 +81,11 @@ func set_channel(value: String) -> bool:
 ## must leave the next start on the same preview.
 func want_stable() -> bool:
 	return set_channel("stable") if kit == null else _store("wanted_channel", "stable")
+
+
+## Preview chosen on a private kit: the kit keeps its saved channel, also when the download fails or on a No.
+func want_preview() -> bool:
+	return _store("wanted_channel", "preview")
 
 
 ## A stable the updater installed has come up: the wish is now the saved channel.

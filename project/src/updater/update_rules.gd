@@ -110,6 +110,17 @@ static func is_kit_name(name: String) -> bool:
 	return name.begins_with(KIT_PREFIX)
 
 
+## True when `build` (the service's engine_build, "<label>+<commit>...") is a test kit's: its label is the release
+## version with a suffix of its own. A release is labelled with its version alone, a numbered preview or candidate
+## with what `release` (the service's game_release) already says.
+static func is_kit_build(build: String, release: String) -> bool:
+	var label: String = build.get_slice("+", 0)
+	if release == "0.0.0" or not build.contains("+") or not label.begins_with(release):
+		return false
+	var rest: String = label.substr(release.length())
+	return not rest.is_empty() and RegEx.create_from_string("^(\\.?[0-9]|-(rc|preview\\.)[0-9]+$)").search(rest) == null
+
+
 ## The token may go only to https://api.github.com (the loopback fake server in tests): never to another host,
 ## never over plain http.
 static func token_allowed(url: String, allow_loopback: bool = false) -> bool:
