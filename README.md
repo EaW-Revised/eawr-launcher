@@ -587,3 +587,7 @@ The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 a
 - A game folder that cannot be written (for example under Program Files) gets a note instead of updates: move it, for example to Documents.
 - Open mod folder and Workshop page stay available while the game runs.
 - The first start opens a wider window (1560x840, at least 1280x600) so nothing wraps; a narrow window you saved earlier is widened.
+
+## 0.3.2
+
+Released with Empire at War Revised 0.3.15 Preview 4. Mod manager changes since 0.2.7, including: patch rows with a second line and coloured tone, double-click a mod row to open its files, the pop-out opens beside the window, mods added from a zip show as installed at once, Conflicts folders keep their rows, the Conflicts view judges every file against the copy the game loads, hides identical copies by default and says when a section is loading or could not be loaded, shows line counts beside each file, and its compare window opens at the first difference with a heading per column.
