@@ -12,6 +12,8 @@ var view: ConflictFilesView
 var source: ServiceConflictSource
 var actions: FileActions
 var identical: IdenticalCheck
+var counts: RowCounts
+var cells: RowCountCells
 var _picked: String = ""
 var _hooked: bool = false
 ## The last answer of an action, shown while the source has nothing to say.
@@ -44,7 +46,10 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	source.changed.connect(_source_changed)
 	view.bind(source)
 	view.run_check.pressed.connect(func() -> void:
-		if not model.busy and model.load_check.available() and not model.load_check.active:
+		if source.failed():
+			source.retry()
+			source.sync(order.dirty)
+		elif not model.busy and model.load_check.available() and not model.load_check.active:
 			model.load_check.run())
 	actions = FileActions.new()
 	actions.name = "FileActions"
@@ -56,6 +61,10 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	view.open_requested.connect(actions.open)
 	view.play_requested.connect(actions.play)
 	view.patch_requested.connect(actions.edit_as_patch)
+	counts = RowCounts.new(actions.source)
+	# A closure over the model alone: one over this controller, which holds the cells, would never be freed.
+	var chosen: ManagerModel = model
+	cells = RowCountCells.new(view, counts, func() -> String: return str(chosen.selected.get("id", "")))
 	identical = IdenticalCheck.new(actions.source.read)
 	identical.changed.connect(_compared)
 	view.hide_identical.toggled.connect(func(_on: bool) -> void: _compare())
@@ -119,6 +128,7 @@ func open_selected() -> void:
 func _source_changed() -> void:
 	if not source.ready:
 		identical.forget()
+		counts.forget()
 	view.expect(_wanted())
 	view.note.text = source.note if not source.note.is_empty() else _said
 	_sync_run_button()
@@ -129,8 +139,10 @@ func _source_changed() -> void:
 
 
 func _sync_run_button() -> void:
-	view.run_check.visible = source.needs_check and not source.ready and not order.dirty and not model.load_check.active
-	view.run_check.disabled = model.busy or not model.load_check.available()
+	var failed: bool = source.failed()
+	view.run_check.text = "Try again" if failed else "Run load check"
+	view.run_check.visible = failed or (source.needs_check and not source.ready and not order.dirty and not model.load_check.active)
+	view.run_check.disabled = not failed and (model.busy or not model.load_check.available())
 
 
 ## The row to show: the last one the player chose, else the one selected in the list, else what is shown.
@@ -160,7 +172,7 @@ func _compare() -> void:
 
 
 func _compared() -> void:
-	view.refresh()
+	TreePlace.keep(view.tree, view.refresh)
 	_progress()
 
 

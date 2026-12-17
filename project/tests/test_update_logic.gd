@@ -272,11 +272,11 @@ func test_rate_limit_reset_and_default_backoff() -> void:
 	var download: UpdateDownload = UpdateDownload.new()
 	var client: UpdateClient = UpdateClient.new(settings, UpdateStore.new(""), download)
 	client.add_child(download)
-	client._record_backoff({"status": 403, "headers": {"x-ratelimit-reset": "1000300"}}, 1000000)
+	client.settings.record_backoff({"status": 403, "headers": {"x-ratelimit-reset": "1000300"}}, 1000000)
 	check_equal(settings.retry_until(1000000), 1000300, "GitHub reset timestamp is used")
-	client._record_backoff({"status": 429, "headers": {"retry-after": "120", "x-ratelimit-reset": "1000400"}}, 1000000)
+	client.settings.record_backoff({"status": 429, "headers": {"retry-after": "120", "x-ratelimit-reset": "1000400"}}, 1000000)
 	check_equal(settings.retry_until(1000000), 1000400, "both rate limit headers must expire")
-	client._record_backoff({"status": 403, "headers": {}}, 1000000)
+	client.settings.record_backoff({"status": 403, "headers": {}}, 1000000)
 	check_equal(settings.retry_until(1000000), 1003600, "missing headers wait an hour")
 	client.free()
 
@@ -291,10 +291,10 @@ func test_huge_or_invalid_rate_limit_headers_cannot_lock_out_manual_checks() -> 
 			{"x-ratelimit-reset": "999999999999999999999999999999"},
 			{"retry-after": "120oops", "x-ratelimit-reset": "999999"},
 			{"retry-after": "-7", "x-ratelimit-reset": "-8"}]:
-		client._record_backoff({"status": 429, "headers": headers}, 1000000)
+		client.settings.record_backoff({"status": 429, "headers": headers}, 1000000)
 		check_equal(settings.retry_until(1000000), 1003600, "backoff is at most an hour: " + str(headers))
 		check_equal(UpdateSettings.new(path).retry_until(1003601), 0, "persisted backoff expires after the cap")
-	client._record_backoff({"status": 429, "headers": {"retry-after": "00000120"}}, 1000000)
+	client.settings.record_backoff({"status": 429, "headers": {"retry-after": "00000120"}}, 1000000)
 	check_equal(settings.retry_until(1000000), 1000120, "leading zeros retain ordinary delays")
 	client.free()
 

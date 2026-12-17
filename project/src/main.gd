@@ -239,6 +239,7 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 			_model.show_service_down("%s: %s" % [_client.error_code, _client.error_message], UpdateHandover.native_log(_launcher.options))
 
 func _show_hello(result: Dictionary) -> void:
+	_updates.client.engine_build = str(result.get("engine_build", ""))
 	_updates.set_installed(str(result.get("game_release", "")), _player_root(), UpdateHandover.native_log(_launcher.options))
 	_header.show_hello(result)
 	_show("ready", "Connected to the EAWR mods service", AboutText.details(result))
@@ -275,7 +276,7 @@ func _player_root() -> String:
 	return ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
 
 func _restart_into(version: String) -> void:
-	var store: UpdateStore = _updates.client.store
+	var store: UpdateStore = UpdateDowngrade.store_for(_updates.client)
 	var old_root: String = _player_root()
 	var new_root: String = store.version_dir(version)
 	var godot: String = OS.get_executable_path()

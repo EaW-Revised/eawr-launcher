@@ -114,6 +114,7 @@ func _view() -> ConflictFilesView:
 	var view: ConflictFilesView = ConflictFilesView.new()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	tree.root.get_child(0).add_child(view)
+	view.hide_identical.button_pressed = false # the sections' full counts are what these tests read
 	view.bind(_source())
 	view.show_layer("cwh")
 	return view
@@ -133,6 +134,7 @@ func test_copies_differing_only_in_layout_count_as_identical() -> void:
 	var check_copies: IdenticalCheck = IdenticalCheck.new(func(_profile: String, id: String, done: Callable) -> void:
 		var text: String = texts[id]
 		done.call(text.to_utf8_buffer(), "", ""))
+	check_copies.threaded = false
 	var entries: Array[Dictionary] = [
 		{"path": "a.lua", "copy_id": "a", "other_copy_id": "b"},
 		{"path": "b.lua", "copy_id": "a", "other_copy_id": "c"},

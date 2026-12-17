@@ -6,7 +6,7 @@ extends RefCounted
 static func is_staged(client: UpdateClient) -> bool:
 	if UpdateImageFlow.active(client):
 		return not client.staged_image.is_empty()
-	return client.store.is_verified(client.folder_name())
+	return UpdateDowngrade.store_for(client).is_verified(client.folder_name())
 
 
 ## The private channel's kit list: one entry per kit the last check listed, the shown candidate selected.
@@ -22,6 +22,16 @@ static func fill_kits(picker: OptionButton, client: UpdateClient, private: bool,
 	if picker.item_count > 0:
 		picker.selected = selected
 	picker.disabled = busy
+
+
+## One yes/no question on `dialog`; only the last asked one is connected.
+static func ask(dialog: ConfirmationDialog, question: String, on_yes: Callable, on_no: Callable) -> void:
+	disconnect_all(dialog.confirmed)
+	disconnect_all(dialog.canceled)
+	dialog.dialog_text = question
+	dialog.confirmed.connect(on_yes, CONNECT_ONE_SHOT)
+	dialog.canceled.connect(on_no, CONNECT_ONE_SHOT)
+	dialog.popup_centered()
 
 
 static func disconnect_all(target: Signal) -> void:

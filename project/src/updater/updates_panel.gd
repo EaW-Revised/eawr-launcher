@@ -123,7 +123,7 @@ func _refresh() -> void:
 	_private_note.visible = private
 	if not on:
 		_access.visible = false
-	_fill_kits(private)
+	UpdatePanelHelpers.fill_kits(_kit, client, private, _busy)
 	# A kit lives in a folder named by its whole tag, so ask the client for the folder, never the bare version.
 	var staged: bool = ready and UpdatePanelHelpers.is_staged(client)
 	var live: bool = (on or client.manual_while_off) and client.blocker.is_empty()
@@ -181,7 +181,7 @@ func _on_channel(index: int) -> void:
 
 
 func _apply_channel(target: String) -> void:
-	client.settings.set_channel(target)
+	UpdateDowngrade.choose_channel(client, target)
 	client.manifest = {}
 	client.candidate = {}
 	client.kits = []
@@ -190,7 +190,9 @@ func _apply_channel(target: String) -> void:
 	_refresh()
 	# The strip follows the chosen channel: look at the new one right away.
 	if client.settings.enabled() or target == "private":
-		_run_check(true)
+		await _run_check(true)
+		if UpdateDowngrade.is_switch(client.candidate):
+			_update_now()  # choosing the other channel asks right away (launcher#223, #226)
 
 
 func _on_remove_access() -> void:
@@ -221,25 +223,15 @@ func _on_kit(index: int) -> void:
 	_refresh()
 
 
-func _fill_kits(private: bool) -> void:
-	UpdatePanelHelpers.fill_kits(_kit, client, private, _busy)
-
-
 ## Asks `question`; `on_yes` runs only on an explicit yes. A no leaves everything as it was and, when `declined` is
 ## given, says so in the status line.
 func _ask(question: String, on_yes: Callable, declined: String = "", on_decline: Callable = Callable()) -> void:
-	UpdatePanelHelpers.disconnect_all(_confirm.confirmed)
-	UpdatePanelHelpers.disconnect_all(_confirm.canceled)
-	_confirm.dialog_text = question
-	_confirm.confirmed.connect(on_yes, CONNECT_ONE_SHOT)
-	var on_no: Callable = func() -> void:
+	UpdatePanelHelpers.ask(_confirm, question, on_yes, func() -> void:
 		if on_decline.is_valid():
 			on_decline.call()
 		if not declined.is_empty():
 			_status.text = declined
-		_refresh()
-	_confirm.canceled.connect(on_no, CONNECT_ONE_SHOT)
-	_confirm.popup_centered()
+		_refresh())
 
 
 func _show_notes() -> void:
@@ -275,18 +267,24 @@ func _run_check(manual: bool) -> void:
 ## through the normal flow; No remembers this version so only a newer one asks again. A manual check never asks.
 func _offer_startup_update() -> void:
 	var version: String = str(client.manifest.get("version", ""))
-	if version.is_empty() or client.settings.dismissed_version() == version:
+	# Going back is never pushed at startup: the strip offers it.
+	if version.is_empty() or client.settings.dismissed_version() == version \
+			or UpdateDowngrade.is_downgrade(client.candidate):
 		return
 	var question: String = "Update ready: %s on %s. Update now?" % [version, client.settings.channel()]
 	_ask(question, _update_now, "", func() -> void: client.settings.set_dismissed_version(version))
 
 
-func _update_now() -> void:
+func _update_now(confirmed: bool = false) -> void:
 	_retry = _update_now
 	failure = ""
-	await _fetch_confirmed(false)
+	# A switch is one question, then download, install and restart.
+	if not confirmed and UpdateDowngrade.is_switch(client.candidate) and not client.confirm_reason().is_empty():
+		_ask(client.confirm_reason(), _update_now.bind(true), UpdateDowngrade.stay_text(client.candidate))
+		return
+	await _fetch_confirmed(confirmed)
 	if not client.manifest.is_empty() and UpdatePanelHelpers.is_staged(client) and failure.is_empty():
-		_install_confirmed(false)
+		_install_confirmed(confirmed)
 
 
 func _on_fetch() -> void:

@@ -3,9 +3,17 @@ extends AcceptDialog
 ## About Revised Launcher: the versions and the connection. The panel keeps one button of its own: Copy details.
 ## Updates and the leftover game folders are in Preferences.
 
+const SIZE: Vector2i = Vector2i(640, 360)
+## Taller with the decoder credit, so both of its links show without scrolling.
+const CREDIT_SIZE: Vector2i = Vector2i(640, 480)
+
+## The folder the launcher ships in. A game that carries the movie decoder holds licenses/ffmpeg there.
+var game_folder: String = ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
+var shell_open: Callable = OS.shell_open
 var details_text: String = ""
 var _values: Dictionary = {}
 var _grid: GridContainer = GridContainer.new()
+var _decoder_credit: VBoxContainer = VBoxContainer.new()
 
 
 func bind() -> void:
@@ -13,7 +21,7 @@ func bind() -> void:
 	# v7 (as the zip clash dialog z3): no title bar above the bold heading; Close and Escape close it.
 	borderless = true
 	ok_button_text = "Close"
-	min_size = Vector2i(640, 360)
+	min_size = SIZE
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -37,6 +45,9 @@ func bind() -> void:
 	_grid.columns = 2
 	_grid.add_theme_constant_override("h_separation", 24)
 	column.add_child(_grid)
+	_decoder_credit.name = "DecoderCredit"
+	column.add_child(_decoder_credit)
+	_fill_decoder_credit()
 	# No Protocol row (#98): the protocol version is a service detail; Copy details still carries it.
 	for row: String in ["Game", "Launcher", "Game build", "Service"]:
 		var caption: Label = Label.new()
@@ -63,7 +74,14 @@ func show_info(hello: Dictionary, state_text: String, release_date: String) -> v
 	_put("Launcher", ServiceProtocol.client_version())
 	_put("Game build", AboutText.field(hello, "engine_build"))
 	_put("Service", "%s - %s" % [AboutText.field(hello, "service_version"), state_text])
+	_decoder_credit.visible = DirAccess.dir_exists_absolute(game_folder.path_join("licenses/ffmpeg"))
+	min_size = dialog_size()
 	details_text = AboutText.details(hello) + AboutText.renderer(RenderBanner.read())
+
+
+## The size the dialog opens at, known once show_info has run.
+func dialog_size() -> Vector2i:
+	return CREDIT_SIZE if _decoder_credit.visible else SIZE
 
 
 ## Values in monospace as v7 (Consolas, then the usual Windows fallbacks).
@@ -81,6 +99,29 @@ func value_label(row: String) -> Label:
 func value_of(row: String) -> String:
 	var label: Label = _values[row]
 	return label.text
+
+
+## The line FFmpeg asks for, with its licence and source (LGPL 2.1).
+func _fill_decoder_credit() -> void:
+	var line: Label = Label.new()
+	line.name = "DecoderText"
+	line.text = ("This software uses libraries from the FFmpeg project under the LGPLv2.1. They play the game's movies; "
+		+ "their licence and source come with the game, in licenses/ffmpeg and sources.")
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_decoder_credit.add_child(line)
+	_add_link("FfmpegLicence", "FFmpeg licence (LGPL 2.1)", EawrLinks.FFMPEG_LICENCE_URL)
+	_add_link("FfmpegSource", "FFmpeg source (8.1.4)", EawrLinks.FFMPEG_SOURCE_URL)
+
+
+func _add_link(node_name: String, text: String, url: String) -> void:
+	var link: LinkButton = LinkButton.new()
+	link.name = node_name
+	link.text = text
+	link.tooltip_text = url
+	link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	link.pressed.connect(func() -> void: shell_open.call(url))
+	_decoder_credit.add_child(link)
 
 
 func _put(row: String, text: String) -> void:

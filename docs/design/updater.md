@@ -380,7 +380,7 @@ The launcher side is a third channel, **Private**, next to Stable and Preview; S
   supported, may not load public saves or profiles, do not share). The player must answer an explicit yes before: a kit older
   than the installed version is downloaded or installed; a public build replaces an installed kit; the channel moves from
   Private back to Stable or Preview (or the access is removed) while a kit is the selected version. A public build that is
-  older than the installed kit is never offered (the existing installed-version floor).
+  older than the installed kit is offered only when the player then chooses Preview (section 15), and asks.
 - **The token never appears** in a URL, a command line, a log or status line (every status and error text is redacted), the
   listing cache, staging files, pointers, the helper's arguments, or a crash report (the launcher writes none). It lives in
   `launcher-settings.json` in the launcher's user data folder, plain text, like every other launcher setting, so it is as
@@ -388,3 +388,54 @@ The launcher side is a third channel, **Private**, next to Stable and Preview; S
 - **Tests** use the fake release server's `private_*` modes (a dummy token and repository, a second origin for the
   redirect) and assert that the dummy token reaches only the API origin and appears in no output, status line or file but
   the settings file.
+
+## 14. Going back from a preview to stable (launcher#223)
+
+**Offer.** On the Stable channel, an installed preview that is newer than every stable is offered the newest stable
+(`UpdateFeed.older_stable`), never below a stable this install already accepted, and never for a private test kit.
+It is never pushed at startup: choosing Stable asks, and the strip keeps the offer. The question says that saves
+made in the preview may not load and are kept. Nothing of the player's (profiles, mods, settings, saves) is moved.
+
+**The choice is not a switch.** On a preview, picking Stable is kept as `wanted_channel`; the saved `channel`, which
+the hand-over and already published folder launchers read, stays until a stable has started. A No, a failed download
+or a stable that never starts therefore leaves the next start on the same preview. Going back sets the kit's saved
+channel to Preview for the same reason.
+
+**Windows folder installs** (`UpdateDowngrade`). The older release goes into the shared store of launchers before
+game#10141 (`user://updates`), not into the kit's `updates/`: a stable launcher from before #10141 does not know a
+kit store, so it would never confirm its start there and the hand-over would give up on it. The folder the player
+unzipped gets the issue #96 hand-over start scene, which follows the shared store; `launcher/handover.off` refuses
+the whole step before anything is downloaded. The per-user channel is set to Stable (what those launchers read) and
+the shared `state.json` keeps no per-kit values. It carries `chosen_stable`, which stops the one-time removal of the
+old store. Kits published before this do not know that mark: a newer one unzipped later can still remove the store,
+and the old folder then starts its own release again.
+
+**Rollback.** A stable that never comes up after going back is tried twice from the old folder, then that folder
+starts its own launcher. A preview that the folder installed itself is handed over to again; a folder that followed
+the shared store starts its own release. The two tries hold for the switch itself: once 0.3.14.2 has started, it
+rewrites the folder's stub with its own, which retries a later unconfirmed version every time.
+Switching back to Preview installs into the same shared store. **Linux** replaces the AppImage as for any update and
+forgets the preview as an accepted version, so Preview offers it again.
+
+## 15. Leaving a private test kit for Preview (launcher#226)
+
+**Cause.** A kit's build is labelled `<release>-kit.N`, but its `game_release` is the plain release, which ranks above
+every preview of that release. Choosing Preview therefore found nothing newer.
+
+**Knowing a kit.** A kit unzipped by hand has no `kit-<tag>` folder to show what it is, so the service's `engine_build`
+decides (`UpdateRules.is_kit_build`): its label is the release version with a suffix that is not `-preview.N` or `-rcN`.
+
+**Offer.** On a kit, choosing Preview takes the channel's newest public release, whatever its number and whatever this
+folder accepted before. A release that does not rank above the kit is flagged `downgrade`: the question says saves made
+in the kit may not load and are kept. Any public release chosen this way needs a yes and is never installed by itself.
+
+**The same way as section 14.** The release goes into the shared store, the unzipped folder gets the hand-over start
+scene, and the shared store carries `chosen_stable` (now: "the player switched into this store"). The kit folder keeps
+its saved channel, so a No, a failed download or a release that never comes up leaves the kit as it was; the choice is
+kept as `wanted_channel`. The new release reads its own channel in the shared store (a stable taken on Preview is told
+`preview`). This holds for a higher-numbered preview too: in the kit's own `updates/` it would need the saved channel
+changed before it had started. **Private** still works from the new release and installs the kit into the same store.
+**Linux** saves `preview` just before the image is swapped.
+
+**Limits.** The fix has to be in the launcher the kit carries. Folders that already follow the shared store follow the
+switch too, and section 14's note about kits published earlier removing that store applies here.
