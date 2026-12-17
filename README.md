@@ -4,6 +4,15 @@ The mod manager and launcher for Empire at War Revised (EAWR): profiles, load or
 record view and Workshop hand-off. It is a Godot 4.7.2 project with typed GDScript screens, and it runs on the
 same Godot runtime the game ships.
 
+## Start EAWR from Steam (prototype)
+
+Off by default, Windows, Steam edition. The tick appears only when the EAWR folder holds `eawr_steam_start.exe`,
+which no release packages yet. On: the manager copies the game's `runme2.exe` (what Steam starts for Forces of
+Corruption) to `runme2.eawr-original.exe`, puts the stand-in in its place and writes `runme2.eawr.json` and
+`Restore Steam launch (EAWR).cmd` beside them. Off, or the script, puts the original back. When Steam has put its own
+file back (update or Verify integrity) the manager asks once whether to set it up again. Deleting the EAWR folder
+leaves Steam working: the stand-in then starts the kept original. See `project/src/manager/steam_start.gd`.
+
 ## Linux AppImage recovery
 
 If an update cannot start and automatic recovery does not restore it, look beside your AppImage for a file with the same name followed by `.previous`. Close the launcher, move the current AppImage aside, then rename the `.previous` file to the original AppImage name, make it executable if needed, and start it.

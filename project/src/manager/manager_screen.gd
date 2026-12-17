@@ -75,6 +75,7 @@ func bind(state: ManagerModel) -> void:
 	(%Details as TabContainer).tab_changed.connect(func(_tab: int) -> void: render())
 	first_run_card.bind(self, model)
 	AdvancedMode.bind(%AdvancedMode as CheckBox, model, render)
+	SteamStartControl.attach(self, model)
 	(_first.get_node("%GuidePlay") as Button).pressed.connect(func() -> void: _button("Play").pressed.emit())
 	(_first.get_node("%GuideReview") as Button).pressed.connect(model.guide_next)
 	(_first.get_node("%GuideRetry") as Button).pressed.connect(_order.save_order)
