@@ -388,3 +388,31 @@ The launcher side is a third channel, **Private**, next to Stable and Preview; S
 - **Tests** use the fake release server's `private_*` modes (a dummy token and repository, a second origin for the
   redirect) and assert that the dummy token reaches only the API origin and appears in no output, status line or file but
   the settings file.
+
+## 14. Going back from a preview to stable (launcher#223)
+
+**Offer.** On the Stable channel, an installed preview that is newer than every stable is offered the newest stable
+(`UpdateFeed.older_stable`), never below a stable this install already accepted, and never for a private test kit.
+It is never pushed at startup: choosing Stable asks, and the strip keeps the offer. The question says that saves
+made in the preview may not load and are kept. Nothing of the player's (profiles, mods, settings, saves) is moved.
+
+**The choice is not a switch.** On a preview, picking Stable is kept as `wanted_channel`; the saved `channel`, which
+the hand-over and already published folder launchers read, stays until a stable has started. A No, a failed download
+or a stable that never starts therefore leaves the next start on the same preview. Going back sets the kit's saved
+channel to Preview for the same reason.
+
+**Windows folder installs** (`UpdateDowngrade`). The older release goes into the shared store of launchers before
+game#10141 (`user://updates`), not into the kit's `updates/`: a stable launcher from before #10141 does not know a
+kit store, so it would never confirm its start there and the hand-over would give up on it. The folder the player
+unzipped gets the issue #96 hand-over start scene, which follows the shared store; `launcher/handover.off` refuses
+the whole step before anything is downloaded. The per-user channel is set to Stable (what those launchers read) and
+the shared `state.json` keeps no per-kit values. It carries `chosen_stable`, which stops the one-time removal of the
+old store. Kits published before this do not know that mark: a newer one unzipped later can still remove the store,
+and the old folder then starts its own release again.
+
+**Rollback.** A stable that never comes up after going back is tried twice from the old folder, then that folder
+starts its own launcher. A preview that the folder installed itself is handed over to again; a folder that followed
+the shared store starts its own release. The two tries hold for the switch itself: once 0.3.14.2 has started, it
+rewrites the folder's stub with its own, which retries a later unconfirmed version every time.
+Switching back to Preview installs into the same shared store. **Linux** replaces the AppImage as for any update and
+forgets the preview as an accepted version, so Preview offers it again.

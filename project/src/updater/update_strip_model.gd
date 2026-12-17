@@ -17,19 +17,21 @@ const ACTION_NOTES: String = "notes"
 const ACTION_CHECK: String = "check"
 const ACTION_RETRY: String = "retry"
 const ACTION_CANCEL: String = "cancel"
+const ACTION_BACK: String = "back"
 
 ## Appended to the strip text while automatic checks are off (v7 frame `off`).
 const OFF_NOTE: String = " (automatic checks are off)"
 
 const LABELS: Dictionary = {
 	"update": "Update now", "notes": "What is new", "check": "Check now", "retry": "Retry", "cancel": "Cancel",
+	"back": "Go back to stable",
 }
 
 
 ## `snapshot`: enabled (bool), phase ("idle" | "checking" | "downloading" | "installing"), failure (String),
 ## progress (0..1, or -1 when unknown), version (the update known now, "" = none), channel, last_check (unix, 0 = never),
 ## offset_minutes (local time zone), can_install (the update is loaded, so Update now can start), blocker (why this
-## folder cannot update, "" = it can).
+## folder cannot update, "" = it can), older (the known version is the stable behind the installed preview).
 ## Returns {"kind", "text", "actions": Array[String], "progress": float, "visible": bool}.
 static func describe(snapshot: Dictionary) -> Dictionary:
 	var blocker: String = str(snapshot.get("blocker", ""))
@@ -54,6 +56,10 @@ static func describe(snapshot: Dictionary) -> Dictionary:
 		return _make(KIND_FAILED, failure, [ACTION_RETRY], -1.0)
 	if phase == "checking" and not enabled:
 		return _make(KIND_OFF, "Checking for updates ...", [], -1.0)
+	if not version.is_empty() and snapshot.get("older", false) == true:
+		var text: String = "Stable %s is older than your preview" % version
+		return _make(KIND_AVAILABLE if enabled else KIND_OFF, text if enabled else text + OFF_NOTE,
+			[ACTION_BACK, ACTION_NOTES], -1.0)
 	if not version.is_empty():
 		if not enabled:
 			# As v7: the grey strip keeps Update now and What is new next to Check now. Without a loaded update they

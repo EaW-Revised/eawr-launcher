@@ -8,7 +8,7 @@ extends RefCounted
 const SETTINGS_PATH: String = "user://launcher-settings.json"
 const CHECK_INTERVAL_SECONDS: int = 43200
 const MAX_BACKOFF_SECONDS: int = 3600
-const PER_KIT: PackedStringArray = ["channel", "last_check", "available_version", "dismissed_version"]
+const PER_KIT: PackedStringArray = ["channel", "wanted_channel", "last_check", "available_version", "dismissed_version"]
 
 ## This install's own store (UpdateHome); null keeps everything per user (the Linux AppImage).
 var kit: UpdateStore = null
@@ -49,9 +49,15 @@ func set_enabled(value: bool) -> bool:
 	return _store("enabled", value)
 
 
-## "stable", "preview", or "private" (only while a repository and a token are both saved). Without a choice: stable,
-## or for a kit what its release says.
+## What the launcher shows and checks: a Stable choice made on a preview counts here at once (launcher#223).
 func channel() -> String:
+	return "stable" if _updates().get("wanted_channel") == "stable" else followed_channel()
+
+
+## The saved channel, which the hand-over follows and launchers already published read: "stable", "preview", or
+## "private" (only while a repository and a token are both saved). Without a choice: stable, or for a kit what its
+## release says.
+func followed_channel() -> String:
 	var saved: Variant = _updates().get("channel")
 	if saved == "private" and private_ready():
 		return "private"
@@ -62,9 +68,23 @@ func channel() -> String:
 
 ## Refuses "private" (returns false, nothing stored) until a repository and a token are saved.
 func set_channel(value: String) -> bool:
-	if value == "private":
-		return private_ready() and _store("channel", "private")
-	return _store("channel", "preview" if value == "preview" else "stable")
+	if value == "private" and not private_ready():
+		return false
+	if _updates().get("wanted_channel") == "stable":
+		_store("wanted_channel", "")
+	return _store("channel", value if value == "private" or value == "preview" else "stable")
+
+
+## Stable chosen on a preview: nothing has switched yet, so the saved channel stays. A download that fails or a No
+## must leave the next start on the same preview.
+func want_stable() -> bool:
+	return set_channel("stable") if kit == null else _store("wanted_channel", "stable")
+
+
+## A stable the updater installed has come up: the wish is now the saved channel.
+func keep_wanted() -> void:
+	if _updates().get("wanted_channel") == "stable":
+		set_channel("stable")
 
 
 ## The private channel's repository ("owner/name") and access token. They live only in this file: the repository
@@ -107,7 +127,15 @@ func clear_private_access() -> bool:
 	updates.erase("private_token")
 	document["updates"] = updates
 	var written: bool = _write(document)
-	return (not was_private or _store("channel", "stable")) and written
+	return (not was_private or _store("channel", _channel_after_private())) and written
+
+
+## Leaving Private switches nothing: with a preview selected in this folder the channel is Preview, else the folder's
+## default. A saved "stable" would make the next start pass over that preview.
+func _channel_after_private() -> String:
+	if kit == null:
+		return ""
+	return "preview" if UpdateVersion.is_prerelease(str(kit.read_pointer("current.json").get("version", ""))) else ""
 
 
 ## Check once when the launcher starts (only while enabled). Default on.
@@ -207,6 +235,36 @@ func _store(key: String, value: Variant) -> bool:
 	updates[key] = value
 	document["updates"] = updates
 	return _write(document)
+
+
+## The player went back from a preview (launcher#223). A launcher from before game#10141 reads these per user. A kit's
+## own values are not touched: its Stable choice is what led here, and the shared store must hold none.
+func follow_stable() -> void:
+	var document: Dictionary = _document()
+	var updates: Dictionary = _updates_of(document)
+	updates["channel"] = "stable"
+	updates.erase("available_version")
+	updates.erase("dismissed_version")
+	updates.erase("last_check")
+	document["updates"] = updates
+	_write(document)
+
+
+## GitHub asked for a pause (403 or 429): the headers say how long.
+func record_backoff(answer: Dictionary, stamp: int) -> void:
+	var status: int = UpdateData.integer(answer["status"])
+	if status != 403 and status != 429:
+		return
+	var headers: Dictionary = UpdateData.dict(answer["headers"])
+	var retry: String = str(headers.get("retry-after", ""))
+	var reset: String = str(headers.get("x-ratelimit-reset", ""))
+	var delay: int = UpdateData.bounded_header(retry, MAX_BACKOFF_SECONDS)
+	var reset_stamp: int = UpdateData.bounded_header(reset, stamp + MAX_BACKOFF_SECONDS)
+	if reset_stamp > stamp:
+		delay = maxi(delay, reset_stamp - stamp)
+	if delay == 0:
+		delay = MAX_BACKOFF_SECONDS
+	defer_checks_until(stamp + delay, stamp)
 
 
 ## What the readers see: the user's file, with the kit's own values in place of the per-kit keys.

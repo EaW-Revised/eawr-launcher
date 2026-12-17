@@ -43,6 +43,25 @@ static func choose(listing_text: String, channel: String, installed: String, hig
 	return _candidate(best, tag, allow_loopback, UpdateRules.manifest_asset(os_name))
 
 
+## The newest stable release when the installed version is a preview newer than it, flagged `downgrade`
+## (launcher#223); no update otherwise, or when this store already accepted a newer stable. Same shape as choose().
+static func older_stable(listing_text: String, installed: String, highest_stable: String = "",
+		allow_loopback: bool = false, os_name: String = "") -> Dictionary:
+	if not UpdateVersion.is_prerelease(installed):
+		return _result(true, "")
+	# From nothing installed, the stable channel's choice is simply its newest release.
+	var answer: Dictionary = choose(listing_text, "stable", "0.0.0", "", allow_loopback, false, os_name)
+	if answer["update"] != true:
+		return answer
+	var candidate: Dictionary = answer["candidate"]
+	var version: String = str(candidate["version"])
+	if UpdateVersion.compare(version, installed) >= 0 \
+			or (not highest_stable.is_empty() and UpdateVersion.compare(version, highest_stable) < 0):
+		return _result(true, "")
+	candidate["downgrade"] = true
+	return answer
+
+
 static func _candidate(release: Dictionary, tag: String, allow_loopback: bool, manifest_asset: String) -> Dictionary:
 	var assets: Dictionary = {}
 	var manifest_count: int = 0
