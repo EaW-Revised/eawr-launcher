@@ -144,3 +144,27 @@ func test_a_rebuild_after_comparing_keeps_the_selection() -> void:
 	check_equal(view.selected_files().map(func(file: Dictionary) -> String: return file["path"]), ["b.lua"], "the same file")
 	view.free()
 	_finish(model)
+
+
+func test_a_page_that_fails_is_said_and_can_be_asked_again() -> void:
+	var model: ManagerModel = _open([], true)
+	var source: ServiceConflictSource = _source(model, {"mods:Mid|wins": [_item("same.lua", "expansion", false)], "mods:Mid|dead": [],
+		"mods:Mid|only": []})
+	source.overview = {"rows": [ROWS[1]]}
+	source._asked["mods:Mid|loses"] = true
+	source._waiting[7] = {"kind": "page", "layer": "mods:Mid", "section": "loses"}
+	var view: ConflictFilesView = ConflictFilesView.new()
+	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(view)
+	view.bind(source)
+	view.show_layer("mods:Mid")
+	var wins: TreeItem = view.tree.get_root().get_first_child()
+	check_equal([wins.get_text(1), wins.get_text(2)], ["", "Loading..."], "not an empty section while it loads")
+	source._failed(7, "conflicts.page", ServiceProtocol.ERR_TIMEOUT, "no answer", {})
+	wins = view.tree.get_root().get_first_child()
+	check_equal([wins.get_text(1), wins.get_text(2)], ["", "Could not be loaded"], "nor after it failed")
+	check(source.failed(), "so the view offers to try again")
+	check_contains(source.note, "no answer", "and says why")
+	source._forget()
+	check(not source.failed(), "asked again from a clean state")
+	view.free()
+	_finish(model)

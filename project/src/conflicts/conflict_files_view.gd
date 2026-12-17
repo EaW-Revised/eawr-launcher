@@ -201,12 +201,13 @@ func refresh() -> void:
 		if section == "only" and not against_key().is_empty():
 			rows.clear()
 		var item: TreeItem = tree.create_item(root)
-		if rows.is_empty() and hide_identical.button_pressed:
-			ConflictLook.say_hidden(item, ConflictTree.filtered(source.entries(layer, section), filter.text, against_key(), false, source).size())
 		item.set_text(0, str(ConflictLook.TITLES[section]))
 		item.set_text(1, ConflictLook.count_text(section, rows.size()) + ConflictLook.files_text(rows.size()))
 		if not rows.is_empty():
 			item.set_custom_color(1, ConflictLook.tone(section))
+		var state: String = source.state(layer, section)
+		if not state.is_empty() or (rows.is_empty() and hide_identical.button_pressed):
+			ConflictLook.say_empty(item, state, ConflictTree.filtered(source.entries(layer, section), filter.text, against_key(), false, source).size())
 		item.set_metadata(0, {"section": section, "node": ConflictTree.build(rows)})
 		var open: bool = not rows.is_empty() and (filtering or _opened.get(section, section != "only") == true)
 		item.collapsed = true

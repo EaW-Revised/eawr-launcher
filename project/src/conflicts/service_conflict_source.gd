@@ -31,6 +31,8 @@ var _pairs: Dictionary = {}
 var _entries: Dictionary = {}
 var _asked: Dictionary = {}
 var _done: Dictionary = {}
+## Requests the service refused or never answered: "layer|section", or "overview".
+var _bad: Dictionary = {}
 ## "layer|section" -> entries after the rule above; dropped whenever another section arrives.
 var _shown: Dictionary = {}
 var _waiting: Dictionary = {}
@@ -80,6 +82,29 @@ func layer_name(key: String) -> String:
 	return str(FIXED_NAMES[key]) if FIXED_NAMES.has(key) else model.label_for_key(key)
 
 
+func failed() -> bool:
+	return not _bad.is_empty()
+
+
+## Asks for everything again at the next sync.
+func retry() -> void:
+	_signature = ""
+
+
+## "loading" while entries(layer, section) is not complete, "failed" when it will not become so, else "".
+func state(layer: String, section: String) -> String:
+	if not ready or not _rows.has(layer):
+		return ""
+	var key: String = layer + "|" + section
+	if section == "wins" or section == "loses":
+		if _shown.has(key):
+			return ""
+		return "failed" if failed() else "loading"
+	if _bad.has(key):
+		return "failed"
+	return "loading" if _asked.has(key) and not _done.has(key) else ""
+
+
 ## The entries of one section; the first call asks for them and `changed` says when they are in. "Wins over" holds
 ## only files whose loaded copy is this row's; "Loses to" names the mod whose copy the game loads.
 func entries(layer: String, section: String) -> Array[Dictionary]:
@@ -118,6 +143,8 @@ func _wins(layer: String) -> Variant:
 func _loses(layer: String) -> Variant:
 	var all: Array[Dictionary] = _paged(layer, "loses")
 	var complete: bool = _complete(layer, "loses")
+	if not complete:
+		return null
 	var stronger: Dictionary = {} # row -> {path: its own "loses" entry}
 	var result: Array[Dictionary] = []
 	for entry: Dictionary in all:
@@ -249,6 +276,13 @@ func _send(method: String, params: Dictionary, what: Dictionary) -> void:
 	var id: int = model.client.request(method, params)
 	if id > 0:
 		_waiting[id] = what
+	else:
+		_lost(what, "the mods service is not connected")
+
+
+func _lost(what: Dictionary, message: String) -> void:
+	_bad["overview" if what["kind"] == "overview" else "%s|%s" % [what["layer"], what["section"]]] = true
+	note = "The file list could not be loaded: " + message
 
 
 func _forget() -> void:
@@ -262,6 +296,7 @@ func _forget() -> void:
 	_asked.clear()
 	_done.clear()
 	_shown.clear()
+	_bad.clear()
 	_waiting.clear()
 
 
@@ -293,7 +328,7 @@ func _response(id: int, _method: String, result: Dictionary) -> void:
 	if next.is_empty():
 		_done[key] = true
 		_shown.clear()
-		changed.emit()
+		_settled()
 	else:
 		_page(str(what["layer"]), str(what["section"]), next)
 
@@ -301,6 +336,13 @@ func _response(id: int, _method: String, result: Dictionary) -> void:
 func _failed(id: int, _method: String, _code: String, message: String, _data: Dictionary) -> void:
 	if not _waiting.has(id):
 		return
+	var what: Dictionary = _waiting[id]
 	_waiting.erase(id)
-	note = "The file index could not be read: " + message
-	changed.emit()
+	_lost(what, message)
+	_settled()
+
+
+## Says so once no answer is outstanding: a view built again for every section of every row would stall.
+func _settled() -> void:
+	if _waiting.is_empty():
+		changed.emit()

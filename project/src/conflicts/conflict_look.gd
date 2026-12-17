@@ -32,9 +32,14 @@ static func who_text(section: String, other: String) -> String:
 	return other
 
 
-## A section that only looks empty because "Hide identical copies" left nothing of it says so.
-static func say_hidden(section_row: TreeItem, hidden: int) -> void:
-	if hidden > 0:
+## A section that only looks empty says why: not loaded yet, not loadable, or all of it hidden as identical.
+static func say_empty(section_row: TreeItem, state: String, hidden: int) -> void:
+	if not state.is_empty():
+		var said: String = "Loading..." if state == "loading" else "Could not be loaded"
+		section_row.set_text(1, "")
+		section_row.set_text(2, said)
+		tooltips(section_row, said + ("" if state == "loading" else ": use \"Try again\" below."))
+	elif hidden > 0:
 		var text: String = "%s identical %s hidden" % [CountText.grouped(hidden), "copy" if hidden == 1 else "copies"]
 		section_row.set_text(2, text)
 		tooltips(section_row, text + ": untick \"Hide identical copies\" to see them.")

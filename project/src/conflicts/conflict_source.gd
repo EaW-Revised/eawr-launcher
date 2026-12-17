@@ -22,6 +22,11 @@ func layer_name(key: String) -> String:
 	return key
 
 
+## "loading", "failed" or "" for the entries of one section.
+func state(_layer: String, _section: String) -> String:
+	return ""
+
+
 ## The entries of `layer` in `section` (one of SECTIONS).
 func entries(_layer: String, _section: String) -> Array[Dictionary]:
 	return []
