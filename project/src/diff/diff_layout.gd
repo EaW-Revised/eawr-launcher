@@ -1,7 +1,7 @@
 class_name DiffLayout
 extends PanelContainer
-## The controls of the diff window, top to bottom: path, the two sides, change buttons and counts, the note, the text
-## columns, what Edit as patch did, and the footer buttons.
+## The controls of the diff window, top to bottom: path, change buttons and counts, the note, each side's heading, the
+## text columns, what Edit as patch did, and the footer buttons.
 
 var title: MiddleLabel = MiddleLabel.new()
 var sides: HBoxContainer = HBoxContainer.new()
@@ -35,7 +35,8 @@ func _init() -> void:
 	title.name = "Path"
 	column.add_child(title)
 	sides.name = "Sides"
-	column.add_child(sides)
+	# The headings share the columns' width and gap, and stand right above them.
+	sides.add_theme_constant_override("separation", 6)
 	other.name = "Other"
 	for half: Control in [other, used_name]:
 		half.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -63,6 +64,7 @@ func _init() -> void:
 	note.name = "Note"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(note)
+	column.add_child(sides)
 	panes.name = "Panes"
 	column.add_child(panes)
 	done.name = "Done"

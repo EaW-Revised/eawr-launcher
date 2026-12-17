@@ -8,7 +8,7 @@ signal changed()
 
 const TEXT: PackedStringArray = ["lua", "xml", "txt", "rc", "ini", "cfg", "json", "csv"]
 ## Larger copies stay listed rather than being pulled into the launcher.
-const MOST_BYTES: int = 1000000
+const MOST_BYTES: int = 2000000
 const REPORT_EVERY: int = 50
 
 ## (profile, copy_id, done(bytes, code, message)), as CopySource.read.

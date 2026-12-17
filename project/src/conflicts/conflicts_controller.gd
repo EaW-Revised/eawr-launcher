@@ -12,6 +12,8 @@ var view: ConflictFilesView
 var source: ServiceConflictSource
 var actions: FileActions
 var identical: IdenticalCheck
+var counts: RowCounts
+var cells: RowCountCells
 var _picked: String = ""
 var _hooked: bool = false
 ## The last answer of an action, shown while the source has nothing to say.
@@ -59,6 +61,8 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	view.open_requested.connect(actions.open)
 	view.play_requested.connect(actions.play)
 	view.patch_requested.connect(actions.edit_as_patch)
+	counts = RowCounts.new(actions.source)
+	cells = RowCountCells.new(view, counts, func() -> String: return str(model.selected.get("id", "")))
 	identical = IdenticalCheck.new(actions.source.read)
 	identical.changed.connect(_compared)
 	view.hide_identical.toggled.connect(func(_on: bool) -> void: _compare())
@@ -122,6 +126,7 @@ func open_selected() -> void:
 func _source_changed() -> void:
 	if not source.ready:
 		identical.forget()
+		counts.forget()
 	view.expect(_wanted())
 	view.note.text = source.note if not source.note.is_empty() else _said
 	_sync_run_button()
