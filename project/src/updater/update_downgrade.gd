@@ -23,6 +23,26 @@ static func is_downgrade(candidate: Dictionary) -> bool:
 	return UpdateData.flag(candidate.get("downgrade"))
 
 
+## The player's pick in the channel list. On a preview, Stable stays a wish until a stable has really started: saved
+## as the channel, it would make the next start from an already published folder launcher pass over this preview for
+## an older one.
+static func choose_channel(client: UpdateClient, target: String) -> void:
+	if target == "stable" and UpdateVersion.is_prerelease(client.installed_version):
+		client.settings.want_stable()
+	else:
+		client.settings.set_channel(target)
+
+
+## Going back on Linux: the preview left behind no longer counts as accepted, so Preview offers it again. The older
+## launcher reads this, so it is written before the image is swapped.
+static func forget_preview(store: UpdateStore) -> void:
+	var state: Dictionary = store.read_state()
+	var highest: Dictionary = UpdateData.dict(state.get("highest"))
+	if highest.erase("preview"):
+		state["highest"] = highest
+		store.write_state(state)
+
+
 ## The status line for a found release.
 static func found_text(candidate: Dictionary, installed: String) -> String:
 	if is_downgrade(candidate):
@@ -126,3 +146,6 @@ static func _record(client: UpdateClient, into: UpdateStore, version: String) ->
 	state[MARKER] = version
 	into.write_state(state)
 	client.settings.follow_stable()
+	# If stable never comes up, the folder's own launcher must still hand over to this preview.
+	if into != client.store:
+		client.settings.set_channel("preview")

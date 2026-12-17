@@ -8,7 +8,7 @@ extends RefCounted
 const SETTINGS_PATH: String = "user://launcher-settings.json"
 const CHECK_INTERVAL_SECONDS: int = 43200
 const MAX_BACKOFF_SECONDS: int = 3600
-const PER_KIT: PackedStringArray = ["channel", "last_check", "available_version", "dismissed_version"]
+const PER_KIT: PackedStringArray = ["channel", "wanted_channel", "last_check", "available_version", "dismissed_version"]
 
 ## This install's own store (UpdateHome); null keeps everything per user (the Linux AppImage).
 var kit: UpdateStore = null
@@ -49,9 +49,15 @@ func set_enabled(value: bool) -> bool:
 	return _store("enabled", value)
 
 
-## "stable", "preview", or "private" (only while a repository and a token are both saved). Without a choice: stable,
-## or for a kit what its release says.
+## What the launcher shows and checks: a Stable choice made on a preview counts here at once (launcher#223).
 func channel() -> String:
+	return "stable" if _updates().get("wanted_channel") == "stable" else followed_channel()
+
+
+## The saved channel, which the hand-over follows and launchers already published read: "stable", "preview", or
+## "private" (only while a repository and a token are both saved). Without a choice: stable, or for a kit what its
+## release says.
+func followed_channel() -> String:
 	var saved: Variant = _updates().get("channel")
 	if saved == "private" and private_ready():
 		return "private"
@@ -62,9 +68,23 @@ func channel() -> String:
 
 ## Refuses "private" (returns false, nothing stored) until a repository and a token are saved.
 func set_channel(value: String) -> bool:
-	if value == "private":
-		return private_ready() and _store("channel", "private")
-	return _store("channel", "preview" if value == "preview" else "stable")
+	if value == "private" and not private_ready():
+		return false
+	if _updates().get("wanted_channel") == "stable":
+		_store("wanted_channel", "")
+	return _store("channel", value if value == "private" or value == "preview" else "stable")
+
+
+## Stable chosen on a preview: nothing has switched yet, so the saved channel stays. A download that fails or a No
+## must leave the next start on the same preview.
+func want_stable() -> bool:
+	return set_channel("stable") if kit == null else _store("wanted_channel", "stable")
+
+
+## A stable the updater installed has come up: the wish is now the saved channel.
+func keep_wanted() -> void:
+	if _updates().get("wanted_channel") == "stable":
+		set_channel("stable")
 
 
 ## The private channel's repository ("owner/name") and access token. They live only in this file: the repository

@@ -60,9 +60,11 @@ static func on_start(client: UpdateClient, player_root: String, log_path: String
 	UpdateLegacy.migrate(client, player_root, log_path)
 	if running.is_empty():
 		store.cleanup()
-		return target(store, client.installed_version, client.settings.channel())
+		return target(store, client.installed_version, client.settings.followed_channel())
 	var fresh: bool = store.pending_confirm() == running
 	store.confirm(running)
+	if not UpdateVersion.is_prerelease(client.installed_version):
+		client.settings.keep_wanted()
 	store.cleanup(PackedStringArray([running]))
 	# Only a version still living in the old shared store has folders to heal (their stub reads that store).
 	if UpdateHome.same_folder(store.root, client.legacy_root):

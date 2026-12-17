@@ -396,6 +396,11 @@ The launcher side is a third channel, **Private**, next to Stable and Preview; S
 It is never pushed at startup: choosing Stable asks, and the strip keeps the offer. The question says that saves
 made in the preview may not load and are kept. Nothing of the player's (profiles, mods, settings, saves) is moved.
 
+**The choice is not a switch.** On a preview, picking Stable is kept as `wanted_channel`; the saved `channel`, which
+the hand-over and already published folder launchers read, stays until a stable has started. A No, a failed download
+or a stable that never starts therefore leaves the next start on the same preview. Going back sets the kit's saved
+channel to Preview for the same reason.
+
 **Windows folder installs** (`UpdateDowngrade`). The older release goes into the shared store of launchers before
 game#10141 (`user://updates`), not into the kit's `updates/`: a stable launcher from before #10141 does not know a
 kit store, so it would never confirm its start there and the hand-over would give up on it. The folder the player
@@ -405,6 +410,8 @@ the shared `state.json` keeps no per-kit values. It carries `chosen_stable`, whi
 old store. Kits published before this do not know that mark: a newer one unzipped later can still remove the store,
 and the old folder then starts its own release again.
 
-**Rollback** is unchanged: a release that never comes up is tried twice from the old folder, then that folder starts
-its own launcher. Switching back to Preview installs into the same shared store. **Linux** replaces the AppImage as
-for any update.
+**Rollback.** A stable that never comes up after going back is tried twice from the old folder, then that folder
+starts its own launcher, which hands over to the preview that worked. This holds for the switch itself: once 0.3.14.2
+has started, it rewrites the folder's stub with its own, which retries a later unconfirmed version every time.
+Switching back to Preview installs into the same shared store. **Linux** replaces the AppImage as for any update and
+forgets the preview as an accepted version, so Preview offers it again.

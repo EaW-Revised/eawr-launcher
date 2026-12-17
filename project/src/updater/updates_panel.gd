@@ -181,7 +181,7 @@ func _on_channel(index: int) -> void:
 
 
 func _apply_channel(target: String) -> void:
-	client.settings.set_channel(target)
+	UpdateDowngrade.choose_channel(client, target)
 	client.manifest = {}
 	client.candidate = {}
 	client.kits = []
