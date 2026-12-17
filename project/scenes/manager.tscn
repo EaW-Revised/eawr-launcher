@@ -586,7 +586,7 @@ unique_name_in_owner = true
 title = "Start EAWR from Steam"
 dialog_text = "This replaces a file Steam installed (runme2.exe in the game folder). The original is kept beside it.
 
-Turn this off here, run \"Restore Steam launch (EAWR).cmd\" in the game folder, or let Steam verify the game files to undo it. Steam's terms restrict changing game files."
+Turn this off here, run \"Restore Steam launch (EAWR).cmd\" in the game folder, or let Steam verify the game files to undo it. Warning: the Steam Subscriber Agreement and the game's licence restrict changing game files."
 dialog_autowrap = true
 min_size = Vector2i(520, 0)
 ok_button_text = "Turn on"

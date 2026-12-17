@@ -18,7 +18,10 @@ func test_on_keeps_the_original_and_off_puts_it_back() -> void:
 	check_equal(_read("game/runme2.exe"), OURS, "stand-in in place")
 	check_equal(_read("game/runme2.eawr-original.exe"), STOCK, "original kept")
 	var json: Variant = JSON.parse_string(_read("game/runme2.eawr.json"))
-	check(json is Dictionary and str((json as Dictionary).get("eawr", "")).ends_with("EAWR.exe"), "settings name EAWR.exe")
+	var settings: Dictionary = {}
+	if json is Dictionary:
+		settings = json
+	check(str(settings.get("eawr", "")).ends_with("EAWR.exe"), "settings name EAWR.exe")
 	check(_read("game/Restore Steam launch (EAWR).cmd").contains("runme2.eawr-original.exe"), "restore script")
 	check_equal(steam.turn_on(), "", "turning on twice")
 	check_equal(_read("game/runme2.eawr-original.exe"), STOCK, "the stand-in never replaces the kept original")
