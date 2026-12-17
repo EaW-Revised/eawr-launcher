@@ -23,6 +23,7 @@ var manifest: Dictionary = {}
 ## Private channel: the kits the last check listed (newest first), and the folder name the running launcher lives in.
 var kits: Array[Dictionary] = []
 var running_folder: String = ""
+var player_root: String = ""  ## The running player folder.
 var blocker: String = ""  ## Why this install cannot update ("" = it can). UpdateHome.
 var legacy_root: String = ""  ## The pre-0.2.7 shared store ("" = none on this OS).
 ## Tests point the private listing at the local fake server; otherwise it is built from the saved repository.
@@ -110,7 +111,7 @@ func _check_listing(stamp: int) -> Dictionary:
 	if UpdateData.integer(answer["status"]) == 304:
 		text = FileAccess.get_file_as_string(_listing_cache())
 	elif not answer["ok"]:
-		_record_backoff(answer, stamp)
+		settings.record_backoff(answer, stamp)
 		return _network_fail(answer)
 	else:
 		text = UpdateData.bytes(answer["body"]).get_string_from_utf8()
@@ -122,6 +123,7 @@ func _check_listing(stamp: int) -> Dictionary:
 	if not chosen["ok"]:
 		print("eawr-updater: " + UpdateRules.redact(str(chosen["error"]), settings.private_token()))
 		return _fail("The update list could not be read. Please try again.")
+	chosen = UpdateDowngrade.offer(self, text, chosen)
 	if UpdateData.integer(answer["status"]) != 304:
 		_write_text(_listing_cache(), text)
 	store.set_listing_etag(etag)
@@ -138,7 +140,7 @@ func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 	if not _allowed():
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	if not answer["ok"]:
-		_record_backoff(answer, stamp)
+		settings.record_backoff(answer, stamp)
 		return _network_fail(answer)
 	var body: String = UpdateData.bytes(answer["body"]).get_string_from_utf8()
 	var parsed: Dictionary = UpdateImageFlow.parse(self, body, str(release["tag"]))
@@ -154,7 +156,7 @@ func _load_manifest(release: Dictionary, stamp: int) -> Dictionary:
 	if not private:
 		settings.set_available_version(str(release["version"]))
 	_manifest_sha256 = body.sha256_text()
-	_say("%s %s is available." % ["Private test kit" if private else "Version", release["version"]])
+	_say(UpdateDowngrade.found_text(release, installed_version))
 	return {"ok": true, "error": "", "update": true}
 
 
@@ -170,15 +172,19 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 	if confirmed and not reason.is_empty():
 		_confirmed = version
 	if UpdateImageFlow.active(self): return await UpdateImageFlow.fetch(self, version)
-	DirAccess.make_dir_recursive_absolute(store.staging_dir())
-	DirAccess.make_dir_recursive_absolute(store.versions_dir())
-	if store.is_verified(version):
+	var blocked: String = UpdateDowngrade.refusal(self)
+	if not blocked.is_empty():
+		return _fail(blocked)
+	var into: UpdateStore = UpdateDowngrade.store_for(self)
+	DirAccess.make_dir_recursive_absolute(into.staging_dir())
+	DirAccess.make_dir_recursive_absolute(into.versions_dir())
+	if into.is_verified(version):
 		return {"ok": true, "error": "", "version": version}
-	var space: Dictionary = _check_space()
+	var space: Dictionary = _check_space(into.root)
 	if not space["ok"]:
 		return space
 	var archive: Dictionary = manifest["archive"]
-	var part: String = store.staging_dir().path_join(str(archive["name"]) + ".part")
+	var part: String = into.staging_dir().path_join(str(archive["name"]) + ".part")
 	var url: String = str(UpdateData.dict(candidate["assets"])[str(archive["name"])])
 	var got: Dictionary = await _download_with_retries(url, part, UpdateData.integer(archive["size"]), str(archive["sha256"]))
 	if not _allowed():
@@ -186,7 +192,7 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 	if not got["ok"]:
 		return got
 	var archive_path: String = str(got.get("path", part))
-	var target: String = store.version_dir(version) + ".new"
+	var target: String = into.version_dir(version) + ".new"
 	var staged: Dictionary = await stager.stage(archive_path, manifest, target, _allowed)
 	if UpdateData.flag(staged.get("archive_bad")) and UpdateData.flag(got.get("resumed")) and _allowed():
 		# A resumed file that fails its hash may have joined wrong pieces: start once from zero.
@@ -207,7 +213,7 @@ func fetch_and_stage(confirmed: bool = false) -> Dictionary:
 			DirAccess.remove_absolute(part + ".json")
 		print("eawr-updater: " + UpdateRules.redact(str(staged["error"]), settings.private_token()))
 		return _fail("The update files could not be verified. Please try again.")
-	var placed: String = UpdateStageRunner.put_in_place(store, version, _manifest_sha256)
+	var placed: String = UpdateStageRunner.put_in_place(into, version, _manifest_sha256)
 	if not placed.is_empty():
 		print("eawr-updater: " + UpdateRules.redact(placed, settings.private_token()))
 		return _fail("The new version could not be prepared. Please try again.")
@@ -229,6 +235,7 @@ func activate(confirmed: bool = false) -> Dictionary:
 	if confirmed and not reason.is_empty():
 		_confirmed = version
 	if UpdateImageFlow.active(self): return UpdateImageFlow.activate(self, version)
+	if UpdateDowngrade.is_downgrade(candidate): return UpdateDowngrade.activate(self, version)
 	if not store.activate(version, str(manifest["build_id"])):
 		return _fail("The new version could not be selected; the current version is unchanged.")
 	if settings.channel() != "private":
@@ -284,7 +291,7 @@ func _check_private(stamp: int) -> Dictionary:
 	if not _allowed():
 		return {"ok": true, "error": "", "update": false, "skipped": true}
 	if not answer["ok"]:
-		_record_backoff(answer, stamp)
+		settings.record_backoff(answer, stamp)
 		var status: int = UpdateData.integer(answer["status"])
 		if status == 401 or status == 404:
 			return _fail("GitHub did not accept the saved repository and token (the token may have expired or been revoked).")
@@ -332,14 +339,14 @@ func _download_with_retries(url: String, part: String, size: int, sha256: String
 	return _network_fail(last)
 
 
-func _check_space() -> Dictionary:
+func _check_space(folder_root: String) -> Dictionary:
 	var archive: Dictionary = manifest["archive"]
 	var expanded: float = 0.0
 	for entry: Variant in manifest["files"]:
 		expanded += UpdateData.number(UpdateData.dict(entry)["size"])
 	var needed: float = (UpdateData.number(archive["size"]) + expanded) * 1.1
-	DirAccess.make_dir_recursive_absolute(store.root)
-	var folder: DirAccess = DirAccess.open(store.root)
+	DirAccess.make_dir_recursive_absolute(folder_root)
+	var folder: DirAccess = DirAccess.open(folder_root)
 	if folder != null and float(folder.get_space_left()) < needed:
 		return _fail("There is not enough free disk space (about %d MB needed)." % int(needed / 1048576.0))
 	return {"ok": true, "error": ""}
@@ -372,22 +379,6 @@ func _network_fail(answer: Dictionary) -> Dictionary:
 	var extra: String = " Try again in %d s." % wait if wait > 0 else ""
 	print("eawr-updater: " + UpdateRules.redact(str(answer.get("error", "")), settings.private_token()))
 	return _fail("Could not reach the update server." + extra)
-
-func _record_backoff(answer: Dictionary, stamp: int) -> void:
-	var status: int = UpdateData.integer(answer["status"])
-	if status != 403 and status != 429:
-		return
-	var headers: Dictionary = UpdateData.dict(answer["headers"])
-	var retry: String = str(headers.get("retry-after", ""))
-	var reset: String = str(headers.get("x-ratelimit-reset", ""))
-	var delay: int = UpdateData.bounded_header(retry, UpdateSettings.MAX_BACKOFF_SECONDS)
-	var reset_stamp: int = UpdateData.bounded_header(reset, stamp + UpdateSettings.MAX_BACKOFF_SECONDS)
-	if reset_stamp > stamp:
-		delay = maxi(delay, reset_stamp - stamp)
-	if delay == 0:
-		delay = UpdateSettings.MAX_BACKOFF_SECONDS
-	settings.defer_checks_until(stamp + delay, stamp)
-
 
 func _fail(message: String) -> Dictionary:
 	var clean: String = UpdateRules.redact(message, settings.private_token())

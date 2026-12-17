@@ -52,6 +52,7 @@ static func on_start(client: UpdateClient, player_root: String, log_path: String
 	var store: UpdateStore = client.store
 	var running: String = store.running_version(player_root)
 	client.running_folder = running
+	client.player_root = player_root
 	client.settings.note_release(client.installed_version, running.is_empty() and client.blocker.is_empty())
 	# A folder that cannot be written runs itself, and the old shared store stays: it may hold the player's only update.
 	if not client.blocker.is_empty():

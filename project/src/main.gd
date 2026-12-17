@@ -276,7 +276,7 @@ func _player_root() -> String:
 	return ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
 
 func _restart_into(version: String) -> void:
-	var store: UpdateStore = _updates.client.store
+	var store: UpdateStore = UpdateDowngrade.store_for(_updates.client)
 	var old_root: String = _player_root()
 	var new_root: String = store.version_dir(version)
 	var godot: String = OS.get_executable_path()

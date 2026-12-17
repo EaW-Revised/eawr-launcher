@@ -33,7 +33,7 @@ func bind(panel: UpdatesPanel) -> void:
 	var handlers: Dictionary = {
 		UpdateStripModel.ACTION_CHECK: panel.check_now, UpdateStripModel.ACTION_UPDATE: panel.update_now,
 		UpdateStripModel.ACTION_NOTES: _on_notes, UpdateStripModel.ACTION_RETRY: panel.retry,
-		UpdateStripModel.ACTION_CANCEL: panel.cancel_download,
+		UpdateStripModel.ACTION_CANCEL: panel.cancel_download, UpdateStripModel.ACTION_BACK: panel.update_now,
 	}
 	for action: String in handlers:
 		var button: Button = Button.new()
@@ -69,9 +69,10 @@ func render() -> void:
 		button.disabled = _panel.phase != "idle" and action != UpdateStripModel.ACTION_CANCEL
 
 
-## The light (primary) buttons, as v7: Update now and Retry. Check now, What is new and Cancel are the normal ones.
+## The light (primary) buttons, as v7: Update now (or Go back to stable) and Retry. Check now, What is new and Cancel are the normal ones.
 static func is_primary(action: String) -> bool:
-	return action == UpdateStripModel.ACTION_UPDATE or action == UpdateStripModel.ACTION_RETRY
+	return action == UpdateStripModel.ACTION_UPDATE or action == UpdateStripModel.ACTION_RETRY \
+		or action == UpdateStripModel.ACTION_BACK
 
 
 ## What is new. With checks off and no update loaded yet, it first runs the one manual check that fetches the notes

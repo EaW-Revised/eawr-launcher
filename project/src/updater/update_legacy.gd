@@ -30,7 +30,7 @@ static func migrate(client: UpdateClient, player_root: String, log_path: String 
 
 ## {} when this launcher may not judge the store (none on this OS, it lives in it, or its release is unknown),
 ## {"busy": true} when something from it still runs, {"kept": version} when it holds a newer one ({"kept": "link"} when
-## its versions/ is a link or junction), else {"freed": bytes, "restored": folders}.
+## its versions/ is a link or junction, {"kept": "chosen stable"} when the player went back into it), else {"freed": bytes, "restored": folders}.
 static func run(shared: String, store_root: String, player_root: String, release: String, log_path: String = "") -> Dictionary:
 	if shared.is_empty() or UpdateHome.within(store_root, shared) or UpdateHome.within(player_root, shared) \
 			or release == "0.0.0" or not UpdateVersion.is_valid(release):
@@ -42,6 +42,9 @@ static func run(shared: String, store_root: String, player_root: String, release
 	if present and UpdateStore.is_link(versions):
 		print("eawr-updater: older shared update store kept: its versions folder is a link")
 		return {"kept": "link"}
+	# The player went back from a preview (launcher#223): the folder's start scene follows this store.
+	if old.read_state().has(UpdateDowngrade.MARKER):
+		return {"kept": "chosen stable"}
 	var newer: String = _newer_than(old, release)
 	if not newer.is_empty():
 		print("eawr-updater: older shared update store kept: it holds %s, newer than this kit" % newer)

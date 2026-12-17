@@ -14,6 +14,9 @@ static func confirm_reason(candidate: Dictionary, installed: String, on_kit: boo
 			return "This private test kit (%s) is older than the version you have (%s). Installing it goes back to an older build." \
 				% [version, installed]
 		return ""
+	if UpdateDowngrade.is_downgrade(candidate):
+		return ("Go back to stable %s? You have preview %s.\n\nSaves made in the preview may not load in stable. " \
+			+ "They are kept, not deleted. Your profiles, mods and settings stay too.") % [version, installed]
 	if on_kit:
 		return "You are using a private test kit. Installing public version %s leaves the private channel and replaces the kit." \
 			% version

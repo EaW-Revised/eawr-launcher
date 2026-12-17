@@ -209,6 +209,37 @@ func _store(key: String, value: Variant) -> bool:
 	return _write(document)
 
 
+## The player went back from a preview (launcher#223). A launcher from before game#10141 reads these per user, so they
+## are written there as well as for the kit.
+func follow_stable() -> void:
+	var document: Dictionary = _document()
+	var updates: Dictionary = _updates_of(document)
+	updates["channel"] = "stable"
+	updates.erase("available_version")
+	updates.erase("dismissed_version")
+	updates.erase("last_check")
+	document["updates"] = updates
+	_write(document)
+	set_channel("stable")
+
+
+## GitHub asked for a pause (403 or 429): the headers say how long.
+func record_backoff(answer: Dictionary, stamp: int) -> void:
+	var status: int = UpdateData.integer(answer["status"])
+	if status != 403 and status != 429:
+		return
+	var headers: Dictionary = UpdateData.dict(answer["headers"])
+	var retry: String = str(headers.get("retry-after", ""))
+	var reset: String = str(headers.get("x-ratelimit-reset", ""))
+	var delay: int = UpdateData.bounded_header(retry, MAX_BACKOFF_SECONDS)
+	var reset_stamp: int = UpdateData.bounded_header(reset, stamp + MAX_BACKOFF_SECONDS)
+	if reset_stamp > stamp:
+		delay = maxi(delay, reset_stamp - stamp)
+	if delay == 0:
+		delay = MAX_BACKOFF_SECONDS
+	defer_checks_until(stamp + delay, stamp)
+
+
 ## What the readers see: the user's file, with the kit's own values in place of the per-kit keys.
 func _updates() -> Dictionary:
 	var updates: Dictionary = _updates_of(_document())

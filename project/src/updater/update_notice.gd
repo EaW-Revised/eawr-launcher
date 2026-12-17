@@ -7,9 +7,11 @@ const MAX_NOTES: int = 2000
 
 
 ## An automatic check waits for the 12 hour spacing, except while a known update is still pending
-## (a 304 revalidation of the listing is cheap), so a pending update is never hidden.
+## (a 304 revalidation of the listing is cheap), so a pending update is never hidden. A preview install on the Stable
+## channel also checks every time: the older stable it is offered (launcher#223) is not remembered as pending.
 static func spacing_skips(settings: UpdateSettings, installed: String, manual: bool, stamp: int) -> bool:
-	return not manual and not settings.check_due(stamp) and not settings.update_pending(installed)
+	var going_back: bool = UpdateVersion.is_prerelease(installed) and settings.channel() == "stable"
+	return not manual and not going_back and not settings.check_due(stamp) and not settings.update_pending(installed)
 
 
 ## The manifest's notes, or the release body from the listing when the manifest has none.
