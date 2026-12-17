@@ -4,6 +4,19 @@ The mod manager and launcher for Empire at War Revised (EAWR): profiles, load or
 record view and Workshop hand-off. It is a Godot 4.7.2 project with typed GDScript screens, and it runs on the
 same Godot runtime the game ships.
 
+## Windows installer
+
+Beside the portable player zip the game repository can build a per-user Windows setup
+(`eaw-revised-<tag>-windows-x64-setup.exe`, NSIS): the same files, installed to
+`%LOCALAPPDATA%\Programs\EaW Revised` without administrator rights, with a Start menu entry, an optional desktop
+shortcut and an uninstaller. It is published only on the owner's word. The script, the build and signing steps and the
+exact update and uninstall behaviour are in the game repository: `docs/releasing.md`, "Windows installer".
+
+The launcher needs nothing special for it. The install folder is an ordinary player folder it can write to, so updates
+go into `updates\` inside it as they do in an unzipped copy, with their own channel. A portable copy on the same PC keeps
+its own folder and `updates\`; both share the per-user settings and profiles. Uninstall keeps that data unless the player
+ticks the box that removes it.
+
 ## Linux AppImage recovery
 
 If an update cannot start and automatic recovery does not restore it, look beside your AppImage for a file with the same name followed by `.previous`. Close the launcher, move the current AppImage aside, then rename the `.previous` file to the original AppImage name, make it executable if needed, and start it.
