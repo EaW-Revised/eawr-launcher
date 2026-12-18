@@ -6,11 +6,10 @@ same Godot runtime the game ships.
 
 ## Windows installer
 
-Beside the portable player zip the game repository can build a per-user Windows setup
-(`eaw-revised-<tag>-windows-x64-setup.exe`, NSIS): the same files, installed to
-`%LOCALAPPDATA%\Programs\EaW Revised` without administrator rights, with a Start menu entry, an optional desktop
-shortcut and an uninstaller. It is published only on the owner's word. The script, the build and signing steps and the
-exact update and uninstall behaviour are in the game repository: `docs/releasing.md`, "Windows installer".
+The game repository's release tooling can build a per-user Windows setup beside the portable player zip: the same
+files, installed to `%LOCALAPPDATA%\Programs\EaW Revised` without administrator rights, with a Start menu entry, an
+optional desktop shortcut and an uninstaller. The build and signing steps and the exact update and uninstall behaviour
+are in the game repository: `docs/releasing.md`, "Windows installer".
 
 The launcher needs nothing special for it. The install folder is an ordinary player folder it can write to, so updates
 go into `updates\` inside it as they do in an unzipped copy, with their own channel. A portable copy on the same PC keeps
