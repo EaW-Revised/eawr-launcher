@@ -108,6 +108,13 @@ autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
 text = "All installed: discovering…"
 
+[node name="SteamStart" type="CheckBox" parent="Installed"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Start EAWR from Steam"
+tooltip_text = "Play > Forces of Corruption in your Steam library opens Revised Launcher, and the game it starts has the Steam overlay. Off: Steam starts the original game."
+
 [node name="AdvancedMode" type="CheckBox" parent="Installed"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -628,6 +635,26 @@ title = "Order not checked"
 dialog_text = "This order was not checked by this EAWR version. Play anyway?"
 ok_button_text = "Play anyway"
 cancel_button_text = "Cancel"
+
+[node name="SteamStartConfirm" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Start EAWR from Steam"
+dialog_text = "This replaces a file Steam installed (runme2.exe in the game folder). The original is kept beside it.
+
+Turn this off here, run \"Restore Steam launch (EAWR).cmd\" in the game folder, or let Steam verify the game files to undo it. Warning: the Steam Subscriber Agreement and the game's licence restrict changing game files."
+dialog_autowrap = true
+min_size = Vector2i(520, 0)
+ok_button_text = "Turn on"
+cancel_button_text = "Cancel"
+
+[node name="SteamStartRedo" type="ConfirmationDialog" parent="."]
+unique_name_in_owner = true
+title = "Start EAWR from Steam"
+dialog_text = "Steam put its own start file back, after a game update or a file check. Set up starting EAWR from Steam again?"
+dialog_autowrap = true
+min_size = Vector2i(520, 0)
+ok_button_text = "Set up again"
+cancel_button_text = "Leave it off"
 
 [node name="AddPopup" type="PopupPanel" parent="."]
 unique_name_in_owner = true
