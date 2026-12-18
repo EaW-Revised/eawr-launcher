@@ -11,7 +11,9 @@ which no release packages yet. On: the manager copies the game's `runme2.exe` (w
 Corruption) to `runme2.eawr-original.exe`, puts the stand-in in its place and writes `runme2.eawr.json` and
 `Restore Steam launch (EAWR).cmd` beside them. Off, or the script, puts the original back. When Steam has put its own
 file back (update or Verify integrity) the manager asks once whether to set it up again. Deleting the EAWR folder
-leaves Steam working: the stand-in then starts the kept original. See `project/src/manager/steam_start.gd`.
+leaves Steam working: the stand-in then starts the kept original. A stand-in is recognised by a mark inside the file,
+so it is never kept or restored as the original, and the kept original is removed only once `runme2.exe` is seen not to
+be a stand-in. See `project/src/manager/steam_start.gd`.
 
 ## Linux AppImage recovery
 
