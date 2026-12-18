@@ -113,7 +113,7 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 text = "Start EAWR from Steam"
-tooltip_text = "Play > Forces of Corruption in your Steam library starts Empire at War Revised, with the Steam overlay. Off: Steam starts the original game."
+tooltip_text = "Play > Forces of Corruption in your Steam library opens Revised Launcher, and the game it starts has the Steam overlay. Off: Steam starts the original game."
 
 [node name="AdvancedMode" type="CheckBox" parent="Installed"]
 unique_name_in_owner = true
