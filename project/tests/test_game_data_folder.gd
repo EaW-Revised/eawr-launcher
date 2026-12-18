@@ -3,7 +3,7 @@ extends TestCase
 
 
 func test_path_is_the_games_user_dir_on_both_platforms() -> void:
-	check_equal(GameDataFolder.resolve({}, "<appdata>", "Windows"), "<appdata>/Godot/app_userdata/EAWR Viewer", "Windows: %APPDATA%\\Godot\\app_userdata\\EAWR Viewer")
+	check_equal(GameDataFolder.resolve({}, "<appdata>", "Windows"), "<appdata>/Godot/app_userdata/EAWR Viewer", "Windows: Godot/app_userdata/EAWR Viewer under APPDATA")
 	check_equal(GameDataFolder.resolve({}, "<home>/.local/share", "Linux"), "<home>/.local/share/godot/app_userdata/EAWR Viewer", "Linux: ~/.local/share/godot/app_userdata/EAWR Viewer")
 	check_equal(GameDataFolder.resolve({}), GameWindowPlace.game_folder(), "the same rule as the window-place reader on this machine")
 
