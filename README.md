@@ -621,3 +621,13 @@ The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 a
 ## 0.3.2
 
 Released with Empire at War Revised 0.3.15 Preview 4. Mod manager changes since 0.2.7, including: patch rows with a second line and coloured tone, double-click a mod row to open its files, the pop-out opens beside the window, mods added from a zip show as installed at once, Conflicts folders keep their rows, the Conflicts view judges every file against the copy the game loads, hides identical copies by default and says when a section is loading or could not be loaded, shows line counts beside each file, and its compare window opens at the first difference with a heading per column.
+
+## 0.3.3
+
+Mod manager changes since 0.3.2:
+
+- Game files: a setting per profile that says which game files the profile uses, and the edition of the game the launcher found (GOG and disc versions) is shown in the header. It needs a game build with mods service protocol 1.19 or newer for the edition; older games keep working without it.
+- Start EAWR from Steam: an opt-in tick (off by default, shown only when this Windows game folder and your Steam install allow it). It replaces the Forces of Corruption start file Steam installed, keeps the original and puts it back when you turn the tick off.
+- Preferences has an Open game data folder button for the game logs and saves.
+- Choosing Preview offers a private test kit the newest public preview, and switching from Preview back to Stable really goes back.
+- About shows the FFmpeg credit with its licence and source links for a game that carries the movie decoder.
