@@ -464,6 +464,52 @@ popup/item_0/id = 0
 popup/item_1/text = "Direct3D 12"
 popup/item_1/id = 1
 
+[node name="GameFilesRow" type="HBoxContainer" parent="ProfilesAndPlay/Details/Launch"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="GameFilesLabel" type="Label" parent="ProfilesAndPlay/Details/Launch/GameFilesRow"]
+layout_mode = 2
+text = "Game files"
+mouse_filter = 1
+tooltip_text = "The Steam version has a patch that the disc and GOG versions do not have. All players of a multiplayer game need the same files. Saved games load only with the choice they were made with."
+
+[node name="GameFiles" type="OptionButton" parent="ProfilesAndPlay/Details/Launch/GameFilesRow"]
+unique_name_in_owner = true
+layout_mode = 2
+item_count = 3
+selected = 0
+popup/item_0/text = "As installed"
+popup/item_0/id = 0
+popup/item_1/text = "Play with disc and GOG players"
+popup/item_1/id = 1
+popup/item_2/text = "Use my Steam game's patch"
+popup/item_2/id = 2
+
+[node name="GameFilesNote" type="Label" parent="ProfilesAndPlay/Details/Launch"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="GameFilesShow" type="Button" parent="ProfilesAndPlay/Details/Launch"]
+theme_type_variation = &"SmallButton"
+size_flags_horizontal = 0
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Show older maps"
+
+[node name="GameFilesSteam" type="Button" parent="ProfilesAndPlay/Details/Launch"]
+theme_type_variation = &"SmallButton"
+size_flags_horizontal = 0
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Choose Steam folder..."
+tooltip_text = "A copy of the Steam version, for its patch: the folder that contains GameData and corruption."
+
 [node name="SaveLaunch" type="Button" parent="ProfilesAndPlay/Details/Launch"]
 theme_type_variation = &"SmallButton"
 size_flags_horizontal = 0
@@ -524,6 +570,15 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
+
+[node name="GameFilesDialog" type="AcceptDialog" parent="."]
+unique_name_in_owner = true
+title = "Older maps in use"
+size = Vector2i(720, 480)
+
+[node name="Files" type="TextEdit" parent="GameFilesDialog"]
+custom_minimum_size = Vector2(680, 380)
+editable = false
 
 [node name="ProfileDialog" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true

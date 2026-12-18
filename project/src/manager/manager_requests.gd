@@ -24,6 +24,17 @@ func _save(profile: Dictionary) -> void:
 	changed.emit()
 
 
+## Asks the service for the same game again, after a setting it reads has changed. The mods are listed again as well.
+func find_game_again() -> void:
+	if busy:
+		return
+	banner = ""
+	busy = true
+	discovery_complete = false
+	_send("game.find", {"hint": game_root()})
+	changed.emit()
+
+
 func _validate_profile(profile: Dictionary, save: bool) -> void:
 	order_check.unchecked = str(profile.get("order_source")) == "player" and not client.has_capability("chain.check")
 	unchecked_profiles[str(profile.get("id", ""))] = order_check.unchecked

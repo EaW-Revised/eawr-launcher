@@ -239,6 +239,12 @@ func game_root() -> String:
 	return root if root is String else ""
 
 
+## Forces of Corruption's Mods folder. The service names it, as the game's folder is not "corruption" in every edition.
+func mods_dir() -> String:
+	var folder: Variant = game.get("mods_folder")
+	return ManualFolders.normalize(str(folder)) if folder is String else ZipModImport.mods_dir(game_root())
+
+
 ## The Play refusal for `profile` (the selected profile when null), or "" when it may play.
 func download_note(profile: Variant = null) -> String:
 	var checked: Dictionary = selected if profile == null else object(profile)

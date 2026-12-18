@@ -31,6 +31,8 @@ var cancel_after_bytes: int = -1
 var _plan: Dictionary = {}
 var _zip_path: String = ""
 var _added: Dictionary = {}
+## An unpacked mod that joins the order once the service has searched the Mods folder again.
+var _unlisted: Dictionary = {}
 
 
 ## Adds the result line and the dialogs to the manager screen and wires the Workshop menu entry.
@@ -124,6 +126,7 @@ func setup(screen: ManagerScreen, state: ManagerModel) -> void:
 	clash_dialog.custom_action.connect(_clash_action)
 	add_child(clash_dialog)
 	model.changed.connect(sync)
+	model.changed.connect(_model_changed)
 	sync()
 
 
@@ -159,7 +162,7 @@ static func shorten(text: String, limit: int = 48) -> String:
 func unavailable_reason() -> String:
 	if model.game_root().is_empty():
 		return "The game was not found, so there is no Mods folder to add to."
-	if is_running():
+	if is_running() or not _unlisted.is_empty():
 		return "A zip is being unpacked. Wait for it, or cancel it."
 	if model.busy:
 		return "Wait for the launcher to finish its current work."
@@ -188,7 +191,7 @@ func open_zip(path: String) -> void:
 	if not UpdateData.flag(_plan["ok"]):
 		_fail(str(_plan["error"]))
 		return
-	var dir: String = ZipModImport.mods_dir(model.game_root())
+	var dir: String = model.mods_dir()
 	var existing: String = ZipModImport.clash(dir, str(_plan["name"]))
 	if existing.is_empty():
 		_install("")
@@ -217,7 +220,7 @@ func _install(mode: String) -> void:
 	progress_line.visible = true
 	cancel_button.disabled = false
 	sync()
-	var dir: String = ZipModImport.mods_dir(model.game_root())
+	var dir: String = model.mods_dir()
 	if _thread.start(ZipModImport.run.bind(_plan, _zip_path, dir, mode, _job)) != OK:
 		_thread = null
 		progress_line.visible = false
@@ -276,6 +279,24 @@ func _complete(done: Dictionary) -> void:
 		sync()
 		_fail(str(done["error"]))
 		return
+	# The service refuses an order with a mod it has not seen, and the welcome screen saves as soon as the mod joins.
+	if _mode != ZipModImport.REPLACE and not model.selected.is_empty() and model.workshop_watch.rediscover(true):
+		_unlisted = done
+		return
+	_show_added(done)
+
+
+## Once the search for the unpacked mod is over, also when it found nothing: the folder is there.
+func _model_changed() -> void:
+	if _unlisted.is_empty() or model.busy or model.workshop_watch.rediscovering():
+		return
+	var done: Dictionary = _unlisted
+	_unlisted = {}
+	_show_added(done, true)
+
+
+## `searched`: the service has just searched the folders and lists the new mod.
+func _show_added(done: Dictionary, searched: bool = false) -> void:
 	_added = {"path": str(done["path"]), "name": str(done["name"]), "title": str(_plan["title"])}
 	# Discovery normally supplies this row, but an unsaved order must not be
 	# refreshed away. Keep the just-installed folder visible until the next discovery.
@@ -289,7 +310,7 @@ func _complete(done: Dictionary) -> void:
 	var windows: bool = OS.get_name() == "Windows"
 	var full_path: String = str(done["path"]).replace("/", "\\") if windows else str(done["path"])
 	var slash: String = String.chr(92) if windows else "/"
-	var shown: String = slash.join(["…", "Corruption", "Mods", shorten(str(done["name"]))])
+	var shown: String = slash.join(["…", str(done["path"]).get_base_dir().get_base_dir().get_file(), "Mods", shorten(str(done["name"]))])
 	var title: String = str(_plan["title"])
 	result_label.text = "✓ Added “%s” to the game's Mods folder:" % shorten(title)
 	path_link.text = shown
@@ -313,8 +334,9 @@ func _complete(done: Dictionary) -> void:
 		# The service keeps the catalog of its last scan, and the order check, the profile status and the load check all
 		# read it: without a rescan it still calls the new folder "not installed" (issue 216). The background rediscover
 		# keeps the profile and the order being edited. When it cannot start now (the launcher is busy), the next
-		# mods.changes poll sees the new folder and runs it.
-		model.workshop_watch.rediscover()
+		# mods.changes poll sees the new folder and runs it. Not again after the search that came before the mod joined.
+		if not searched:
+			model.workshop_watch.rediscover()
 		model.changed.emit()
 
 

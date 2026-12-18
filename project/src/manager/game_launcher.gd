@@ -113,6 +113,12 @@ func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
 		arguments.append("--eawr-no-fog")  # "Fog of war: off": single player only, the game refuses it in multiplayer
 	if LaunchFlags.enabled(launch, "skip_intros"):
 		arguments.append("--eawr-skip-intros")
+	match LaunchFlags.game_data(launch):
+		LaunchFlags.SHARED:
+			arguments.append("--eawr-shared-files")
+		LaunchFlags.STEAM_PATCH: # only the native launcher knows the Steam install
+			error_message = "Cannot launch this profile directly: it uses the Steam game's patch. Use the EAWR profile launcher."
+			return PackedStringArray()
 	var roots: PackedStringArray = PackedStringArray()
 	for layer: Dictionary in ManagerModel.rows(profile.get("layers")):
 		var root: String = str(layer.get("root", ""))

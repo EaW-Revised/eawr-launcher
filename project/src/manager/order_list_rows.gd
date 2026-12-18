@@ -133,11 +133,11 @@ func _base_details(editor: LoadOrderEditor, base: TreeItem, expansion: TreeItem)
 	var game_root: String = editor.model.game_root()
 	# Steam's sweaw.exe / swfoc.exe are small launcher stubs with no icon resource (real run 11-30); the game exe
 	# next to them, StarWarsG.exe, carries it. The first file that gives an icon wins.
-	for pair: Array in [[expansion, FOC, "corruption"], [base, EAW, "GameData"]]:
+	for pair: Array in [[expansion, FOC, editor.model.mods_dir().get_base_dir()], [base, EAW, game_root.path_join("GameData")]]:
 		var game_row: TreeItem = pair[0]
 		var key: String = pair[1]
 		if not game_root.is_empty():
-			var folder: String = game_root.path_join(str(pair[2]))
+			var folder: String = pair[2]
 			var launcher: String = "swfoc.exe" if key == FOC else "sweaw.exe"
 			editor.extras.icons.request_files(key, PackedStringArray([folder.path_join(launcher), folder.path_join("StarWarsG.exe")]))
 		_fixed_icon(editor, game_row, key, game_row.get_text(LoadOrderTree.COL_NAME))

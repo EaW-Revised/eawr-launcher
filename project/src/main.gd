@@ -52,11 +52,10 @@ func _ready() -> void:
 		_watchdog.heartbeat()
 	_launcher = GameLauncher.new(arguments)
 	_model = ManagerModel.new(_client)
-	if OS.get_name() == "Linux":
-		var data: String = str(arguments.get("--user-data", ""))
-		if data.is_empty():
-			data = GameWindowPlace.game_folder()
-		_model.game_state_path = data.path_join("launcher/launcher.json")
+	var data: String = str(arguments.get("--user-data", ""))
+	if data.is_empty():
+		data = GameWindowPlace.game_folder()
+	_model.game_state_path = data.path_join("launcher/launcher.json")
 	_launcher.model = _model
 	MainWindowGeometry.restore(get_window(), _model.names)
 	_trace = WindowTrace.install(get_window(), _game_active)

@@ -27,6 +27,7 @@ var _validating: bool = false
 var _validation_note: String = ""
 var _validation_before: String = ""
 var _queued: bool = false
+var _fresh: bool = false
 var _pending_snapshot: bool = false
 var _snapshot_request: bool = false
 var _profiles: Array[Dictionary] = []
@@ -69,10 +70,12 @@ func tick(delta: float, visible_or_focused: bool) -> void:
 
 ## Rediscovers in the background like a Steam change does, keeping the profile and the order being edited (issue
 ## 127: Add folder… or Forget folder after the player cancelled the Save / Discard question). Waits for a poll in
-## flight. False when it cannot start now.
-func rediscover() -> bool:
+## flight. False when it cannot start now. `fresh`: the folders themselves are searched, as by Refresh, because the
+## startup list is answered from the last search and lacks a mod that was just unpacked.
+func rediscover(fresh: bool = false) -> bool:
 	if manager.busy or _refreshing or manager.client.state != ModsServiceClient.State.READY:
 		return false
+	_fresh = fresh
 	if _request > 0:
 		_queued = true
 	else:
@@ -98,7 +101,9 @@ func _start(next_revision: String, published: bool = false) -> void:
 	_profile_cursors.clear()
 	_refresh_profiles = false
 	manager.busy = true
-	if manager.client.has_capability("mods.startup"):
+	if _fresh:
+		_send("mods.discover", ManualFolders.discover_params(manager.names))
+	elif manager.client.has_capability("mods.startup"):
 		_send("mods.startup", ManualFolders.discover_params(manager.names, {} if published else {"start": true}))
 	else:
 		_send("mods.discover", ManualFolders.discover_params(manager.names, {"walk_trees": false}))
@@ -147,7 +152,7 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				return
 			_cursors[cursor] = true
 			var page: Dictionary = {"cursor": cursor}
-			if method == "mods.discover": page["walk_trees"] = false
+			if method == "mods.discover" and not _fresh: page["walk_trees"] = false
 			_send(method, ManualFolders.discover_params(manager.names, page))
 		elif method == "mods.startup":
 			_refresh_profiles = true
@@ -184,6 +189,7 @@ func _publish(profile_result: Dictionary) -> void:
 	if _snapshot_request: _pending_snapshot = false
 	_snapshot_request = false
 	_refreshing = false
+	_fresh = false
 	_manifest_failures = 0
 	if not _manifest_note.is_empty() and manager.banner == _manifest_note:
 		manager.banner = ""
@@ -205,6 +211,7 @@ func _abandon() -> void:
 	_request = -1
 	var dropped: bool = _queued or _refreshing
 	_queued = false
+	_fresh = false
 	_snapshot_request = false
 	if _refreshing:
 		_refreshing = false
