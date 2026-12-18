@@ -45,6 +45,15 @@ func test_it_never_puts_a_stand_in_back_as_the_original() -> void:
 	check_equal(_read(KEPT), OURS, "nothing deleted")
 
 
+func test_it_works_in_a_folder_with_cyrillic_and_cjk_letters() -> void:
+	if OS.get_name() != "Windows":
+		return
+	_setup("w %s %s" % [String.chr(0x43A) + String.chr(0x430), String.chr(0x6F22) + String.chr(0x5B57)], OURS)
+	check_equal(_run({}), 0, "exit code")
+	check_equal(_read("runme2.exe"), STOCK, "original back")
+	check(not FileAccess.file_exists(_game.path_join(KEPT)), "kept copy gone")
+
+
 func _setup(name: String, entry: String) -> void:
 	_game = "user://steam_restore/%s" % name
 	DirAccess.make_dir_recursive_absolute(_game)

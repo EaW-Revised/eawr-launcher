@@ -31,13 +31,14 @@ const STEAM_LIBRARY: String = "corruption/steam_api64.dll"
 const VERIFY_HINT: String = "In Steam, open the game's Properties, Installed Files, and choose Verify integrity of game files."
 
 ## Restores by hand, also after EAWR was deleted. It never copies the kept original over a file Steam put back, and
-## it changes nothing unless it can search the files: the search first has to find the mark in the script itself.
+## it changes nothing unless it can search the files: the search first has to find the mark in the script itself. The
+## search gets file names only (after the cd): findstr cannot open a full path with Cyrillic or CJK letters.
 const RESTORE_SCRIPT: String = """@echo off
 rem Puts the game's own Forces of Corruption entry back after "Start EAWR from Steam".
 cd /d "%~dp0"
 set "SYS=%SystemRoot%\\System32"
 set "FIND=%SYS%\\findstr.exe"
-"%FIND%" /m /c:"EAWR-STEAM-STANDIN" "%~f0" >nul 2>&1
+"%FIND%" /m /c:"EAWR-STEAM-STANDIN" "%~nx0" >nul 2>&1
 if not "%errorlevel%"=="0" goto unsearchable
 if not exist runme2.exe goto restore
 copy /b runme2.exe nul >nul 2>&1
