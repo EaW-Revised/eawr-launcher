@@ -92,6 +92,7 @@ func _ready() -> void:
 	_cleanup_dialog.dialog_text = "Remove stopped instance folders? Their settings, logs, replays and caches are deleted. Shared saves and fonts are kept."
 	add_child(_cleanup_dialog)
 	_cleanup_dialog.confirmed.connect(_clean_instances)
+	_header.preferences_panel().data_folder = GameDataFolder.new(GameDataFolder.resolve(arguments))
 	_header.preferences_panel().cleanup_requested.connect(func() -> void: _cleanup_dialog.popup_centered())
 	_mod_notice = ModNotice.install(self, _model.names, _play)
 	_model.play_requested.connect(_play)
