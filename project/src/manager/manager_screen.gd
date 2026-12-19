@@ -47,7 +47,7 @@ var _game_files: GameFilesRow = null
 @onready var _unchecked: ConfirmationDialog = %UncheckedOrderDialog
 func bind(state: ManagerModel) -> void:
 	model = state
-	if OS.get_name() == "Linux":
+	if HostPlatform.posix():
 		_choose_game = Button.new()
 		_choose_game.text = "Choose game folder"
 		%Game.get_parent().add_child(_choose_game)
@@ -324,7 +324,7 @@ func _save_launch(play: bool) -> void:
 
 func _focus_order() -> void:
 	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "AdvancedMode", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "CreateFromPicks", "GuideRetry", "GuideReview", "GuidePlay", "Profiles", "Layers", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
+	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "AdvancedMode", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "GuideAddFolder", "CreateFromPicks", "GuideRetry", "GuideReview", "GuidePlay", "Profiles", "Layers", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
 		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "RenderDriver", "GameFiles", "GameFilesShow", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "AddFolder", "ManualFolderChoice", "ForgetFolder"]

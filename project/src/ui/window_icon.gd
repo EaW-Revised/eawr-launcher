@@ -16,7 +16,7 @@ static func load_image(path: String) -> Image:
 
 
 static func install() -> void:
-	if OS.get_name() == "Linux":
+	if HostPlatform.posix():
 		var image: Image = load_image("res://revised-logo.png")
 		if image != null and not image.is_empty():
 			DisplayServer.set_icon(image)

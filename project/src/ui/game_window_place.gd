@@ -16,14 +16,14 @@ const GAME_PROJECT: String = "EAWR Viewer"
 
 ## The game's user-data folder: Godot's per-user data folder plus app_userdata/<project name>.
 static func game_folder() -> String:
-	var godot_folder: String = "Godot" if OS.get_name() == "Windows" else "godot"
-	return OS.get_data_dir().path_join(godot_folder).path_join("app_userdata").path_join(GAME_PROJECT)
+	return OS.get_data_dir().path_join("godot" if OS.get_name() == "Linux" else "Godot").path_join("app_userdata").path_join(GAME_PROJECT)
 
 
 ## The game's user-data folder under a redirected APPDATA folder: an extra instance's game runs with
-## APPDATA or XDG_DATA_HOME = <user-data>/instances/<n>/appdata.
+## APPDATA, XDG_DATA_HOME or on macOS HOME = <user-data>/instances/<n>/appdata.
 static func folder_under_appdata(appdata: String, platform: String = "Windows") -> String:
-	return appdata.path_join("godot" if platform == "Linux" else "Godot").path_join("app_userdata").path_join(GAME_PROJECT)
+	var godot_folder: String = {"Linux": "godot", HostPlatform.MACOS: "Library/Application Support/Godot"}.get(platform, "Godot")
+	return appdata.path_join(godot_folder).path_join("app_userdata").path_join(GAME_PROJECT)
 
 
 ## The monitor rectangle (desktop pixels) in `folder`'s file, or an empty Rect2i when the file is missing, from

@@ -285,7 +285,7 @@ func test_render_driver_is_an_engine_argument_before_the_separator() -> void:
 
 
 func test_linux_direct_game_is_closed_with_manager() -> void:
-	if OS.get_name() != "Linux":
+	if not HostPlatform.posix():
 		return
 	var script: String = ProjectSettings.globalize_path("user://test-game-process.sh")
 	var file: FileAccess = FileAccess.open(script, FileAccess.WRITE)
@@ -326,7 +326,7 @@ func test_direct_close_is_available_only_for_an_owned_group_not_already_closing(
 
 
 func test_linux_force_close_terminates_owned_group() -> void:
-	if OS.get_name() != "Linux":
+	if not HostPlatform.posix():
 		return
 	var script: String = ProjectSettings.globalize_path("user://test-force-game.sh")
 	var file: FileAccess = FileAccess.open(script, FileAccess.WRITE)
@@ -374,3 +374,8 @@ func test_process_identity_rejects_reuse_exit_and_wrong_group() -> void:
 func test_native_supervisor_names() -> void:
 	check_equal(GameLauncher.native_launcher_name("Windows"), "EAWR.exe", "Windows supervisor")
 	check_equal(GameLauncher.native_launcher_name("Linux"), "eawr", "Linux supervisor")
+	check_equal("EAWR.app/Contents/Resources".path_join(GameLauncher.native_launcher_name("macOS")).simplify_path(),
+		"EAWR.app/Contents/MacOS/EAWR", "macOS supervisor")
+	check_equal(GameLauncher.parse_ps("Ss     512 Sat Dec 12 09:15:27 2026\n"),
+		{"state": "S", "pgid": "512", "start_time": "Sat Dec 12 09:15:27 2026"}, "macOS process line")
+	check(GameLauncher.parse_ps("\n").is_empty(), "no such process")

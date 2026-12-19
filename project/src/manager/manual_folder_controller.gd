@@ -42,7 +42,7 @@ func setup(owner_screen: ManagerScreen, state: ManagerModel) -> void:
 	folder_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
 	folder_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	folder_dialog.use_native_dialog = true
-	folder_dialog.title = "Pick a mod folder to add"
+	folder_dialog.title = "Pick a mod folder, or a folder with Workshop mods"
 	folder_dialog.dir_selected.connect(folder_picked)
 	add_child(folder_dialog)
 	add_button.pressed.connect(request)
@@ -74,10 +74,13 @@ func folder_picked(path: String) -> void:
 	if not message.is_empty():
 		model.show_problem("✕ Add folder: " + message)
 		return
-	if not ManualFolders.add(model.names, path):
+	var library: String = ManualFolders.workshop_library(path)
+	if not ManualFolders.add(model.names, path if library.is_empty() else library):
 		model.show_problem("✕ Add folder: the folder could not be saved in the launcher settings.")
 		return
 	pending = ManualFolders.normalize(path)
+	if not library.is_empty() and not pending.get_base_dir().to_lower().ends_with("/" + ManualFolders.WORKSHOP_CONTENT):
+		pending = "" # the whole folder: its mods are listed, none joins the order
 	_refresh_started = false
 	sync()
 	_rediscover()
@@ -119,6 +122,8 @@ func _fill(folders: PackedStringArray) -> void:
 	for folder: String in folders:
 		var usable: bool = ManualFolders.full_path(folder)
 		var label: String = folder.get_file() if usable and not folder.get_file().is_empty() else folder
+		if usable and ManualFolders.workshop_library(folder) == folder:
+			label += " (Workshop mods)"
 		choice.add_item(label if usable else "⚠ %s: not a full folder path" % label)
 		choice.set_item_metadata(choice.item_count - 1, folder)
 		choice.set_item_tooltip(choice.item_count - 1, folder if usable else INVALID_TIP % folder)

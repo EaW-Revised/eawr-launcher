@@ -18,10 +18,13 @@ static func entries(model: ManagerModel) -> Array[Dictionary]:
 		var code: String = str(warning.get("code", ""))
 		var message: String = _player_message(code, warning, model)
 		all.append({"code": code, "text": "%s: %s" % [code, str(warning.get("message", ""))], "message": message})
+	var added: PackedStringArray = PackedStringArray() if model.names == null else ManualFolders.stored(model.names)
 	for record: Dictionary in model.records:
 		for warning: Dictionary in ManagerModel.rows(record.get("warnings")):
 			var code: String = str(warning.get("code", ""))
 			var key: String = str(record.get("key", ""))
+			if code == "EAWR-MODS-0001" and ManualFolders.contains(added, ManualFolders.workshop_library(str(record.get("root", "")))):
+				continue # copied Workshop mods: no Steam list comes with them
 			var layer: String = model.layer_name(key)
 			if code == "EAWR-MODS-0001" and not LayerNames.workshop_id(key).is_empty() and layer == "Workshop item " + LayerNames.workshop_id(key):
 				layer = "Unnamed Workshop mod"

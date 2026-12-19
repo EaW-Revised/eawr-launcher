@@ -19,6 +19,12 @@ be a stand-in. See `project/src/manager/steam_start.gd`.
 
 If an update cannot start and automatic recovery does not restore it, look beside your AppImage for a file with the same name followed by `.previous`. Close the launcher, move the current AppImage aside, then rename the `.previous` file to the original AppImage name, make it executable if needed, and start it.
 
+## macOS
+
+EAWR's app starts this launcher from `Contents/Resources/launcher` through the native launcher in `Contents/MacOS`. It behaves as on
+Linux (`HostPlatform.posix`), with two differences: process data comes from `ps`, because macOS has no `/proc`, and there is no
+updater. A new version is a new download of the app.
+
 ## Relation to the game repository
 
 The game repository owns everything whose answer must equal the engine's: mod discovery, chain resolution,

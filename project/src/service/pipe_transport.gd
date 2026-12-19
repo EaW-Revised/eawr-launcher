@@ -37,8 +37,8 @@ func open() -> bool:
 		_error = "service executable not found"
 		return false
 	var started: Dictionary
-	if OS.get_name() == "Linux":
-		# Godot's Linux piped-child launcher already creates a session. Calling the
+	if HostPlatform.posix():
+		# Godot's Linux and macOS piped-child launcher already creates a session. Calling the
 		# setsid utility again forks away from the PID Godot returns to us.
 		var grouped: PackedStringArray = ["-c", '"$@"; /bin/kill -KILL -- -$$', "eawr-owned", _path]
 		grouped.append_array(_arguments)
@@ -90,7 +90,7 @@ func is_open() -> bool:
 
 func close() -> void:
 	# Signal the group before closing stdin can make its leader exit.
-	if OS.get_name() == "Linux" and _pid > 0 and OS.is_process_running(_pid):
+	if HostPlatform.posix() and _pid > 0 and OS.is_process_running(_pid):
 		OS.execute("/bin/kill", PackedStringArray(["-KILL", "--", "-%d" % _pid]))
 	if _stdio != null:
 		_stdio.close()
