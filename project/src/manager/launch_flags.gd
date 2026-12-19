@@ -6,7 +6,7 @@ extends RefCounted
 ## The profile's launch settings. Optional flags are written only when on.
 ## Mode and Render thread are gone (owner 2026-11-30: outdated): the launcher never sends them, and the service fills its
 ## own defaults (front-end, Separate: the only render thread the game runs).
-static func build(fps: Variant, no_fog: bool, skip_intros: bool = false, render_driver: String = "") -> Dictionary:
+static func build(fps: Variant, no_fog: bool, skip_intros: bool = false, render_driver: String = "", game_files: String = "") -> Dictionary:
 	var launch: Dictionary = {"frame_rate_limit": fps}
 	if render_driver == D3D12:
 		launch["render_driver"] = D3D12
@@ -14,6 +14,8 @@ static func build(fps: Variant, no_fog: bool, skip_intros: bool = false, render_
 		launch["no_fog"] = true
 	if skip_intros:
 		launch["skip_intros"] = true
+	if not game_files.is_empty():
+		launch["game_data"] = game_files
 	return launch
 
 
@@ -49,6 +51,17 @@ const D3D12: String = "d3d12"
 ## anything else (absent, unknown, other platform) is "" = the game's default.
 static func render_driver(values: Dictionary, os_name: String = OS.get_name()) -> String:
 	return D3D12 if os_name == "Windows" and values.get("render_driver") == D3D12 else ""
+
+
+## Which of the game's own files a profile plays with: the values of launch.game_data. Absent = as installed.
+const INSTALLED: String = "installed"
+const SHARED: String = "shared"
+const STEAM_PATCH: String = "steam-patch"
+
+
+static func game_data(values: Dictionary) -> String:
+	var stored: Variant = values.get("game_data")
+	return str(stored) if stored in [SHARED, STEAM_PATCH] else INSTALLED
 
 
 ## True only for a real boolean true (a string or a number never turns a flag on).

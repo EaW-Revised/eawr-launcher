@@ -4,10 +4,13 @@ extends RefCounted
 
 ## Source text of the two base-game rows (as the mock-up's Source column); the fixed position is a tooltip.
 const BASE_GAME: String = "Base game"
+## The list's two headings, worded as in the mock-up (the lock and the order are the same as the tooltips say).
+const BASE_HEADING: String = "Base game (fixed)"
+const MODS_HEADING: String = "Mods: your load order. The further down a mod is, the stronger it is."
 const ALWAYS_FIRST: String = "Always first (fixed): every mod below overrides the base game."
 ## Service row states a player must act on. Anything else (update available, downloading, still discovering) is no warning.
 const ACTION_STATES: PackedStringArray = ["missing", "broken", "invalid", "error"]
-## Background of the "Base game" and "Mods" headings.
+## Background of the base game, mods and official patch headings.
 const SECTION_BAND: Color = Color(0.0, 0.0, 0.0, 0.45)
 ## Icon keys of the rows that are not mods: the two base games (their exe's own icon) and the built-in Revised layer
 ## (a placeholder tile until it has art of its own).
@@ -37,12 +40,12 @@ func render(editor: LoadOrderEditor) -> void:
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
 	var fixed: Array[TreeItem] = []
 	if AdvancedMode.on(editor.model):
-		_section(editor, root, "Base game")
+		_section(editor, root, BASE_HEADING)
 		fixed = [editor._row(root, "Empire at War", "", BASE_GAME), editor._row(root, "Forces of Corruption", "", BASE_GAME)]
 		for row: TreeItem in fixed:
 			row.set_tooltip_text(LoadOrderTree.COL_NAME, ALWAYS_FIRST)
 		_revised_row(editor, root)
-	_section(editor, root, "Mods")
+	_section(editor, root, MODS_HEADING)
 	var present: Dictionary = {}
 	for entry: Dictionary in OrderGroups.shown(OrderGroups.items(layers.size(), ManagerState.rows(editor.draft.get("separators")))):
 		if entry.has("separator"):
@@ -130,11 +133,11 @@ func _base_details(editor: LoadOrderEditor, base: TreeItem, expansion: TreeItem)
 	var game_root: String = editor.model.game_root()
 	# Steam's sweaw.exe / swfoc.exe are small launcher stubs with no icon resource (real run 11-30); the game exe
 	# next to them, StarWarsG.exe, carries it. The first file that gives an icon wins.
-	for pair: Array in [[expansion, FOC, "corruption"], [base, EAW, "GameData"]]:
+	for pair: Array in [[expansion, FOC, editor.model.mods_dir().get_base_dir()], [base, EAW, game_root.path_join("GameData")]]:
 		var game_row: TreeItem = pair[0]
 		var key: String = pair[1]
 		if not game_root.is_empty():
-			var folder: String = game_root.path_join(str(pair[2]))
+			var folder: String = pair[2]
 			var launcher: String = "swfoc.exe" if key == FOC else "sweaw.exe"
 			editor.extras.icons.request_files(key, PackedStringArray([folder.path_join(launcher), folder.path_join("StarWarsG.exe")]))
 		_fixed_icon(editor, game_row, key, game_row.get_text(LoadOrderTree.COL_NAME))

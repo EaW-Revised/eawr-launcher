@@ -27,10 +27,17 @@ func watch(window: Window) -> void:
 	if window == null or _watched.has(window):
 		return
 	_watched.append(window)
-	window.visibility_changed.connect(refresh)
-	window.tree_exiting.connect(func() -> void:
-		_watched.erase(window)
-		refresh())
+	# A dialog that is moved to another parent (the pop-out reparents the tabs) leaves the tree and comes back:
+	# it is watched again, but the connections made the first time are still there.
+	if not window.visibility_changed.is_connected(refresh):
+		window.visibility_changed.connect(refresh)
+	if not window.tree_exiting.is_connected(_on_exiting.bind(window)):
+		window.tree_exiting.connect(_on_exiting.bind(window))
+	refresh()
+
+
+func _on_exiting(window: Window) -> void:
+	_watched.erase(window)
 	refresh()
 
 

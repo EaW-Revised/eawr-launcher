@@ -43,7 +43,7 @@ func bind(model: ManagerModel, screen: ManagerScreen, lookup: WorkshopLookup) ->
 func _open() -> void:
 	_entries.clear()
 	_name.text = "Workshop collection"
-	_preview.text = "Paste a collection URL or id. Members stay in collection order; unavailable members are kept as disabled draft rows."
+	_preview.text = "Paste a collection URL or id. Members keep the collection's order, the last one at the bottom (the strongest); unavailable members are kept as disabled draft rows."
 	_dialog.popup_centered()
 	_render()
 
@@ -78,7 +78,7 @@ func _received(success: bool, children: Array[Dictionary]) -> void:
 	if lines.is_empty():
 		_preview.text = "Collection is empty, private, unavailable, or could not be looked up. No profile was changed."
 	else:
-		_preview.text = "\n".join(lines) + "\n\nThis saves a draft. No items are downloaded. Play stays blocked while unavailable members remain; install in Steam and import again, or remove those rows. The service checks the saved order before Play."
+		_preview.text = "\n".join(lines) + "\n\nThe list is the load order: 1 is at the top (the weakest), the last one lands at the bottom (the strongest). This saves a draft. No items are downloaded. Play stays blocked while unavailable members remain; install in Steam and import again, or remove those rows. The service checks the saved order before Play."
 	_render()
 
 

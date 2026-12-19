@@ -133,46 +133,27 @@ func selected_other() -> Dictionary:
 
 
 func _listed(copies: Array[Dictionary], from_row: String) -> void:
-	for copy: Dictionary in copies:
-		if str(copy.get("state", "")) == "used" and used.is_empty():
-			used = copy
-		else:
-			others.append(copy)
-		if str(copy.get("row", "")) == from_row and opened.is_empty():
-			opened = copy
 	if copies.is_empty():
 		_blank("The game has no copy of this file any more. Run the load check again.")
 		return
-	if used.is_empty():
-		used = opened if not opened.is_empty() else copies[0]
-		others.erase(used)
-	if opened.is_empty():
-		opened = used
+	var picked: Dictionary = CopyCompare.pick(copies, from_row)
+	used = picked["used"]
+	opened = picked["opened"]
+	others = picked["others"]
 	_ui.other.clear()
-	var chosen: int = 0
 	for index: int in others.size():
 		var copy: Dictionary = others[index]
 		var state: String = "Never read: " if str(copy.get("state", "")) == "never_read" else "Overridden: "
 		_ui.other.add_item(state + CopyNames.copy(model, copy))
-		if copy == opened:
-			chosen = index
 	if not others.is_empty():
-		_ui.other.select(chosen)
+		_ui.other.select(int(str(picked["chosen"])))
 		_ui.other.refit()
 	var never: bool = str(used.get("state", "")) != "used"
 	_ui.used_name.full_text = ("Never read: " if never else "Used: ") + CopyNames.copy(model, used)
 	_ui.patch.disabled = false
 	_ui.patch.tooltip_text = "Copies %s's file into your patch mod." % CopyNames.copy(model, opened)
-	var extension: String = path.get_extension().to_lower()
-	if extension == "dat":
-		_kind = "table"
-	elif SOUNDS.has(extension):
-		_kind = "sound"
-	elif BINARIES.has(extension):
-		_kind = "binary"
-	elif TextDecode.TEXT_TYPES.has(extension):
-		_kind = "text"
-	else:
+	_kind = CopyCompare.kind_of(path)
+	if _kind.is_empty():
 		_sniff()
 		return
 	_show()
@@ -190,7 +171,8 @@ func _sniff() -> void:
 
 func _show() -> void:
 	var single: bool = others.is_empty()
-	_ui.sides.visible = not single
+	_ui.sides.visible = true
+	_ui.other.visible = not single
 	_ui.bar.visible = not single and (_kind == "text" or _kind == "table")
 	_ui.comments.visible = _kind == "text"
 	_ui.filter.visible = _kind == "table"
@@ -326,15 +308,21 @@ func _present(generation: int, result: Dictionary) -> void:
 	var plus: int = result["plus"]
 	var minus: int = result["minus"]
 	if plus + minus > 0:
-		_ui.count.text = "[color=#8fd18f]+%s[/color] / [color=#e58b8b]-%s[/color]" % [_lines(plus), _lines(minus)]
+		_ui.count.text = "[color=#8fd18f]+%s[/color] / [color=#e58b8b]-%s[/color]" % [CopyCompare.lines(plus), CopyCompare.lines(minus)]
 	else:
 		_ui.count.text = "The two copies are identical." if result["identical"] == true else "No functional differences"
 	_ui.previous.disabled = _changes.is_empty()
 	_ui.next.disabled = _changes.is_empty()
+	_to_first_change()
 
 
-static func _lines(count: int) -> String:
-	return "%s line%s" % [CountText.grouped(count), "" if count == 1 else "s"]
+## The window opens on the first difference, once the columns have their size; Next and Previous go on from there.
+func _to_first_change() -> void:
+	var generation: int = _generation
+	if is_inside_tree():
+		await get_tree().process_frame
+	if generation == _generation and _change < 0:
+		step(1)
 
 
 ## The key rows, narrowed by the filter box; a very long list shows its first part.
@@ -348,8 +336,8 @@ func _show_table() -> void:
 		matching += 1
 		if rows.size() < MAX_TABLE_ROWS:
 			rows.append(row)
-	_change = -1
 	_changes = PackedInt32Array(range(rows.size())) if not others.is_empty() else PackedInt32Array()
+	_change = -1 if _changes.is_empty() else 0
 	_ui.previous.disabled = _changes.is_empty()
 	_ui.next.disabled = _changes.is_empty()
 	if others.is_empty():

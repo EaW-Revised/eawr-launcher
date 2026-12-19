@@ -67,6 +67,16 @@ func _discovery(plan: Array[Dictionary]) -> void:
 	_add(plan, "mods.discover", {"cursor": "<cursor>"}, 15)
 
 
+## The background search that follows an unpacked zip: it lists `extra` as well.
+func _searched(plan: Array[Dictionary], extra: Array = []) -> void:
+	const FOUND: int = 60
+	var records: Array = ManagerModel.rows(_result(3).get("records")) + ManagerModel.rows(_result(15).get("records")) + extra
+	_draft_responses[FOUND] = {"id": FOUND, "result": {"records": records, "next_cursor": null, "warnings": []}}
+	_add(plan, "mods.discover", {}, FOUND)
+	_add(plan, "profile.load", {"id": "fixture"}, 7)
+	_add(plan, "chain.resolve", _resolve_params(), 4)
+
+
 func _list_load(plan: Array[Dictionary], resolution: int = 4) -> void:
 	_add(plan, "profile.list", {}, 6)
 	_add(plan, "profile.load", {"id": "fixture"}, 7)
@@ -154,7 +164,7 @@ static func _layer_row(tree: Tree, index: int) -> TreeItem:
 static func _named_row(tree: Tree, text: String) -> TreeItem:
 	var row: TreeItem = tree.get_root().get_first_child()
 	while row != null:
-		if row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠") == text or row.get_text(0) == text:
+		if row.get_text(LoadOrderTree.COL_NAME).trim_suffix(" ⚠") == text or row.get_text(0) == text or PatchRowLine.name_of(row) == text:
 			return row
 		row = row.get_next()
 	return null

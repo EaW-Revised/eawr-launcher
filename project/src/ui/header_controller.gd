@@ -113,7 +113,7 @@ func open_preferences() -> void:
 
 func open_about() -> void:
 	_about.show_info(_hello, _state_text, UpdateStripSnapshot.release_date(_updates))
-	_about.popup_centered_clamped(Vector2i(640, 360), 0.9)
+	_about.popup_centered_clamped(_about.dialog_size(), 0.9)
 	DialogCentre.keep_centred(_about)
 
 

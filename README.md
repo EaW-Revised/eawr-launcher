@@ -4,6 +4,17 @@ The mod manager and launcher for Empire at War Revised (EAWR): profiles, load or
 record view and Workshop hand-off. It is a Godot 4.7.2 project with typed GDScript screens, and it runs on the
 same Godot runtime the game ships.
 
+## Start EAWR from Steam (prototype)
+
+Off by default, Windows, Steam edition. The tick appears only when the EAWR folder holds `eawr_steam_start.exe`,
+which no release packages yet. On: the manager copies the game's `runme2.exe` (what Steam starts for Forces of
+Corruption) to `runme2.eawr-original.exe`, puts the stand-in in its place and writes `runme2.eawr.json` and
+`Restore Steam launch (EAWR).cmd` beside them. Off, or the script, puts the original back. When Steam has put its own
+file back (update or Verify integrity) the manager asks once whether to set it up again. Deleting the EAWR folder
+leaves Steam working: the stand-in then starts the kept original. A stand-in is recognised by a mark inside the file,
+so it is never kept or restored as the original, and the kept original is removed only once `runme2.exe` is seen not to
+be a stand-in. See `project/src/manager/steam_start.gd`.
+
 ## Linux AppImage recovery
 
 If an update cannot start and automatic recovery does not restore it, look beside your AppImage for a file with the same name followed by `.previous`. Close the launcher, move the current AppImage aside, then rename the `.previous` file to the original AppImage name, make it executable if needed, and start it.
@@ -135,6 +146,25 @@ display refresh, and Use my setting keeps the player's in-game setting. "Fog of 
 game turns into `--eawr-no-fog`: every unit and the whole galaxy are drawn for the local player. It is a convenience,
 not how the original game plays, and the game refuses it in multiplayer. It needs a game build whose service knows `launch.no_fog`. "Rendering engine" (Windows only) is a per-profile launch option saved as `launch.render_driver` (written only for Direct3D 12) that the game turns into the engine argument `--rendering-driver d3d12`, before `--`; Default is the game's own Vulkan. Direct3D 12 needs Windows 10 or newer and a graphics card with Direct3D feature level 12_0. The first Direct3D 12 start is slower than a Vulkan start while the graphics cache is built (later starts are not). The game's last start (API and graphics card, read from the engine banner in its `godot.log`) is listed in About's Copy details, not on the Launch tab. It needs a game build whose service knows `launch.render_driver` (protocol 1.17). New/Create send only id, name and resolved layers; the service returns
 the complete profile with its format and launch defaults.
+
+"Game files" is a per-profile launch option saved as `launch.game_data`. The Steam version has a patch that the disc and GOG
+versions do not have, and all players of a multiplayer game need the same files:
+
+| Choice | Saved as | What the game does |
+|---|---|---|
+| As installed | `installed` (the service stores nothing) | uses the files that are there |
+| Play with disc and GOG players | `shared` | leaves out the game's own two patch archives; mods are unchanged |
+| Use my Steam game's patch | `steam-patch` | a disc or GOG game uses the patch of the Steam version on the same computer |
+
+The row needs a service with `gamedata.report`; with any other service it is hidden and nothing is sent. The same service names the
+edition in the header line (`game.find`: `edition`, `patched`, `steam_patch`). For a profile with `shared` the launcher asks
+`gamedata.report` which maps that profile plays in their older version, shows the counts below the row and lists them in a dialog.
+It is information only: Play is never blocked. A direct start without the native launcher passes `--eawr-shared-files`, and refuses
+`steam-patch`, because only the native launcher knows the Steam install.
+
+A Steam install is found by itself. For a copy in another place the row has "Choose Steam folder..." while no usable one is known. The
+launcher writes the folder as `steam_patches` into the native launcher's `launcher/launcher.json` and asks `game.find` again. When the
+service still finds no patch, the old value comes back and a message says so.
 
 Launcher 0.1.2 requires at least service protocol 1.1; a 1.0 service shows "needs a newer EAWR".
 The manager checks the service's `launchable` result before saving or playing a mod chain, including
@@ -341,6 +371,9 @@ the file list described above.
   patch mod.
 - The load check never starts by itself: not after Edit as patch, a reorder, enabling or disabling, saving or switching profile.
   It runs from the Load check tab's button, or before Play when the player turned on "Check mods before playing".
+  Until it has run for the saved order, the Overwritten files column, the official patch rows and the Conflicts tab
+  are empty: the line under the load order says so ("save the order, then run the load check" / "run the load check"),
+  and a **Run load check** button sits under it and in the Conflicts tab.
 - **Pop out** moves the whole right-hand tab area into its own window; closing it docks the tabs again.
 
 ## Automatic Workshop refresh (0.1.8)
@@ -590,3 +623,17 @@ The redesigned launcher, shipped with Empire at War Revised 0.3.12: the 0.1.40 a
 - A game folder that cannot be written (for example under Program Files) gets a note instead of updates: move it, for example to Documents.
 - Open mod folder and Workshop page stay available while the game runs.
 - The first start opens a wider window (1560x840, at least 1280x600) so nothing wraps; a narrow window you saved earlier is widened.
+
+## 0.3.2
+
+Released with Empire at War Revised 0.3.15 Preview 4. Mod manager changes since 0.2.7, including: patch rows with a second line and coloured tone, double-click a mod row to open its files, the pop-out opens beside the window, mods added from a zip show as installed at once, Conflicts folders keep their rows, the Conflicts view judges every file against the copy the game loads, hides identical copies by default and says when a section is loading or could not be loaded, shows line counts beside each file, and its compare window opens at the first difference with a heading per column.
+
+## 0.3.3
+
+Mod manager changes since 0.3.2:
+
+- Game files: a setting per profile that says which game files the profile uses, and the edition of the game the launcher found (GOG and disc versions) is shown in the header. It needs a game build with mods service protocol 1.19 or newer for the edition; older games keep working without it.
+- Start EAWR from Steam: an opt-in tick (off by default, shown only when this Windows game folder and your Steam install allow it). It replaces the Forces of Corruption start file Steam installed, keeps the original and puts it back when you turn the tick off.
+- Preferences has an Open game data folder button for the game logs and saves.
+- Choosing Preview offers a private test kit the newest public preview, and switching from Preview back to Stable really goes back.
+- About shows the FFmpeg credit with its licence and source links for a game that carries the movie decoder.

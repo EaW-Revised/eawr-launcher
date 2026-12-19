@@ -11,7 +11,10 @@ const NONE_CHOSEN: String = "none chosen"
 ## The player pressed Remove leftover game folders; the main window asks first and then does it.
 signal cleanup_requested
 
+## What "Open game data folder" opens; the main window points it at the launcher's own --user-data when it has one.
+var data_folder: GameDataFolder = GameDataFolder.new()
 var _settings: LayerNames = null
+var _data_note: Label = Label.new()
 var _strip: UpdateStrip = UpdateStrip.new()
 var _default: CheckBox = CheckBox.new()
 var _own: CheckBox = CheckBox.new()
@@ -48,6 +51,18 @@ func bind(updates: UpdatesPanel, settings: LayerNames) -> void:
 	column.add_child(_strip)
 	column.add_child(updates)
 	column.add_child(_caption("GAME FOLDERS"))
+	var open_data: Button = Button.new()
+	open_data.name = "OpenGameDataFolder"
+	open_data.text = "Open game data folder"
+	open_data.tooltip_text = "Opens the folder with the game's logs and saves."
+	open_data.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	open_data.pressed.connect(open_game_data_folder)
+	column.add_child(open_data)
+	_data_note.name = "GameDataNote"
+	_data_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_data_note.modulate = Color(1, 1, 1, 0.7)
+	_data_note.visible = false
+	column.add_child(_data_note)
 	var cleanup: Button = Button.new()
 	cleanup.name = "RemoveLeftoverFolders"
 	cleanup.text = "Remove leftover game folders"
@@ -70,6 +85,13 @@ func bind(updates: UpdatesPanel, settings: LayerNames) -> void:
 	_picker.canceled.connect(show_choice)
 	add_child(_picker)
 	show_choice()
+
+
+## Opens the game's data folder (logs and saves); says so in the panel when it is missing or will not open.
+func open_game_data_folder() -> void:
+	var problem: String = data_folder.open()
+	_data_note.text = problem
+	_data_note.visible = not problem.is_empty()
 
 
 ## Remembers the program; "" goes back to the system's default.

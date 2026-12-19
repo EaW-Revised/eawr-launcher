@@ -41,7 +41,9 @@ PROCESS_ALLOWED = {"project/src/service/pipe_transport.gd", "project/src/manager
                    "project/src/updater/update_apply.gd", "project/src/updater/apply_update_helper.gd",
                    # Edit files with: opens a launcher-made copy in the program the player chose.
                    "project/src/diff/external_open.gd",
-                   "project/tests/link_maker.gd"}
+                   "project/tests/link_maker.gd",
+                   # Runs the Steam start's restore script, with cmd.exe, over made-up files.
+                   "project/tests/test_steam_restore_script.gd"}
 # The capture driver may start one process, on the line right after this marker comment; nothing else in the file.
 PROCESS_MARKER = "lint: allow-process (capture driver)"
 PROCESS_MARKER_FILES = {"project/tests/capture_real.gd"}

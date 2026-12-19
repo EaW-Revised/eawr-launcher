@@ -12,6 +12,8 @@ var view: ConflictFilesView
 var source: ServiceConflictSource
 var actions: FileActions
 var identical: IdenticalCheck
+var counts: RowCounts
+var cells: RowCountCells
 var _picked: String = ""
 var _hooked: bool = false
 ## The last answer of an action, shown while the source has nothing to say.
@@ -43,6 +45,12 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	# Before the view's own rebuild, so it builds the row the player is on.
 	source.changed.connect(_source_changed)
 	view.bind(source)
+	view.run_check.pressed.connect(func() -> void:
+		if source.failed():
+			source.retry()
+			source.sync(order.dirty)
+		elif not model.busy and model.load_check.available() and not model.load_check.active:
+			model.load_check.run())
 	actions = FileActions.new()
 	actions.name = "FileActions"
 	tabs.owner.add_child(actions)
@@ -53,6 +61,10 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	view.open_requested.connect(actions.open)
 	view.play_requested.connect(actions.play)
 	view.patch_requested.connect(actions.edit_as_patch)
+	counts = RowCounts.new(actions.source)
+	# A closure over the model alone: one over this controller, which holds the cells, would never be freed.
+	var chosen: ManagerModel = model
+	cells = RowCountCells.new(view, counts, func() -> String: return str(chosen.selected.get("id", "")))
 	identical = IdenticalCheck.new(actions.source.read)
 	identical.changed.connect(_compared)
 	view.hide_identical.toggled.connect(func(_on: bool) -> void: _compare())
@@ -66,6 +78,7 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	order._tree.multi_selected.connect(func(_item: TreeItem, _column: int, on: bool) -> void:
 		if on:
 			follow_selection.call_deferred())
+	order._tree.item_activated.connect(func() -> void: open_selected.call_deferred())
 
 
 ## Called with every manager render.
@@ -79,6 +92,7 @@ func render() -> void:
 	page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if usable else ScrollContainer.SCROLL_MODE_AUTO
 	if usable:
 		source.sync(order.dirty)
+		_sync_run_button()
 	_hook_popout()
 
 
@@ -98,16 +112,37 @@ func follow_selection() -> void:
 		_compare()
 
 
+## A double-click or Enter on a mod row in Advanced mode opens its files in the Conflicts tab (the mock-up's row action).
+## A heading takes the same gesture to collapse or expand its group, so it is left alone.
+func open_selected() -> void:
+	var current: TreeItem = order._tree.get_selected()
+	if current == null or not AdvancedMode.on(model) or OrderConflicts.key_of(order, current).is_empty():
+		return
+	var page: Control = (tabs.owner.get_node("%Conflicts") as Control).get_parent() as Control
+	var index: int = tabs.get_tab_idx_from_control(page)
+	if index >= 0 and not tabs.is_tab_hidden(index):
+		follow_selection()
+		tabs.current_tab = index
+
+
 func _source_changed() -> void:
 	if not source.ready:
 		identical.forget()
+		counts.forget()
 	view.expect(_wanted())
 	view.note.text = source.note if not source.note.is_empty() else _said
+	_sync_run_button()
 	_compare()
+	order.render() # the list's own "run the load check" line follows the index
 	if source.ready:
 		OrderConflicts.apply(order)
-	else:
-		order.render()
+
+
+func _sync_run_button() -> void:
+	var failed: bool = source.failed()
+	view.run_check.text = "Try again" if failed else "Run load check"
+	view.run_check.visible = failed or (source.needs_check and not source.ready and not order.dirty and not model.load_check.active)
+	view.run_check.disabled = not failed and (model.busy or not model.load_check.available())
 
 
 ## The row to show: the last one the player chose, else the one selected in the list, else what is shown.
@@ -137,7 +172,7 @@ func _compare() -> void:
 
 
 func _compared() -> void:
-	view.refresh()
+	TreePlace.keep(view.tree, view.refresh)
 	_progress()
 
 

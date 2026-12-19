@@ -29,6 +29,8 @@ var hide_identical: CheckBox = CheckBox.new()
 var tree: Tree = Tree.new()
 var patch: Button = Button.new()
 var note: Label = Label.new()
+## Shown while the index is missing and the order is saved: the load check never starts by itself.
+var run_check: Button = Button.new()
 var menu: PopupMenu = PopupMenu.new()
 ## Folders the player opened or closed, by section and path: kept while the filter and the width change.
 var _opened: Dictionary = {}
@@ -58,6 +60,7 @@ func _init() -> void:
 	filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(filter)
 	hide_identical.text = "Hide identical copies"
+	hide_identical.button_pressed = true
 	head.add_child(hide_identical)
 	add_child(head)
 	tree.hide_root = true
@@ -70,6 +73,9 @@ func _init() -> void:
 	patch.text = "Edit as patch"
 	patch.disabled = true
 	foot.add_child(patch)
+	run_check.text = "Run load check"
+	run_check.visible = false
+	foot.add_child(run_check)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	foot.add_child(note)
@@ -91,6 +97,7 @@ func _init() -> void:
 	tree.item_activated.connect(activate_selected)
 	tree.multi_selected.connect(func(_item: TreeItem, _column: int, _on: bool) -> void: _queue_selection())
 	tree.item_collapsed.connect(_collapsed)
+	tree.gui_input.connect(func(event: InputEvent) -> void: ConflictKeys.handle(tree, event))
 	tree.item_mouse_selected.connect(func(_at: Vector2, button: int) -> void:
 		if button == MOUSE_BUTTON_RIGHT:
 			popup_menu())
@@ -198,6 +205,9 @@ func refresh() -> void:
 		item.set_text(1, ConflictLook.count_text(section, rows.size()) + ConflictLook.files_text(rows.size()))
 		if not rows.is_empty():
 			item.set_custom_color(1, ConflictLook.tone(section))
+		var state: String = source.state(layer, section)
+		if not state.is_empty() or (rows.is_empty() and hide_identical.button_pressed):
+			ConflictLook.say_empty(item, state, ConflictTree.filtered(source.entries(layer, section), filter.text, against_key(), false, source).size())
 		item.set_metadata(0, {"section": section, "node": ConflictTree.build(rows)})
 		var open: bool = not rows.is_empty() and (filtering or _opened.get(section, section != "only") == true)
 		item.collapsed = true
@@ -242,7 +252,7 @@ func activate_selected() -> void:
 	elif meta.has("node"):
 		item.collapsed = not item.collapsed
 	elif meta.has("more"):
-		_show_more(item.get_parent())
+		_show_more.call_deferred(item.get_parent()) # not while the tree handles the double-click
 
 
 ## At the pointer: in the window's own coordinates when the menu is embedded, on the screen when it is not (a popped-out tab area).
@@ -295,6 +305,13 @@ func _collapsed(item: TreeItem) -> void:
 	if filter.text.strip_edges().is_empty():
 		_opened[key] = not item.collapsed
 	if not item.collapsed:
+		# Not now: the tree refuses new rows while it handles the click that opened this one (game#215).
+		_open_later.call_deferred(item)
+
+
+## Fills a folder that was just opened, once the tree is done with the click that opened it.
+func _open_later(item: TreeItem) -> void:
+	if is_instance_valid(item) and not item.collapsed:
 		_rows_left = MOST_ROWS
 		_fill(item)
 
@@ -339,7 +356,7 @@ func _fill_rows(item: TreeItem) -> void:
 			tip = "%s: whole archive, not used: %s\n%s" % [folder.name, folder.archive_reason, tip.get_slice("\n", 1)]
 			if _wide:
 				row.set_text(3, "whole archive, not used: " + folder.archive_reason)
-		_tooltips(row, tip)
+		ConflictLook.tooltips(row, tip)
 		row.set_metadata(0, {"section": section, "node": folder})
 		row.collapsed = true
 		tree.create_item(row)
@@ -362,11 +379,11 @@ func _fill_rows(item: TreeItem) -> void:
 		if _wide and str(entry.get("archive", "")).is_empty():
 			row.set_text(3, reason)
 		var lines: PackedStringArray = PackedStringArray([path])
-		for line: String in [shown, reason]:
+		for line: String in [ConflictLook.who_text(section, shown), reason]:
 			if not line.is_empty():
 				lines.append(line)
 		lines.append("Double-click or Enter to compare" + (" and play" if ConflictLook.is_sound(path) else ""))
-		_tooltips(row, "\n".join(lines))
+		ConflictLook.tooltips(row, "\n".join(lines))
 		row.set_metadata(0, {"section": section, "entry": entry})
 	if node.files.size() > limit:
 		var more: TreeItem = tree.create_item(item)
@@ -378,9 +395,4 @@ func _fill_rows(item: TreeItem) -> void:
 ## Cuts the names again for the width they have now (after the window or the split changed).
 func _refit() -> void:
 	ConflictLook.refit(tree.get_root(), size.x, _wide)
-
-
-func _tooltips(row: TreeItem, text: String) -> void:
-	for column: int in tree.columns:
-		row.set_tooltip_text(column, text)
 

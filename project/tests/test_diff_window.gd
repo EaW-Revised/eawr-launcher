@@ -53,7 +53,7 @@ func test_identical_single_and_binary_copies() -> void:
 	_text("data/only.txt", "mods:A1", "used", "one\ntwo\n")
 	_show("data/only.txt", "mods:A1")
 	check_contains(text_of("Note"), "has this file: plain view.", "single copy")
-	check(not (node("Sides") as Control).visible, "nothing to pick")
+	check(not (node("Other") as Control).visible, "nothing to pick")
 	service.add_copy("data/a.dds", "mods:A1", "used", PackedByteArray([1, 2, 3]))
 	service.add_copy("data/a.dds", "mods:B1", "overridden", PackedByteArray([1, 2]))
 	_show("data/a.dds", "mods:A1")

@@ -17,6 +17,7 @@ static func strip(panel: UpdatesPanel) -> Dictionary:
 		"enabled": client.settings.enabled(), "phase": panel.phase, "failure": panel.failure, "progress": panel.progress,
 		"version": version, "channel": client.settings.channel(), "last_check": client.settings.last_check(),
 		"offset_minutes": offset_minutes(), "can_install": not client.manifest.is_empty(), "blocker": client.blocker,
+		"older": UpdateDowngrade.is_downgrade(client.candidate) and not UpdateDowngrade.is_from_kit(client.candidate),
 	})
 	state["version"] = version
 	return state

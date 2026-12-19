@@ -21,6 +21,35 @@ static func files_text(count: int) -> String:
 	return " file" if count == 1 else " files"
 
 
+## Which of the two copies the game loads, for a file row's tooltip.
+static func who_text(section: String, other: String) -> String:
+	if other.is_empty():
+		return ""
+	if section == "wins":
+		return "The game loads this mod's copy. Next copy it beats: %s." % other
+	if section == "loses":
+		return "The game loads %s's copy, not this one." % other
+	return other
+
+
+## A section that only looks empty says why: not loaded yet, not loadable, or all of it hidden as identical.
+static func say_empty(section_row: TreeItem, state: String, hidden: int) -> void:
+	if not state.is_empty():
+		var said: String = "Loading..." if state == "loading" else "Could not be loaded"
+		section_row.set_text(1, "")
+		section_row.set_text(2, said)
+		tooltips(section_row, said + ("" if state == "loading" else ": use \"Try again\" below."))
+	elif hidden > 0:
+		var text: String = "%s identical %s hidden" % [CountText.grouped(hidden), "copy" if hidden == 1 else "copies"]
+		section_row.set_text(2, text)
+		tooltips(section_row, text + ": untick \"Hide identical copies\" to see them.")
+
+
+static func tooltips(row: TreeItem, text: String) -> void:
+	for column: int in row.get_tree().columns:
+		row.set_tooltip_text(column, text)
+
+
 static func is_sound(path: String) -> bool:
 	return path.get_extension().to_lower() in ["wav", "mp3"]
 

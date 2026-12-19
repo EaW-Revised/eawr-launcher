@@ -19,7 +19,7 @@ func test_the_base_is_on_top_and_the_stored_order_export_and_launch_line_do_not_
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = _fill(screen, [{"id": "g", "before": 1, "label": "Group"}])
-	check_equal(_shown(editor), "Mods | v Group | 1 Charlie | 2 Bravo | v Not in a group | 3 Alpha", "strongest at the bottom")
+	check_equal(_shown(editor), "Mods: your load order. The further down a mod is, the stronger it is. | v Group | 1 Charlie | 2 Bravo | v Not in a group | 3 Alpha", "strongest at the bottom")
 	var layers: Array[Dictionary] = ManagerState.rows(editor.draft.get("layers"))
 	check_equal(ManagerListState.active_layers(editor.draft).map(_key_of), STORED.map(func(mod: String) -> String: return "mods:" + mod),
 		"the saved profile keeps highest priority first")
@@ -38,11 +38,11 @@ func test_advanced_mode_is_off_by_default_and_adds_the_base_game_and_tabs() -> v
 	var screen: ManagerScreen = _screen(model)
 	var editor: LoadOrderEditor = _fill(screen, [])
 	check(not (screen.get_node("%AdvancedMode") as CheckBox).button_pressed, "off by default")
-	check_equal(_shown(editor), "Mods | 1 Charlie | 2 Bravo | 3 Alpha", "only the mods")
+	check_equal(_shown(editor), "Mods: your load order. The further down a mod is, the stronger it is. | 1 Charlie | 2 Bravo | 3 Alpha", "only the mods")
 	check_equal(_tabs(screen), "Details, Launch", "the right side offers two tabs")
 	check_equal((screen.get_node("%Details") as TabContainer).current_tab, 0, "and opens on Details")
 	_show_advanced(editor)
-	check_equal(_shown(editor), "Base game | Empire at War | Forces of Corruption | Mods | 1 Charlie | 2 Bravo | 3 Alpha",
+	check_equal(_shown(editor), "Base game (fixed) | Empire at War | Forces of Corruption | Mods: your load order. The further down a mod is, the stronger it is. | 1 Charlie | 2 Bravo | 3 Alpha",
 		"the base game above the mods")
 	# This service has no records support, so the Records view keeps its own tab hidden.
 	check_equal(_tabs(screen), "Details, Load check, Launch, Conflicts, Files", "every tab the service supports")
