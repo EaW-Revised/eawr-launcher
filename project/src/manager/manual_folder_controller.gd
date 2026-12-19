@@ -79,7 +79,7 @@ func folder_picked(path: String) -> void:
 		model.show_problem("✕ Add folder: the folder could not be saved in the launcher settings.")
 		return
 	pending = ManualFolders.normalize(path)
-	if not library.is_empty() and not pending.get_file().is_valid_int():
+	if not library.is_empty() and not pending.get_base_dir().to_lower().ends_with("/" + ManualFolders.WORKSHOP_CONTENT):
 		pending = "" # the whole folder: its mods are listed, none joins the order
 	_refresh_started = false
 	sync()

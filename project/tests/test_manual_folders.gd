@@ -373,3 +373,22 @@ func test_workshop_mod_joins_the_order() -> void:
 	screen.free()
 	_finish(model)
 	_clean()
+
+
+## The content folder is named by the game's Steam id: it is the whole folder, not one mod.
+func test_workshop_content_folder_joins_nothing() -> void:
+	_clean()
+	var library: String = ManualFolders.normalize(ProjectSettings.globalize_path(ROOT.path_join("Copied")))
+	_folder("Copied/%s/123" % ManualFolders.WORKSHOP_CONTENT)
+	_discovered_with(library.path_join("other"), "missing", [], [])
+	var after: Array[Dictionary] = []
+	_add(after, "mods.discover", {"manual_folders": [], "steam_libraries": [library]}, DISCOVERED)
+	_list_load(after)
+	var model: ManagerModel = _open(after, true)
+	var screen: ManagerScreen = _screen(model)
+	(screen.get_node("ManualFolders") as ManualFolderController).folder_picked(library.path_join(ManualFolders.WORKSHOP_CONTENT))
+	_pump(model)
+	check(model.problem.is_empty(), "no problem shown: " + model.problem)
+	screen.free()
+	_finish(model)
+	_clean()
