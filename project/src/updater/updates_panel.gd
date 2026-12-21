@@ -29,6 +29,7 @@ var progress: float = -1.0
 var _retry: Callable = Callable()
 var _cancelled_by_player: bool = false
 var _startup_checked: bool = false
+var _handed_over: bool = false # one cleanup per start: "Try again" says hello again
 var _startup_notice: Label = Label.new()
 
 func _init(update_client: UpdateClient) -> void:
@@ -99,7 +100,8 @@ func set_installed(version: String, player_root: String, native_log: String = ""
 		push_error("eawr-updater: " + recovery)
 		_status.text = "The previous AppImage could not be recovered. " + recovery
 		return
-	var target: Dictionary = UpdateHandover.on_start(client, player_root, native_log)
+	var target: Dictionary = {} if _handed_over else UpdateHandover.on_start(client, player_root, native_log)
+	_handed_over = true
 	if not target.is_empty():
 		_status.text = "Starting the updated version %s..." % str(target["version"])
 		restart_requested.emit(str(target["version"]))

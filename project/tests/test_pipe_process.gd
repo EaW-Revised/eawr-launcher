@@ -61,6 +61,26 @@ func test_child_exiting_early_fails_with_its_log_line() -> void:
 	check_contains(client.error_message, "exiting before hello", "the service's last log line is shown")
 
 
+## "Try again" after the service died: a new process on the same transport, without the dead one's log.
+func test_restart_after_the_service_died() -> void:
+	var transport: PipeTransport = _stub("serve")
+	if transport == null:
+		return
+	var client: ModsServiceClient = ModsServiceClient.new(1)
+	client.timeout_msec = WAIT_MSEC
+	client.start(transport)
+	check(_poll_until(client, ModsServiceClient.State.READY), "first hello")
+	var first: int = transport._pid
+	client.request("die")
+	check(_poll_until(client, ModsServiceClient.State.FAILED), "the death is noticed")
+	check_equal(client.error_code, ServiceProtocol.ERR_TRANSPORT_CLOSED, "error code")
+	check(client.restart(), "restart: " + transport.last_error())
+	check(transport.stderr_tail().is_empty() and transport.last_error().is_empty(), "nothing left of the dead process")
+	check(_poll_until(client, ModsServiceClient.State.READY), "second hello")
+	check(transport._pid != first, "a new process")
+	client.shutdown()
+
+
 func _stub(mode: String) -> PipeTransport:
 	var python: String = OS.get_environment("EAWR_TEST_PYTHON")
 	if not check(not python.is_empty(), "EAWR_TEST_PYTHON is set (run through tools/run_tests.py)"):

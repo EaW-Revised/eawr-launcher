@@ -33,6 +33,11 @@ func _init(path: String, arguments: PackedStringArray = PackedStringArray()) -> 
 
 
 func open() -> bool:
+	# A restart must not read the last process's bytes or report its errors.
+	_error = ""
+	_pending.clear()
+	_stderr_pending.clear()
+	_stderr_tail.clear()
 	if not FileAccess.file_exists(_path):
 		_error = "service executable not found"
 		return false

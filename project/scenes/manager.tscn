@@ -134,6 +134,30 @@ layout_mode = 2
 size_flags_horizontal = 3
 autowrap_mode = 3
 
+[node name="BannerCode" type="Label" parent="BannerBar/BannerRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_colors/font_color = Color(0.75, 0.65, 0.65, 1)
+theme_override_font_sizes/font_size = 11
+
+[node name="RetryService" type="Button" parent="BannerBar/BannerRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 0
+text = "Try again"
+tooltip_text = "Start the mods service again"
+
+[node name="OpenLogFolder" type="Button" parent="BannerBar/BannerRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 0
+text = "Open log folder"
+tooltip_text = "Open the folder that holds the launcher log"
+
 [node name="CopyBanner" type="Button" parent="BannerBar/BannerRow"]
 unique_name_in_owner = true
 visible = false
