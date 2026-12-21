@@ -155,3 +155,24 @@ func test_a_folder_that_cannot_be_written_offers_no_channel_choice() -> void:
 	var status: Label = panel.get("_status")
 	check_equal(status.text, UpdateHome.BLOCKED_NOTE, "and so does the line under it")
 	panel.free()  # frees the client with it
+
+
+## "Try again" on the service bar says hello a second time. The start-of-session cleanup must not run again: it would
+## delete an update that is still unpacking.
+func test_a_second_hello_leaves_an_unpacking_update_alone() -> void:
+	var root: String = UpdateFixture.temp_dir("second-hello").path_join("updates")
+	var store: UpdateStore = UpdateStore.new(root)
+	_install(store, "0.3.15")
+	store.activate("0.3.15", "b")
+	store.confirm("0.3.15")
+	var player_root: String = store.version_dir("0.3.15")
+	var client: UpdateClient = UpdateHome.client(player_root, "Windows", "")
+	var panel: UpdatesPanel = UpdatesPanel.new(client)
+	panel.startup_checks_allowed = false
+	(Engine.get_main_loop() as SceneTree).root.get_child(0).add_child(panel)
+	panel.set_installed("0.3.15", player_root)
+	var unpacking: String = store.version_dir("0.3.16") + ".new"
+	DirAccess.make_dir_recursive_absolute(unpacking)
+	panel.set_installed("0.3.15", player_root)
+	check(DirAccess.dir_exists_absolute(unpacking), "the unpacking folder survives")
+	panel.free()
