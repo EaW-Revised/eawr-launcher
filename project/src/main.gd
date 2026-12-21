@@ -232,12 +232,16 @@ func _on_state_changed(new_state: ModsServiceClient.State) -> void:
 			_show_hello(_client.hello_result)
 		ModsServiceClient.State.INCOMPATIBLE:
 			_show("incompatible", "This launcher and EAWR do not match", _client.error_message)
+			_show_service_down()
 		ModsServiceClient.State.FAILED:
 			var title: String = "The EAWR mods service could not be used"
 			if _client.error_code == ServiceProtocol.ERR_SERVICE_NOT_FOUND:
 				title = "Transcript not found" if _replaying else "Service not found"
 			_show("error", title, "%s: %s" % [_client.error_code, _client.error_message])
-			_model.show_service_down("%s: %s" % [_client.error_code, _client.error_message], UpdateHandover.native_log(_launcher.options))
+			_show_service_down()
+
+func _show_service_down() -> void:
+	_model.show_service_down(_client.error_code, _client.error_message, UpdateHandover.native_log(_launcher.options))
 
 func _show_hello(result: Dictionary) -> void:
 	_updates.client.engine_build = str(result.get("engine_build", ""))

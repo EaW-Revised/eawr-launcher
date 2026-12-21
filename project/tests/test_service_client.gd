@@ -62,6 +62,23 @@ func test_protocol_minor_zero_requires_newer_eawr() -> void:
 		check_contains(client.error_message, "needs a newer EAWR", "actionable message")
 
 
+## "Try again": the same transport opens again, the old error is gone and the second hello connects.
+func test_restart_after_a_failure_connects_again() -> void:
+	var client: ModsServiceClient = _started([
+		_hello_c2s(1),
+		_s2c({"id": 1, "error": {"code": "EAWR-MODS-SVC-0005", "message": "not yet"}}),
+		_hello_c2s(2),
+		_s2c({"id": 2, "result": {"protocol": {"major": 1, "minor": 17}, "capabilities": []}}),
+	])
+	check(not client.restart(), "nothing to restart while connecting")
+	client.poll()
+	check_equal(client.state, ModsServiceClient.State.FAILED, "state")
+	check(client.restart(), "restart sends hello again")
+	check_equal(client.error_code, "", "old error cleared")
+	client.poll()
+	check_equal(client.state, ModsServiceClient.State.READY, "connected")
+
+
 func test_hello_error_without_version_fails() -> void:
 	var client: ModsServiceClient = _started([
 		_hello_c2s(1),

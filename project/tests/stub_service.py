@@ -2,7 +2,7 @@
 
     python stub_service.py [serve|exit-early]
 
-serve       answers hello and shutdown, unknown methods with EAWR-MODS-SVC-0004; before the hello answer it
+serve       answers hello and shutdown, "die" exits 1 without an answer, unknown methods with EAWR-MODS-SVC-0004; before the hello answer it
             writes 256 KiB to stderr, more than a pipe buffer holds, so a client that does not drain stderr
             hangs; exits 0 after shutdown or at end of stdin
 exit-early  writes one stderr line and exits 1 without reading anything
@@ -36,6 +36,8 @@ def main() -> int:
             write({"id": request["id"], "result": {
                 "protocol": {"major": 1, "minor": 1}, "service_version": "0.0.0",
                 "engine_build": "0.0.0+stub", "game_release": "0.0.0", "capabilities": ["hello", "shutdown"]}})
+        elif method == "die":
+            return 1
         elif method == "shutdown":
             write({"id": request["id"], "result": {}})
             return 0

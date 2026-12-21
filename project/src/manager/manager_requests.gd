@@ -103,6 +103,9 @@ func keep_revised_on() -> void:
 func _send(method: String, params: Dictionary = {}) -> void:
 	if client.state != ModsServiceClient.State.READY:
 		_failed(-1, method, "Not connected", "The EAWR service is not connected.")
+		# A later action must not replace the cause and next step with this generic line.
+		if not service_code.is_empty():
+			show_problem(ServiceProblem.bar_text(service_code), service_copy)
 		return
 	if not client.has_capability(method):
 		_failed(-1, method, "Unavailable", "This EAWR service does not support %s yet." % method)

@@ -25,6 +25,7 @@ static func render(model: ManagerModel, banner: Label, unchecked: ConfirmationDi
 	if copy_button.visible:
 		banner.get_parent_control().visible = true
 	stale_button.visible = model.can_clear_game_state
+	ServiceProblem.render(model, banner)
 
 
 ## The profile's name. The id is a file name, never shown (#98): a profile deleted while its game runs reads

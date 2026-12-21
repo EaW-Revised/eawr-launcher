@@ -58,6 +58,16 @@ func start(transport: ServiceTransport) -> bool:
 	return _hello_id > 0
 
 
+## Starts the same transport again after a failure ("Try again").
+func restart() -> bool:
+	if state != State.FAILED:
+		return false
+	error_code = ""
+	error_message = ""
+	hello_result = {}
+	return start(_transport)
+
+
 ## Sends a request and returns its id, or -1 when the client is not READY or the line is too long.
 ## timeout == -1 disables the deadline for cancellable background work; 0 uses timeout_msec.
 func request(method: String, params: Dictionary = {}, timeout: int = 0) -> int:

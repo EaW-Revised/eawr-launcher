@@ -15,7 +15,7 @@ var shell_open: Callable = OS.shell_open
 var _pending_action: Callable = Callable()
 var _waiting_for_order: bool = false
 var _unchecked_profile: Dictionary = {}
-## Hardware threads of this PC; tests inject a value instead of reading the real one.
+## Hardware threads of this PC (tests inject a value). The thread warning never gates Play.
 var processor_count: int = OS.get_processor_count()
 ## Top-bar menus (ADD_ZIP is the hook for the zip import).
 var menus: TopMenus = TopMenus.new()
@@ -83,6 +83,7 @@ func bind(state: ManagerModel) -> void:
 	(_first.get_node("%GuideRetry") as Button).pressed.connect(_order.save_order)
 	_button("Refresh").pressed.connect(func() -> void: _guard(_order.extras.refresh_all))
 	_button("CopyBanner").pressed.connect(copy_banner)
+	ServiceProblem.bind(self)
 	_button("WarningDetails").pressed.connect(func() -> void: ManagerBanner.show_warning_details(_button("WarningDetails"), %WarningDetailsDialog as AcceptDialog))
 	_picker.item_selected.connect(func(index: int) -> void: _profiles.item_selected.emit(index))
 	_profiles.item_selected.connect(func(index: int) -> void:
@@ -274,7 +275,6 @@ func _render_profiles() -> void:
 		if launch.get("frame_rate_limit") != null:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
 func _update_thread_warning() -> void:
-	## Non-blocking notice only; Play is never gated on it.
 	_thread_warning.visible = processor_count < 8 and model.names.thread_warning_enabled()
 func _launch_locked() -> bool:
 	return model.busy or model.selected_locked() or model.selected.is_empty()

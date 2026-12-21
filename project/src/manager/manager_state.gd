@@ -29,7 +29,10 @@ var banner: String = ""
 ## The banner text shown as a red problem bar, and what its Copy button copies (see show_problem).
 var problem: String = ""
 var problem_copy: String = ""
-const SERVICE_DOWN: String = "The mods service is not connected. Mods cannot be checked or started."
+## The service failure the bar stands for ("" while none), what its Copy takes and the log it points to.
+var service_code: String = ""
+var service_copy: String = ""
+var service_log: String = ""
 var game_profile: String = ""
 var can_clear_game_state: bool = false
 var state_warning: String = ""
@@ -313,12 +316,29 @@ func show_problem(message: String, copy_text: String = "") -> void:
 	show_error(message)
 
 
-## The service is gone: one red bar (v7 `prob`); Copy takes the error code and the log path.
-func show_service_down(error: String, log_path: String) -> void:
+## The service is gone: one red bar (v7 `prob`) with the cause and next step; Copy takes the code and log path.
+func show_service_down(code: String, message: String, log_path: String) -> void:
 	var log_file: String = log_path if not log_path.is_empty() else ProjectSettings.globalize_path("user://logs/godot.log")
+	service_log = log_file
 	if OS.get_name() == "Windows":
 		log_file = log_file.replace("/", "\\")
-	show_problem(SERVICE_DOWN, "%s\n%s\nLog: %s" % [SERVICE_DOWN, error, log_file])
+	var text: String = ServiceProblem.bar_text(code)
+	service_code = code
+	service_copy = "%s\n%s: %s\nLog: %s" % [text, code, message, log_file]
+	show_problem(text, service_copy)
+
+
+## "Try again" on that bar: starts the service once more; a successful hello loads the lists again.
+func retry_service() -> void:
+	if client.state != ModsServiceClient.State.FAILED:
+		return
+	service_code = ""
+	problem = ""
+	problem_copy = ""
+	banner = ""
+	busy = false
+	changed.emit()
+	client.restart()
 
 func on_state_changed(_state: ModsServiceClient.State) -> void:
 	changed.emit()

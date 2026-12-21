@@ -11,11 +11,11 @@ func _bar_fill(bar: Control) -> Color:
 func test_service_down_is_one_red_bar_and_copy_has_the_code_and_log() -> void:
 	var model: ManagerModel = _open([], true)
 	var screen: ManagerScreen = _screen(model)
-	model.show_service_down("EAWR-MODS-CLI-0004: the service stopped (service log: last line)", "user-data/launcher/launcher.log")
+	model.show_service_down("EAWR-MODS-CLI-0004", "the service stopped (service log: last line)", "user-data/launcher/launcher.log")
 	screen.render()
 	var banner: Label = screen.get_node("%Banner") as Label
 	var bar: PanelContainer = screen.get_node("BannerBar") as PanelContainer
-	check_equal(banner.text, ManagerState.SERVICE_DOWN, "v7 prob text, once")
+	check_equal(banner.text, ServiceProblem.STOPPED, "v7 prob text, once")
 	check(not banner.text.contains("EAWR-MODS-CLI-0004"), "the code is not repeated in the bar")
 	check(bar.visible, "the bar shows")
 	check_equal(_bar_fill(bar), NoticeStyle.FILL[NoticeStyle.ERROR], "red bar")
@@ -29,6 +29,57 @@ func test_service_down_is_one_red_bar_and_copy_has_the_code_and_log() -> void:
 	model.show_error("Cleaned 0 stopped instance folder(s).")
 	screen.render()
 	check(bar.get_theme_stylebox("panel") is StyleBoxEmpty, "a plain message keeps the plain look")
+	screen.free()
+	_finish(model)
+
+
+## code -> [bar text, Try again, Open log folder]
+func test_each_service_failure_names_its_cause_and_next_step() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var cases: Dictionary = {
+		ServiceProtocol.ERR_SERVICE_NOT_FOUND: [ServiceProblem.MISSING, true, false],
+		ServiceProtocol.ERR_TRANSPORT_CLOSED: [ServiceProblem.STOPPED, true, true],
+		ServiceProtocol.ERR_TIMEOUT: [ServiceProblem.TIMEOUT, true, false],
+		ServiceProtocol.ERR_PROTOCOL_MISMATCH: [ServiceProblem.MISMATCH, false, false],
+		ServiceProtocol.ERR_MALFORMED_LINE: [ServiceProblem.OTHER, true, true],
+	}
+	var banner: Label = screen.get_node("%Banner") as Label
+	var shown: Label = screen.get_node("%BannerCode") as Label
+	for code: String in cases:
+		var expected: Array = cases[code]
+		var retry: bool = expected[1]
+		var log_button: bool = expected[2]
+		model.show_service_down(code, "detail", "user-data/launcher/launcher.log")
+		screen.render()
+		check_equal(banner.text, str(expected[0]), code + " text")
+		check_equal(shown.text, code, code + " code in small text")
+		check_equal((screen.get_node("%RetryService") as Button).visible, retry, code + " Try again")
+		check_equal((screen.get_node("%OpenLogFolder") as Button).visible, log_button, code + " Open log folder")
+		check_contains(model.problem_copy, code + ": detail", code + " in Copy")
+	model.show_problem("Another problem.")
+	screen.render()
+	check(not shown.visible, "no code beside another problem")
+	check(not (screen.get_node("%RetryService") as Button).visible, "no Try again beside another problem")
+	model.service_code = ""
+	screen.free()
+	_finish(model)
+
+
+func test_open_log_folder_opens_the_folder_of_the_log() -> void:
+	var model: ManagerModel = _open([], true)
+	var screen: ManagerScreen = _screen(model)
+	var opened: Array[String] = []
+	screen.shell_open = func(path: String) -> Error:
+		opened.append(path)
+		return OK
+	var folder: String = ProjectSettings.globalize_path("user://")
+	model.show_service_down(ServiceProtocol.ERR_TRANSPORT_CLOSED, "gone", folder.path_join("launcher.log"))
+	(screen.get_node("%OpenLogFolder") as Button).pressed.emit()
+	check_equal(opened.size(), 1, "one folder opened")
+	if opened.size() == 1:
+		check_equal(opened[0].trim_suffix("/"), folder.trim_suffix("/"), "the log's folder")
+	model.service_code = ""
 	screen.free()
 	_finish(model)
 
