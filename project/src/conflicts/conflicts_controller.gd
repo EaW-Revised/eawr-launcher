@@ -14,7 +14,7 @@ var actions: FileActions
 var identical: IdenticalCheck
 var counts: RowCounts
 var cells: RowCountCells
-## Beside "Edit as patch"; both need a mods service that knows patch files (1.20).
+## Below "Edit as patch"; both need a mods service that knows patch files (1.20).
 var save_patch: Button = Button.new()
 var show_features: Button = Button.new()
 var _picked: String = ""
@@ -107,10 +107,11 @@ func _add_patch_buttons() -> void:
 	save_patch.tooltip_text = "Turn the full copy of this file in your own mod into a small patch file with only your changes."
 	show_features.text = "Submod features…"
 	show_features.tooltip_text = "What the submods of this load order change with patch files, and whether it fits the installed mods."
-	var foot: Node = view.patch.get_parent()
-	for button: Button in [show_features, save_patch]:
-		foot.add_child(button)
-		foot.move_child(button, view.patch.get_index() + 1)
+	# A row of their own: beside "Edit as patch" they leave the note no width, and it then grows over the file list.
+	var row: HFlowContainer = HFlowContainer.new()
+	row.add_child(save_patch)
+	row.add_child(show_features)
+	view.add_child(row)
 	actions.features.name_of = source.layer_name
 	save_patch.pressed.connect(func() -> void:
 		var files: Array[Dictionary] = view.selected_files()

@@ -67,6 +67,15 @@ func test_which_files_fit() -> void:
 	close_actions()
 
 
+func test_the_buttons_leave_the_note_its_width() -> void:
+	open_actions()
+	var view: ConflictFilesView = ConflictFilesView.new()
+	check(view.patch.get_parent() == view.note.get_parent(), "the note stands beside Edit as patch")
+	check_equal(view.patch.get_parent().get_child_count(), 3, "with the load check button and nothing else")
+	view.free()
+	close_actions()
+
+
 func test_an_older_service_has_no_patch_files() -> void:
 	open_actions()
 	check(actions.patch_file.available() and actions.features.available(), "1.20")
