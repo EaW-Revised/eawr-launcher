@@ -10,12 +10,15 @@ var _redo: ConfirmationDialog = null
 var _model: ManagerModel = null
 var _steam: SteamStart = SteamStart.new()
 var _state: SteamStart.State = SteamStart.State.UNAVAILABLE
+var _options: SteamOptions = null
 
 
 static func attach(screen: Control, model: ManagerModel) -> SteamStartControl:
 	var control: SteamStartControl = SteamStartControl.new()
 	screen.add_child(control)
-	var service: String = str(LauncherArguments.from_command_line().get("--eawr-mods-service", ""))
+	var arguments: Dictionary = LauncherArguments.from_command_line()
+	control._options = SteamOptions.new(model, str(arguments.get(SteamOptions.ARGUMENT, "")))
+	var service: String = str(arguments.get("--eawr-mods-service", ""))
 	control.bind(screen.get_node("%SteamStart") as CheckBox, screen.get_node("%SteamStartConfirm") as ConfirmationDialog,
 		screen.get_node("%SteamStartRedo") as ConfirmationDialog, model,
 		service.get_base_dir() if OS.get_name() == "Windows" else "")

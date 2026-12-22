@@ -15,6 +15,11 @@ leaves Steam working: the stand-in then starts the kept original. A stand-in is 
 so it is never kept or restored as the original, and the kept original is removed only once `runme2.exe` is seen not to
 be a stand-in. See `project/src/manager/steam_start.gd`.
 
+While it is on, Steam's Play always opens the launcher, also with mods in the game's Steam launch options
+(`STEAMMOD=<id>`, `MODPATH=<folder>`). The launcher selects the profile with exactly those mods in that order, or makes
+a new one called "From Steam launch options" (with a number when the name is taken), says so in the message line and
+waits for Play. Mods that are not installed are named and left out. See `project/src/manager/steam_options.gd`.
+
 ## Linux AppImage recovery
 
 If an update cannot start and automatic recovery does not restore it, look beside your AppImage for a file with the same name followed by `.previous`. Close the launcher, move the current AppImage aside, then rename the `.previous` file to the original AppImage name, make it executable if needed, and start it.
@@ -59,6 +64,7 @@ The main scene takes these arguments (after `--`):
 
 - `--eawr-mods-service <exe>`: the service to start. Without it the launcher shows "Service not found".
 - `--eawr-mods-replay <transcript.jsonl>`: replay a transcript instead of running a service (tests, demos).
+- `--eawr-steam-mods "STEAMMOD=<id>|MODPATH=<folder>"`: the mods of Steam's launch options, first = highest priority.
 - `--eawr-game-root <dir>`: optional installation hint passed to `game.find`.
 - `--eawr-launch-loop <next-action path>`: atomically write the launch-profile action to the supplied launcher
   user-data path and quit successfully. EAWR's launcher then starts the game.
