@@ -67,7 +67,7 @@ func test_the_profile_with_the_same_order_is_selected() -> void:
 	check_contains(model.banner, "\"Charlie\"", "the player is told which profile")
 	check_contains(model.banner, "Steam launch options", "and why")
 	check(model.can_play(), "Play is ready")
-	check(service.store == before, "no profile was made or changed")
+	check_equal(service.store, before, "no profile was made or changed")
 	model.client.shutdown()
 
 
@@ -90,7 +90,7 @@ func test_no_match_makes_one_new_profile_and_the_next_start_finds_it() -> void:
 	check_equal(made, ["workshop:22", "mods:B1"] as Array[String], "the mods in Steam's order")
 	check_equal(service.store.size(), before.size() + 1, "one new profile")
 	for old: String in before:
-		check(service.store[old] == before[old], "%s is untouched" % old)
+		check_equal(service.store[old], before[old], "%s is untouched" % old)
 	check_contains(model.banner, "Made the profile", "the player is told")
 	model.client.shutdown()
 	model = _start(service, text)
