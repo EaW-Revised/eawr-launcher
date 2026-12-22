@@ -29,6 +29,7 @@ var blocker: String = ""  ## Why this install cannot update ("" = it can). Updat
 var legacy_root: String = ""  ## The pre-0.2.7 shared store ("" = none on this OS).
 ## Tests point the private listing at the local fake server; otherwise it is built from the saved repository.
 var private_listing_override: String = ""
+var opens_page: bool = false  ## macOS: an update is a page to open, never a download here (UpdatePageFlow).
 var force_linux: bool = false
 var image_override: String = ""
 var staged_image: String = ""

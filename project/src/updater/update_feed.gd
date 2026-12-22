@@ -21,6 +21,7 @@ static func choose(listing_text: String, channel: String, installed: String, hig
 	if json.parse(listing_text) != OK or not json.data is Array:
 		return _result(false, "release list is not a JSON array")
 	var best: Dictionary = {}
+	var manifest_asset: String = UpdateRules.manifest_asset(os_name)
 	for entry: Variant in json.data:
 		if not entry is Dictionary:
 			continue
@@ -31,6 +32,9 @@ static func choose(listing_text: String, channel: String, installed: String, hig
 		var pre: bool = release.get("prerelease") == true
 		if channel != "preview" and (pre or UpdateVersion.is_prerelease(tag)):
 			continue
+		# Not every release has a Mac app: one without is no update for a Mac, and no error.
+		if manifest_asset == UpdateRules.MACOS_MANIFEST_ASSET and not _lists(release, manifest_asset):
+			continue
 		if best.is_empty() or UpdateVersion.compare(tag, str(best["tag_name"])) > 0:
 			best = release
 	if best.is_empty():
@@ -40,7 +44,14 @@ static func choose(listing_text: String, channel: String, installed: String, hig
 	var is_installed_highest: bool = highest_ready and not highest.is_empty() and UpdateVersion.compare(tag, highest) == 0 		and UpdateVersion.compare(tag, installed) > 0
 	if UpdateVersion.compare(tag, floor_version) <= 0 and not is_installed_highest:
 		return _result(true, "")
-	return _candidate(best, tag, allow_loopback, UpdateRules.manifest_asset(os_name))
+	return _candidate(best, tag, allow_loopback, manifest_asset)
+
+
+static func _lists(release: Dictionary, asset_name: String) -> bool:
+	for entry: Variant in UpdateData.list(release.get("assets")):
+		if UpdateData.dict(entry).get("name") == asset_name:
+			return true
+	return false
 
 
 ## The newest stable release when the installed version is a preview newer than it, flagged `downgrade`

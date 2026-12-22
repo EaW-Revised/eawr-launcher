@@ -42,7 +42,7 @@ func test_platform_blocker_follows_appimage() -> void:
 	check_equal(UpdateRules.blocker_for("Windows", ""), "", "Windows installs updates")
 	check_equal(UpdateRules.blocker_for("Linux", "/data/p/EAWR.AppImage"), "", "a running AppImage updates itself")
 	check_equal(UpdateRules.blocker_for("Linux", ""), UpdateRules.LINUX_UPDATES, "the plain zip has nothing to replace")
-	check_equal(UpdateRules.blocker_for("macOS", "/x.AppImage"), UpdateRules.MACOS_UPDATES, "a Mac downloads the new app")
+	check_equal(UpdateRules.blocker_for("macOS", ""), "", "a Mac looks for updates")
 	check(UpdateAppImage.extraction_requested("1", ""), "environment requests extraction")
 	check(UpdateAppImage.extraction_requested("", "/tmp/appimage_extracted_abc"), "runtime extracted by command-line flag")
 	check(not UpdateAppImage.extraction_requested("", "/tmp/.mount_EAWR"), "mounted AppImage uses the normal path")

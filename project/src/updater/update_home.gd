@@ -2,7 +2,8 @@ class_name UpdateHome
 extends RefCounted
 ## Where an install keeps its updates (game#10141): in updates/ inside the player's own folder, so two kits on one PC
 ## never see each other. A version installed there (updates/versions/<v>) uses that same store. The Linux AppImage
-## replaces its own file and keeps its state in the user data folder.
+## replaces its own file and keeps its state in the user data folder. So does the Mac app: its own folder is inside the
+## app, which the player replaces and macOS may run from a read-only place.
 
 const FOLDER: String = "updates"
 const BLOCKED_NOTE: String = "Updates need a folder you can write to; move the game folder, for example to Documents, to get updates."
@@ -15,10 +16,12 @@ static func shared_root() -> String:
 
 ## The updater of this install. `image` is the running AppImage ("" = none).
 static func client(player_root: String, os_name: String = OS.get_name(), image: String = UpdateAppImage.running_image()) -> UpdateClient:
-	var root: String = shared_root() if not image.is_empty() else store_root(player_root)
+	var in_user_data: bool = not image.is_empty() or os_name == HostPlatform.MACOS
+	var root: String = shared_root() if in_user_data else store_root(player_root)
 	var made: UpdateClient = UpdateClient.new(UpdateSettings.new(), UpdateStore.new(root), UpdateDownload.new())
 	if image.is_empty():
 		made.settings.kit = made.store
+	made.opens_page = os_name == HostPlatform.MACOS
 	if os_name == "Windows":
 		made.legacy_root = shared_root()
 		if not writable(root):

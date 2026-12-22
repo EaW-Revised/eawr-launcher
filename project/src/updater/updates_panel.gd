@@ -9,6 +9,7 @@ var client: UpdateClient
 var activation_blocker: Callable = Callable()
 ## Transcript playback suppresses automatic network access.
 var startup_checks_allowed: bool = true
+var shell_open: Callable = OS.shell_open
 
 var _switch: CheckButton = CheckButton.new()
 var _channel: OptionButton = OptionButton.new()
@@ -57,7 +58,7 @@ func _ready() -> void:
 	_kit.item_selected.connect(_on_kit)
 	row.add_child(_kit)
 	var actions: HBoxContainer = HBoxContainer.new()
-	for pair: Array in [[_check, "Check now", check_now, row], [_fetch, "Download", _on_fetch, actions],
+	for pair: Array in [[_check, "Check now", check_now, row], [_fetch, UpdatePageFlow.button_text(client, "Download"), _on_fetch, actions],
 			[_install, "Install and restart", _on_install, actions]]:
 		var button: Button = pair[0]
 		button.text = str(pair[1])
@@ -137,10 +138,9 @@ func _refresh() -> void:
 		button.disabled = _busy or not client.blocker.is_empty()
 	if not live:
 		_status.text = "Updates are off." if client.blocker.is_empty() else client.blocker
-	if not on:
-		if client.manifest.is_empty():
-			# No notes loaded: a failed manual check's line stands in their place.
-			_notes.text = failure
+	if not on and client.manifest.is_empty():
+		# No notes loaded: a failed manual check's line stands in their place.
+		_notes.text = failure
 	state_changed.emit()
 
 
@@ -273,8 +273,7 @@ func _offer_startup_update() -> void:
 	if version.is_empty() or client.settings.dismissed_version() == version \
 			or UpdateDowngrade.is_downgrade(client.candidate):
 		return
-	var question: String = "Update ready: %s on %s. Update now?" % [version, client.settings.channel()]
-	_ask(question, _update_now, "", func() -> void: client.settings.set_dismissed_version(version))
+	_ask(UpdatePageFlow.question(client, version), _update_now, "", func() -> void: client.settings.set_dismissed_version(version))
 
 
 func _update_now(confirmed: bool = false) -> void:
@@ -296,6 +295,7 @@ func _on_fetch() -> void:
 ## Downloads; when the client wants an explicit yes first (an older kit, a public build over a kit) it asks and,
 ## on a yes, downloads again as confirmed.
 func _fetch_confirmed(confirmed: bool) -> void:
+	if UpdatePageFlow.opened(self): return
 	_busy = true
 	_cancelled_by_player = false
 	phase = "verifying"

@@ -13,22 +13,21 @@ const TOKEN_HOST: String = "api.github.com"
 const KIT_PREFIX: String = "kit-"
 ## Windows installs update kits (version folders); Linux replaces its AppImage file. A Linux player that is not
 ## running from an AppImage (the plain zip) has nothing to replace and updates by downloading the new AppImage.
+## macOS opens the new version's download page (UpdatePageFlow).
 const LINUX_UPDATES: String = "On Linux, update by downloading the new EAWR AppImage."
-const MACOS_UPDATES: String = "On macOS, update by downloading the new EAWR app."
 const MANIFEST_ASSET: String = "update-manifest.json"
 const LINUX_MANIFEST_ASSET: String = "update-manifest-linux.json"
+const MACOS_MANIFEST_ASSET: String = "update-manifest-macos.json"
 
 
-## "" where this platform installs updates, else the reason it does not.
+## "" where this platform looks for updates, else the reason it does not.
 static func platform_blocker() -> String:
 	return blocker_for(OS.get_name(), OS.get_environment("APPIMAGE"))
 
 
 static func blocker_for(os_name: String, appimage: String) -> String:
-	if os_name == "Windows":
+	if os_name == "Windows" or os_name == HostPlatform.MACOS:
 		return ""
-	if os_name == HostPlatform.MACOS:
-		return MACOS_UPDATES
 	return "" if is_linux_name(os_name) and not appimage.is_empty() else LINUX_UPDATES
 
 
@@ -36,9 +35,13 @@ static func is_linux_name(os_name: String) -> bool:
 	return os_name == "Linux" or os_name == "LinuxBSD"
 
 
-## The release asset a launcher on this OS reads: Linux only ever reads its own sidecar, Windows its own manifest.
+## The release asset a launcher on this OS reads: Linux and macOS only ever read their own sidecar, Windows its own
+## manifest.
 static func manifest_asset(os_name: String = "") -> String:
-	return LINUX_MANIFEST_ASSET if is_linux_name(os_name if not os_name.is_empty() else OS.get_name()) else MANIFEST_ASSET
+	var platform: String = os_name if not os_name.is_empty() else OS.get_name()
+	if platform == HostPlatform.MACOS:
+		return MACOS_MANIFEST_ASSET
+	return LINUX_MANIFEST_ASSET if is_linux_name(platform) else MANIFEST_ASSET
 
 
 ## Whether a release whose manifest names `manifest_channel` may be installed by a launcher whose setting is

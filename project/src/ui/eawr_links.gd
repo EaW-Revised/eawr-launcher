@@ -6,6 +6,7 @@ extends RefCounted
 const ISSUES_URL: String = "https://github.com/EaW-Revised/EaW-Revised/issues"
 const BUG_REPORT_URL: String = ISSUES_URL + "/new?template=bug_report.yml"
 const IDEAS_URL: String = "https://github.com/EaW-Revised/EaW-Revised/discussions/categories/ideas"
+const RELEASES_URL: String = "https://github.com/EaW-Revised/EaW-Revised/releases"
 const DISCORD_URL: String = "https://discord.gg/ZRPvCzazB"
 const TOOLTIP: String = "Opens GitHub in your browser"
 ## The licence and the source of the FFmpeg libraries in the game's movie decoder, linked from About. The source

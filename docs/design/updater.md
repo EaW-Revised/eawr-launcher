@@ -439,3 +439,52 @@ changed before it had started. **Private** still works from the new release and 
 
 **Limits.** The fix has to be in the launcher the kit carries. Folders that already follow the shared store follow the
 switch too, and section 14's note about kits published earlier removing that store applies here.
+
+## 16. macOS
+
+### Step 1: find the update, open its page (implemented)
+
+- The Mac launcher reads the same release list, with the same channels, spacing and off switch. It reads only
+  `update-manifest-macos.json`, which has the form of the Linux sidecar: `platform` "macos-arm64" and one zip (name, size,
+  SHA-256). A release without that file has no Mac app and is passed over silently; the newest release that has one counts.
+- **Open download page** replaces **Update now** and **Download**. It opens the release's page in the browser. Nothing is
+  downloaded, verified or replaced by the launcher; the zip's SHA-256 is in `SHA256SUMS.txt` on that page.
+- The browser marks the download as quarantined, so macOS asks the player to allow the new app once. That is wanted while the
+  app is unsigned: the player's own yes is the only check that does not come from the release itself.
+- State lives in the user data folder, not in `updates/` beside the launcher: that folder would be inside the app, which the
+  player replaces, which macOS may run from a read-only copy, and whose signature a new file inside it would break.
+- Undo is the player's: keep the old app until the new one works. Settings and saves are outside the app.
+
+### Step 2: replace the app (design only)
+
+Not built: every item under "To prove" decides whether it is safe, and none can be answered without a Mac.
+
+1. **Refuse early** and fall back to step 1: the app path contains `/AppTranslocation/` (macOS runs a read-only copy), the folder
+   that holds the app is not writable (a standard user in `/Applications`), there is no space for three copies, or a game runs.
+2. **Download** the zip into a hidden staging folder beside the app (same volume), with the existing resume and SHA-256 check.
+3. **Unpack** with `/usr/bin/ditto -x -k`, which keeps the execute permissions. Require exactly one `EAWR.app`, the expected
+   bundle identifier and version, and `codesign --verify --deep --strict` on it. Then run the new launcher's self-check.
+4. **Swap after quitting.** The engine loads project files by path while it runs, so a shell watchdog outside the app waits for the
+   manager and the native launcher to end, renames `EAWR.app` to `EAWR.app.previous` and the new one into place. That is two
+   renames, so a journal beside the app records the phase and the next start repairs an interrupted swap.
+5. **Confirm or roll back** as for the AppImage: the new app confirms within the time limit, else the watchdog ends it, puts
+   `EAWR.app.previous` back and starts that. The AppImage watchdog itself cannot be reused: it reads `/proc`, and it copies one
+   file where this renames a folder.
+
+**Quarantine.** An app that does not set `LSFileQuarantineEnabled` does not mark its downloads, so a replaced app would start with
+no question from macOS. For an unsigned app that removes the last independent check: whoever can change a release can change its
+hash too. Step 2 should therefore wait for a Developer ID signature and notarisation, and then require the new app to
+carry the same team identifier as the running one.
+
+**To prove on a real Mac**
+
+| Question | Why it matters |
+|---|---|
+| Does macOS (App Management, 13 and newer) let an ad-hoc signed app, or a shell it started, rename its own bundle in `/Applications`? | It may ask for a permission or refuse; an ad-hoc signature has no team identifier to match |
+| Does the replaced app start without a question, with its execute permissions and signatures intact? | Else every update ends in the rollback |
+| What does a refused start look like to the watchdog? | The time limit must not run out while the player reads a macOS dialog |
+| Does the path test find a translocated app? | Else the swap changes a temporary copy |
+| Do kill, sleep and power loss between the renames recover? | The app must never be missing |
+
+A hosted macOS runner can check the permissions, signatures, renames and rollback of a scripted swap. It cannot show the Gatekeeper and
+App Management dialogs a player gets.

@@ -22,10 +22,14 @@ static func image_of(client: UpdateClient) -> String:
 static func parse(client: UpdateClient, body: String, tag: String) -> Dictionary:
 	if active(client):
 		return UpdateManifest.parse_image(body, tag, client.settings.channel())
+	if client.opens_page:
+		return UpdateManifest.parse_image(body, tag, client.settings.channel(), "macos-arm64", ".zip")
 	return UpdateManifest.parse(body, tag, client.settings.channel())
 
 
 static func os_name(client: UpdateClient) -> String:
+	if client.opens_page:
+		return HostPlatform.MACOS
 	return "Linux" if client.force_linux else ""
 
 
