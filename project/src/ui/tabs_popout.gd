@@ -64,6 +64,8 @@ func pop_out() -> void:
 		if window != null:
 			WindowMemory.save(window, settings, KEY))
 	window.show()
+	if window.force_native:
+		StartPlaceGuard.watch(window, Rect2i(window.position, window.size), false)
 	button.text = "Dock back"
 	state_changed.emit()
 
