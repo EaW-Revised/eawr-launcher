@@ -1,12 +1,14 @@
 class_name CopySource
 extends RefCounted
-## The mods service's copies of a file (eawr-mods-protocol 1.18: copy.list, copy.read, copy.strings, patch.copy).
+## The mods service's copies of a file (eawr-mods-protocol 1.18: copy.list, copy.read, copy.strings, patch.copy) and the
+## submods' patch files (1.20: patches.list, patches.draft, patches.save).
 ## Every call answers `done.call(value, error_code, message)` once; `error_code` is "" on success.
 
 const CHUNK: int = 524288
 const STRINGS_PAGE: int = 5000
 ## Nothing larger is pulled over the pipe into the launcher.
 const MAX_BYTES: int = 268435456
+const MOUNT_TIMEOUT: int = 600000
 
 var client: ModsServiceClient
 
@@ -41,6 +43,31 @@ func strings(profile: String, copy_id: String, done: Callable) -> void:
 ## value: the patch.copy result. The copy itself has no deadline: giving up would not stop the service writing.
 func patch(profile: String, copy_ids: PackedStringArray, dry_run: bool, done: Callable) -> void:
 	_call("patch.copy", {"profile": profile, "copy_ids": Array(copy_ids), "dry_run": dry_run}, done, 120000 if dry_run else -1)
+
+
+## Submod patch files (1.20). Both reads mount the whole load order, so they may take a while on a cold disk.
+func has_patch_files() -> bool:
+	return client.has_capability("patches.list") and client.has_capability("patches.draft") and client.has_capability("patches.save")
+
+
+## value: {features: [{name, layer, state, problem, files, notes}], unfit, left_out}.
+func features(profile: String, done: Callable) -> void:
+	_call("patches.list", {"profile": profile}, done, MOUNT_TIMEOUT)
+
+
+## value: {text, problem, changes, base_layer, notes}; one of text and problem is null.
+func draft_patch(profile: String, layer: String, path: String, done: Callable) -> void:
+	_call("patches.draft", {"profile": profile, "layer": layer, "path": path}, done, MOUNT_TIMEOUT)
+
+
+## value: {file, kept_copy}. No deadline: giving up would not stop the service writing.
+func save_patch(profile: String, layer: String, path: String, patch_name: String, text: String, done: Callable) -> void:
+	_call("patches.save", {"profile": profile, "layer": layer, "path": path, "name": patch_name, "text": text}, done, -1)
+
+
+## An array member of an answer, or an empty one.
+static func list_of(value: Variant) -> Array:
+	return value if value is Array else []
 
 
 func _read_from(profile: String, copy_id: String, so_far: PackedByteArray, done: Callable, first_only: bool) -> void:

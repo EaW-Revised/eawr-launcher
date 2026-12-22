@@ -14,6 +14,9 @@ var actions: FileActions
 var identical: IdenticalCheck
 var counts: RowCounts
 var cells: RowCountCells
+## Beside "Edit as patch"; both need a mods service that knows patch files (1.20).
+var save_patch: Button = Button.new()
+var show_features: Button = Button.new()
 var _picked: String = ""
 var _hooked: bool = false
 ## The last answer of an action, shown while the source has nothing to say.
@@ -61,6 +64,7 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	view.open_requested.connect(actions.open)
 	view.play_requested.connect(actions.play)
 	view.patch_requested.connect(actions.edit_as_patch)
+	_add_patch_buttons()
 	counts = RowCounts.new(actions.source)
 	# A closure over the model alone: one over this controller, which holds the cells, would never be freed.
 	var chosen: ManagerModel = model
@@ -69,6 +73,7 @@ func _init(tab_host: TabContainer, state: ManagerModel) -> void:
 	identical.changed.connect(_compared)
 	view.hide_identical.toggled.connect(func(_on: bool) -> void: _compare())
 	view.selection_changed.connect(func() -> void:
+		_sync_patch_buttons()
 		_said = ""
 		_progress())
 	view.layer_picked.connect(func(key: String) -> void:
@@ -93,7 +98,33 @@ func render() -> void:
 	if usable:
 		source.sync(order.dirty)
 		_sync_run_button()
+		_sync_patch_buttons()
 	_hook_popout()
+
+
+func _add_patch_buttons() -> void:
+	save_patch.text = "Save as patch file…"
+	save_patch.tooltip_text = "Turn the full copy of this file in your own mod into a small patch file with only your changes."
+	show_features.text = "Submod features…"
+	show_features.tooltip_text = "What the submods of this load order change with patch files, and whether it fits the installed mods."
+	var foot: Node = view.patch.get_parent()
+	for button: Button in [show_features, save_patch]:
+		foot.add_child(button)
+		foot.move_child(button, view.patch.get_index() + 1)
+	actions.features.name_of = source.layer_name
+	save_patch.pressed.connect(func() -> void:
+		var files: Array[Dictionary] = view.selected_files()
+		if actions.patch_file.fits(files, view.layer):
+			actions.patch_file.start(str(files[0]["path"]), view.layer))
+	show_features.pressed.connect(func() -> void: actions.features.open())
+	_sync_patch_buttons()
+
+
+func _sync_patch_buttons() -> void:
+	var usable: bool = actions.patch_file.available()
+	save_patch.visible = usable
+	show_features.visible = usable
+	save_patch.disabled = not usable or not actions.patch_file.fits(view.selected_files(), view.layer)
 
 
 ## A click on a list row: the list recolours, and the file view moves to that row if it has files.
@@ -194,6 +225,5 @@ func _hook_popout() -> void:
 	split.popout.state_changed.connect(func() -> void:
 		var popout: TabsPopOut = split.popout
 		var target: Node = popout.window if popout.is_popped() else tabs.owner
-		var busy: bool = actions.window.visible or actions.patch.question.visible
-		if target != null and actions.get_parent() != target and not busy:
+		if target != null and actions.get_parent() != target and not actions.asking():
 			actions.reparent(target, false))

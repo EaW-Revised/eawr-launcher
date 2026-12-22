@@ -9,6 +9,13 @@ var patch_files: int = 1
 var patch_bytes: int = 10
 var patch_error: String = ""
 var folder: String = "<fixture>/game/corruption/Mods/Test patch"
+## The 1.20 patch methods: off for an older service.
+var patch_methods: bool = true
+var features: Array = []
+var draft: Dictionary = {"text": "<patch>\n</patch>\n", "problem": null, "changes": 2, "base_layer": "mods:B1", "notes": []}
+var saved: Array[Dictionary] = []
+## method -> error code.
+var refuse: Dictionary = {}
 
 
 func add_copy(path: String, row: String, state: String, bytes: PackedByteArray, archive: Variant = null) -> String:
@@ -34,6 +41,9 @@ func send_line(line: String) -> bool:
 	if method == "patch.copy" and not patch_error.is_empty():
 		_outbox.append(JSON.stringify({"id": request.get("id"), "error": {"code": patch_error, "message": "refused"}}))
 		return true
+	if refuse.has(method):
+		_outbox.append(JSON.stringify({"id": request.get("id"), "error": {"code": refuse[method], "message": "refused here"}}))
+		return true
 	return super.send_line(line)
 
 
@@ -43,7 +53,20 @@ func _answer(method: String, params: Dictionary) -> Dictionary:
 			var result: Dictionary = super._answer(method, params)
 			var names: Array = result["capabilities"]
 			names.append_array(["copy.list", "copy.read", "copy.strings", "patch.copy"])
+			if patch_methods:
+				names.append_array(["patches.draft", "patches.list", "patches.save"])
 			return result
+		"patches.list":
+			var unfit: int = 0
+			for feature: Dictionary in ManagerModel.rows(features):
+				unfit += 1 if feature.get("state") == "unfit" else 0
+			return {"features": features, "unfit": unfit, "left_out": 0, "chain_fingerprint": "x"}
+		"patches.draft":
+			return draft
+		"patches.save":
+			saved.append(params.duplicate(true))
+			return {"file": "<fixture>/A1/Data/EAWR/Patches/%s.eawpatch" % params.get("name"),
+				"kept_copy": "<fixture>/A1/Edited copies/" + str(params.get("path"))}
 		"copy.list":
 			var listed: Array = []
 			for copy: Dictionary in ManagerModel.rows(files.get(str(params.get("path")))):

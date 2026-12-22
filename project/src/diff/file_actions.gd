@@ -13,6 +13,8 @@ var source: CopySource
 var opener: ExternalOpen = ExternalOpen.new()
 var patch: PatchFlow = PatchFlow.new()
 var window: DiffWindow = DiffWindow.new()
+var patch_file: PatchFileFlow = PatchFileFlow.new()
+var features: SubmodFeatures = SubmodFeatures.new()
 
 var _from_window: bool = false
 
@@ -35,6 +37,16 @@ func setup(state: ManagerModel, order_dirty: Callable) -> void:
 		patch.start([_entry(window.path, copy)]))
 	window.play_wanted.connect(func(copy: Dictionary) -> void: _play_copy(window.path, copy, copy == window.used, true))
 	add_child(window)
+	patch_file.setup(model, source)
+	patch_file.finished.connect(func(message: String) -> void: reported.emit(message))
+	add_child(patch_file)
+	features.setup(model, source)
+	add_child(features)
+
+
+## A window of these actions is open: they must not move to another window now.
+func asking() -> bool:
+	return window.visible or patch.question.visible or patch_file.preview.visible or features.visible
 
 
 func available() -> bool:
