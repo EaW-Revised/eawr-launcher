@@ -91,12 +91,11 @@ An additional instance's game keeps its own window place in that instance's fold
 In the Windows player package, closing the manager ends its session's games, mods service and helpers.
 If a window stops responding for about fifteen seconds (a shorter stall that recovers raises nothing), **Force close** appears in the Running panel and in a separate native window;
 it ends the whole session and loses unsaved progress. The separate window remains usable if the manager's
-own window hangs. The native supervisor decides a window is hung with Windows' `IsHungAppWindow`. Godot 4.7
-pumps messages with filtered `PeekMessage` ranges, which Windows does not count while the queue is empty, so an idle
-manager window used to be reported as hung (and, after fifteen seconds, as busy) although it answered at once;
-`project.godot` therefore sets `accessibility/general/accessibility_support=1` (always on), which makes the engine idle
-in a `MsgWaitForMultipleObjects` wait that Windows treats as waiting for input. Keep that setting
-(`tests/test_window_responsiveness.gd`): the prompt then means a stall that really lasts. A game that exits with GPU-reset code 74 reports **The game stopped: GPU reset**.
+own window hangs. The native supervisor decides a window is hung when it does not answer a timed no-op message; it
+does not use Windows' `IsHungAppWindow`, which flags any idle Godot 4.7 window although it answers at once.
+`project.godot` sets `accessibility/general/accessibility_support=0` (auto: only while a screen reader runs). Do not set
+it to always on: the engine's accessibility bridge then aborted the launcher (exit code 3221226505, 0xC0000409) when an
+update was offered while any program that reads windows was running (`tests/test_window_responsiveness.gd`). A game that exits with GPU-reset code 74 reports **The game stopped: GPU reset**.
 On Windows the launcher draws through ANGLE (`rendering/gl_compatibility/driver.windows="opengl3_angle"`): the same
 Compatibility renderer on Direct3D 11. After a GPU timeout the engine's native OpenGL driver could block in its next
 buffer swap and never return, which froze the window; through ANGLE a removed device is reported instead.
