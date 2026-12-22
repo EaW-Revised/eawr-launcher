@@ -161,7 +161,7 @@ func test_a_profile_with_all_the_mods_wins_when_one_is_not_installed() -> void:
 func test_a_profile_made_earlier_is_found_after_a_mod_went_away() -> void:
 	var service: SteamService = _service()
 	service.add_profile("made", "From Steam launch options", ["workshop:22", "mods:Nowhere"])
-	var model: ManagerModel = _start(service, "STEAMMOD=22|MODPATH=mods\\nowhere\\", "made")
+	var model: ManagerModel = _start(service, "STEAMMOD=22|MODPATH=mods\\nowhere/", "made")
 	check_equal(str(model.selected.get("id")), "made", "the same profile")
 	check_equal(service.store.size(), 4, "no second one")
 	model.client.shutdown()
