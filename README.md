@@ -654,4 +654,10 @@ Mod manager changes since 0.3.2:
 
 ## 0.3.4
 
+Mod manager changes since 0.3.3:
+
+- An update offer no longer closes the launcher while another program on the PC reads its window. Players on 0.3.3 or older can still hit this once, when their old launcher offers the update: download that version by hand.
+- When the mods service cannot start or stops, the red bar says what went wrong and offers the next step, such as Try again or Open log folder.
+- Add folder also takes a steamapps folder copied from another computer, and lists its Workshop mods with their names and parent mods. The first-run guide has an Add folder button.
 - The manager window no longer jumps to the game's place (nearly full screen) right after it opens when PowerToys FancyZones moves new windows to their last known zone.
+- With Start EAWR from Steam on, mods in the game's Steam launch options (`STEAMMOD=<id>`, `MODPATH=<folder>`) select the profile with exactly those mods, or make a new one. It needs a game build that passes them on; older games keep working without it.
