@@ -452,7 +452,7 @@ switch too, and section 14's note about kits published earlier removing that sto
 - The browser marks the download as quarantined, so macOS asks the player to allow the new app once. That is wanted while the
   app is unsigned: the player's own yes is the only check that does not come from the release itself.
 - State lives in the user data folder, not in `updates/` beside the launcher: that folder would be inside the app, which the
-  player replaces, and which macOS may run from a read-only copy.
+  player replaces, which macOS may run from a read-only copy, and whose signature a new file inside it would break.
 - Undo is the player's: keep the old app until the new one works. Settings and saves are outside the app.
 
 ### Step 2: replace the app (design only)
@@ -463,7 +463,7 @@ Not built: every item under "To prove" decides whether it is safe, and none can 
    that holds the app is not writable (a standard user in `/Applications`), there is no space for three copies, or a game runs.
 2. **Download** the zip into a hidden staging folder beside the app (same volume), with the existing resume and SHA-256 check.
 3. **Unpack** with `/usr/bin/ditto -x -k`, which keeps the execute permissions. Require exactly one `EAWR.app`, the expected
-   bundle identifier and version, and `codesign --verify` on each program in it. Then run the new launcher's self-check.
+   bundle identifier and version, and `codesign --verify --deep --strict` on it. Then run the new launcher's self-check.
 4. **Swap after quitting.** The engine loads project files by path while it runs, so a shell watchdog outside the app waits for the
    manager and the native launcher to end, renames `EAWR.app` to `EAWR.app.previous` and the new one into place. That is two
    renames, so a journal beside the app records the phase and the next start repairs an interrupted swap.
