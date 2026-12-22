@@ -138,10 +138,9 @@ func _refresh() -> void:
 		button.disabled = _busy or not client.blocker.is_empty()
 	if not live:
 		_status.text = "Updates are off." if client.blocker.is_empty() else client.blocker
-	if not on:
-		if client.manifest.is_empty():
-			# No notes loaded: a failed manual check's line stands in their place.
-			_notes.text = failure
+	if not on and client.manifest.is_empty():
+		# No notes loaded: a failed manual check's line stands in their place.
+		_notes.text = failure
 	state_changed.emit()
 
 
