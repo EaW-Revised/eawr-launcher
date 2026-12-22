@@ -35,8 +35,10 @@ static func parse(text: String, expected_tag: String = "", expected_channel: Str
 
 ## The Linux sidecar (update-manifest-linux.json): the same header, `platform` "linux-x64", and ONE AppImage in
 ## `archive` (name ending .AppImage, size, SHA-256); no file list. Returned with an empty `files` so callers that
-## read it as a manifest keep working; `image` is true.
-static func parse_image(text: String, expected_tag: String = "", expected_channel: String = "") -> Dictionary:
+## read it as a manifest keep working; `image` is true. The macOS sidecar (update-manifest-macos.json) has the same
+## form, with `platform` "macos-arm64" and the app's zip.
+static func parse_image(text: String, expected_tag: String = "", expected_channel: String = "",
+		platform: String = "linux-x64", suffix: String = ".AppImage") -> Dictionary:
 	if text.to_utf8_buffer().size() > MAX_BYTES:
 		return _fail("manifest is too large")
 	if has_duplicate_keys(text):
@@ -46,12 +48,12 @@ static func parse_image(text: String, expected_tag: String = "", expected_channe
 		return _fail("manifest is not a JSON object")
 	var data: Dictionary = json.data
 	var checked: String = _check_header(data, expected_tag, expected_channel)
-	if checked.is_empty() and data.get("platform") != "linux-x64":
+	if checked.is_empty() and data.get("platform") != platform:
 		checked = "manifest is for another platform"
 	if checked.is_empty() and data.has("files"):
-		checked = "a Linux manifest lists one image, not files"
+		checked = "this manifest lists one download, not files"
 	if checked.is_empty():
-		checked = _check_archive(data.get("archive"), ".AppImage")
+		checked = _check_archive(data.get("archive"), suffix)
 	if not checked.is_empty():
 		return _fail(checked)
 	data["files"] = []

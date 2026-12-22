@@ -39,6 +39,8 @@ func bind(panel: UpdatesPanel) -> void:
 		var button: Button = Button.new()
 		button.name = action.capitalize() + "Button"
 		button.text = str(UpdateStripModel.LABELS[action])
+		if action == UpdateStripModel.ACTION_UPDATE:
+			button.text = UpdatePageFlow.button_text(panel.client, button.text)
 		button.focus_mode = Control.FOCUS_ALL
 		StripStyle.style_button(button, is_primary(action))
 		var handler: Callable = handlers[action]

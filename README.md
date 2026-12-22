@@ -22,8 +22,9 @@ If an update cannot start and automatic recovery does not restore it, look besid
 ## macOS
 
 EAWR's app starts this launcher from `Contents/Resources/launcher` through the native launcher in `Contents/MacOS`. It behaves as on
-Linux (`HostPlatform.posix`), with two differences: process data comes from `ps`, because macOS has no `/proc`, and there is no
-updater. A new version is a new download of the app.
+Linux (`HostPlatform.posix`), with two differences: process data comes from `ps`, because macOS has no `/proc`, and it does
+not install updates. It checks for them as on the other systems, offers only releases that carry `update-manifest-macos.json`, and opens
+the release page; the player replaces the app by hand (`docs/design/updater.md`, section 16).
 
 ## Relation to the game repository
 

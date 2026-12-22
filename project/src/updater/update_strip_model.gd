@@ -31,7 +31,8 @@ const LABELS: Dictionary = {
 ## `snapshot`: enabled (bool), phase ("idle" | "checking" | "downloading" | "installing"), failure (String),
 ## progress (0..1, or -1 when unknown), version (the update known now, "" = none), channel, last_check (unix, 0 = never),
 ## offset_minutes (local time zone), can_install (the update is loaded, so Update now can start), blocker (why this
-## folder cannot update, "" = it can), older (the known version is the stable behind the installed preview).
+## folder cannot update, "" = it can), older (the known version is the stable behind the installed preview),
+## note (what the player has to do for the update, "" = nothing).
 ## Returns {"kind", "text", "actions": Array[String], "progress": float, "visible": bool}.
 static func describe(snapshot: Dictionary) -> Dictionary:
 	var blocker: String = str(snapshot.get("blocker", ""))
@@ -61,6 +62,7 @@ static func describe(snapshot: Dictionary) -> Dictionary:
 		return _make(KIND_AVAILABLE if enabled else KIND_OFF, text if enabled else text + OFF_NOTE,
 			[ACTION_BACK, ACTION_NOTES], -1.0)
 	if not version.is_empty():
+		channel_note += str(snapshot.get("note", ""))
 		if not enabled:
 			# As v7: the grey strip keeps Update now and What is new next to Check now. Without a loaded update they
 			# run one manual check first (UpdatesPanel.update_now, UpdateStrip._on_notes); nothing runs by itself.
