@@ -199,8 +199,13 @@ static func restore(window: Window, store: LayerNames, game_folder: String = "",
 	window.min_size = _fit(minimum, shown) if shown.has_area() else minimum
 	window.size = size
 	window.position = position
-	if result["maximized"] == true:
+	# What the desktop made of it (it may adjust the asked rectangle), before another program can move it.
+	var placed: Rect2i = Rect2i(window.position, window.size)
+	var maximized: bool = result["maximized"] == true
+	if maximized:
 		window.mode = Window.MODE_MAXIMIZED
+	var platform: String = env.get("platform", OS.get_name())
+	StartPlaceGuard.watch(window, placed, maximized, platform)
 
 
 ## Stores the window's rectangle. A minimized window keeps the earlier value; a maximized one stores its

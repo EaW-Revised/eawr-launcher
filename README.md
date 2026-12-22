@@ -88,6 +88,12 @@ line, the manager window's rectangle is written to its Godot log
 (`eawr-mods: window ... rect=x,y,WxH ... game=true|false`), so a window that is ever moved by something else leaves a trace.
 An additional instance's game keeps its own window place in that instance's folder, and Play for it reads that one.
 
+On Windows a zone tool such as PowerToys FancyZones can move new windows to "their last known zone". It remembers one zone
+per program file, and the manager and the game are the same engine file, so it moves the manager to the game's zone just
+after it opened, which can look maximized. For three seconds from its first frame the manager window (and the popped-out
+tabs) is therefore watched: moved in one jump by another program, it is put back where it was, once, and the Godot log says
+`eawr-mods: window put back to ...`. A drag, a maximize or a later zone key is the player's own and stays.
+
 In the Windows player package, closing the manager ends its session's games, mods service and helpers.
 If a window stops responding for about fifteen seconds (a shorter stall that recovers raises nothing), **Force close** appears in the Running panel and in a separate native window;
 it ends the whole session and loses unsaved progress. The separate window remains usable if the manager's
@@ -636,3 +642,7 @@ Mod manager changes since 0.3.2:
 - Preferences has an Open game data folder button for the game logs and saves.
 - Choosing Preview offers a private test kit the newest public preview, and switching from Preview back to Stable really goes back.
 - About shows the FFmpeg credit with its licence and source links for a game that carries the movie decoder.
+
+## 0.3.4
+
+- The manager window no longer jumps to the game's place (nearly full screen) right after it opens when PowerToys FancyZones moves new windows to their last known zone.
