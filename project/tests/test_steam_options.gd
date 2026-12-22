@@ -20,6 +20,10 @@ class SteamService extends FakeProfileService:
 				if id == "11" or not late or looks > 1:
 					records.append({"key": "workshop:" + id, "kind": "workshop", "name": "Mod " + id, "alias": null,
 						"root": "/fixture/workshop/" + id, "role": "unknown", "state": "installed", "metadata": {}, "warnings": []})
+		elif method == "profile.load":
+			for row: Dictionary in result["rows"]:
+				if str(row["key"]) in ["workshop:99", "mods:Nowhere"]:
+					row["state"] = "missing"
 		return result
 
 
@@ -124,6 +128,54 @@ func test_a_mod_that_is_not_installed_is_named_and_left_out() -> void:
 	check_equal(service.looks, 2, "looked at the disk once more first")
 	check_equal(_keys(model.selected), ["workshop:11"] as Array[String], "the installed one")
 	check_contains(model.banner, "left out: Workshop item 99, Nowhere.", "the others are named")
+	model.client.shutdown()
+
+
+func test_the_next_start_with_a_missing_mod_makes_no_second_profile() -> void:
+	var service: SteamService = _service()
+	var model: ManagerModel = _start(service, "STEAMMOD=99|STEAMMOD=22")
+	var id: String = str(model.selected.get("id"))
+	check_contains(model.banner, "Made the profile", "made without the missing mod")
+	model.client.shutdown()
+	model = _start(service, "STEAMMOD=99|STEAMMOD=22", "alpha")
+	check_equal(str(model.selected.get("id")), id, "found again")
+	check_equal(service.store.size(), 4, "one new profile in all")
+	check_contains(model.banner, "left out: Workshop item 99.", "the missing mod is named again")
+	model.client.shutdown()
+
+
+func test_a_profile_with_all_the_mods_wins_when_one_is_not_installed() -> void:
+	var service: SteamService = _service()
+	service.add_profile("aaa", "Short", ["workshop:11"])
+	service.add_profile("delta", "Delta", ["workshop:11", "workshop:99"])
+	var before: Dictionary = service.store.duplicate(true)
+	var model: ManagerModel = _start(service, "STEAMMOD=11|STEAMMOD=99", "aaa")
+	check_equal(str(model.selected.get("id")), "delta", "all the mods, before the shorter profile played last")
+	check_equal(service.store, before, "no profile was made or changed")
+	check(not model.banner.contains("left out"), "nothing was left out")
+	check_contains(model.download_note(), "Workshop item 99 is not installed", "Play names the missing mod")
+	check(not model.can_play(), "and waits for it")
+	model.client.shutdown()
+
+
+func test_a_profile_made_earlier_is_found_after_a_mod_went_away() -> void:
+	var service: SteamService = _service()
+	service.add_profile("made", "From Steam launch options", ["workshop:22", "mods:Nowhere"])
+	var model: ManagerModel = _start(service, "STEAMMOD=22|MODPATH=mods\\nowhere\\", "made")
+	check_equal(str(model.selected.get("id")), "made", "the same profile")
+	check_equal(service.store.size(), 4, "no second one")
+	model.client.shutdown()
+
+
+func test_a_profile_is_found_when_none_of_its_mods_is_installed() -> void:
+	var service: SteamService = _service()
+	service.add_profile("gone", "Gone", ["mods:Nowhere", "workshop:99"])
+	var model: ManagerModel = _start(service, "MODPATH=Mods/Nowhere|STEAMMOD=99", "alpha")
+	check_equal(str(model.selected.get("id")), "gone", "found")
+	model.client.shutdown()
+	model = _start(service, "STEAMMOD=99|MODPATH=Mods/Nowhere", "alpha")
+	check_equal(str(model.selected.get("id")), "alpha", "another order is no match")
+	check_equal(service.store.size(), 4, "and nothing is made")
 	model.client.shutdown()
 
 

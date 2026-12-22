@@ -18,7 +18,9 @@ be a stand-in. See `project/src/manager/steam_start.gd`.
 While it is on, Steam's Play always opens the launcher, also with mods in the game's Steam launch options
 (`STEAMMOD=<id>`, `MODPATH=<folder>`). The launcher selects the profile with exactly those mods in that order, or makes
 a new one called "From Steam launch options" (with a number when the name is taken), says so in the message line and
-waits for Play. Mods that are not installed are named and left out. See `project/src/manager/steam_options.gd`.
+waits for Play. A profile with a mod that is not installed is selected too, and Play then names the mod. Only when no
+profile has all the mods are those that are not installed named and left out. See
+`project/src/manager/steam_options.gd`.
 
 ## Linux AppImage recovery
 

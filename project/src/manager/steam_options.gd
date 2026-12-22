@@ -3,7 +3,8 @@ extends RefCounted
 ## Mods in the game's Steam launch options (STEAMMOD=<Workshop id>, MODPATH=<folder>; first = highest priority).
 ## EAWR passes them on as one argument, split by "|". Once the lists have loaded, this selects the profile with exactly
 ## those mods in that order, or has the service save a new one, and says so in the message line. The player still
-## presses Play.
+## presses Play. A mod that is not installed counts in the comparison, so its profile is found and Play names the mod;
+## only when no profile has them all is it left out.
 
 enum Step { WAITING, COMPARING, SETTLING, DONE }
 
@@ -14,11 +15,13 @@ var _model: ManagerModel = null
 var _arguments: PackedStringArray = PackedStringArray()
 var _step: Step = Step.WAITING
 var _refreshed: bool = false
-var _layers: Array[Dictionary] = []
+var _asked: Array[Dictionary] = [] # key and root of every mod, installed or not
+var _layers: Array[Dictionary] = [] # the installed ones
 var _left_out: PackedStringArray = PackedStringArray()
 var _queue: Array[String] = []
 var _request: int = -1
 var _target: String = ""
+var _shorter: String = "" # the first profile with just the installed mods
 var _created: bool = false
 
 
@@ -49,11 +52,10 @@ func _compare() -> void:
 		_refreshed = true
 		_model.refresh()
 		return
-	if _layers.is_empty():
+	if _asked.is_empty():
 		_step = Step.DONE
-		if not _left_out.is_empty():
-			_say("The mods in your Steam launch options are not installed: %s." % ", ".join(_left_out))
 		return
+	_shorter = ""
 	_queue.clear()
 	for profile: Dictionary in _model.user_profiles():
 		var id: String = str(profile.get("id", ""))
@@ -69,7 +71,7 @@ func _compare() -> void:
 
 func _load_next() -> void:
 	if _queue.is_empty():
-		_create()
+		_no_full_match()
 		return
 	var id: String = _queue.pop_front()
 	_request = _model.client.request("profile.load", {"id": id})
@@ -87,10 +89,29 @@ func _answered(id: int, _method: String, result: Dictionary) -> void:
 	if _step != Step.COMPARING or id != _request:
 		return
 	var profile: Dictionary = ManagerState.object(result.get("profile"))
-	if not _same_mods(ManagerState.rows(profile.get("layers"))):
-		_load_next()
+	var layers: Array[Dictionary] = ManagerState.rows(profile.get("layers"))
+	if _same_mods(layers, _asked):
+		_left_out.clear() # nothing is: the profile has them all
+		_select(str(profile.get("id", "")))
 		return
-	_target = str(profile.get("id", ""))
+	if _shorter.is_empty() and not _layers.is_empty() and _same_mods(layers, _layers):
+		_shorter = str(profile.get("id", ""))
+	_load_next()
+
+
+func _no_full_match() -> void:
+	if not _shorter.is_empty():
+		_select(_shorter)
+	elif not _layers.is_empty():
+		_create()
+	else:
+		_step = Step.DONE
+		_model.busy = false
+		_say("The mods in your Steam launch options are not installed: %s." % ", ".join(_left_out))
+
+
+func _select(id: String) -> void:
+	_target = id
 	_step = Step.SETTLING
 	_model.busy = false
 	if str(_model.selected.get("id", "")) == _target:
@@ -144,6 +165,7 @@ func _say(text: String) -> void:
 
 
 func _find_mods() -> void:
+	_asked.clear()
 	_layers.clear()
 	_left_out.clear()
 	for argument: String in _arguments:
@@ -151,14 +173,17 @@ func _find_mods() -> void:
 		var workshop: bool = argument.to_upper().begins_with("STEAMMOD=")
 		if value.is_empty() or not (workshop or argument.to_upper().begins_with("MODPATH=")):
 			continue
-		var key: String = "workshop:" + value if workshop else ""
 		var folder: String = "" if workshop else _folder(value)
-		var record: Dictionary = _record(key, folder)
-		if record.is_empty():
-			_left_out.append(_model.label_for_key(key) if workshop else folder.get_file())
+		var layer: Dictionary = {"key": "workshop:" + value if workshop else _folder_key(folder), "root": folder}
+		var record: Dictionary = _record(str(layer["key"]) if workshop else "", folder)
+		if not record.is_empty():
+			layer = {"key": str(record["key"]), "root": str(record["root"])}
+		if _asked.has(layer):
 			continue
-		var layer: Dictionary = {"key": str(record["key"]), "root": str(record["root"])}
-		if not _layers.has(layer):
+		_asked.append(layer)
+		if record.is_empty() or str(record.get("state", "")) == "missing":
+			_left_out.append(_model.label_for_key(str(layer["key"])) if workshop else folder.get_file())
+		else:
 			_layers.append(layer)
 
 
@@ -166,7 +191,7 @@ func _record(key: String, folder: String) -> Dictionary:
 	for record: Dictionary in _model.records:
 		var root: String = str(record.get("root", ""))
 		if not root.is_empty() and (_plain(root) == _plain(folder) if key.is_empty()
-				else str(record.get("key", "")).get_slice("#", 0) == key):
+				else _base_key(record.get("key", "")) == key):
 			return record
 	return {}
 
@@ -179,14 +204,27 @@ func _folder(value: String) -> String:
 	return path.simplify_path().trim_suffix("/")
 
 
-func _same_mods(layers: Array[Dictionary]) -> bool:
-	if layers.size() != _layers.size():
+## The service's key for a folder in Mods; "" for a folder elsewhere, which only its path tells.
+func _folder_key(folder: String) -> String:
+	var mods: String = _model.mods_dir().trim_suffix("/") + "/"
+	return "mods:" + folder.substr(mods.length()) if folder.to_lower().begins_with(mods.to_lower()) else ""
+
+
+static func _same_mods(layers: Array[Dictionary], asked: Array[Dictionary]) -> bool:
+	if layers.size() != asked.size():
 		return false
 	for index: int in layers.size():
-		if layers[index].get("key") != _layers[index]["key"] \
-				and _plain(str(layers[index].get("root", ""))) != _plain(str(_layers[index]["root"])):
+		var key: String = _base_key(asked[index]["key"])
+		var root: String = str(asked[index]["root"])
+		if (key.is_empty() or _base_key(layers[index].get("key", "")) != key) \
+				and (root.is_empty() or _plain(str(layers[index].get("root", ""))) != _plain(root)):
 			return false
 	return true
+
+
+## A mod's key without the variant, in lower case: the same mod whichever of its variants a profile has.
+static func _base_key(key: Variant) -> String:
+	return str(key).get_slice("#variant:", 0).to_lower()
 
 
 func _free_name() -> String:
