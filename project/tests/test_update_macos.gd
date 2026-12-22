@@ -12,27 +12,25 @@ class FakeDownload:
 	var asked: PackedStringArray = []
 	var archives: int = 0
 
+	static func zip(tag: String) -> String:
+		return "eaw-revised-%s-macos-arm64.zip" % tag
+
+	static func manifest(tag: String) -> Dictionary:
+		return {"schema": 1, "project": "eaw-revised", "tag": tag, "version": tag.trim_prefix("v"),
+			"channel": "preview" if tag.contains("-") else "stable", "build_id": "a".repeat(40), "min_updater": 1,
+			"platform": "macos-arm64", "signature": "", "notes": "", "archive": {"name": zip(tag), "size": 7, "sha256": "b".repeat(64)}}
+
 	func get_bytes(url: String, _headers: PackedStringArray, _max_bytes: int, _token: String = "") -> Dictionary:
 		asked.append(url)
 		var body: String = listing
 		if url.ends_with(MAC_ASSET):
-			body = JSON.stringify(_manifest(url.get_base_dir().get_file()))
+			body = JSON.stringify(manifest(url.get_base_dir().get_file()))
 		return {"ok": true, "status": 200, "headers": {}, "body": body.to_utf8_buffer(), "error": ""}
 
 	func download_archive(_url: String, _part: String, _size: int, _sha256: String, _token: String = "",
 			_accept: String = "") -> Dictionary:
 		archives += 1
 		return {"ok": false, "status": 0, "headers": {}, "error": "not on a Mac", "refused": true}
-
-
-static func _zip(tag: String) -> String:
-	return "eaw-revised-%s-macos-arm64.zip" % tag
-
-
-static func _manifest(tag: String) -> Dictionary:
-	return {"schema": 1, "project": "eaw-revised", "tag": tag, "version": tag.trim_prefix("v"),
-		"channel": "preview" if tag.contains("-") else "stable", "build_id": "a".repeat(40), "min_updater": 1,
-		"platform": "macos-arm64", "signature": "", "notes": "", "archive": {"name": _zip(tag), "size": 7, "sha256": "b".repeat(64)}}
 
 
 static func _release(tag: String, assets: PackedStringArray) -> Dictionary:
@@ -44,7 +42,7 @@ static func _release(tag: String, assets: PackedStringArray) -> Dictionary:
 
 static func _listing() -> String:
 	return JSON.stringify([_release("v0.3.18", ["update-manifest.json", "update-manifest-linux.json"]),
-		_release("v0.3.17", ["update-manifest.json", MAC_ASSET, _zip("v0.3.17")]),
+		_release("v0.3.17", ["update-manifest.json", MAC_ASSET, FakeDownload.zip("v0.3.17")]),
 		_release("v0.3.16", ["update-manifest.json"])])
 
 
@@ -53,22 +51,22 @@ func test_a_release_without_a_mac_app_is_no_update() -> void:
 	check_equal(str(UpdateData.dict(mac["candidate"]).get("version")), "0.3.17", "the newest release that has a Mac app")
 	check(str(UpdateData.dict(mac["candidate"]).get("manifest_url")).ends_with("/v0.3.17/" + MAC_ASSET), "and its own manifest")
 	var current: Dictionary = UpdateFeed.choose(_listing(), "stable", "0.3.17", "", false, false, "macOS")
-	check(current["ok"] == true and current["update"] == false, "a newer release for other systems is no update and no error")
+	check(UpdateData.flag(current["ok"]) and not UpdateData.flag(current["update"]), "a newer release for other systems is no update and no error")
 	var windows: Dictionary = UpdateFeed.choose(_listing(), "stable", "0.3.16", "", false, false, "Windows")
 	check_equal(str(UpdateData.dict(windows["candidate"]).get("version")), "0.3.18", "Windows still takes the newest")
 	var linux: Dictionary = UpdateFeed.choose(JSON.stringify([_release("v0.3.18", ["update-manifest.json"])]), "stable", "0.3.16", "", false, false, "Linux")
-	check(linux["ok"] == false, "Linux still reports a release without its manifest")
+	check(not UpdateData.flag(linux["ok"]), "Linux still reports a release without its manifest")
 
 
 func test_mac_manifest_is_read_strictly() -> void:
-	var good: Dictionary = UpdateManifest.parse_image(JSON.stringify(_manifest("v0.3.17")), "v0.3.17", "stable", "macos-arm64", ".zip")
-	check(good["ok"] == true, "valid: " + str(good["error"]))
-	check(UpdateManifest.parse_image(JSON.stringify(_manifest("v0.3.17")))["ok"] == false, "Linux refuses it")
-	check(UpdateManifest.parse(JSON.stringify(_manifest("v0.3.17")))["ok"] == false, "Windows refuses it")
+	var good: Dictionary = UpdateManifest.parse_image(JSON.stringify(FakeDownload.manifest("v0.3.17")), "v0.3.17", "stable", "macos-arm64", ".zip")
+	check(UpdateData.flag(good["ok"]), "valid: " + str(good["error"]))
+	check(not UpdateData.flag(UpdateManifest.parse_image(JSON.stringify(FakeDownload.manifest("v0.3.17")))["ok"]), "Linux refuses it")
+	check(not UpdateData.flag(UpdateManifest.parse(JSON.stringify(FakeDownload.manifest("v0.3.17")))["ok"]), "Windows refuses it")
 	for row: Array in [["platform", "linux-x64"], ["tag", "v0.3.18"], ["signature", "x"], ["files", []]]:
-		var data: Dictionary = _manifest("v0.3.17")
+		var data: Dictionary = FakeDownload.manifest("v0.3.17")
 		data[str(row[0])] = row[1]
-		check(UpdateManifest.parse_image(JSON.stringify(data), "v0.3.17", "stable", "macos-arm64", ".zip")["ok"] == false, "refused: " + str(row[0]))
+		check(not UpdateData.flag(UpdateManifest.parse_image(JSON.stringify(data), "v0.3.17", "stable", "macos-arm64", ".zip")["ok"]), "refused: " + str(row[0]))
 
 
 func test_state_stays_out_of_the_app() -> void:
@@ -98,6 +96,7 @@ func test_update_opens_the_page_and_downloads_nothing() -> void:
 		opened.append(url)
 		return OK
 	var tree: SceneTree = Engine.get_main_loop()
+	await tree.process_frame  # the runner's own scene may still be setting up
 	tree.root.add_child(panel)
 	var strip: UpdateStrip = UpdateStrip.new()
 	tree.root.add_child(strip)
