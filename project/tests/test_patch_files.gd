@@ -25,6 +25,7 @@ func test_a_copy_becomes_a_patch_file_after_a_look_at_it() -> void:
 	check_equal(service.saved[0].get("path"), "data/xml/Game Constants.xml", "for that file")
 	check_contains(messages[messages.size() - 1], "my-range.eawpatch", "said where")
 	check_contains(messages[messages.size() - 1], "Edited copies", "and where the full copy went")
+	check(not messages[messages.size() - 1].contains("<fixture>"), "without the whole path, which fills the panel")
 	check(not model.load_check.active, "no load check starts by itself")
 	close_actions()
 
@@ -97,7 +98,8 @@ func test_the_features_of_a_load_order() -> void:
 	check(rows[0].collapsed and not rows[1].collapsed, "only what does not fit is open")
 	check_equal(rows[0].get_child(0).get_text(0), "Merged into data/scripts/a.lua", "what it changes")
 	check_equal(rows[1].get_text(2), "Does not fit", "state")
-	check_equal(rows[1].get_child(0).get_text(0), "Xml/B.xml, change 2: expected 5, found 6", "why")
+	check_equal(rows[1].get_child(0).get_text(0), "Xml/B.xml, change 2", "where it does not fit")
+	check_equal(rows[1].get_child(1).get_text(0), "expected 5, found 6", "and why")
 	service.features = []
 	actions.features.open()
 	pump()

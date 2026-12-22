@@ -12,6 +12,12 @@ static func tone(section: String) -> Color:
 	return color
 
 
+## "Edit as patch" for this many chosen files.
+static func patch_button(button: Button, count: int) -> void:
+	button.disabled = count == 0
+	button.text = "Edit as patch (%s files)" % CountText.grouped(count) if count > 1 else "Edit as patch"
+
+
 ## "+1,234" (or "1,234" for a section without a sign); "0" when empty.
 static func count_text(section: String, count: int) -> String:
 	return (str(SIGNS[section]) if count > 0 else "") + CountText.grouped(count)

@@ -204,7 +204,8 @@ func _compare() -> void:
 
 
 func _compared() -> void:
-	TreePlace.keep(view.tree, view.refresh)
+	TreePlace.rebuild_view(view)
+	_sync_patch_buttons()
 	_progress()
 
 

@@ -3,6 +3,12 @@ extends RefCounted
 ## Rebuilds the file tree without losing the player's place: the selected rows and the scroll position stay.
 
 
+## The same for the whole file view: selecting rows again sends no signal, so the button that needs a selection is set here.
+static func rebuild_view(view: ConflictFilesView) -> void:
+	keep(view.tree, view.refresh)
+	ConflictLook.patch_button(view.patch, view.selected_files().size())
+
+
 static func keep(tree: Tree, rebuild: Callable) -> void:
 	var selected: Dictionary = {}
 	var item: TreeItem = tree.get_next_selected(null)

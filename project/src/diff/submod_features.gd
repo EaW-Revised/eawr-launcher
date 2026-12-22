@@ -82,7 +82,9 @@ func _show(result: Dictionary, code: String, message: String) -> void:
 		item.set_text(2, "Fits" if fits else "Does not fit")
 		if not fits:
 			item.set_custom_color(2, ConflictLook.tone("loses"))
-			_line(item, str(feature.get("problem", "")))
+			# File and change, the address, what is wrong: one line each, or the end does not fit the window.
+			for part: String in str(feature.get("problem", "")).split(": ", false, 2):
+				_line(item, part)
 		for path: Variant in CopySource.list_of(feature.get("files")):
 			_line(item, "Merged into " + str(path))
 		for note: Variant in CopySource.list_of(feature.get("notes")):

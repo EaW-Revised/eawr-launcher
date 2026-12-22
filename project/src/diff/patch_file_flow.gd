@@ -106,8 +106,7 @@ func _saved(result: Dictionary, code: String, message: String) -> void:
 	elif not code.is_empty():
 		finished.emit(_reason("Nothing was saved", code, message))
 	else:
-		finished.emit("Saved %s. Your full copy is now %s. Run the load check to see the result." % [
-			str(result.get("file", "")), str(result.get("kept_copy", ""))])
+		finished.emit("Saved as %s in the mod's Data/EAWR/Patches folder. Your full copy is now in its \"Edited copies\" folder. Run the load check to see the result." % str(result.get("file", "")).replace("\\", "/").get_file())
 
 
 static func _reason(what: String, code: String, message: String) -> String:
