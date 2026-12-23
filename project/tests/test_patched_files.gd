@@ -162,6 +162,61 @@ func test_two_features_of_one_submod_and_a_full_copy_over_a_patch() -> void:
 	_finish(model)
 
 
+func test_a_full_copy_over_a_patch_is_the_reason_for_the_file_below_both() -> void:
+	var model: ManagerModel = _open([], true)
+	var tray: Array = [_feature("tray", [_edit("/C/Queue", "5", "9")])]
+	var pad: Array = [_feature("pad", [_edit("/C/Range", "1", "2")])]
+	# Sub holds a full copy, Weak and Mod patch Old's file below it.
+	var source: ServiceConflictSource = _source(model, {
+		"mods:Weak|loses": [_item("data/xml/a.xml", "mods:Sub", tray, null), _item(PATH, "mods:Sub", tray, null)],
+		"mods:Mod|loses": [_item(PATH, "mods:Sub", pad, null)],
+		"mods:Old|loses": [_item("data/xml/a.xml", "mods:Weak", null, tray), _item(PATH, "mods:Mod", null, pad), _item(PATH, "mods:Weak", null, tray)]})
+	var rows: Array[Dictionary] = source.entries("mods:Old", "loses")
+	check_equal(rows.map(func(row: Dictionary) -> String: return "%s>%s: %s" % [str(row["path"]).get_file(), row["other"], row["reason"]]),
+		["a.xml>mods:Sub: a full copy of the file is stronger, so the patch tray has no effect",
+		"constants.xml>mods:Sub: a full copy of the file is stronger, so the patches tray, pad have no effect"], "one row per file, and why")
+	check(not PatchWords.patched(rows[0]), "no change rows: none of them counts")
+	_finish(model)
+
+
+func test_a_file_lists_every_patch_it_loses_to_the_strongest_first() -> void:
+	var model: ManagerModel = _open([], true)
+	var strong: Array = [_feature("queue", [_edit("/C/Queue", "9", "15", {"layer": "mods:Mod", "feature": "pad"})])]
+	var weak: Array = [_feature("tray", [_edit("/C/Range", "1", "2", {"layer": "mods:Mod", "feature": "pad"})])]
+	var pad: Array = [_feature("pad", [_edit("/C/Queue", "5", "9"), _edit("/C/Range", "3", "1")])]
+	var others: Callable = func(source: ServiceConflictSource, layer: String) -> Array:
+		return source.entries(layer, "loses").map(func(row: Dictionary) -> String: return "%s: %s" % [row["other"], row["reason"]])
+	var clash: ServiceConflictSource = _source(model, {"mods:Mod|loses": [_item(PATH, "mods:Weak", pad, weak, true), _item(PATH, "mods:Sub", pad, strong, true)]})
+	check_equal(others.call(clash, "mods:Mod"), ["mods:Sub: queue beats pad: both set the same, the stronger mod wins",
+		"mods:Weak: tray beats pad: both set the same, the stronger mod wins"], "a patch that lost values to two others")
+	# The same two over a full copy of Mod, which itself beats Old's.
+	var over: ServiceConflictSource = _source(model, {"mods:Mod|loses": [_item(PATH, "mods:Weak", null, weak), _item(PATH, "mods:Sub", null, strong)],
+		"mods:Old|loses": [_item(PATH, "mods:Mod", null, null)]})
+	check_equal(others.call(over, "mods:Mod"), ["mods:Sub: patched by queue", "mods:Weak: patched by tray"], "a file that two submods patch")
+	check_equal(others.call(over, "mods:Old"), ["mods:Sub: patched by queue"], "from below: the copy that is loaded")
+	_finish(model)
+
+
+func test_one_change_over_the_values_of_two_submods() -> void:
+	var model: ManagerModel = _open([], true)
+	var change: Dictionary = _edit("/C/U/B", "2", "3", {"layer": "mods:Weak", "feature": "tray"})
+	change["also_replaces"] = [{"layer": "mods:Mod", "feature": "pad", "before": "4"}]
+	var strong: Array = [_feature("queue", [change])]
+	var pad: Array = [_feature("pad", [_edit("/C/U/B", "1", "4")])]
+	var source: ServiceConflictSource = _source(model, {"mods:Sub|wins": [_item(PATH, "mods:Old", strong, null), _item(PATH, "mods:Mod", strong, pad, true)],
+		"mods:Mod|loses": [_item(PATH, "mods:Sub", pad, strong, true)]})
+	var names: Array = [source.layer_name("mods:Weak"), source.layer_name("mods:Mod")]
+	var wins: Array[Dictionary] = source.entries("mods:Sub", "wins")
+	var line: Dictionary = PatchWords.lines("wins", wins[0], "mods:Sub", source)[0]
+	check_equal([line["what"], line["why"]], ["2 → 3", "queue beats tray of %s, pad of %s: the stronger mod wins" % names], "both are named")
+	for lines: Array[Dictionary] in [PatchWords.lines("wins", wins[1], "mods:Sub", source),
+			PatchWords.lines("loses", source.entries("mods:Mod", "loses")[0], "mods:Mod", source)]:
+		check_equal(lines.map(func(row: Dictionary) -> Array: return [row["what"], row["why"]]),
+			[["4 → 3", "queue beats pad of %s: the stronger mod wins" % names[1]]], "against one of them: its own value")
+	check_equal(wins[1]["reason"], "queue beats pad: both set the same, the stronger mod wins", "why")
+	_finish(model)
+
+
 func test_long_lists_and_other_kinds_of_change() -> void:
 	var edits: Array = []
 	for number: int in 60:

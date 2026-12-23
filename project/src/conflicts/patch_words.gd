@@ -47,13 +47,36 @@ static func reason(section: String, entry: Dictionary, layer: String) -> String:
 			names(others if section == "wins" else own)]
 	var beaten: Array[Dictionary] = _beaten(section, entry)
 	if not beaten.is_empty():
-		return "a full copy of the file is stronger, so the %s %s no effect" % ["patch" if beaten.size() == 1 else "patches",
-			names(beaten) + (" has" if beaten.size() == 1 else " have")]
+		return overruled(beaten)
 	var changing: Array[Dictionary] = others if section == "loses" else own
 	var changes: int = 0
 	for feature: Dictionary in changing:
 		changes += int(str(feature.get("changes", 0)))
 	return "patched by " + names(changing) + (": the file already has these values" if changes == 0 else "")
+
+
+## The "Why" where a full copy makes patches useless.
+static func overruled(beaten: Array[Dictionary]) -> String:
+	return "a full copy of the file is stronger, so the %s %s no effect" % ["patch" if beaten.size() == 1 else "patches",
+		names(beaten) + (" has" if beaten.size() == 1 else " have")]
+
+
+## Whose values a change took over, each {layer, feature, before}: usually one, more when the change covers several places.
+static func takes(edit: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var from: Dictionary = ManagerState.object(edit.get("replaces"))
+	if not from.is_empty():
+		result.append({"layer": str(from.get("layer", "")), "feature": str(from.get("feature", "")), "before": edit.get("before", "")})
+		result.append_array(ManagerState.rows(edit.get("also_replaces")))
+	return result
+
+
+static func _takes_from(edit: Dictionary, layer: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for from: Dictionary in takes(edit):
+		if str(from.get("layer", "")) == layer:
+			result.append(from)
+	return result
 
 
 ## The changes behind a row: {place, address, what, why, clash}.
@@ -72,13 +95,17 @@ static func lines(section: String, entry: Dictionary, layer: String, source: Con
 		if only_from.is_empty():
 			left += int(str(feature.get("changes", 0))) - edits.size()
 		for edit: Dictionary in edits:
-			var from: Dictionary = ManagerState.object(edit.get("replaces"))
-			if not only_from.is_empty() and str(from.get("layer", "")) != only_from:
+			var from: Array[Dictionary] = takes(edit) if only_from.is_empty() else _takes_from(edit, only_from)
+			if not only_from.is_empty() and from.is_empty():
 				continue
 			if result.size() >= MOST_LINES:
 				left += 1
 				continue
-			result.append({"place": place(edit), "address": str(edit.get("place", "")), "what": what(edit), "clash": not from.is_empty() and not unused,
+			var seen: Dictionary = edit
+			if not only_from.is_empty(): # the value of that mod, not of another one the change took over too
+				seen = edit.duplicate()
+				seen["before"] = from[0].get("before", "")
+			result.append({"place": place(edit), "address": str(edit.get("place", "")), "what": what(seen), "clash": not from.is_empty() and not unused,
 				"why": "not used" if unused else _why(str(feature.get("feature", "")), from, _winner(section, entry, layer), source)})
 	if left > 0:
 		result.append({"place": "%s more changes" % CountText.grouped(left), "address": "", "what": "", "why": "", "clash": false})
@@ -137,13 +164,22 @@ static func what(edit: Dictionary) -> String:
 	return "%s → %s" % ["(none)" if before.is_empty() else before, "(empty)" if after.is_empty() else after]
 
 
-static func _why(feature: String, from: Dictionary, winner: String, source: ConflictSource) -> String:
+static func _why(feature: String, from: Array[Dictionary], winner: String, source: ConflictSource) -> String:
 	if from.is_empty():
 		return feature
-	var loser: String = str(from.get("layer", ""))
-	if loser == winner:
-		return "%s beats %s of the same mod: its file name comes later" % [feature, from.get("feature", "")]
-	return "%s beats %s of %s: the stronger mod wins" % [feature, from.get("feature", ""), source.layer_name(loser)]
+	var own: PackedStringArray = PackedStringArray()
+	var others: PackedStringArray = PackedStringArray()
+	for taken: Dictionary in from:
+		var loser: String = str(taken.get("layer", ""))
+		if loser == winner:
+			own.append(str(taken.get("feature", "")))
+		else:
+			others.append("%s of %s" % [taken.get("feature", ""), source.layer_name(loser)])
+	if others.is_empty():
+		return "%s beats %s of the same mod: its file name comes later" % [feature, ", ".join(own)]
+	if not own.is_empty():
+		others.append("%s of the same mod" % ", ".join(own))
+	return "%s beats %s: the stronger mod wins" % [feature, ", ".join(others)]
 
 
 ## The patches of the losing side, when all of them are lost: only a full copy does that.
@@ -166,7 +202,7 @@ static func _taking(features: Array[Dictionary], from: String) -> Array[Dictiona
 	var result: Array[Dictionary] = []
 	for feature: Dictionary in features:
 		for edit: Dictionary in ManagerState.rows(feature.get("edits")):
-			if str(ManagerState.object(edit.get("replaces")).get("layer", "")) == from:
+			if not _takes_from(edit, from).is_empty():
 				result.append(feature)
 				break
 	return result

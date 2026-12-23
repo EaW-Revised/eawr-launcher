@@ -140,7 +140,8 @@ func _wins(layer: String) -> Variant:
 	return all.filter(func(entry: Dictionary) -> bool: return not not_loaded.has(entry["path"]))
 
 
-## Follows each file from the next stronger row to the next until no stronger one is left: that copy is loaded.
+## Follows each file from the next stronger row to the next until no stronger one is left: that copy is loaded. A file that
+## several patches change has a row for each of them, the strongest first (the service sends that one last).
 func _loses(layer: String) -> Variant:
 	var all: Array[Dictionary] = _paged(layer, "loses")
 	var complete: bool = _complete(layer, "loses")
@@ -148,7 +149,16 @@ func _loses(layer: String) -> Variant:
 		return null
 	var stronger: Dictionary = {} # row -> {path: its own "loses" entry}
 	var result: Array[Dictionary] = []
+	var replaced: Dictionary = {} # paths a full copy takes: what single patches take there does not matter
 	for entry: Dictionary in all:
+		if not PatchWords.partial(entry):
+			replaced[entry["path"]] = true
+	var first: int = 0 # row of the same path
+	for entry: Dictionary in all:
+		if PatchWords.partial(entry) and replaced.has(entry["path"]):
+			continue
+		if result.is_empty() or result.back()["path"] != entry["path"]:
+			first = result.size()
 		var top: Dictionary = entry
 		var same: bool = entry["identical"]
 		var seen: Dictionary = {layer: true}
@@ -162,15 +172,16 @@ func _loses(layer: String) -> Variant:
 				complete = _complete(row, "loses") and complete
 				var by_path: Dictionary = {}
 				for their: Dictionary in theirs:
-					by_path[their["path"]] = their
+					if not PatchWords.partial(their):
+						by_path[their["path"]] = their
 				stronger[row] = by_path
 			var by: Dictionary = stronger[row]
-			if PatchWords.partial(entry) or not by.has(entry["path"]) or PatchWords.partial(ManagerState.object(by[entry["path"]])):
+			if PatchWords.partial(entry) or not by.has(entry["path"]):
 				break
 			top = by[entry["path"]]
 			same = same and top["identical"] == true
 		if top == entry:
-			result.append(entry)
+			result.insert(first, entry)
 			continue
 		var moved: Dictionary = entry.duplicate()
 		for field: String in ["other", "other_copy_id", "other_size", "other_note", "other_patches"]:
@@ -178,11 +189,29 @@ func _loses(layer: String) -> Variant:
 		if PatchWords.patched(moved):
 			moved["reason"] = PatchWords.reason("loses", moved, layer)
 			same = false
+		elif PatchWords.patched(entry): # a full copy is loaded, so the patch between the two does nothing
+			var idle: Array[Dictionary] = PatchWords.other_patches(entry)
+			var above: Dictionary = _row_with(result, first, str(moved["other"]))
+			if not above.is_empty(): # below another idle patch of the same file
+				var known: Array[Dictionary] = ManagerState.rows(above.get("idle"))
+				idle.append_array(known)
+				above["idle"] = idle
+				above["reason"] = PatchWords.overruled(idle)
+				continue
+			moved["idle"] = idle
+			moved["reason"] = PatchWords.overruled(idle)
 		# Byte identity is only known pair by pair; "far" rows are compared again against the loaded copy.
 		moved["identical"] = same
 		moved["far"] = true
-		result.append(moved)
+		result.insert(first, moved)
 	return result if complete else null
+
+
+static func _row_with(rows: Array[Dictionary], from: int, other: String) -> Dictionary:
+	for index: int in range(from, rows.size()):
+		if rows[index]["other"] == other:
+			return rows[index]
+	return {}
 
 
 func _complete(layer: String, section: String) -> bool:
