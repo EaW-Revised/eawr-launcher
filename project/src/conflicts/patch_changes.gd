@@ -22,7 +22,7 @@ static func add(view: ConflictFilesView, file: TreeItem, section: String, entry:
 			row.set_text(3, why)
 		for column: int in view.tree.columns:
 			row.set_custom_color(column, PatchWords.CLASH if taken else PatchWords.QUIET)
-		ConflictLook.tooltips(row, "\n".join(PackedStringArray([where, what, why])).strip_edges())
+		ConflictLook.tooltips(row, "\n".join(PackedStringArray([change["address"] if change["address"] != "" else where, what, why])).strip_edges())
 		row.set_metadata(0, {"section": section, "change_of": entry})
 	file.collapsed = view._opened.get(key(section, entry), clash) != true
 	return changes.size()

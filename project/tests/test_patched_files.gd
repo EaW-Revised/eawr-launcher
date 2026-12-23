@@ -89,7 +89,8 @@ func test_a_patched_file_is_a_win_over_the_mod_whose_file_it_changes() -> void:
 	check_contains(rows[0].get_tooltip_text(0), "with this mod's changes in it", "what the game loads")
 	check(rows[0].collapsed, "the changes are closed")
 	check_equal(rows[0].get_child(0).get_text(0) + "|" + rows[0].get_child(0).get_text(2) + "|" + rows[0].get_child(0).get_text(3),
-		"/C/Queue|5 → 15|queue", "one line per change")
+		"Queue|5 → 15|queue", "one line per change")
+	check_contains(rows[0].get_child(0).get_tooltip_text(0), "/C/Queue\n5 → 15", "with the whole address in the tooltip")
 	view.filter.text = "tray"
 	view.refresh()
 	check_equal(_files(view).size(), 1, "the filter finds a feature by its name")
@@ -124,10 +125,10 @@ func test_two_patches_of_one_value_say_which_one_wins_and_why() -> void:
 	check_equal(rows.size(), 2, "over the mod, and over the other patch")
 	check(not rows[0].collapsed, "a taken value is open from the start")
 	check_equal(rows[0].get_child(0).get_text(2), "9 → 15", "the value of the weaker patch, and the one that counts")
-	check_equal(rows[0].get_child(0).get_text(3), "queue wins over tray of %s: the stronger mod wins" % weak_name, "who, over whom and why")
+	check_equal(rows[0].get_child(0).get_text(3), "queue beats tray of %s: the stronger mod wins" % weak_name, "who, over whom and why")
 	check_equal(rows[0].get_child(0).get_custom_color(0), PatchWords.CLASH, "marked")
 	check_equal([rows[1].get_text(2), rows[1].get_child_count()], [weak_name, 1], "against the other patch only what both set")
-	check_equal(rows[1].get_text(3), "queue sets the same as tray, and the stronger mod wins", "why")
+	check_equal(rows[1].get_text(3), "queue beats tray: both set the same, the stronger mod wins", "why")
 	rows[0].collapsed = true
 	view.refresh()
 	check(_files(view)[0].collapsed, "a closed file stays closed")
@@ -139,7 +140,7 @@ func test_two_patches_of_one_value_say_which_one_wins_and_why() -> void:
 	view.show_layer("mods:Weak")
 	check_equal([_files(view, 0).size(), _files(view, 1).size()], [1, 1], "the weaker patch is used, but for that value")
 	check_contains(_files(view, 1)[0].get_tooltip_text(0), "Both patches are used", "and says so")
-	check_equal(_files(view, 1)[0].get_child(0).get_text(3), "queue wins over tray of %s: the stronger mod wins" % weak_name, "same words from below")
+	check_equal(_files(view, 1)[0].get_child(0).get_text(3), "queue beats tray of %s: the stronger mod wins" % weak_name, "same words from below")
 	view.show_layer("mods:Mod")
 	check_equal([_files(view, 0).size(), _files(view, 1).size()], [0, 1], "the patched mod's own file is not a win any more")
 	view.free()
@@ -153,7 +154,7 @@ func test_two_features_of_one_submod_and_a_full_copy_over_a_patch() -> void:
 	var source: ServiceConflictSource = _source(model, {"mods:Weak|wins": [_item(PATH, "mods:Mod", patches, null)],
 		"mods:Weak|loses": [], "mods:Sub|wins": [_item("data/xml/full.xml", "mods:Weak", null, patches)]})
 	var words: Array[Dictionary] = PatchWords.lines("wins", source.entries("mods:Weak", "wins")[0], "mods:Weak", source)
-	check_equal(words[1]["why"], "b wins over a of the same mod: its file name comes later", "inside one submod")
+	check_equal(words[1]["why"], "b beats a of the same mod: its file name comes later", "inside one submod")
 	var full: Dictionary = source.entries("mods:Sub", "wins")[0]
 	check_equal(full["reason"], "a full copy of the file is stronger, so the patches a, b have no effect", "a full copy hides the patches")
 	var unused: Array[Dictionary] = PatchWords.lines("wins", full, "mods:Sub", source)
@@ -174,8 +175,10 @@ func test_long_lists_and_other_kinds_of_change() -> void:
 			_edit("/C/N", "<N>1</N>", "<N>2</N>", null, "replace"), _edit("", "old", "new", null, "edit"),
 			_edit("Score", "", "function Score() end", null, "append"), _edit("/C/Q", "", "1")]:
 		words.append(PatchWords.place(edit) + "|" + PatchWords.what(edit))
-	check_equal(words, ["added in /C|<N>1</N>", "removed /C/N|<N>1</N>", "replaced /C/N|<N>1</N> → <N>2</N>", "text|old → new",
-		"function Score|", "/C/Q|(none) → 1"], "each kind in words")
+	check_equal(words, ["added in C|<N>1</N>", "removed N|<N>1</N>", "replaced N|<N>1</N> → <N>2</N>", "text|old → new",
+		"function Score|", "Q|(none) → 1"], "each kind in words")
+	check_equal([PatchWords.short_address("/U/Ship[@Name='A/B[1]']/Speed"), PatchWords.short_address("/L/F[.=\"x.xml\"]"), PatchWords.short_address("/U/@k")],
+		["Speed (A/B[1])", "F (x.xml)", "@k"], "the tag, and the name of what it is in")
 
 
 func test_edit_as_patch_takes_a_patched_file_and_its_change_rows() -> void:

@@ -43,7 +43,7 @@ static func reason(section: String, entry: Dictionary, layer: String) -> String:
 	var others: Array[Dictionary] = other_patches(entry)
 	if partial(entry):
 		var winners: Array[Dictionary] = own if section == "wins" else others
-		return "%s sets the same as %s, and the stronger mod wins" % [names(_taking(winners, _weaker(section, entry, layer))),
+		return "%s beats %s: both set the same, the stronger mod wins" % [names(_taking(winners, _weaker(section, entry, layer))),
 			names(others if section == "wins" else own)]
 	var beaten: Array[Dictionary] = _beaten(section, entry)
 	if not beaten.is_empty():
@@ -56,7 +56,7 @@ static func reason(section: String, entry: Dictionary, layer: String) -> String:
 	return "patched by " + names(changing) + (": the file already has these values" if changes == 0 else "")
 
 
-## The changes behind a row: {place, what, why, clash}.
+## The changes behind a row: {place, address, what, why, clash}.
 static func lines(section: String, entry: Dictionary, layer: String, source: ConflictSource) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if section == "dead":
@@ -78,22 +78,52 @@ static func lines(section: String, entry: Dictionary, layer: String, source: Con
 			if result.size() >= MOST_LINES:
 				left += 1
 				continue
-			result.append({"place": place(edit), "what": what(edit), "clash": not from.is_empty() and not unused,
+			result.append({"place": place(edit), "address": str(edit.get("place", "")), "what": what(edit), "clash": not from.is_empty() and not unused,
 				"why": "not used" if unused else _why(str(feature.get("feature", "")), from, _winner(section, entry, layer), source)})
 	if left > 0:
-		result.append({"place": "%s more changes" % CountText.grouped(left), "what": "", "why": "", "clash": false})
+		result.append({"place": "%s more changes" % CountText.grouped(left), "address": "", "what": "", "why": "", "clash": false})
 	return result
 
 
+## The tag or attribute a change is at, with the name of the object around it; the whole address goes into the tooltip.
 static func place(edit: Dictionary) -> String:
+	var action: String = str(edit.get("action", ""))
 	var where: String = str(edit.get("place", ""))
-	match str(edit.get("action", "")):
+	if action != "append":
+		where = short_address(where)
+	match action:
 		"add": return "added in " + where
 		"remove": return "removed " + where
 		"replace": return "replaced " + where
 		"append": return "added code" if where.is_empty() else "function " + where
 		"edit": return "text"
 	return where
+
+
+## "/Units/Ship[@Name='X']/Speed" -> "Speed (X)", "/GameConstants/Queue" -> "Queue".
+static func short_address(address: String) -> String:
+	var tag: String = ""
+	var named: String = ""
+	var quote: String = ""
+	var inside: String = ""
+	var in_test: bool = false
+	for letter: String in address:
+		if not quote.is_empty(): # a value may hold any sign
+			if letter == quote:
+				quote = ""
+				named = inside
+			else:
+				inside += letter
+		elif in_test and (letter == "'" or letter == "\""):
+			quote = letter
+			inside = ""
+		elif letter == "[" or letter == "]":
+			in_test = letter == "["
+		elif letter == "/":
+			tag = ""
+		elif not in_test:
+			tag += letter
+	return tag if named.is_empty() else "%s (%s)" % [tag, named]
 
 
 ## "5 -> 15"; one side alone for something added or removed.
@@ -112,8 +142,8 @@ static func _why(feature: String, from: Dictionary, winner: String, source: Conf
 		return feature
 	var loser: String = str(from.get("layer", ""))
 	if loser == winner:
-		return "%s wins over %s of the same mod: its file name comes later" % [feature, from.get("feature", "")]
-	return "%s wins over %s of %s: the stronger mod wins" % [feature, from.get("feature", ""), source.layer_name(loser)]
+		return "%s beats %s of the same mod: its file name comes later" % [feature, from.get("feature", "")]
+	return "%s beats %s of %s: the stronger mod wins" % [feature, from.get("feature", ""), source.layer_name(loser)]
 
 
 ## The patches of the losing side, when all of them are lost: only a full copy does that.
