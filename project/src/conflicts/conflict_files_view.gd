@@ -187,8 +187,7 @@ func refresh() -> void:
 		tree.set_column_clip_content(column, true)
 		tree.set_column_expand_ratio(column, RATIOS[column])
 	tree.set_column_custom_minimum_width(1, 96)
-	patch.disabled = true
-	patch.text = "Edit as patch"
+	ConflictLook.patch_button(patch, 0)
 	if source == null or layer.is_empty():
 		return
 	var root: TreeItem = tree.create_item()
@@ -289,9 +288,7 @@ func _queue_selection() -> void:
 func _selection_changed() -> void:
 	_selection_queued = false
 	selection_changed.emit()
-	var count: int = selected_files().size()
-	patch.disabled = count == 0
-	patch.text = "Edit as patch (%s files)" % CountText.grouped(count) if count > 1 else "Edit as patch"
+	ConflictLook.patch_button(patch, selected_files().size())
 
 
 func _collapsed(item: TreeItem) -> void:

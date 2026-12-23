@@ -23,6 +23,8 @@ const ERR_REQUEST_TOO_LARGE: String = "EAWR-MODS-CLI-0006"
 const SVC_PROTOCOL_NOT_SUPPORTED: String = "EAWR-MODS-SVC-0006"
 ## A running game instance holds the profile (or its state file is unreadable): save and delete refuse (1.12).
 const SVC_PROFILE_LOCKED: String = "EAWR-MODS-SVC-0016"
+## One request of the records helper runs at a time (records.*, gamedata.report, patches.list, patches.draft).
+const SVC_BUSY: String = "EAWR-MODS-SVC-0010"
 
 
 ## Parses one protocol line. Returns the value, or null when the text is not valid JSON; unlike

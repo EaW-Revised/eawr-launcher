@@ -124,6 +124,7 @@ func test_the_file_view_starts_on_the_selected_row_also_when_it_was_chosen_befor
 	tree.deselect_all()
 	_named_row(tree, "Alpha").select(LoadOrderTree.COL_NAME)
 	var controller: ConflictsController = ConflictsController.of(screen.get_node("%ProfilesAndPlay").get_child(1) as TabContainer, model)
+	check(controller.save_patch.get_parent() != controller.view.note.get_parent(), "the patch file buttons leave the note its width")
 	controller.follow_selection()
 	check_equal(view.layer, "mods:Alpha", "a click moves it")
 	controller._said = "3 files in the patch mod."
