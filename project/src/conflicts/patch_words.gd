@@ -1,0 +1,142 @@
+class_name PatchWords
+extends RefCounted
+## What the file view says about a file that a submod changes with a patch (mods service 1.21): the "Why" column, and
+## one line per changed value with whose value it replaced. The service decides who wins; this only words it.
+
+## Lines shown under one file.
+const MOST_LINES: int = 40
+## A change that took over another patch's value.
+const CLASH: Color = Color("ffd27f")
+const QUIET: Color = Color("b8b8b8")
+
+
+static func patches(entry: Dictionary) -> Array[Dictionary]:
+	return ManagerState.rows(entry.get("patches"))
+
+
+static func other_patches(entry: Dictionary) -> Array[Dictionary]:
+	return ManagerState.rows(entry.get("other_patches"))
+
+
+## Either copy is a patched file: the two are never "identical copies".
+static func patched(entry: Dictionary) -> bool:
+	return not patches(entry).is_empty() or not other_patches(entry).is_empty()
+
+
+static func partial(entry: Dictionary) -> bool:
+	return entry.get("partial", false) == true
+
+
+## "queue" or "queue, tray".
+static func names(features: Array[Dictionary]) -> String:
+	var found: PackedStringArray = PackedStringArray()
+	for feature: Dictionary in features:
+		found.append(str(feature.get("feature", "")))
+	return ", ".join(found)
+
+
+## The "Why" of a row; "" when no patch is involved.
+static func reason(section: String, entry: Dictionary, layer: String) -> String:
+	if not patched(entry) or section == "dead":
+		return ""
+	var own: Array[Dictionary] = patches(entry)
+	var others: Array[Dictionary] = other_patches(entry)
+	if partial(entry):
+		var winners: Array[Dictionary] = own if section == "wins" else others
+		return "%s sets the same as %s, and the stronger mod wins" % [names(_taking(winners, _weaker(section, entry, layer))),
+			names(others if section == "wins" else own)]
+	var beaten: Array[Dictionary] = _beaten(section, entry)
+	if not beaten.is_empty():
+		return "a full copy of the file is stronger, so the %s %s no effect" % ["patch" if beaten.size() == 1 else "patches",
+			names(beaten) + (" has" if beaten.size() == 1 else " have")]
+	var changing: Array[Dictionary] = others if section == "loses" else own
+	var changes: int = 0
+	for feature: Dictionary in changing:
+		changes += int(str(feature.get("changes", 0)))
+	return "patched by " + names(changing) + (": the file already has these values" if changes == 0 else "")
+
+
+## The changes behind a row: {place, what, why, clash}.
+static func lines(section: String, entry: Dictionary, layer: String, source: ConflictSource) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if section == "dead":
+		return result
+	var shown: Array[Dictionary] = _beaten(section, entry)
+	var unused: bool = not shown.is_empty() # below a full copy that is used instead
+	if not unused:
+		shown = other_patches(entry) if section == "loses" else patches(entry)
+	var only_from: String = _weaker(section, entry, layer) if partial(entry) else ""
+	var left: int = 0
+	for feature: Dictionary in shown:
+		var edits: Array[Dictionary] = ManagerState.rows(feature.get("edits"))
+		if only_from.is_empty():
+			left += int(str(feature.get("changes", 0))) - edits.size()
+		for edit: Dictionary in edits:
+			var from: Dictionary = ManagerState.object(edit.get("replaces"))
+			if not only_from.is_empty() and str(from.get("layer", "")) != only_from:
+				continue
+			if result.size() >= MOST_LINES:
+				left += 1
+				continue
+			result.append({"place": place(edit), "what": what(edit), "clash": not from.is_empty() and not unused,
+				"why": "not used" if unused else _why(str(feature.get("feature", "")), from, _winner(section, entry, layer), source)})
+	if left > 0:
+		result.append({"place": "%s more changes" % CountText.grouped(left), "what": "", "why": "", "clash": false})
+	return result
+
+
+static func place(edit: Dictionary) -> String:
+	var where: String = str(edit.get("place", ""))
+	match str(edit.get("action", "")):
+		"add": return "added in " + where
+		"remove": return "removed " + where
+		"replace": return "replaced " + where
+		"append": return "added code" if where.is_empty() else "function " + where
+		"edit": return "text"
+	return where
+
+
+## "5 -> 15"; one side alone for something added or removed.
+static func what(edit: Dictionary) -> String:
+	var before: String = str(edit.get("before", ""))
+	var after: String = str(edit.get("after", ""))
+	match str(edit.get("action", "")):
+		"append": return ""
+		"add": return after
+		"remove": return before
+	return "%s → %s" % ["(none)" if before.is_empty() else before, "(empty)" if after.is_empty() else after]
+
+
+static func _why(feature: String, from: Dictionary, winner: String, source: ConflictSource) -> String:
+	if from.is_empty():
+		return feature
+	var loser: String = str(from.get("layer", ""))
+	if loser == winner:
+		return "%s wins over %s of the same mod: its file name comes later" % [feature, from.get("feature", "")]
+	return "%s wins over %s of %s: the stronger mod wins" % [feature, from.get("feature", ""), source.layer_name(loser)]
+
+
+## The patches of the losing side, when all of them are lost: only a full copy does that.
+static func _beaten(section: String, entry: Dictionary) -> Array[Dictionary]:
+	if partial(entry) or section == "only":
+		return []
+	return other_patches(entry) if section == "wins" else patches(entry)
+
+
+static func _weaker(section: String, entry: Dictionary, layer: String) -> String:
+	return str(entry.get("other", "")) if section == "wins" else layer
+
+
+static func _winner(section: String, entry: Dictionary, layer: String) -> String:
+	return str(entry.get("other", "")) if section == "loses" else layer
+
+
+## The features that took over a value of row `from`.
+static func _taking(features: Array[Dictionary], from: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for feature: Dictionary in features:
+		for edit: Dictionary in ManagerState.rows(feature.get("edits")):
+			if str(ManagerState.object(edit.get("replaces")).get("layer", "")) == from:
+				result.append(feature)
+				break
+	return result

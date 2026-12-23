@@ -381,6 +381,11 @@ the file list described above.
   **Wins over**, **Loses to**, **Never read** and **No conflicts**, as folder trees. One filter applies to all
   four, and **Hide identical copies** leaves out identical copies, including text files that differ only in
   layout or comments (compared for the shown row while the box is ticked).
+- A submod that changes files with small patch files (`Data/EAWR/Patches`) **wins over** the mod whose file it patches, in the
+  Overwritten files column too (mods service 1.21). **Why** names the patch ("patched by queue"), and each changed value is a row under
+  the file. Two patches that set the same value are marked, with the one that wins and why. A stronger full copy of the file makes the
+  patch below it lose. A patched file is never hidden as an identical copy, compares as the game reads it, and **Edit as patch**
+  copies it with its changes.
 - Double-click or Enter on a file compares its copies; **Edit as patch** copies the selected files into your
   patch mod.
 - The load check never starts by itself: not after Edit as patch, a reorder, enabling or disabling, saving or switching profile.

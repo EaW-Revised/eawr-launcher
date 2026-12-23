@@ -54,9 +54,10 @@ func available() -> bool:
 	return source != null and source.has_patch_files()
 
 
-## Whether one chosen file of load order row `layer` can become a patch file: text, in a mod of the game's Mods folder.
+## Whether one chosen file of load order row `layer` can become a patch file: text, in a mod of the game's
+## Mods folder, that is not a patch file's work already.
 func fits(files: Array[Dictionary], layer: String) -> bool:
-	return available() and files.size() == 1 and layer.begins_with("mods:") \
+	return available() and files.size() == 1 and layer.begins_with("mods:") and files[0].get("patched", false) != true \
 		and not WHOLE_FILES.has(str(files[0].get("path", "")).get_extension().to_lower())
 
 

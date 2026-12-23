@@ -224,8 +224,8 @@ func selected_files() -> Array[Dictionary]:
 	var item: TreeItem = tree.get_next_selected(null)
 	while item != null:
 		var meta: Dictionary = ManagerState.object(item.get_metadata(0))
-		if meta.has("entry"):
-			var picked: Dictionary = meta["entry"]
+		if meta.has("entry") or meta.has("change_of"):
+			var picked: Dictionary = meta.get("entry", meta.get("change_of"))
 			found[str(picked.get("path", ""))] = picked
 		elif meta.has("node"):
 			var node: ConflictTree = meta["node"]
@@ -235,7 +235,8 @@ func selected_files() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for path: String in found:
 		var chosen: Dictionary = found[path]
-		result.append({"path": path, "copy_id": str(chosen.get("copy_id", "")), "size": chosen.get("size", 0)})
+		result.append({"path": path, "copy_id": str(chosen.get("copy_id", "")), "size": chosen.get("size", 0),
+			"patched": not PatchWords.patches(chosen).is_empty()})
 	return result
 
 
@@ -245,8 +246,8 @@ func activate_selected() -> void:
 	if item == null:
 		return
 	var meta: Dictionary = ManagerState.object(item.get_metadata(0))
-	if meta.has("entry"):
-		var path: String = str(ManagerState.object(meta["entry"]).get("path", ""))
+	if meta.has("entry") or meta.has("change_of"):
+		var path: String = str(ManagerState.object(meta.get("entry", meta.get("change_of"))).get("path", ""))
 		open_requested.emit(path, layer)
 	elif meta.has("node"):
 		item.collapsed = not item.collapsed
@@ -295,6 +296,8 @@ func _collapsed(item: TreeItem) -> void:
 	if _building > 0:
 		return
 	var meta: Dictionary = ManagerState.object(item.get_metadata(0))
+	if meta.has("entry"):
+		_opened[PatchChanges.key(str(meta["section"]), ManagerState.object(meta["entry"]))] = not item.collapsed
 	if not meta.has("node"):
 		return
 	var node: ConflictTree = meta["node"]
@@ -376,12 +379,14 @@ func _fill_rows(item: TreeItem) -> void:
 		if _wide and str(entry.get("archive", "")).is_empty():
 			row.set_text(3, reason)
 		var lines: PackedStringArray = PackedStringArray([path])
-		for line: String in [ConflictLook.who_text(section, shown), reason]:
+		for line: String in [ConflictLook.who_text(section, shown, entry), reason]:
 			if not line.is_empty():
 				lines.append(line)
 		lines.append("Double-click or Enter to compare" + (" and play" if ConflictLook.is_sound(path) else ""))
 		ConflictLook.tooltips(row, "\n".join(lines))
 		row.set_metadata(0, {"section": section, "entry": entry})
+		if PatchWords.patched(entry):
+			_rows_left -= PatchChanges.add(self, row, section, entry)
 	if node.files.size() > limit:
 		var more: TreeItem = tree.create_item(item)
 		more.set_text(0, "Show %s more files (double-click or Enter)" % CountText.grouped(mini(FOLDER_ROWS, node.files.size() - limit)))
@@ -392,4 +397,3 @@ func _fill_rows(item: TreeItem) -> void:
 ## Cuts the names again for the width they have now (after the window or the split changed).
 func _refit() -> void:
 	ConflictLook.refit(tree.get_root(), size.x, _wide)
-

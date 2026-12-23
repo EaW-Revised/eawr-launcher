@@ -6,7 +6,9 @@ extends RefCounted
 ##
 ## An entry is one file of one layer: {path, other (layer key of the other copy, "" for none), other_note (the other
 ## copy's archive, may be empty), reason (why it loses or is never read), archive (name of the wholly unused .meg it
-## is in, else ""), identical (the two copies have no functional difference)}.
+## is in, else ""), identical (the two copies have no functional difference)}. With a file that a submod patches (PatchWords)
+## also: patches and other_patches (the features that make this and the other copy), partial (two patches of one file: only
+## what both set is lost). "wins" may then hold a path more than once, with another `other`.
 
 signal changed()
 

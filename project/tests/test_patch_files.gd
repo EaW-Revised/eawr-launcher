@@ -59,6 +59,9 @@ func test_which_files_fit() -> void:
 	check(flow.fits(_files("data/xml/a.xml"), "mods:A1"), "text in the player's own mod")
 	check(not flow.fits(_files("data/text/mastertextfile_english.dat"), "mods:A1"), "not a string table")
 	check(not flow.fits(_files("data/xml/a.xml"), "workshop:1"), "not a Workshop mod")
+	var patched: Array[Dictionary] = _files("data/xml/a.xml")
+	patched[0]["patched"] = true
+	check(not flow.fits(patched, "mods:A1"), "not what a patch file already makes")
 	var two: Array[Dictionary] = _files("data/a.xml")
 	two.append_array(_files("data/b.xml"))
 	check(not flow.fits(two, "mods:A1"), "one file at a time")

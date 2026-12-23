@@ -1,6 +1,6 @@
 class_name ServiceConflictSource
 extends ConflictSource
-## ConflictSource filled from the mods service (protocol 1.18: conflicts.overview and conflicts.page). The service
+## ConflictSource filled from the mods service (protocol 1.18: conflicts.overview and conflicts.page; patched files 1.21). The service
 ## decides which copy the game loads and what each row's copy beats and loses to; this asks, pages and words the
 ## answers. The service pairs a row with the NEXT weaker or stronger copy, so the rule here is: a row is shown beside
 ## the copy the game loads, or, when its own copy is that one, beside the next copy it beats.
@@ -132,7 +132,8 @@ func _wins(layer: String) -> Variant:
 		return null
 	var not_loaded: Dictionary = {}
 	for entry: Dictionary in lost:
-		not_loaded[entry["path"]] = true
+		if not PatchWords.partial(entry): # a stronger patch took single values; the rest of this row's patch is loaded
+			not_loaded[entry["path"]] = true
 	for entry: Dictionary in dead:
 		if entry.get("dropped", false) == true:
 			not_loaded[entry["path"]] = true
@@ -164,7 +165,7 @@ func _loses(layer: String) -> Variant:
 					by_path[their["path"]] = their
 				stronger[row] = by_path
 			var by: Dictionary = stronger[row]
-			if not by.has(entry["path"]):
+			if PatchWords.partial(entry) or not by.has(entry["path"]) or PatchWords.partial(ManagerState.object(by[entry["path"]])):
 				break
 			top = by[entry["path"]]
 			same = same and top["identical"] == true
@@ -172,8 +173,11 @@ func _loses(layer: String) -> Variant:
 			result.append(entry)
 			continue
 		var moved: Dictionary = entry.duplicate()
-		for field: String in ["other", "other_copy_id", "other_size", "other_note"]:
+		for field: String in ["other", "other_copy_id", "other_size", "other_note", "other_patches"]:
 			moved[field] = top[field]
+		if PatchWords.patched(moved):
+			moved["reason"] = PatchWords.reason("loses", moved, layer)
+			same = false
 		# Byte identity is only known pair by pair; "far" rows are compared again against the loaded copy.
 		moved["identical"] = same
 		moved["far"] = true
@@ -240,8 +244,8 @@ func reason_text(reason: String, cause: String, archive: String) -> String:
 	return ""
 
 
-## One wire item of `section` as a ConflictSource entry.
-func entry_of(item: Dictionary, section: String) -> Dictionary:
+## One wire item of `section` of row `layer` as a ConflictSource entry.
+func entry_of(item: Dictionary, section: String, layer: String = "") -> Dictionary:
 	var other: String = _text(item.get("other"))
 	var archive: String = _text(item.get("archive"))
 	var reason: String = ""
@@ -254,9 +258,15 @@ func entry_of(item: Dictionary, section: String) -> Dictionary:
 		other = cause
 	elif section == "loses" and not archive.is_empty() and _text(item.get("other_archive")).is_empty():
 		reason = "its loose file beats this %s" % archive
+	var by_patch: String = PatchWords.reason(section, {"patches": item.get("patches"), "other_patches": item.get("other_patches"),
+		"partial": item.get("partial"), "other": other}, layer)
+	if not by_patch.is_empty():
+		reason = by_patch
 	return {"path": str(item.get("path", "")), "copy_id": str(item.get("copy_id", "")), "size": item.get("size", 0), "other": other,
 		"other_copy_id": _text(item.get("other_copy_id")), "other_size": item.get("other_size", 0),
-		"other_note": _text(item.get("other_archive")), "reason": reason, "archive": skipped, "identical": item.get("identical", false) == true,
+		"other_note": _text(item.get("other_archive")), "reason": reason, "archive": skipped,
+		"identical": item.get("identical", false) == true and not PatchWords.patched(item),
+		"patches": item.get("patches"), "other_patches": item.get("other_patches"), "partial": PatchWords.partial(item),
 		# A file the list in use no longer names: this row's copy is not the loaded one, though it heads the chain.
 		"dropped": section == "dead" and str(item.get("reason", "")) == "list"}
 
@@ -322,7 +332,7 @@ func _response(id: int, _method: String, result: Dictionary) -> void:
 	var key: String = "%s|%s" % [what["layer"], what["section"]]
 	var list: Array = _entries.get(key, [])
 	for item: Dictionary in ManagerState.rows(result.get("items")):
-		list.append(entry_of(item, str(what["section"])))
+		list.append(entry_of(item, str(what["section"]), str(what["layer"])))
 	_entries[key] = list
 	var next: String = _text(result.get("next_cursor"))
 	if next.is_empty():
