@@ -64,9 +64,10 @@ func want(profile: String, entries: Array[Dictionary]) -> void:
 		_next()
 
 
-## Text, or a "far" row (compared with a loaded copy the service did not pair it with, whatever the type).
+## Text, or a "far" row (compared with a loaded copy the service did not pair it with, whatever the type). Never a file
+## that a submod patches: it stays listed even when the patch changes only what this check leaves out.
 static func comparable(entry: Dictionary) -> bool:
-	return (TEXT.has(str(entry.get("path", "")).get_extension().to_lower()) or entry.get("far", false) == true) \
+	return not PatchWords.patched(entry) and (TEXT.has(str(entry.get("path", "")).get_extension().to_lower()) or entry.get("far", false) == true) \
 		and not str(entry.get("copy_id", "")).is_empty() and not str(entry.get("other_copy_id", "")).is_empty() \
 		and int(str(entry.get("size", 0))) <= MOST_BYTES and int(str(entry.get("other_size", 0))) <= MOST_BYTES
 

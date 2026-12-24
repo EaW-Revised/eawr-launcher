@@ -15,5 +15,7 @@ static func row(model: ManagerModel, key: String) -> String:
 static func copy(model: ManagerModel, entry: Dictionary) -> String:
 	var layer: Variant = entry.get("layer")
 	var text: String = row(model, str(layer if layer is String else entry.get("row", "")))
+	if entry.get("patched_by") is Array: # the file as the submod's patches make it (1.21)
+		return text + " (patched file)"
 	var archive: Variant = entry.get("archive")
 	return "%s (inside %s)" % [text, str(archive)] if archive is String else text

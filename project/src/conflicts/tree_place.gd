@@ -38,7 +38,8 @@ static func _restore(tree: Tree, bar: VScrollBar, at: float) -> void:
 static func _key(item: TreeItem) -> String:
 	var meta: Dictionary = ManagerState.object(item.get_metadata(0))
 	if meta.has("entry"):
-		return "%s|%s" % [meta.get("section", ""), ManagerState.object(meta["entry"]).get("path", "")]
+		var entry: Dictionary = ManagerState.object(meta["entry"])
+		return "%s|%s|%s" % [meta.get("section", ""), entry.get("path", ""), entry.get("other", "")]
 	if meta.has("node"):
 		var node: ConflictTree = meta["node"]
 		return "%s/%s" % [meta.get("section", ""), node.path]

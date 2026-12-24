@@ -9,7 +9,8 @@ static func handle(tree: Tree, event: InputEvent) -> void:
 	var item: TreeItem = tree.get_selected()
 	if item == null or not event.is_pressed():
 		return
-	var folder: bool = ManagerState.object(item.get_metadata(0)).has("node") and item.get_child_count() > 0
+	var meta: Dictionary = ManagerState.object(item.get_metadata(0))
+	var folder: bool = (meta.has("node") or meta.has("entry")) and item.get_child_count() > 0
 	if event.is_action("ui_right", true) and folder:
 		if item.collapsed:
 			item.collapsed = false

@@ -28,9 +28,16 @@ static func files_text(count: int) -> String:
 
 
 ## Which of the two copies the game loads, for a file row's tooltip.
-static func who_text(section: String, other: String) -> String:
+static func who_text(section: String, other: String, entry: Dictionary = {}) -> String:
 	if other.is_empty():
 		return ""
+	if PatchWords.partial(entry):
+		return ("This mod and %s patch the same file. Both patches are used, except for what both set: there this mod's value wins." if section == "wins" \
+			else "This mod and %s patch the same file. Both patches are used, except for what both set: there its value wins.") % other
+	if section == "wins" and not PatchWords.patches(entry).is_empty():
+		return "The game loads %s's file with this mod's changes in it." % other
+	if section == "loses" and not PatchWords.other_patches(entry).is_empty() and entry.get("far", false) != true:
+		return "The game loads this file with %s's changes in it." % other
 	if section == "wins":
 		return "The game loads this mod's copy. Next copy it beats: %s." % other
 	if section == "loses":
