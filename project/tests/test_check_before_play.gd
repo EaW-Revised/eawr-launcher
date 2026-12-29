@@ -128,7 +128,7 @@ func test_confirmed_play_keeps_launch_arguments() -> void:
 	var launched: Array[String] = []
 	model.unchecked_play_requested.connect(func(profile: Dictionary) -> void: queued.append(profile))
 	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void:
-		launched.append(model.names.launch_arguments("fixture")))
+		launched.append(model.names.launch_arguments("fixture")), CONNECT_ONE_SHOT)
 	model.save_launch(120, true, false, false, false, "", "", "--eawr-frame-diag")
 	check_equal(model.names.launch_arguments("fixture"), "", "nothing saved before confirmation")
 	check_equal(queued.size(), 1, "confirm unchecked order")
