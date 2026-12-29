@@ -2,6 +2,7 @@ class_name ProfileArguments
 extends RefCounted
 ## Only the native launcher's player_start_requested switches keep saved settings in effect.
 
+# Keep in sync with player_switches in the game launcher (launch_plan.cpp).
 const PLAYER_SWITCHES: Array[String] = [
 	"--eawr-render-profile", "--eawr-depth-prepass", "--eawr-allow-unknown-build", "--eawr-engine-unverified",
 	"--eawr-audio", "--eawr-mod-profile", "--eawr-save-dir", "--eawr-digest-cache", "--eawr-shader-store",
@@ -52,12 +53,44 @@ func _init(text: String) -> void:
 		error = "Close the quotation mark in Launch arguments."
 	elif started:
 		values.append(word)
-	for value: String in values:
-		if value.begins_with("--eawr-") and value not in PLAYER_SWITCHES:
-			error = "Remove %s from Launch arguments to keep your saved game settings." % value
-			break
+	if error.is_empty():
+		error = _validate()
 	if not error.is_empty():
 		values.clear()
+
+
+func _validate() -> String:
+	# Match profile_arguments in the native launch loop, including UTF-8 byte counts.
+	if values.size() > 64:
+		return "Enter at most 64 launch arguments."
+	var total: int = 0
+	for value: String in values:
+		var size: int = value.to_utf8_buffer().size()
+		if size > 2048:
+			return "Each launch argument must fit in 2048 UTF-8 bytes."
+		total += size
+		if total > 8192:
+			return "Launch arguments must fit in 8192 UTF-8 bytes in total."
+		for index: int in value.length():
+			var code: int = value.unicode_at(index)
+			if code < 32 or (code >= 127 and code <= 159):
+				return "Remove control characters from Launch arguments."
+		if value.begins_with("-eawr-"):
+			return "Use two leading hyphens for %s in Launch arguments." % value
+		if value.begins_with("--eawr-") and value not in PLAYER_SWITCHES:
+			return "Remove %s from Launch arguments to keep your saved game settings." % value
+	return ""
+
+
+## Godot 4.7.2 quotes some Windows arguments without escaping their contents or closing backslashes.
+## The native launch loop has its own quoting and can accept these values.
+func process_error(platform: String = OS.get_name()) -> String:
+	if error.is_empty() and platform == "Windows":
+		for value: String in values:
+			if value.is_empty() or value.contains('"') or value.ends_with("\\"):
+				return ("For direct starts and additional games on Windows, remove empty arguments, "
+					+ "literal double quotes and trailing backslashes from Launch arguments.")
+	return error
 
 
 static func for_profile(model: ManagerModel, id: String) -> ProfileArguments:

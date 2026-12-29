@@ -67,3 +67,18 @@ static func game_data(values: Dictionary) -> String:
 ## True only for a real boolean true (a string or a number never turns a flag on).
 static func enabled(values: Dictionary, key: String) -> bool:
 	return typeof(values.get(key)) == TYPE_BOOL and values[key]
+
+
+static func direct_arguments(launch: Dictionary, project_path: String, game_root: String) -> PackedStringArray:
+	# No --render-thread: the game project's own thread model (Separate, the only one it runs) applies.
+	var arguments: PackedStringArray = ["--path", project_path]
+	if render_driver(launch) == D3D12:
+		arguments.append_array(["--rendering-driver", D3D12])  # an engine argument: before "--", never after it
+	arguments.append_array(["--", "--eawr-front-end", "--eawr-game-root", game_root])
+	if enabled(launch, "no_fog"):
+		arguments.append("--eawr-no-fog")  # "Fog of war: off": single player only, the game refuses it in multiplayer
+	if enabled(launch, "skip_intros"):
+		arguments.append("--eawr-skip-intros")
+	if game_data(launch) == SHARED:
+		arguments.append("--eawr-shared-files")
+	return arguments

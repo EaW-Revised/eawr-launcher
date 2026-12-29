@@ -13,9 +13,39 @@ func test_split_and_reject_non_player_switches() -> void:
 	var parsed: ProfileArguments = ProfileArguments.new("  --name='two words'\t\"\" \"folder\\file\"  ")
 	check_equal(parsed.values, PackedStringArray(["--name=two words", "", "folder\\file"]), "quotes and whitespace")
 	check(not ProfileArguments.new('"unfinished').error.is_empty(), "unclosed quotes stop Play")
-	for text: String in ["--eawr-capture", '--eawr-audio "--eawr-report"', "--eawr-new-probe", "--eawr-aa=4"]:
+	for text: String in ["-eawr-audio off", "--eawr-capture", '--eawr-audio "--eawr-report"', "--eawr-new-probe", "--eawr-aa=4"]:
 		var rejected: ProfileArguments = ProfileArguments.new(text)
 		check(rejected.values.is_empty() and not rejected.error.is_empty(), "reject the whole line for " + text)
+
+
+func test_native_argument_limits() -> void:
+	var word: String = "\u00e9".repeat(1024)
+	var full: String = (word + " ").repeat(4)
+	check(ProfileArguments.new(full).error.is_empty(), "8192 UTF-8 bytes in four words")
+	check(ProfileArguments.new("x ".repeat(64)).error.is_empty(), "64 arguments")
+	for text: String in [word + "x", full + "x", "x ".repeat(65), '"a\tb"', "a\u001fb", "a\u007fb", "a\u0085b", "a\u009fb"]:
+		var parsed: ProfileArguments = ProfileArguments.new(text)
+		check(not parsed.error.is_empty() and parsed.values.is_empty(), "reject invalid input in full")
+
+
+func test_windows_process_arguments() -> void:
+	var model: ManagerModel = _open([], true)
+	var launcher: InstanceLauncher = InstanceLauncher.new({"--eawr-mods-service": "service"})
+	launcher.model = model
+	var profile: Dictionary = {"id": "fixture", "launch": {"frame_rate_limit": null}}
+	for text: String in ['""', "'folder\\My Saves\\' next", "'x\" --eawr-capture \"y'"]:
+		var parsed: ProfileArguments = ProfileArguments.new(text)
+		check(parsed.error.is_empty(), "the native launch loop can quote " + text)
+		check(parsed.process_error("Linux").is_empty(), "POSIX keeps the vector")
+		check_contains(parsed.process_error("Windows"), "Windows", "explain the Windows restriction")
+		if OS.get_name() == "Windows":
+			check(model.names.set_launch_arguments("fixture", text), "save " + text)
+			check(launcher.arguments_for(profile, "game").is_empty(), "direct start refused")
+			check_contains(launcher.error_message, "Windows", "direct start explains refusal")
+			check_equal(launcher.play_instance(profile, "data", "game"), -1, "second instance refused")
+			check_contains(launcher.error_message, "Windows", "second instance explains refusal")
+			check(launcher.received.is_empty(), "never attempted to spawn")
+	_finish(model)
 
 
 func test_play_saves_locally_and_hands_over_only_player_arguments() -> void:

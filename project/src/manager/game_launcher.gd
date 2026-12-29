@@ -26,6 +26,7 @@ func owns_state(path: String) -> bool:
 		return own.to_lower() == requested.to_lower()
 	return own == requested
 
+
 func clear_stale_state() -> bool:
 	var state_path: String = str(options.get("--eawr-launch-loop-stay-open", ""))
 	if state_path.is_empty() or not FileAccess.file_exists(state_path) or DirAccess.remove_absolute(state_path) != OK:
@@ -35,6 +36,7 @@ func clear_stale_state() -> bool:
 	running_profile = ""
 	return true
 
+
 func poll() -> void:
 	if HostPlatform.posix() and direct_pid > 0 and not identity_alive(direct_start_time, _read_process_stat(direct_pid)):
 		direct_pid = 0
@@ -42,6 +44,7 @@ func poll() -> void:
 		direct_start_time = ""
 		running_profile = ""
 	_poll_state()
+
 
 func _poll_state() -> void:
 	var state_path: String = str(options.get("--eawr-launch-loop-stay-open", ""))
@@ -79,14 +82,17 @@ func _launch_process_gone(pending_path: String) -> bool:
 	var pid: int = int(str(data.get("pid", 0)).to_float())  # JSON numbers parse as floats
 	return pid > 0 and str(data.get("profile", "")) == pending_profile and not OS.is_process_running(pid)
 
+
 func locked_profile() -> String:
 	return pending_profile if not pending_profile.is_empty() else running_profile
+
 
 func _init(arguments: Dictionary = {}) -> void:
 	options = arguments
 	var action: String = str(options.get("--eawr-launch-loop", ""))
 	if not action.is_empty():
 		_prune_names(action.get_base_dir())
+
 
 func _allow_game_foreground() -> void:
 	# The native launch loop waits for our request while this manager owns focus.
@@ -102,21 +108,11 @@ func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
 	if not launch.has("frame_rate_limit"):
 		error_message = "The service returned incomplete launch settings for this profile."
 		return PackedStringArray()
-	# No --render-thread: the game project's own thread model (Separate, the only one it runs) applies.
-	var arguments: PackedStringArray = ["--path", str(options.get("--eawr-game-project", ""))]
-	if LaunchFlags.render_driver(launch) == LaunchFlags.D3D12:
-		arguments.append_array(["--rendering-driver", LaunchFlags.D3D12])  # an engine argument: before "--", never after it
-	arguments.append_array(["--", "--eawr-front-end", "--eawr-game-root", game_root])
-	if LaunchFlags.enabled(launch, "no_fog"):
-		arguments.append("--eawr-no-fog")  # "Fog of war: off": single player only, the game refuses it in multiplayer
-	if LaunchFlags.enabled(launch, "skip_intros"):
-		arguments.append("--eawr-skip-intros")
-	match LaunchFlags.game_data(launch):
-		LaunchFlags.SHARED:
-			arguments.append("--eawr-shared-files")
-		LaunchFlags.STEAM_PATCH: # only the native launcher knows the Steam install
-			error_message = "Cannot launch this profile directly: it uses the Steam game's patch. Use the EAWR profile launcher."
-			return PackedStringArray()
+	if LaunchFlags.game_data(launch) == LaunchFlags.STEAM_PATCH:
+		error_message = "Cannot launch this profile directly: it uses the Steam game's patch. Use the EAWR profile launcher."
+		return PackedStringArray()
+	var project_path: String = str(options.get("--eawr-game-project", ""))
+	var arguments: PackedStringArray = LaunchFlags.direct_arguments(launch, project_path, game_root)
 	var roots: PackedStringArray = PackedStringArray()
 	for layer: Dictionary in ManagerModel.rows(profile.get("layers")):
 		var root: String = str(layer.get("root", ""))
@@ -127,7 +123,7 @@ func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
 	if not roots.is_empty():
 		arguments.append_array(["--eawr-mod-root", ";".join(roots)])
 	var extra: ProfileArguments = ProfileArguments.for_profile(model, str(profile.get("id", "")))
-	error_message = extra.error
+	error_message = extra.process_error()
 	if not extra.values.is_empty():
 		arguments.append("--eawr-launcher-start")
 		arguments.append_array(extra.values)
@@ -232,8 +228,8 @@ func play_instance(profile: Dictionary, user_data: String, game_root: String) ->
 		error_message = "Cannot locate EAWR to start another instance."
 		return -1
 	var extra: ProfileArguments = ProfileArguments.for_profile(model, str(profile.get("id", "")))
-	if not extra.error.is_empty():
-		error_message = extra.error
+	error_message = extra.process_error()
+	if not error_message.is_empty():
 		return -1
 	var executable: String = service.get_base_dir().path_join(native_launcher_name(OS.get_name())).simplify_path()
 	_allow_game_foreground()

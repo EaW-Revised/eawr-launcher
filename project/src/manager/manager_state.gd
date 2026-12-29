@@ -356,3 +356,23 @@ func _new_id() -> String:
 func _new_profile(name: String) -> Dictionary:
 	# Creation intent only. Format, version, launch defaults and acceptance are service-owned.
 	return {"id": _new_id(), "name": name, "layers": []}
+
+
+func guide_observe(profile: Dictionary) -> void:
+	if guide_step != 2 or str(profile.get("id", "")) != guide_profile_id:
+		return
+	for layer: Dictionary in rows(profile.get("layers")):
+		var key: String = str(layer.get("key", ""))
+		if not key.is_empty() and not key.begins_with("base:") and not key.begins_with("builtin:"):
+			guide_step = 3
+			return
+
+
+func guide_next() -> void:
+	if guide_step == 2:
+		guide_step = 3
+	else:
+		guide_step = 0
+		guide_profile_id = ""
+		first_run = false
+	changed.emit()

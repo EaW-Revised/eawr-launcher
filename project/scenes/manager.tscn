@@ -552,8 +552,8 @@ text = "Launch arguments"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Optional"
-tooltip_text = "Use quotes around values with spaces. Only player options that keep saved settings are accepted."
+placeholder_text = "Optional. Older game versions ignore these arguments."
+tooltip_text = "Quote values with spaces. Use --eawr- for player options. The game may ignore other text.\nOlder game versions ignore launch arguments."
 clear_button_enabled = true
 
 [node name="SaveLaunch" type="Button" parent="ProfilesAndPlay/Details/Launch"]

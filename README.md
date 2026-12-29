@@ -165,6 +165,9 @@ the complete profile with its format and launch defaults.
 save launch settings or press Play. Use quotes for values with spaces, for example
 `--eawr-frame-diag-csv "my folder/frames.csv"`. Leave the field empty for the usual start. The launcher
 blocks unrecognised `--eawr-*` switches so a diagnostic run cannot bypass your saved game settings.
+Use two hyphens for EAWR switches. The game may ignore other text. Enter up to 64 arguments without
+control characters, at most 2048 UTF-8 bytes each and 8192 bytes in total. For direct starts and additional
+instances on Windows, avoid empty values, literal double quotes and trailing backslashes.
 The native launcher needs support for the optional `arguments` array in the `launch-profile` request.
 Older native launchers ignore that array.
 

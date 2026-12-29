@@ -2,8 +2,11 @@ class_name ManagerModel
 extends ManagerRequests
 ## Presentation state over finished service rows. No discovery or dependency resolution here; the request
 ## plumbing and the order check before a save are in ManagerRequests.
+
+
 func scrub_order_message(text: String) -> String:
 	return PlayerWords.scrub(text, self)
+
 
 func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 	client = service
@@ -26,6 +29,7 @@ func _init(service: ModsServiceClient, layer_names: LayerNames = null) -> void:
 var game_state_path: String = ""
 var _chosen_game_hint: String = ""
 
+
 func begin(hint: String = "") -> void:
 	if hint != _chosen_game_hint:
 		_chosen_game_hint = ""
@@ -35,6 +39,7 @@ func begin(hint: String = "") -> void:
 	game_checked = false
 	discovery_complete = false
 	_send("game.find", {} if hint.is_empty() else {"hint": hint})
+
 
 func refresh() -> void:
 	if busy:
@@ -107,6 +112,7 @@ func select_profile(id: String) -> void:
 	layer_rows.clear()
 	_send("profile.load", {"id": id})
 	changed.emit()
+
 
 func copy_profile(name: String) -> void:
 	if busy or selected.is_empty():
@@ -365,26 +371,6 @@ func workshop_refreshed(found: Array[Dictionary], warnings: Array[Dictionary], p
 
 func _update_guide_mods() -> void:
 	guide_observe(selected)
-
-
-func guide_observe(profile: Dictionary) -> void:
-	if guide_step != 2 or str(profile.get("id", "")) != guide_profile_id:
-		return
-	for layer: Dictionary in rows(profile.get("layers")):
-		var key: String = str(layer.get("key", ""))
-		if not key.is_empty() and not key.begins_with("base:") and not key.begins_with("builtin:"):
-			guide_step = 3
-			return
-
-
-func guide_next() -> void:
-	if guide_step == 2:
-		guide_step = 3
-	else:
-		guide_step = 0
-		guide_profile_id = ""
-		first_run = false
-	changed.emit()
 
 
 func choose_game_folder(folder: String) -> void:

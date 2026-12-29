@@ -19,6 +19,7 @@ var _unchecked_profile: Dictionary = {}
 var processor_count: int = OS.get_processor_count()
 ## Top-bar menus (ADD_ZIP is the hook for the zip import).
 var menus: TopMenus = TopMenus.new()
+
 @onready var _arguments: LineEdit = %LaunchArguments
 @onready var _load_check: LoadCheckView = %LoadCheck
 @onready var _conflicts: FileConflictsView = %Conflicts
@@ -45,6 +46,8 @@ var _game_files: GameFilesRow = null
 @onready var _delete: ConfirmationDialog = %DeleteDialog
 @onready var _unsaved: ConfirmationDialog = %UnsavedOrderDialog
 @onready var _unchecked: ConfirmationDialog = %UncheckedOrderDialog
+
+
 func bind(state: ManagerModel) -> void:
 	model = state
 	if HostPlatform.posix():
@@ -142,6 +145,8 @@ func bind(state: ManagerModel) -> void:
 		_unchecked_profile = {})
 	_unchecked.canceled.connect(func() -> void: _unchecked_profile = {})
 	render()
+
+
 func render() -> void:
 	if model == null:
 		return
@@ -231,6 +236,7 @@ func render() -> void:
 		if not _order.dirty and action.is_valid():
 			action.call()
 
+
 ## "All installed: 3 mods (Workshop 0 | Mods folder 3 | Manual 0)", with the busy note at the end.
 static func installed_text(counts: Dictionary, busy: bool) -> String:
 	var workshop: int = int(str(counts.get("workshop", 0)))
@@ -240,9 +246,12 @@ static func installed_text(counts: Dictionary, busy: bool) -> String:
 	return "All installed: %d mod%s (Workshop %d | Mods folder %d | Manual %d)%s" % [
 		total, "" if total == 1 else "s", workshop, folder, manual, " - Working..." if busy else ""]
 
+
 ## The service's profile status in player words (#98): `ok` -> "ready", `missing` -> "mod missing", ...
 static func status_words(status: String) -> String:
 	return str(PROFILE_STATUS.get(status, status.replace("_", " ")))
+
+
 func _render_profiles() -> void:
 	_profiles.clear()
 	_picker.clear()
@@ -275,10 +284,16 @@ func _render_profiles() -> void:
 		_game_files.select(launch)
 		if launch.get("frame_rate_limit") != null:
 			_fps.value = float(str(launch.get("frame_rate_limit")))
+
+
 func _update_thread_warning() -> void:
 	_thread_warning.visible = processor_count < 8 and model.names.thread_warning_enabled()
+
+
 func _launch_locked() -> bool:
 	return model.busy or model.selected_locked() or model.selected.is_empty()
+
+
 func _menu_chosen(key: String) -> void:
 	match key:
 		TopMenus.NEW_PROFILE: _guard(func() -> void: _edit("New"))
@@ -288,10 +303,14 @@ func _menu_chosen(key: String) -> void:
 		TopMenus.IMPORT_LIST: _order.extras.open_exchange(true)
 		TopMenus.EXPORT_LIST: _order.extras.open_exchange(false)
 		TopMenus.BROWSE_WORKSHOP: _browse_workshop()
+
+
 func _browse_workshop() -> void:
 	var error: int = shell_open.call("steam://url/SteamWorkshopPage/32470")
 	if error != OK:
 		model.show_error("Steam could not open the EaW Workshop (%s)." % error)
+
+
 func _edit(action: String) -> void:
 	_dialog_action = action
 	_dialog.title = action + " profile"
@@ -304,6 +323,7 @@ func _edit(action: String) -> void:
 	_leaf.refit()
 	_dialog.popup_centered()
 	_name.grab_focus()
+
 
 func _confirm_edit() -> void:
 	var name_text: String = _name.text.strip_edges()
@@ -320,57 +340,23 @@ func _confirm_edit() -> void:
 		"Copy": model.copy_profile(name_text)
 		"Rename": model.rename_profile(name_text)
 
+
 func _save_launch(play: bool) -> void:
 	model.save_launch(int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed, _skip_intros.button_pressed, _render.value(), _game_files.value(), _arguments.text)
+
+
 func _focus_order() -> void:
-	var controls: Array[Control] = []
-	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "AdvancedMode", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "GuideAddFolder", "CreateFromPicks", "GuideRetry", "GuideReview", "GuidePlay", "Profiles", "Layers", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
-		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "RenderDriver", "GameFiles", "GameFilesShow", "LaunchArguments", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
-	if (%AddPopup as PopupPanel).visible:
-		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "AddFolder", "ManualFolderChoice", "ForgetFolder"]
-	for control_name: String in names:
-		if control_name == "Create":
-			controls.append_array(first_run_card.focus_controls())
-		if control_name == "Play" and (%Records as RecordsView).is_visible_in_tree():
-			controls.append_array((%Records as RecordsView).focus_controls())
-		if control_name == "Play" and _files.is_visible_in_tree():
-			controls.append_array(_files.focus_controls())
-		if control_name == "Play" and _conflicts.is_visible_in_tree():
-			controls.append_array(_conflicts.focus_controls())
-		if control_name == "Play" and _load_check.is_visible_in_tree():
-			for button_name: String in ["RunLoadCheck", "CancelLoadCheck", "SkipLoadCheck", "LoadCheckDetails"]:
-				var button: Button = _load_check.get_node("%" + button_name) as Button
-				if not button.disabled:
-					controls.append(button)
-		var control: Control = get_node("%" + control_name) as Control
-		if control.is_visible_in_tree():
-			if control is TabContainer:
-				var tabs: TabContainer = control
-				controls.append(tabs.get_tab_bar())
-			elif control is SpinBox:
-				var spin: SpinBox = control
-				controls.append(spin.get_line_edit())
-			else:
-				controls.append(control)
-	controls.assign(controls.filter(func(c: Control) -> bool: return c.get_window() == get_window())) # popped-out tabs
-	for index: int in controls.size():
-		var before: NodePath = controls[index].get_path_to(controls[(index - 1 + controls.size()) % controls.size()])
-		var after: NodePath = controls[index].get_path_to(controls[(index + 1) % controls.size()])
-		controls[index].focus_previous = before
-		controls[index].focus_next = after
-		controls[index].focus_neighbor_top = before
-		controls[index].focus_neighbor_left = before
-		controls[index].focus_neighbor_bottom = after
-		controls[index].focus_neighbor_right = after
-	if not controls.is_empty() and controls[0].get_viewport().gui_get_focus_owner() == null:
-		controls[0].grab_focus()
+	ManagerFocus.apply(self, first_run_card)
+
 
 func _button(node_name: String) -> Button:
 	return get_node("%" + node_name) as Button
 
+
 ## Runs `action` now, or after the Save / Discard question when the order has unsaved edits.
 func guard(action: Callable) -> void:
 	_guard(action)
+
 
 func _guard(action: Callable) -> void:
 	if not _order.dirty:
@@ -380,6 +366,7 @@ func _guard(action: Callable) -> void:
 	_unsaved.popup_centered()
 	render()
 
+
 func _continue_order(save: bool) -> void:
 	_waiting_for_order = true
 	if save:
@@ -387,12 +374,15 @@ func _continue_order(save: bool) -> void:
 	else:
 		_order.revert_order()
 
+
 func _confirm_delete() -> void:
 	_delete.dialog_text = "Delete profile '%s'? Installed mods are kept." % str(model.selected.get("name", ""))
 	_delete.popup_centered()
 
+
 func copy_banner() -> void:
 	ManagerBanner.copy(model, _banner, _game)
+
 
 func _render_banner() -> void:
 	ManagerBanner.render(model, _banner, _unchecked, _button("CopyBanner"), _button("ClearStaleState"))
