@@ -49,6 +49,33 @@ func _cleanup(model: ManagerModel) -> void:
 	model.client.shutdown()
 
 
+func test_save_arguments_without_play_then_copy_rename_delete() -> void:
+	var service: FakeProfileService = _service()
+	var model: ManagerModel = _model(service, "alpha")
+	var screen: ManagerScreen = _screen(model)
+	var text: String = '--eawr-frame-diag-csv "my folder/frames.csv"'
+	(screen.get_node("%LaunchArguments") as LineEdit).text = text
+	(screen.get_node("%SaveLaunch") as Button).pressed.emit()
+	_pump(model)
+	check(_launched.is_empty(), "Save does not play")
+	check_equal(model.names.launch_arguments("alpha"), text, "Save persists the field")
+	model.copy_profile("Copy with arguments")
+	_pump(model)
+	var copy_id: String = str(model.selected.get("id"))
+	check(copy_id != "alpha", "selected the copy")
+	check_equal(model.names.launch_arguments(copy_id), text, "copy inherits arguments")
+	model.rename_profile("Renamed copy")
+	_pump(model)
+	check_equal(str(model.selected.get("name")), "Renamed copy", "copy renamed")
+	check_equal(model.names.launch_arguments(copy_id), text, "rename keeps arguments")
+	model.delete_profile()
+	_pump(model)
+	check_equal(model.names.launch_arguments(copy_id), "", "delete removes arguments")
+	check_equal(model.names.launch_arguments("alpha"), text, "source keeps arguments")
+	screen.free()
+	_cleanup(model)
+
+
 func test_copy_selects_and_plays_the_copy_and_leaves_other_profiles_alone() -> void:
 	var service: FakeProfileService = _service()
 	var model: ManagerModel = _model(service, "alpha")

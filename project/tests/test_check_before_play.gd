@@ -121,6 +121,28 @@ func test_skip_and_play_still_works_when_on() -> void:
 	_clean()
 
 
+func test_confirmed_play_keeps_launch_arguments() -> void:
+	var model: ManagerModel = _model("player")
+	model.order_check.unchecked = true
+	var queued: Array[Dictionary] = []
+	var launched: Array[String] = []
+	model.unchecked_play_requested.connect(func(profile: Dictionary) -> void: queued.append(profile))
+	model.play_requested.connect(func(_profile: Dictionary, _root: String) -> void:
+		launched.append(model.names.launch_arguments("fixture")), CONNECT_ONE_SHOT)
+	model.save_launch(120, true, false, false, false, "", "", "--eawr-frame-diag")
+	check_equal(model.names.launch_arguments("fixture"), "", "nothing saved before confirmation")
+	check_equal(queued.size(), 1, "confirm unchecked order")
+	model.play_unchecked(queued[0])
+	check_equal(transport.sent.back()["method"], "profile.save", "confirmed Play saves the profile")
+	_answer(_latest_id(), {"profile": model.selected})
+	check(launched.is_empty(), "wait for the mod check")
+	_cached(null)
+	model.load_check.skip_play()
+	check_equal(launched, ["--eawr-frame-diag"], "confirmed Play sees the saved arguments")
+	client.shutdown()
+	_clean()
+
+
 func test_unchecked_order_confirmation_follows_the_setting() -> void:
 	var model: ManagerModel = _model("player")
 	model.order_check.unchecked = true
