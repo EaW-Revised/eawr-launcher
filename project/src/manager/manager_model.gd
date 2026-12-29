@@ -108,13 +108,13 @@ func select_profile(id: String) -> void:
 	_send("profile.load", {"id": id})
 	changed.emit()
 
-
 func copy_profile(name: String) -> void:
 	if busy or selected.is_empty():
 		return
 	var copy: Dictionary = selected.duplicate(true)
 	copy["id"] = _new_id()
 	copy["name"] = name
+	copy["_arguments"] = names.launch_arguments(str(selected.get("id", "")))
 	profile_lists.prepare_copy(selected, str(copy["id"]))
 	_save(copy)
 
@@ -136,7 +136,7 @@ func delete_profile() -> void:
 	changed.emit()
 
 
-func save_launch(fps: int, play: bool = false, use_my_setting: bool = false, no_fog: bool = false, skip_intros: bool = false, render_driver: String = "", game_files: String = "") -> void:
+func save_launch(fps: int, play: bool = false, use_my_setting: bool = false, no_fog: bool = false, skip_intros: bool = false, render_driver: String = "", game_files: String = "", arguments: String = "") -> void:
 	if play and instances == null and not game_profile.is_empty():
 		show_error("A game is already starting or running.")
 		return
@@ -158,6 +158,11 @@ func save_launch(fps: int, play: bool = false, use_my_setting: bool = false, no_
 			show_error("This profile cannot play until the game and all its mods are available.")
 		return
 	var copy: Dictionary = selected.duplicate(true).merged({"launch": LaunchFlags.build(null if use_my_setting else fps, no_fog, skip_intros, render_driver, game_files)}, true)
+	var parsed: ProfileArguments = ProfileArguments.new(arguments)
+	if not parsed.error.is_empty():
+		show_error(parsed.error)
+		return
+	copy["_arguments"] = arguments
 	_play_after_save = false
 	if play and order_check.unchecked and names.check_mods_before_playing():
 		unchecked_play_requested.emit(copy)
@@ -284,8 +289,10 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 			else:
 				busy = false
 		"profile.save":
-			profile_lists.saved(object(result.get("profile")))
 			selected = object(result.get("profile"))
+			if not profile_lists.saved(selected, names):
+				_play_after_save = false
+				_pending_error = "The launch arguments could not be saved."
 			if _guide_creating:
 				guide_profile_id = str(selected.get("id", ""))
 				guide_step = 2
@@ -310,6 +317,8 @@ func _response(id: int, method: String, result: Dictionary) -> void:
 				profiles.clear()
 				_send("profile.list")
 		"profile.delete":
+			if not names.set_launch_arguments(str(params.get("id", "")), ""):
+				_pending_error = "The launch arguments could not be removed."
 			if profile_lists.state.remove(str(params.get("id", ""))) != OK:
 				_pending_error = "Profile deleted, but the launcher could not remove its saved list settings."
 			selected = {}

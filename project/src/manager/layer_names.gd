@@ -254,3 +254,22 @@ func _write_document(document: Dictionary) -> bool:
 	file.store_string(JSON.stringify(document, "\t"))
 	file.close()
 	return DirAccess.rename_absolute(temp, _path) == OK
+
+
+func launch_arguments(id: String) -> String:
+	var value: Variant = ManagerState.object(setting("launch_arguments")).get(id)
+	return value if value is String else ""
+
+
+func set_launch_arguments(id: String, text: String) -> bool:
+	var document: Dictionary = _document()
+	var table: Dictionary = ManagerState.object(document.get("launch_arguments"))
+	if text.is_empty():
+		if not table.erase(id):
+			return true
+	elif table.get(id) == text:
+		return true
+	else:
+		table[id] = text
+	document["launch_arguments"] = table
+	return _write_document(document)

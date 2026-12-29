@@ -35,7 +35,6 @@ func clear_stale_state() -> bool:
 	running_profile = ""
 	return true
 
-
 func poll() -> void:
 	if HostPlatform.posix() and direct_pid > 0 and not identity_alive(direct_start_time, _read_process_stat(direct_pid)):
 		direct_pid = 0
@@ -43,7 +42,6 @@ func poll() -> void:
 		direct_start_time = ""
 		running_profile = ""
 	_poll_state()
-
 
 func _poll_state() -> void:
 	var state_path: String = str(options.get("--eawr-launch-loop-stay-open", ""))
@@ -81,18 +79,14 @@ func _launch_process_gone(pending_path: String) -> bool:
 	var pid: int = int(str(data.get("pid", 0)).to_float())  # JSON numbers parse as floats
 	return pid > 0 and str(data.get("profile", "")) == pending_profile and not OS.is_process_running(pid)
 
-
 func locked_profile() -> String:
 	return pending_profile if not pending_profile.is_empty() else running_profile
-
-
 
 func _init(arguments: Dictionary = {}) -> void:
 	options = arguments
 	var action: String = str(options.get("--eawr-launch-loop", ""))
 	if not action.is_empty():
 		_prune_names(action.get_base_dir())
-
 
 func _allow_game_foreground() -> void:
 	# The native launch loop waits for our request while this manager owns focus.
@@ -132,7 +126,12 @@ func arguments_for(profile: Dictionary, game_root: String) -> PackedStringArray:
 		roots.append(root)
 	if not roots.is_empty():
 		arguments.append_array(["--eawr-mod-root", ";".join(roots)])
-	return arguments
+	var extra: ProfileArguments = ProfileArguments.for_profile(model, str(profile.get("id", "")))
+	error_message = extra.error
+	if not extra.values.is_empty():
+		arguments.append("--eawr-launcher-start")
+		arguments.append_array(extra.values)
+	return arguments if error_message.is_empty() else PackedStringArray()
 
 
 func play(profile: Dictionary, game_root: String) -> bool:
@@ -178,6 +177,10 @@ func play(profile: Dictionary, game_root: String) -> bool:
 func _write_action(path: String, profile: Dictionary) -> bool:
 	# The caller supplies the launcher's user-data path; no game or mod files are opened.
 	var profile_id: String = str(profile.get("id", ""))
+	var extra: ProfileArguments = ProfileArguments.for_profile(model, profile_id)
+	if not extra.error.is_empty():
+		error_message = extra.error
+		return false
 	var stay_open: bool = not str(options.get("--eawr-launch-loop-stay-open", "")).is_empty()
 	if stay_open:
 		var result_path: String = str(options["--eawr-launch-loop-stay-open"]).get_base_dir().path_join("launch-result.json")
@@ -193,6 +196,8 @@ func _write_action(path: String, profile: Dictionary) -> bool:
 		error_message = "Could not write the launch request."
 		return false
 	var action: Dictionary = {"action": "launch-profile", "profile": profile_id}
+	if not extra.values.is_empty():
+		action["arguments"] = Array(extra.values)
 	var names_path: String = _write_names(path.get_base_dir(), profile)
 	if not names_path.is_empty():
 		action["mod_names_file"] = names_path
@@ -226,6 +231,10 @@ func play_instance(profile: Dictionary, user_data: String, game_root: String) ->
 	if service.is_empty() or user_data.is_empty():
 		error_message = "Cannot locate EAWR to start another instance."
 		return -1
+	var extra: ProfileArguments = ProfileArguments.for_profile(model, str(profile.get("id", "")))
+	if not extra.error.is_empty():
+		error_message = extra.error
+		return -1
 	var executable: String = service.get_base_dir().path_join(native_launcher_name(OS.get_name())).simplify_path()
 	_allow_game_foreground()
 	var args: PackedStringArray = instance_arguments(str(profile.get("id", "")), user_data, game_root)
@@ -233,6 +242,7 @@ func play_instance(profile: Dictionary, user_data: String, game_root: String) ->
 	var names_path: String = _write_names(action.get_base_dir(), profile) if not action.is_empty() else ""
 	if not names_path.is_empty():
 		args.append_array(["--eawr-mod-names-file", names_path])
+	args.append_array(extra.values)
 	var pid: int = _start_instance(executable, args)
 	if pid <= 0:
 		if not names_path.is_empty():

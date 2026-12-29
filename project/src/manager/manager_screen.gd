@@ -19,7 +19,7 @@ var _unchecked_profile: Dictionary = {}
 var processor_count: int = OS.get_processor_count()
 ## Top-bar menus (ADD_ZIP is the hook for the zip import).
 var menus: TopMenus = TopMenus.new()
-
+@onready var _arguments: LineEdit = %LaunchArguments
 @onready var _load_check: LoadCheckView = %LoadCheck
 @onready var _conflicts: FileConflictsView = %Conflicts
 @onready var _files: FileConflictsView = %Files
@@ -210,6 +210,7 @@ func render() -> void:
 	var launch_locked: bool = _launch_locked()
 	_use_my_fps.disabled = launch_locked
 	_no_fog.disabled = launch_locked
+	_arguments.editable = not launch_locked
 	_skip_intros.disabled = launch_locked
 	_render.show_for(model.selected, launch_locked)
 	_game_files.show_for(model.selected, launch_locked)
@@ -242,7 +243,6 @@ static func installed_text(counts: Dictionary, busy: bool) -> String:
 ## The service's profile status in player words (#98): `ok` -> "ready", `missing` -> "mod missing", ...
 static func status_words(status: String) -> String:
 	return str(PROFILE_STATUS.get(status, status.replace("_", " ")))
-
 func _render_profiles() -> void:
 	_profiles.clear()
 	_picker.clear()
@@ -266,6 +266,7 @@ func _render_profiles() -> void:
 	# Changes to counts, errors or the same profile must not discard the editor's draft.
 	if not selected_id.is_empty() and selected_id != _launch_profile_id:
 		_launch_profile_id = selected_id
+		_arguments.text = model.names.launch_arguments(selected_id)
 		var launch: Dictionary = ManagerModel.object(model.selected.get("launch"))
 		_use_my_fps.set_pressed_no_signal(launch.get("frame_rate_limit") == null)
 		_no_fog.set_pressed_no_signal(LaunchFlags.enabled(launch, "no_fog"))
@@ -320,12 +321,11 @@ func _confirm_edit() -> void:
 		"Rename": model.rename_profile(name_text)
 
 func _save_launch(play: bool) -> void:
-	model.save_launch(int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed, _skip_intros.button_pressed, _render.value(), _game_files.value())
-
+	model.save_launch(int(_fps.value), play, _use_my_fps.button_pressed, _no_fog.button_pressed, _skip_intros.button_pressed, _render.value(), _game_files.value(), _arguments.text)
 func _focus_order() -> void:
 	var controls: Array[Control] = []
 	var names: Array[String] = ["ClearStaleState", "ProfilePicker", "ProfileMenu", "WorkshopMenu", "Refresh", "AdvancedMode", "WarningDetails", "NewProfile", "FirstName", "Create", "CancelName", "PicksName", "AddFromSteam", "AddFromZip", "GuideAddFolder", "CreateFromPicks", "GuideRetry", "GuideReview", "GuidePlay", "Profiles", "Layers", "RenameLayer", "ResetLayerName", "OpenWorkshop", "AddMenu",
-		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "RenderDriver", "GameFiles", "GameFilesShow", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
+		"AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "SaveOrder", "RevertOrder", "AcceptOrderWarnings", "Details", "LayerDetails", "UseMyFPS", "FPS", "NoFog", "SkipIntros", "RenderDriver", "GameFiles", "GameFilesShow", "LaunchArguments", "SaveLaunch", "CheckBeforePlay", "ThreadWarningOption", "SteamNames", "RefreshSteamNames", "Play"]
 	if (%AddPopup as PopupPanel).visible:
 		names = ["AddLayerChoice", "AddLayer", "SeparatorLabel", "AddSeparator", "RemoveSeparator", "AddFolder", "ManualFolderChoice", "ForgetFolder"]
 	for control_name: String in names:
