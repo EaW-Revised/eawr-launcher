@@ -10,7 +10,7 @@ class InstanceLauncher extends GameLauncher:
 
 
 func test_split_and_reject_non_player_switches() -> void:
-	var parsed: ProfileArguments = ProfileArguments.new("  --name='two words'\t\"\" \"folder\\file\"  ")
+	var parsed: ProfileArguments = ProfileArguments.new("  --name='two words'\t\"\" " + '"folder\\file"  ')
 	check_equal(parsed.values, PackedStringArray(["--name=two words", "", "folder\\file"]), "quotes and whitespace")
 	check(not ProfileArguments.new('"unfinished').error.is_empty(), "unclosed quotes stop Play")
 	for text: String in ["-eawr-audio off", "--eawr-capture", '--eawr-audio "--eawr-report"', "--eawr-new-probe", "--eawr-aa=4"]:
@@ -62,7 +62,7 @@ func test_play_saves_locally_and_hands_over_only_player_arguments() -> void:
 	var expected: Array = ["--eawr-frame-diag-csv", "my folder/frames.csv"]
 	DirAccess.remove_absolute(path)
 	model.play_requested.connect(func(saved: Dictionary, root: String) -> void:
-		check(launcher.play(saved, root), "publish launch request"))
+		check(launcher.play(saved, root), "publish launch request"), CONNECT_ONE_SHOT)
 	check_equal(model.names.launch_arguments("fixture"), "", "old settings default empty")
 	var screen: ManagerScreen = _screen(model)
 	var field: LineEdit = screen.get_node("%LaunchArguments") as LineEdit
