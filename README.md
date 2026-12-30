@@ -676,3 +676,12 @@ Mod manager changes since 0.3.3:
 - Add folder also takes a steamapps folder copied from another computer, and lists its Workshop mods with their names and parent mods. The first-run guide has an Add folder button.
 - The manager window no longer jumps to the game's place (nearly full screen) right after it opens when PowerToys FancyZones moves new windows to their last known zone.
 - With Start EAWR from Steam on, mods in the game's Steam launch options (`STEAMMOD=<id>`, `MODPATH=<folder>`) select the profile with exactly those mods, or make a new one. It needs a game build that passes them on; older games keep working without it.
+
+## 0.3.5
+
+Mod manager changes since 0.3.4:
+
+- Launch arguments: a field per profile on the Launch tab for extra start arguments, kept with the profile and passed to the game by Play. A mistake, such as an unknown `--eawr-` switch or an unfinished quote, is explained before anything starts. It needs a game build newer than v0.3.16-preview.3; older ones start the game without them.
+- Submods made of small patch files: **Submod features…** in the Conflicts tab lists what each submod changes, whether it fits and, when it does not, why. **Save as patch file…** turns an edited full copy of a file in one of your own mods (in the game's `Mods` folder) into a small patch file and keeps the full copy in the mod's `Edited copies` folder. It needs v0.3.16-preview.2 or newer; with an older game the two buttons stay hidden.
+- Conflicts and the Overwritten files column count a file that a submod patches as a win over the mod it comes from, show each changed value with its old and new number, and say which submod wins when two set the same value. It needs v0.3.16-preview.2 or newer, and one new load check after that game update.
+- Edit as patch no longer turns grey while the list is still comparing copies.
